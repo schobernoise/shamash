@@ -1,7 +1,7 @@
 .PHONY: run install format test rename
 
 run:
-	python -m src.my_package
+	python -m src.qworldcreator
 
 install:
 	python -m pip install -e ".[dev]"

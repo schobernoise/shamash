@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "my_package"
+version = "2026.0.1a"
+description = "My awesome package"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "tomli",
+
+]
+
+[project.scripts]
+my-package = "my_package.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+
+[project.optional-dependencies]
+dev = [
+    "black>=23.0.0",
+]
+
+[tool.black]
+line-length = 88
+target-version = ['py39']

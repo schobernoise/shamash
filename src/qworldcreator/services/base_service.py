@@ -2,7 +2,7 @@ from src.qworldcreator.models import variable
 
 
 # Have one service that loads all variables 
-# and provides them as one World Object
+# and provide them as one World Object
 
 
 class QWorldloader

@@ -9,6 +9,8 @@ def _():
     import marimo as mo
     import math
     import warnings
+    import json
+    import os
     import numpy as np
     from datetime import date
 
@@ -47,9 +49,11 @@ def _():
         Time,
         date,
         go,
+        json,
         math,
         mo,
         np,
+        os,
         solve_ivp,
         u,
     )
@@ -68,8 +72,198 @@ def _(mo):
     Edit the tables below directly — add or delete rows for however many
     planets or moons you want, no separate "count" field needed. Everything
     below recomputes live as you type.
+
+    Every edit is auto-saved as a hierarchical JSON file (solar system →
+    star/planets → moons); re-opening the notebook loads your manually
+    entered values back in and recomputes everything else from scratch.
     """)
     return
+
+
+@app.cell
+def _(mo):
+    state_file_path = mo.ui.text(
+        value="notebooks/system_state.json",
+        label="State File — auto-saved on every edit; also loaded from here on start",
+        full_width=True,
+    )
+    state_file_path
+    return (state_file_path,)
+
+
+@app.cell
+def _(json, os, state_file_path):
+    # Centralizes save/load: everything downstream reads its initial table
+    # rows from here, so a saved file only ever supplies manually entered
+    # values — every derived/computed quantity is still recalculated fresh.
+    _fallback_star_rows = [
+        {"name": "Sol", "description": "", "mass_msol": 1.0, "age_gyr": 4.6},
+    ]
+    _fallback_planet_rows = [
+        {
+            "name": "Planet 1",
+            "description": "",
+            "mass_mearth": 1.0,
+            "radius_rearth": 1.0,
+            "semi_major_axis_au": 1.0,
+            "eccentricity": 0.0167,
+            "inclination_deg": 0.0,
+            "raan_deg": 0.0,
+            "arg_periapsis_deg": 0.0,
+            "true_anomaly_deg": 0.0,
+            "atm_surface_temp_k": 288.15,
+            "atm_surface_pressure_pa": 101325.0,
+            "atm_lapse_rate_k_per_km": -6.5,
+            "atm_top_km": 100.0,
+        },
+        {
+            "name": "Planet 2",
+            "description": "",
+            "mass_mearth": 317.8,
+            "radius_rearth": 11.2,
+            "semi_major_axis_au": 5.2,
+            "eccentricity": 0.0489,
+            "inclination_deg": 0.0,
+            "raan_deg": 0.0,
+            "arg_periapsis_deg": 0.0,
+            "true_anomaly_deg": 0.0,
+            "atm_surface_temp_k": 0.0,
+            "atm_surface_pressure_pa": 0.0,
+            "atm_lapse_rate_k_per_km": 0.0,
+            "atm_top_km": 0.0,
+        },
+    ]
+    _fallback_atmosphere_rows = [
+        {"planet": "Planet 1", "species": "N2", "fraction": 0.78084},
+        {"planet": "Planet 1", "species": "O2", "fraction": 0.209476},
+        {"planet": "Planet 1", "species": "Ar", "fraction": 0.00934},
+        {"planet": "Planet 1", "species": "CO2", "fraction": 0.000314},
+    ]
+    _fallback_moon_rows = [
+        {
+            "name": "Moon 1",
+            "description": "",
+            "parent_planet": "Planet 1",
+            "mass_mearth": 0.0123,
+            "radius_rearth": 0.273,
+            "semi_major_axis_parent_radii": 60.3,
+            "eccentricity": 0.0549,
+            "inclination_deg": 5.1,
+            "arg_periapsis_deg": 0.0,
+            "true_anomaly_deg": 0.0,
+        },
+    ]
+
+    if os.path.exists(state_file_path.value):
+        with open(state_file_path.value) as _f:
+            _saved = json.load(_f)
+
+        default_system_name = _saved.get("metadata", {}).get("name", "System 1")
+        default_system_description = _saved.get("metadata", {}).get("description", "")
+        default_epoch = _saved.get("properties", {}).get("epoch")
+
+        _star = _saved.get("star")
+        if _star:
+            _star_phys_in = (
+                _star.get("properties", {}).get("physical", {}).get("input", {})
+            )
+            default_star_rows = [
+                {
+                    "name": _star.get("metadata", {}).get("name", "Sol"),
+                    "description": _star.get("metadata", {}).get("description", ""),
+                    "mass_msol": _star_phys_in.get("mass_msol", 1.0),
+                    "age_gyr": _star_phys_in.get("age_gyr", 4.6),
+                }
+            ]
+        else:
+            default_star_rows = _fallback_star_rows
+
+        default_planet_rows = []
+        default_atmosphere_rows = []
+        default_moon_rows = []
+        for _planet in _saved.get("planets", []):
+            _pname = _planet.get("metadata", {}).get("name", "Planet")
+            _props = _planet.get("properties", {})
+            _orbit_in = _props.get("orbit", {}).get("input", {})
+            _phys_in = _props.get("physical", {}).get("input", {})
+            _atmo_in = _props.get("atmosphere", {}).get("input", {})
+            default_planet_rows.append(
+                {
+                    "name": _pname,
+                    "description": _planet.get("metadata", {}).get("description", ""),
+                    "mass_mearth": _phys_in.get("mass_mearth", 1.0),
+                    "radius_rearth": _phys_in.get("radius_rearth", 1.0),
+                    "semi_major_axis_au": _orbit_in.get("semi_major_axis_au", 1.0),
+                    "eccentricity": _orbit_in.get("eccentricity", 0.0),
+                    "inclination_deg": _orbit_in.get("inclination_deg", 0.0),
+                    "raan_deg": _orbit_in.get("raan_deg", 0.0),
+                    "arg_periapsis_deg": _orbit_in.get("arg_periapsis_deg", 0.0),
+                    "true_anomaly_deg": _orbit_in.get("true_anomaly_deg", 0.0),
+                    "atm_surface_temp_k": _atmo_in.get("surface_temperature_k", 0.0),
+                    "atm_surface_pressure_pa": _atmo_in.get("surface_pressure_pa", 0.0),
+                    "atm_lapse_rate_k_per_km": _atmo_in.get("lapse_rate_k_per_km", 0.0),
+                    "atm_top_km": _atmo_in.get("top_km", 0.0),
+                }
+            )
+            for _species, _fraction in _atmo_in.get("composition", {}).items():
+                default_atmosphere_rows.append(
+                    {"planet": _pname, "species": _species, "fraction": _fraction}
+                )
+            for _moon in _planet.get("moons", []):
+                _mphys_in = (
+                    _moon.get("properties", {}).get("physical", {}).get("input", {})
+                )
+                _morbit_in = (
+                    _moon.get("properties", {}).get("orbit", {}).get("input", {})
+                )
+                default_moon_rows.append(
+                    {
+                        "name": _moon.get("metadata", {}).get("name", "Moon"),
+                        "description": _moon.get("metadata", {}).get("description", ""),
+                        "parent_planet": _pname,
+                        "mass_mearth": _mphys_in.get("mass_mearth", 0.0123),
+                        "radius_rearth": _mphys_in.get("radius_rearth", 0.273),
+                        "semi_major_axis_parent_radii": _morbit_in.get(
+                            "semi_major_axis_parent_radii", 60.3
+                        ),
+                        "eccentricity": _morbit_in.get("eccentricity", 0.0),
+                        "inclination_deg": _morbit_in.get("inclination_deg", 0.0),
+                        "arg_periapsis_deg": _morbit_in.get("arg_periapsis_deg", 0.0),
+                        "true_anomaly_deg": _morbit_in.get("true_anomaly_deg", 0.0),
+                    }
+                )
+
+        default_planet_rows = default_planet_rows or _fallback_planet_rows
+        default_atmosphere_rows = default_atmosphere_rows or _fallback_atmosphere_rows
+        default_moon_rows = default_moon_rows or _fallback_moon_rows
+    else:
+        default_system_name = "System 1"
+        default_system_description = ""
+        default_epoch = None
+        default_star_rows = _fallback_star_rows
+        default_planet_rows = _fallback_planet_rows
+        default_atmosphere_rows = _fallback_atmosphere_rows
+        default_moon_rows = _fallback_moon_rows
+
+    return (
+        default_atmosphere_rows,
+        default_epoch,
+        default_moon_rows,
+        default_planet_rows,
+        default_star_rows,
+        default_system_description,
+        default_system_name,
+    )
+
+
+@app.cell
+def _(default_system_description, default_system_name, mo):
+    system_name_input = mo.ui.text(value=default_system_name, label="System Name")
+    system_description_input = mo.ui.text(
+        value=default_system_description, label="System Description"
+    )
+    mo.hstack([system_name_input, system_description_input])
+    return system_description_input, system_name_input
 
 
 @app.cell
@@ -105,9 +299,9 @@ def _(math):
 
 
 @app.cell
-def _(mo):
+def _(default_star_rows, mo):
     star_table = mo.ui.data_editor(
-        data=[{"name": "Sol", "mass_msol": 1.0, "age_gyr": 4.6}],
+        data=default_star_rows,
         label="Input Matrix — Star (Msol, Gyr)",
     )
     star_table
@@ -163,9 +357,13 @@ def _(kelvin_to_rgb, math, mo, star_table):
     border:1px solid #888;border-radius:50%;"></div>
     """)
     return (
+        star_density_dsol,
         star_habitable_zone_au,
+        star_luminosity,
+        star_max_age_gyr,
         star_radius_rsol,
         star_supports_earthlike_life,
+        star_temperature_k,
     )
 
 
@@ -190,9 +388,9 @@ def _(Body, G, mo, star_radius_rsol, star_table, u):
 
 
 @app.cell
-def _(date, mo):
+def _(date, default_epoch, mo):
     epoch_input = mo.ui.date(
-        value=date.today(),
+        value=date.fromisoformat(default_epoch) if default_epoch else date.today(),
         label="Epoch — reference date for all orbital elements & animation t=0",
     )
     epoch_input
@@ -200,40 +398,9 @@ def _(date, mo):
 
 
 @app.cell
-def _(mo):
+def _(default_planet_rows, mo):
     planet_table = mo.ui.data_editor(
-        data=[
-            {
-                "name": "Planet 1",
-                "mass_mearth": 1.0,
-                "radius_rearth": 1.0,
-                "semi_major_axis_au": 1.0,
-                "eccentricity": 0.0167,
-                "inclination_deg": 0.0,
-                "raan_deg": 0.0,
-                "arg_periapsis_deg": 0.0,
-                "true_anomaly_deg": 0.0,
-                "atm_surface_temp_k": 288.15,
-                "atm_surface_pressure_pa": 101325.0,
-                "atm_lapse_rate_k_per_km": -6.5,
-                "atm_top_km": 100.0,
-            },
-            {
-                "name": "Planet 2",
-                "mass_mearth": 317.8,
-                "radius_rearth": 11.2,
-                "semi_major_axis_au": 5.2,
-                "eccentricity": 0.0489,
-                "inclination_deg": 0.0,
-                "raan_deg": 0.0,
-                "arg_periapsis_deg": 0.0,
-                "true_anomaly_deg": 0.0,
-                "atm_surface_temp_k": 0.0,
-                "atm_surface_pressure_pa": 0.0,
-                "atm_lapse_rate_k_per_km": 0.0,
-                "atm_top_km": 0.0,
-            },
-        ],
+        data=default_planet_rows,
         label="Input Matrix — Planets (MEarth, REarth, AU, degrees; atm_surface_pressure_pa = 0 disables the atmosphere)",
     )
     planet_table
@@ -293,6 +460,7 @@ def _(
     u,
 ):
     hill_radii = []
+    planet_mechanics = {}
     _rows = []
     for _name, _orbit, _mass, _radius in zip(
         planet_names, planet_orbits, planet_masses, planet_radii
@@ -314,6 +482,22 @@ def _(
         _surface_g = (G * _mass / _radius**2).to(u.m / u.s**2)
         _surface_g_in_g = (_surface_g / (EARTH_G * u.m / u.s**2)).decompose().value
 
+        planet_mechanics[_name] = {
+            "orbit": {
+                "period_days": _period.value,
+                "periapsis_au": _r_p.value,
+                "apoapsis_au": _r_a.value,
+                "v_periapsis_km_s": _v_p.value,
+                "v_apoapsis_km_s": _v_a.value,
+                "current_speed_km_s": _speed.to(u.km / u.s).value,
+                "hill_radius_au": _hill_radius.value,
+            },
+            "physical": {
+                "escape_velocity_km_s": _escape_v.value,
+                "surface_gravity_g": _surface_g_in_g,
+            },
+        }
+
         _rows.append(
             f"| {_name} | {_period:.2f} | {_r_p:.4f} | {_r_a:.4f} | "
             f"{_v_p:.2f} | {_v_a:.2f} | {_speed:.2f} | {_hill_radius:.5f} | "
@@ -326,7 +510,7 @@ def _(
     |---|---|---|---|---|---|---|---|---|---|
     {chr(10).join(_rows)}
     """)
-    return (hill_radii,)
+    return hill_radii, planet_mechanics
 
 
 @app.cell
@@ -339,6 +523,7 @@ def _(
     u,
 ):
     _hz_lo, _hz_hi = star_habitable_zone_au
+    planet_habitability = {}
     _rows = []
     for _name, _orbit in zip(planet_names, planet_orbits):
         _r_p_au = _orbit.r_p.to(u.AU).value
@@ -349,6 +534,7 @@ def _(
             _status = "Fully within habitable zone"
         else:
             _status = "Crosses habitable zone boundary"
+        planet_habitability[_name] = {"status": _status}
         _rows.append(f"| {_name} | {_r_p_au:.4f} – {_r_a_au:.4f} AU | {_status} |")
 
     mo.md(f"""## Output Matrix — Habitability
@@ -360,18 +546,13 @@ def _(
     |---|---|---|
     {chr(10).join(_rows)}
     """)
-    return
+    return (planet_habitability,)
 
 
 @app.cell
-def _(mo):
+def _(default_atmosphere_rows, mo):
     atmosphere_composition_table = mo.ui.data_editor(
-        data=[
-            {"planet": "Planet 1", "species": "N2", "fraction": 0.78084},
-            {"planet": "Planet 1", "species": "O2", "fraction": 0.209476},
-            {"planet": "Planet 1", "species": "Ar", "fraction": 0.00934},
-            {"planet": "Planet 1", "species": "CO2", "fraction": 0.000314},
-        ],
+        data=default_atmosphere_rows,
         label=(
             "Input Matrix — Atmosphere Composition (mole fractions per "
             "planet; must sum to ~1 per planet name)"
@@ -407,6 +588,7 @@ def _(
         return "| " + " | ".join(str(c) for c in cells) + " |"
 
     atmosphere_models = {}
+    planet_atmosphere_computed = {}
     _rows = []
     _composition_rows = atmosphere_composition_table.value or []
 
@@ -449,11 +631,27 @@ def _(
         _T, _p, _rho = _atmo.properties(_probe)
         _cs = _atmo.sound_speed(_probe)
 
+        _molar_mass = _composition.mean_molecular_weight.to(u.g / u.mol)
+        _r_specific = _composition.specific_gas_constant
+
+        planet_atmosphere_computed[_name] = {
+            "molar_mass_g_per_mol": _molar_mass.value,
+            "specific_gas_constant_j_per_kg_k": _r_specific.to(
+                u.J / (u.kg * u.K)
+            ).value,
+            "surface_density_kg_per_m3": _surface_rho.to(u.kg / u.m**3).value,
+            "probe_altitude_km": _probe.to(u.km).value,
+            "probe_temperature_k": _T.to(u.K).value,
+            "probe_pressure_pa": _p.to(u.Pa).value,
+            "probe_density_kg_per_m3": _rho.to(u.kg / u.m**3).value,
+            "sound_speed_m_per_s": _cs.to(u.m / u.s).value,
+        }
+
         _rows.append(
             _row([
                 _name,
-                f"{_composition.mean_molecular_weight.to(u.g / u.mol):.2f}",
-                f"{_composition.specific_gas_constant:.1f}",
+                f"{_molar_mass:.2f}",
+                f"{_r_specific:.1f}",
                 f"{_surface_rho:.4f}",
                 f"{_probe.to(u.km):.2f}",
                 f"{_T:.1f}",
@@ -468,25 +666,13 @@ def _(
     |---|---|---|---|---|---|---|---|---|
     {chr(10).join(_rows)}
     """)
-    return
+    return atmosphere_models, planet_atmosphere_computed
 
 
 @app.cell
-def _(mo):
+def _(default_moon_rows, mo):
     moon_table = mo.ui.data_editor(
-        data=[
-            {
-                "name": "Moon 1",
-                "parent_planet": "Planet 1",
-                "mass_mearth": 0.0123,
-                "radius_rearth": 0.273,
-                "semi_major_axis_parent_radii": 60.3,
-                "eccentricity": 0.0549,
-                "inclination_deg": 5.1,
-                "arg_periapsis_deg": 0.0,
-                "true_anomaly_deg": 0.0,
-            },
-        ],
+        data=default_moon_rows,
         label=(
             "Input Matrix — Moons (parent_planet must match a name in the "
             "Planets table above; inclination is relative to the parent's "
@@ -517,6 +703,7 @@ def _(
     moon_names = []
     moon_orbits = []
     moon_parent_indices = []
+    moon_mechanics = {}
     _rows = []
 
     for _m in (moon_table.value or []):
@@ -558,6 +745,16 @@ def _(
         _hill_km = hill_radii[_parent_idx].to(u.km)
         _stable = _r_apo.value < 0.5 * _hill_km.value
 
+        moon_mechanics[_m["name"]] = {
+            "orbit": {
+                "period_days": _moon_orbit.period.to(u.day).value,
+                "periapsis_km": _moon_orbit.r_p.to(u.km).value,
+                "apoapsis_km": _r_apo.value,
+                "parent_hill_radius_km": _hill_km.value,
+                "stable": bool(_stable),
+            }
+        }
+
         _rows.append(
             _row([
                 _m["name"],
@@ -578,7 +775,7 @@ def _(
     |---|---|---|---|---|---|---|
     {chr(10).join(_rows) if _rows else "| _no moons configured_ | | | | | | |"}
     """)
-    return moon_names, moon_orbits, moon_parent_indices
+    return moon_mechanics, moon_names, moon_orbits, moon_parent_indices
 
 
 @app.cell
@@ -922,6 +1119,177 @@ def _(
 
 
 @app.cell
+def _(
+    atmosphere_composition_table,
+    epoch_input,
+    json,
+    mo,
+    moon_mechanics,
+    moon_table,
+    os,
+    planet_atmosphere_computed,
+    planet_habitability,
+    planet_mechanics,
+    planet_rows,
+    star_density_dsol,
+    star_habitable_zone_au,
+    star_luminosity,
+    star_max_age_gyr,
+    star_radius_rsol,
+    star_supports_earthlike_life,
+    star_table,
+    star_temperature_k,
+    state_file_path,
+    system_description_input,
+    system_name_input,
+):
+    _star_row = (star_table.value or [{}])[0]
+    _composition_rows = atmosphere_composition_table.value or []
+    _moon_rows = moon_table.value or []
+
+    def _composition_dict(planet_name):
+        return {
+            _c["species"]: _c["fraction"]
+            for _c in _composition_rows
+            if _c.get("planet") == planet_name
+        }
+
+    _planets = []
+    for _prow in planet_rows:
+        _pname = _prow["name"]
+        _p_mech = planet_mechanics.get(_pname, {})
+
+        _moons = [
+            {
+                "type": "moon",
+                "metadata": {
+                    "name": _m["name"],
+                    "description": _m.get("description", ""),
+                },
+                "properties": {
+                    "orbit": {
+                        "input": {
+                            "semi_major_axis_parent_radii": _m[
+                                "semi_major_axis_parent_radii"
+                            ],
+                            "eccentricity": _m["eccentricity"],
+                            "inclination_deg": _m["inclination_deg"],
+                            "arg_periapsis_deg": _m["arg_periapsis_deg"],
+                            "true_anomaly_deg": _m["true_anomaly_deg"],
+                        },
+                        "computed": moon_mechanics.get(_m["name"], {}).get(
+                            "orbit", {}
+                        ),
+                    },
+                    "physical": {
+                        "input": {
+                            "mass_mearth": _m["mass_mearth"],
+                            "radius_rearth": _m["radius_rearth"],
+                        },
+                        "computed": {},
+                    },
+                },
+            }
+            for _m in _moon_rows
+            if _m.get("parent_planet") == _pname
+        ]
+
+        _planets.append(
+            {
+                "type": "planet",
+                "metadata": {
+                    "name": _pname,
+                    "description": _prow.get("description", ""),
+                },
+                "properties": {
+                    "orbit": {
+                        "input": {
+                            "semi_major_axis_au": _prow["semi_major_axis_au"],
+                            "eccentricity": _prow["eccentricity"],
+                            "inclination_deg": _prow["inclination_deg"],
+                            "raan_deg": _prow["raan_deg"],
+                            "arg_periapsis_deg": _prow["arg_periapsis_deg"],
+                            "true_anomaly_deg": _prow["true_anomaly_deg"],
+                        },
+                        "computed": _p_mech.get("orbit", {}),
+                    },
+                    "physical": {
+                        "input": {
+                            "mass_mearth": _prow["mass_mearth"],
+                            "radius_rearth": _prow["radius_rearth"],
+                        },
+                        "computed": _p_mech.get("physical", {}),
+                    },
+                    "atmosphere": {
+                        "input": {
+                            "surface_temperature_k": _prow.get(
+                                "atm_surface_temp_k", 0.0
+                            ),
+                            "surface_pressure_pa": _prow.get(
+                                "atm_surface_pressure_pa", 0.0
+                            ),
+                            "lapse_rate_k_per_km": _prow.get(
+                                "atm_lapse_rate_k_per_km", 0.0
+                            ),
+                            "top_km": _prow.get("atm_top_km", 0.0),
+                            "composition": _composition_dict(_pname),
+                        },
+                        "computed": planet_atmosphere_computed.get(_pname, {}),
+                    },
+                    "habitability": {
+                        "input": {},
+                        "computed": planet_habitability.get(_pname, {}),
+                    },
+                },
+                "moons": _moons,
+            }
+        )
+
+    system_state = {
+        "type": "solar_system",
+        "metadata": {
+            "name": system_name_input.value,
+            "description": system_description_input.value,
+        },
+        "properties": {
+            "epoch": epoch_input.value.isoformat(),
+        },
+        "star": {
+            "type": "star",
+            "metadata": {
+                "name": _star_row.get("name", "Star"),
+                "description": _star_row.get("description", ""),
+            },
+            "properties": {
+                "physical": {
+                    "input": {
+                        "mass_msol": _star_row.get("mass_msol", 1.0),
+                        "age_gyr": _star_row.get("age_gyr", 4.6),
+                    },
+                    "computed": {
+                        "luminosity_lsol": star_luminosity,
+                        "radius_rsol": star_radius_rsol,
+                        "density_dsol": star_density_dsol,
+                        "temperature_k": star_temperature_k,
+                        "max_age_gyr": star_max_age_gyr,
+                        "habitable_zone_au": list(star_habitable_zone_au),
+                        "supports_earthlike_life": star_supports_earthlike_life,
+                    },
+                },
+            },
+        },
+        "planets": _planets,
+    }
+
+    os.makedirs(os.path.dirname(state_file_path.value) or ".", exist_ok=True)
+    with open(state_file_path.value, "w") as _f:
+        json.dump(system_state, _f, indent=2)
+
+    mo.md(f"State auto-saved to `{state_file_path.value}`.")
+    return
+
+
+@app.cell
 def _(mo):
     mo.md("""
     ## Notes & Assumptions
@@ -952,6 +1320,18 @@ def _(mo):
     - **Animation** re-derives every position from the same Kepler/
       Hill-sphere orbits at a chosen epoch offset; it doesn't re-run the
       N-body integration per frame.
+    - **State file**: every edit auto-saves a hierarchical JSON snapshot
+      to the path above — a `solar_system` object with a `star` and a
+      list of `planets`, each planet with a list of `moons` (child
+      collections are named after what they hold, not a generic
+      `children` key). Every node has `metadata` (name/description) and
+      `properties`; every property category (`physical`, `orbit`,
+      `atmosphere`, `habitability`) is itself split into `input` (what
+      you typed) and `computed` (everything derived from it). Loading
+      only ever reads back each category's `input` — `computed` is saved
+      for reference but always recalculated fresh, never imported. Point
+      the state file at a different path to switch between saved
+      systems.
 
     Further extensions this structure would support: multiple stars
     (binary/hierarchical systems), true N-body-driven animation, orbital

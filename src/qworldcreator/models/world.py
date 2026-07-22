@@ -1,27 +1,27 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from from src.qworldcreator.variable import Variable, Constant
+from from qworldcreator.models.solarsystem import SolarSystem
+from src.qworldcreator.core import Settings
+
+
 
 @dataclass
 class World:
-    name: str
-    description: str
-    constants: list[Constant]
-    variables: list[Variable]
-    metadata: Metadata
+    """The World Class is the equivalent of a Project that might be loaded in a program. It holds everything together:
 
+    - The State of the program, including all objects in the world
+    - links to ressources, like lore and graphics
+    - application preferences, configuration
+    """
+    metadata: Metadata
+    solar_systems: list[SolarSystem]
+    settings: Settings
+       
 
 @dataclass
 class Metadata:
-    crs: str
     supports_life: Life_Support
-
-
-class Life_Support(Enum):
-    NO = 1
-    SIMPLE = 2
-    COMPLEX = 3
 
 
 

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -16,32 +17,20 @@ def load_pyproject() -> Dict[str, Any]:
         return tomllib.load(handle)
 
 
+@dataclass
 class Settings:
+    """This class contains development relevant settings"""
+
     # Core
-    app_name: str = "My Package"
-    app_description: str = "My awesome package"
-    environment: str = "development"
+    app_name: str = self.get_project_config()["name"]
+    app_description: str = self.get_project_config()["description"]
     debug: bool = False
 
     # Logging
     log_level: str = "INFO"
     log_file: Optional[str] = None
 
-    # Database
-    database_url: str = "sqlite:///./app.db"
-    database_pool_size: int = 5
-
-    # API
-    cors_origins: tuple[str, ...] = ("*",)
-    api_prefix: str = "/api/v1"
-
-    # Services
-    external_api_url: Optional[str] = None
-    api_key: Optional[str] = None
-
-    env_file = ".env"
-    env_file_encoding = "utf-8"
-    case_sensitive = False
+       case_sensitive = False
 
     def get_version(self) -> str:
         return load_pyproject().get("project", {}).get("version", "0.0.0")
@@ -51,6 +40,10 @@ class Settings:
 
     def get_tool_config(self, tool_name: str) -> Dict[str, Any]:
         return load_pyproject().get("tool", {}).get(tool_name, {})
+
+    @dataclass
+    class Config:
+        pass
 
 
 settings = Settings()

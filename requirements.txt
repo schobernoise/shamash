@@ -1,0 +1,8 @@
+tomli
+numpy
+black
+marimo
+omniastro @ git+https://github.com/schobernoise/omniastro.git
+plotly
+matplotlib
+scipy

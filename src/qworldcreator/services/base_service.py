@@ -1,20 +1,15 @@
-from src.qworldcreator.models import variable
+from src.qworldcreator.models.stellar.star import Star
+from pprint import pprint
 
-
-# Have one service that loads all variables 
+# Have one service that loads all variables
 # and provide them as one World Object
 
 
-class QWorldloader
+class QWorldloader:
     pass
+
 
 class BaseService:
     def run(self) -> str:
-        max_age = variable.Variable(
-            "Maxmimum Luminosity",
-            "max_lum",
-            "How long your star will remain on the main sequence, in billions of earth years.",
-            0.0,
-            "Gyr",
-        )
-        return max_age.name
+        star = Star(name="Sol", mass=5e9, radius=6e12, description="Hello")
+        pprint(star, sort_dicts=False, width=60)

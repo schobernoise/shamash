@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -21,16 +21,16 @@ def load_pyproject() -> Dict[str, Any]:
 class Settings:
     """This class contains development relevant settings"""
 
-    # Core
-    app_name: str = self.get_project_config()["name"]
-    app_description: str = self.get_project_config()["description"]
     debug: bool = False
-
-    # Logging
     log_level: str = "INFO"
     log_file: Optional[str] = None
+    app_name: str = field(init=False)
+    app_description: str = field(init=False)
 
-       case_sensitive = False
+    def __post_init__(self):
+        config = self.get_project_config()
+        self.app_name = config["name"]
+        self.app_description = config["description"]
 
     def get_version(self) -> str:
         return load_pyproject().get("project", {}).get("version", "0.0.0")

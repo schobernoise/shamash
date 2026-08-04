@@ -1,0 +1,3 @@
+[submodule "src/qworldcreator/naturedynamics"]
+	path = src/qworldcreator/naturedynamics
+	url = ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git

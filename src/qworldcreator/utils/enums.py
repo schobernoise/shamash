@@ -11,3 +11,10 @@ class Life_Support(Enum):
     NO = 1
     SIMPLE = 2
     COMPLEX = 3
+
+
+class ConceptType(Enum):
+    TECHNOLOGY = 1
+    BELIEFE = 2
+    SOCIALCONSTRUCT = 3
+    ECONOMICAL = 4

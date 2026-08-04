@@ -4,34 +4,32 @@ from qworldcreator.models.stellar.planet import Planet
 from qworldcreator.naturedynamics.naturedynamics.astrophysics import stellar
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, repr=False)
 class Star(Object):
     planets: list[Planet] = field(default_factory=list)
-    age: float = 0.0
-    temperature: float = field(init=False)
-    luminosity: float = field(init=False)
-    max_age: float = field(init=False)
-    habitable_zone: tuple[float, float] = field(init=False)
-    supports_earthlike_life: bool = field(init=False)
+    age: float = field(default_factory=float)
 
-    # TODO Maybe give this its own function called refresh or something
-    def __post_init__(self):
-        self.temperature: float = stellar.virial_temperature(self.mass, self.radius)
-        self.luminosity: float = stellar.stellar_luminosity(
-            self.mass, self.temperature, self.radius
-        )
-        # density: float
-        self.max_age: float = stellar.main_sequence_lifetime(self.mass)
-        self.habitable_zone: tuple[float] = self.calc_habitable_zone()
-        self.supports_earthlike_life: bool = self.calc_earthlike_life_support()
+    @property
+    def temperature(self) -> float:
+        return stellar.virial_temperature(self.mass, self.radius)
 
-    def calc_earthlike_life_support(self) -> bool:
-        if not (0.5 <= self.mass <= 1.4):
-            return False
-        return self.age >= 3.5
+    @property
+    def luminosity(self) -> float:
+        return stellar.stellar_luminosity(self.mass, self.temperature, self.radius)
 
-    def calc_habitable_zone(self) -> tuple:
+    @property
+    def max_age(self) -> float:
+        return stellar.main_sequence_lifetime(self.mass)
+
+    @property
+    def habitable_zone(self) -> tuple[float, float]:
         return (
             round((self.luminosity / 1.1) ** 0.5, 4),
             round((self.luminosity / 0.53) ** 0.5, 4),
         )
+
+    @property
+    def supports_earthlike_life(self) -> bool:
+        if not (0.5 <= self.mass <= 1.4):
+            return False
+        return self.age >= 3.5

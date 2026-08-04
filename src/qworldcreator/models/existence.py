@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 from qworldcreator.utils import enums
+from qworldcreator.utils.autorepr import AutoReprMixin
 
 
 class Exist:
@@ -10,13 +11,13 @@ class Exist:
             setattr(self, k, val)
 
 
-@dataclass(kw_only=True)
-class Metaphysical:
+@dataclass(kw_only=True, repr=False)
+class Metaphysical(AutoReprMixin):
     name: str = field(default_factory=str)
     description: str = field(default_factory=str)
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, repr=False)
 class Physical:
     """These properties are required for existing physical objects."""
 
@@ -24,11 +25,11 @@ class Physical:
     radius: float
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, repr=False)
 class Object(Metaphysical, Physical):
     position: tuple = field(default_factory=tuple)
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, repr=False)
 class Concept(Metaphysical):
     type: enums.ConceptType = field()

@@ -21,6 +21,7 @@ class Star(Object):
     def max_age(self) -> float:
         return stellar.main_sequence_lifetime(self.mass)
 
+    # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
     def habitable_zone(self) -> tuple[float, float]:
         return (
@@ -28,6 +29,7 @@ class Star(Object):
             round((self.luminosity / 0.53) ** 0.5, 4),
         )
 
+    # TODO This must also take habitable zone into account
     @property
     def supports_earthlike_life(self) -> bool:
         if not (0.5 <= self.mass <= 1.4):

@@ -23,6 +23,7 @@ class Physical:
 
     mass: float
     radius: float
+    hill_radius: float
 
 
 @dataclass(kw_only=True, repr=False)

@@ -43,7 +43,9 @@ class Settings:
 
     @dataclass
     class Config:
-        pass
+        DEFAULT_MOON_ORBIT_SLOTS: int = 4
+        DEFAULT_LAPLACE_RESONANCE_RATIO: float = 2.0
+        DEFAULT_FIRST_MOON_ORBIT_RADIUS: float = 5.0
 
 
 settings = Settings()

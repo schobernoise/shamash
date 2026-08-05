@@ -23,7 +23,7 @@ class Star(Object):
 
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
-    def habitable_zone(self) -> tuple[float, float]:
+    def star_habitable_zone(self) -> tuple[float, float]:
         return (
             round((self.luminosity / 1.1) ** 0.5, 4),
             round((self.luminosity / 0.53) ** 0.5, 4),
@@ -31,7 +31,7 @@ class Star(Object):
 
     # TODO This must also take habitable zone into account
     @property
-    def supports_earthlike_life(self) -> bool:
+    def star_supports_earthlike_life(self) -> bool:
         if not (0.5 <= self.mass <= 1.4):
             return False
         return self.age >= 3.5

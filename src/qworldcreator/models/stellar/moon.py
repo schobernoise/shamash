@@ -1,12 +1,20 @@
+import math
 from dataclasses import dataclass
+
+from qworldcreator.models.existence import Object
 from qworldcreator.models.god import god
+from qworldcreator.naturedynamics.naturedynamics import constants as nd_constants
+from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
+    photometry,
+    planetary,
+    tidal,
+)
 from qworldcreator.utils.enums import EclipsesPossible
-from qworldcreator.naturedynamics.naturedynamics.astrophysics import tidal
 
 
-@dataclass
-class Moon:
-
+@dataclass(kw_only=True, repr=False)
+class Moon(Object):
+    density: float
     albedo_bond: float
     albedo_gemoetric: float
 
@@ -14,60 +22,136 @@ class Moon:
     parent_planet: str
 
     @property
-    def tidal_force(self) -> float:
-        pass
-
-    @property
-    def stable(self) -> bool:
-        return self.orbit.apoapsis < 0.5 * self.hill_radius
-
-    @property
-    def escape_velocity(self) -> float:
-        pass
-
-    @property
-    def inner_moon_zone(self) -> float:
-        pass
+    def radius(self) -> float:
+        """Radius (m) from mass (kg) and density (kg/m^3), sphere volume."""
+        return planetary.sphere_radius_from_mass_density(self.mass, self.density)
 
     @property
     def outer_moon_zone(self) -> float:
-        pass
+        """Farthest stable distance (m) from the parent planet: half the
+        Hill radius (m) — the same threshold `stable` checks against."""
+        return 0.5 * self.hill_radius
 
     @property
-    def abolute_magnitude(self) -> float:
-        pass
+    def inner_moon_zone(self) -> float:
+        """Roche limit (m): closest stable distance from the parent planet.
+
+        From the parent planet's mass (kg) and radius (m), and this
+        moon's density (kg/m^3), via naturedynamics.astrophysics.planetary
+        .roche_limit.
+        """
+        planet = god.summons(self.parent_planet)
+        return planetary.roche_limit(planet.mass, planet.radius, self.density)
+
+    @property
+    def stable(self) -> bool:
+        """Whether the orbit's aphelion distance (m) stays inside outer_moon_zone."""
+        orbit = god.summons(self.parent_orbit)
+        return orbit.aphelion_distance < self.outer_moon_zone
+
+    @property
+    def escape_velocity(self) -> float:
+        """Escape velocity (m/s) from mass (kg) and radius (m)."""
+        return planetary.escape_velocity(self.mass, self.radius)
+
+    @property
+    def tidal_force(self) -> float:
+        """Tidal acceleration gradient (m/s^2/m) from the parent planet.
+
+        Evaluated at the orbit's semi_major_axis (m) as a representative
+        distance — orbital distance actually varies between perihelion
+        and aphelion, but there's no current-time/epoch model to pick an
+        exact point (same limitation as Orbit.true_anomaly).
+        """
+        planet = god.summons(self.parent_planet)
+        orbit = god.summons(self.parent_orbit)
+        return tidal.tidal_force(
+            planet.mass, self.mass, orbit.semi_major_axis, self.radius
+        )
+
+    @property
+    def _reflected_luminosity(self) -> float:
+        """Luminosity-equivalent (W) of starlight this moon reflects.
+
+        Approximated as albedo_bond times the stellar flux incident at
+        the parent planet's orbital distance (m) from its star, times
+        this moon's cross-sectional area (pi * radius^2, m^2).
+        """
+        planet = god.summons(self.parent_planet)
+        star = god.summons(planet.parent_star)
+        planet_orbit = god.summons(planet.parent_orbit)
+        incident_flux = photometry.inverse_square_flux(
+            star.luminosity, planet_orbit.semi_major_axis
+        )
+        cross_section = math.pi * self.radius**2
+        return photometry.reflected_luminosity(
+            self.albedo_bond, incident_flux, cross_section
+        )
 
     @property
     def brightness(self) -> float:
-        pass
+        """Apparent brightness (W/m^2) of reflected light, seen from parent_planet."""
+        distance = math.dist(self.position, god.summons(self.parent_planet).position)
+        return photometry.inverse_square_flux(self._reflected_luminosity, distance)
+
+    @property
+    def absolute_magnitude(self) -> float:
+        """Magnitude-scale brightness of reflected light vs solar luminosity.
+
+        Reuses the same solar-calibrated magnitude scale as Star.magnitude
+        (naturedynamics.constants.SOLAR_ABSOLUTE_MAGNITUDE/SOLAR_LUMINOSITY),
+        treating _reflected_luminosity as this moon's effective luminosity
+        — an approximation, not the IAU H-G system used for real
+        solar-system bodies.
+        """
+        return photometry.absolute_magnitude(
+            self._reflected_luminosity,
+            nd_constants.SOLAR_LUMINOSITY,
+            nd_constants.SOLAR_ABSOLUTE_MAGNITUDE,
+        )
 
     # TODO Unify this with the planet-star tidal forces
     @property
-    def main_planet_tidal_forces(self) -> tuple[float]:
+    def main_planet_tidal_forces(self) -> tuple[float, float]:
+        """Min/max tidal acceleration gradient (m/s^2/m) from the parent planet.
+
+        Uses tidal.tidal_force(primary_mass, secondary_mass, distance,
+        radius) at aphelion (min) and perihelion (max) distance (m), with
+        this moon's own radius (m) as the body receiving tides.
+        """
         _planet = god.summons(self.parent_planet)
         _orbit = god.summons(self.parent_orbit)
         min_tidal_force = tidal.tidal_force(
-            _planet.mass, self.mass, _orbit.aphelion_distance, _orbit.self.radius
+            _planet.mass, self.mass, _orbit.aphelion_distance, self.radius
         )
         max_tidal_force = tidal.tidal_force(
-            _planet.mass, self.mass, _orbit.perihelion_distance, _orbit.self.radius
+            _planet.mass, self.mass, _orbit.perihelion_distance, self.radius
         )
         return (min_tidal_force, max_tidal_force)
 
     @property
-    def main_planet_tidal_range(self) -> tuple[float]:
+    def main_planet_tidal_range(self) -> tuple[float, float]:
+        """Min/max tidal range (m) raised on this moon by the parent planet.
+
+        Uses tidal.tidal_range(inducing_mass, receiving_mass,
+        receiving_radius, distance) at aphelion (min) and perihelion
+        (max) distance (m), with this moon's own radius (m).
+        """
         _planet = god.summons(self.parent_planet)
         _orbit = god.summons(self.parent_orbit)
         min_tidal_range = tidal.tidal_range(
-            _planet.mass, self.mass, _orbit.self.radius, _orbit.aphelion_distance
+            _planet.mass, self.mass, self.radius, _orbit.aphelion_distance
         )
         max_tidal_range = tidal.tidal_range(
-            _planet.mass, self.mass, _orbit.self.radius, _orbit.perihelion_distance
+            _planet.mass, self.mass, self.radius, _orbit.perihelion_distance
         )
         return (min_tidal_range, max_tidal_range)
 
     @property
     def main_planet_tidal_period(self) -> float:
+        """Tidal period (s) from the parent planet's rotation_period (s)
+        and this moon's orbital_period (s)."""
+        _planet = god.summons(self.parent_planet)
         _orbit = god.summons(self.parent_orbit)
         return tidal.tidal_period(_planet.rotation_period, _orbit.orbital_period)
 
@@ -77,13 +161,35 @@ class Moon:
 
     # Relative properties, default is from Home planet
 
-    def eclipses_possible(
-        self, observer=god.summons(self.parent_planet)
-    ) -> EclipsesPossible:
-        pass
+    def eclipses_possible(self, observer: str | None = None) -> EclipsesPossible:
+        """Whether angular sizes make eclipses geometrically possible.
 
-    def apparent_size(self, observer=god.summons(self.parent_planet)) -> float:
-        pass
+        observer: id of the observing body (defaults to parent_planet).
+        Compares this moon's and the parent star's apparent_size(observer)
+        (radians) — necessary but not sufficient: real eclipses also need
+        orbital-plane alignment, which isn't modeled (no current-time/
+        epoch concept exists yet, same limitation as Orbit.true_anomaly).
+        """
+        observer = observer or self.parent_planet
+        star = god.summons(god.summons(self.parent_planet).parent_star)
+        ratio = self.apparent_size(observer) / star.apparent_size(observer)
+        if 0.9 <= ratio <= 1.1:
+            return EclipsesPossible.YES
+        if 0.5 <= ratio <= 2.0:
+            return EclipsesPossible.PARTLY
+        return EclipsesPossible.NO
 
-    def apparent_magnitude(self, observer=god.summons(self.parent_planet)) -> float:
-        pass
+    def apparent_size(self, observer: str | None = None) -> float:
+        """Angular diameter (radians) as seen from observer (defaults to parent_planet)."""
+        observer = observer or self.parent_planet
+        distance = math.dist(self.position, god.summons(observer).position)
+        return photometry.angular_diameter(self.radius, distance)
+
+    def apparent_magnitude(self, observer: str | None = None) -> float:
+        """Apparent magnitude as seen from observer (defaults to parent_planet)."""
+        observer = observer or self.parent_planet
+        distance_pc = (
+            math.dist(self.position, god.summons(observer).position)
+            / nd_constants.PARSEC
+        )
+        return photometry.apparent_magnitude(self.absolute_magnitude, distance_pc)

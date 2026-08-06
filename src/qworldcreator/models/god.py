@@ -1,7 +1,4 @@
 from dataclasses import dataclass, field
-from enum import Enum
-
-from src.qworldcreator.core import settings
 from uuid import uuid4
 
 
@@ -12,6 +9,12 @@ class God:
     world: dict = field(default_factory=dict)
 
     def creates(self, entity) -> str:
+        """Register entity in the world dict, assigning a uuid4 _id if unset.
+
+        entity: any object with an `_id: str` attribute (e.g. a
+        Metaphysical subclass instance).
+        Returns the entity's _id (existing or newly assigned).
+        """
         if not entity._id:
             _id = str(uuid4())
             entity._id = _id
@@ -21,10 +24,11 @@ class God:
         return _id
 
     def summons(self, _id: str) -> object | None:
+        """Look up a registered entity by its _id string, or None if unknown."""
         return self.world.get(_id)
 
     def summons_all_of_type(self, cls: type) -> list:
-        """Query all entities of a given type."""
+        """Return every registered entity that is an instance of cls."""
         return [e for e in self.world.values() if isinstance(e, cls)]
 
 

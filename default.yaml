@@ -1,0 +1,82 @@
+world:
+  name: Universe
+  description: Our universe.
+  entities:
+  - type: Star
+    id: sol
+    mass:
+      value: 1.98847e+30
+      unit: kg
+    name: Sol
+    description: Our Sun.
+    current_age:
+      value: 1.451674877184e+17
+      unit: s
+    radius:
+      value: 696000000.0
+      unit: m
+    planets:
+    - earth
+    orbits:
+    - solar_stable_habitable_orbit
+  - type: Planet
+    id: earth
+    mass:
+      value: 5.9722e+24
+      unit: kg
+    name: Earth
+    description: Our Home Planet.
+    density: 5514
+    albedo_bond: 0.306
+    greenhouse_effect: 1.0
+    height_observer:
+      value: 1.8
+      unit: m
+    rotation_period:
+      value: 86164.2
+      unit: s
+    subsolar_longitude:
+      value: 0.0
+      unit: rad
+    parent_star: sol
+    parent_orbit: solar_stable_habitable_orbit
+    moons:
+    - earth_moon_1
+    orbits:
+    - earth_stable_orbit_1
+  - type: Orbit
+    id: solar_stable_habitable_orbit
+    semi_major_axis:
+      value: 149597870700.0
+      unit: m
+    eccentricity: 0.0167
+    inclination:
+      value: 8.726646259971648e-07
+      unit: rad
+    longitude_of_periapsis:
+      value: 1.7967674211761813
+      unit: rad
+    parent_celestial_object: sol
+  - type: Moon
+    id: earth_moon_1
+    mass:
+      value: 7.342e+22
+      unit: kg
+    density: 3344
+    albedo_bond: 0.11
+    albedo_gemoetric: 0.12
+    parent_orbit: earth_stable_orbit_1
+    parent_planet: earth
+  - type: Orbit
+    id: earth_stable_orbit_1
+    semi_major_axis:
+      value: 384400000.0
+      unit: m
+    eccentricity: 0.0549
+    inclination:
+      value: 0.08979719001510825
+      unit: rad
+    longitude_of_periapsis:
+      value: 1.4538592669112764
+      unit: rad
+    parent_celestial_object: earth

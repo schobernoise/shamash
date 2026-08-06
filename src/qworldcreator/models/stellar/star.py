@@ -1,7 +1,14 @@
+import math
 from dataclasses import dataclass, field
+
 from qworldcreator.models.existence import Object
-from qworldcreator.models.stellar.planet import Planet
-from qworldcreator.naturedynamics.naturedynamics.astrophysics import stellar
+from qworldcreator.models.god import god
+from qworldcreator.naturedynamics.naturedynamics import constants as nd_constants
+from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
+    photometry,
+    planetary,
+    stellar,
+)
 from qworldcreator.services.celestial.service import CelestialService
 
 
@@ -13,55 +20,118 @@ class Star(Object):
     """
 
     current_age: float
+    radius: float
     planets: list[str]
+    orbits: list[str] = field(default_factory=list)
 
     @property
     def temperature(self) -> float:
+        """Virial temperature (K) from mass (kg) and radius (m)."""
         return stellar.virial_temperature(self.mass, self.radius)
 
     @property
     def star_color(self) -> float:
-        celestial_service = CelesialService()
+        """Approximate (R, G, B) color from this star's temperature (K)."""
+        celestial_service = CelestialService()
         return celestial_service.kelvin_to_rgb(self.temperature)
 
     @property
     def luminosity(self) -> float:
+        """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
         return stellar.stellar_luminosity(self.mass, self.temperature, self.radius)
 
     @property
     def max_age(self) -> float:
-        return stellar.main_sequence_lifetime(self.mass)
+        """Main-sequence lifetime (s) from mass (kg).
+
+        naturedynamics.stellar.main_sequence_lifetime returns years, but
+        every duration stored on this model (e.g. current_age) is in
+        seconds — converted here via naturedynamics.constants
+        .EARTH_ORBITAL_PERIOD (seconds/year) so max_age and current_age
+        stay directly comparable.
+        """
+        return (
+            stellar.main_sequence_lifetime(self.mass)
+            * nd_constants.EARTH_ORBITAL_PERIOD
+        )
 
     @property
     def density(self) -> float:
-        pass
+        """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
+        return planetary.density_from_mass_radius(self.mass, self.radius)
 
     @property
     def magnitude(self) -> float:
-        pass
+        """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
+
+        naturedynamics.constants.SOLAR_ABSOLUTE_MAGNITUDE is the fixed
+        calibration point of the magnitude scale (a defined reference,
+        not derivable from other physical constants).
+        """
+        return photometry.absolute_magnitude(
+            self.luminosity,
+            nd_constants.SOLAR_LUMINOSITY,
+            nd_constants.SOLAR_ABSOLUTE_MAGNITUDE,
+        )
 
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
     def habitable_zone(self) -> tuple[float, float]:
+        """Conservative habitable zone bounds (m) from this star.
+
+        Standard inverse-square-law formula, which takes luminosity in
+        units of solar luminosity (self.luminosity is in watts, so it's
+        divided by naturedynamics.constants.SOLAR_LUMINOSITY first) and
+        naturally produces a result in AU — converted to meters here via
+        naturedynamics.constants.ASTRONOMICAL_UNIT, like every other
+        distance on this model, rather than being the one exception.
+        """
+        luminosity_lsun = self.luminosity / nd_constants.SOLAR_LUMINOSITY
+        inner_au = (luminosity_lsun / 1.1) ** 0.5
+        outer_au = (luminosity_lsun / 0.53) ** 0.5
         return (
-            round((self.luminosity / 1.1) ** 0.5, 4),
-            round((self.luminosity / 0.53) ** 0.5, 4),
+            inner_au * nd_constants.ASTRONOMICAL_UNIT,
+            outer_au * nd_constants.ASTRONOMICAL_UNIT,
         )
 
     # TODO This must also take habitable zone into account
     @property
     def star_supports_earthlike_life(self) -> bool:
-        if not (0.5 <= self.mass <= 1.4):
+        """Whether mass (kg) and current_age (s) fall in the range
+        needed for earthlike-life-supporting stars: 0.5-1.4 solar masses
+        (mass is compared in units of naturedynamics.constants.SOLAR_MASS)
+        and old enough (>= 3.5 billion years) for life to have evolved."""
+        mass_msun = self.mass / nd_constants.SOLAR_MASS
+        if not (0.5 <= mass_msun <= 1.4):
             return False
-        return self.age >= 3.5
+        return self.current_age >= 3.5 * 1e9 * nd_constants.EARTH_ORBITAL_PERIOD
 
-    # Relative proiperties, observer is required
+    # Relative properties, observer is required
+
+    def _distance_to(self, observer_id: str) -> float:
+        """Straight-line distance (m) between this star and an observer.
+
+        observer_id: id of another registered Object (looked up via god).
+        Both objects' `position` fields must be (x, y, z) tuples in meters.
+        """
+        observer = god.summons(observer_id)
+        return math.dist(self.position, observer.position)
 
     def apparent_size(self, observer_id: str) -> float:
-        pass
+        """Angular diameter (radians) as seen from observer_id."""
+        distance = self._distance_to(observer_id)
+        return photometry.angular_diameter(self.radius, distance)
 
     def apparent_brightness(self, observer_id: str) -> float:
-        pass
+        """Flux (W/m^2) received at observer_id, via the inverse-square law."""
+        distance = self._distance_to(observer_id)
+        return photometry.inverse_square_flux(self.luminosity, distance)
 
     def apparent_magnitude(self, observer_id: str) -> float:
-        pass
+        """Apparent magnitude at observer_id, via the distance modulus.
+
+        distance is converted from meters to parsecs using
+        naturedynamics.constants.PARSEC first.
+        """
+        distance_pc = self._distance_to(observer_id) / nd_constants.PARSEC
+        return photometry.apparent_magnitude(self.magnitude, distance_pc)

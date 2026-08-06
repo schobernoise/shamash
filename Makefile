@@ -1,7 +1,7 @@
 .PHONY: run install format test rename venv
 
 run:
-	venv/bin/python -m src.qworldcreator
+	venv/bin/python -m qworldcreator
 
 install:
 	venv/bin/python -m pip install -e ".[dev]"

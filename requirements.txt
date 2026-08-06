@@ -1,7 +1,6 @@
 tomli
 numpy
 black
-marimo
-plotly
 matplotlib
 scipy
+pyyaml

@@ -6,7 +6,6 @@ from qworldcreator.models.star import Star
 
 @dataclass(kw_only=True, repr=False)
 class SolarSystem:
-    stars: list[Star]
 
     @property
     def star_habitable_zone(self) -> tuple[float, float]:

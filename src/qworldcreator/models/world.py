@@ -5,23 +5,21 @@ from from qworldcreator.models.solarsystem import SolarSystem
 from src.qworldcreator.core import Settings
 
 
+# TODO This world class should be able to create new objects
+# and store them in their representing dicts with a unique id
+# e.g. solarsystems[id] = SolarSystem(params)
+
+# every class should then hold one parent id
+# and lists of children IDs, like moons, atmosphere, etc
+# This way everything is linked together and can be accessed by everything
 
 @dataclass
 class World:
-    """The World Class is the equivalent of a Project that might be loaded in a program. It holds everything together:
-
-    - The State of the program, including all objects in the world
-    - links to ressources, like lore and graphics
-    - application preferences, configuration
+    """The World Class contains all objects in space and time.
     """
-    metadata: Metadata
-    solar_systems: list[SolarSystem]
-    settings: Settings
+    solarsystems: dict[SolarSystem]
        
-
-@dataclass
-class Metadata:
-    supports_life: Life_Support
-
-
-
+    # TODO assign types to parameters
+    # Factory Function for entities
+    def create(self, parent, entity, properties):
+        pass

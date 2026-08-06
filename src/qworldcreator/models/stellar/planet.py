@@ -6,8 +6,9 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import planetary
 
 @dataclass(kw_only=True)
 class Planet:
-    moons: list[Moon] = field(default_factory=list)
-    atm_composition = field(default_factory=Atmosphere)
+    parent: str = field(default_factory=str)
+    moons: list[str] = field(default_factory=list)
+    atmosphere: str = field(default_factory=str)
 
     @property
     def escape_velocity(self) -> float:

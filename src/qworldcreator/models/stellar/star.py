@@ -6,8 +6,7 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import stellar
 
 @dataclass(kw_only=True, repr=False)
 class Star(Object):
-    planets: list[Planet] = field(default_factory=list)
-    age: float = field(default_factory=float)
+    age: float = field(default_factory=float)  # What is up with that?
 
     @property
     def temperature(self) -> float:

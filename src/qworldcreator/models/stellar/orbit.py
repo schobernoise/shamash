@@ -59,3 +59,7 @@ def planet_orbit_generator(
     first_moon_orbit_radius: float = settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
 ) -> list[Orbit]:
     pass
+
+
+def star_orbit_generator() -> list[Orbit]:
+    pass

@@ -22,11 +22,17 @@ class Metaphysical(AutoReprMixin):
 
 @dataclass(kw_only=True, repr=False)
 class Physical:
-    """These properties are required for existing physical objects."""
+    """These properties are required for existing physical objects.
+
+    `density` and `radius` are intentionally not shared fields here: some
+    subclasses (e.g. Star) take radius as an input and derive density from
+    it, while others (e.g. Planet, Moon) take density as an input and derive
+    radius from it — declaring both as raw fields here would collide with
+    whichever one a subclass wants to define as a computed `@property`.
+    """
 
     mass: float
     hill_radius: float = field(default_factory=float)
-    density: float = field(default_factory=float)
 
 
 @dataclass(kw_only=True, repr=False)

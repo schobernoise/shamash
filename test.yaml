@@ -1,0 +1,221 @@
+world:
+  name: Universe
+  description: Our universe.
+  entities:
+  - type: Star
+    id: sol
+    mass:
+      value: 1.0
+      unit: MSol
+    hill_radius:
+      value: 0.0
+      unit: m
+    name: Sol
+    description: Our Sun.
+    position: []
+    current_age:
+      value: 4.6
+      unit: Gyr
+    radius:
+      value: 1.0
+      unit: RSol
+    planets:
+    - earth
+    orbits:
+    - solar_stable_habitable_orbit
+    temperature:
+      value: 11550480.036686564
+      unit: K
+    star_color:
+    - 69
+    - 119
+    - 255
+    luminosity:
+      value: 6.143844499802666e+39
+      unit: W
+    max_age:
+      value: 10.0
+      unit: Gyr
+    density:
+      value: 1408.0001953024503
+      unit: kg/m³
+    magnitude:
+      value: -28.183670715250628
+      unit: mag
+    habitable_zone:
+      value:
+      - 3819775.1625825185
+      - 5502958.127645862
+      unit: ASol
+    star_supports_earthlike_life: true
+  - type: Planet
+    id: earth
+    mass:
+      value: 1.0
+      unit: MEarth
+    hill_radius:
+      value: 0.0
+      unit: m
+    name: Earth
+    description: Our Home Planet.
+    position: []
+    density:
+      value: 5514.0
+      unit: kg/m³
+    albedo_bond: 0.306
+    greenhouse_effect: 1.0
+    height_observer:
+      value: 1.8
+      unit: m
+    rotation_period:
+      value: 23.9345
+      unit: h
+    subsolar_longitude:
+      value: 0.0
+      unit: deg
+    parent_star: sol
+    parent_orbit: solar_stable_habitable_orbit
+    moons:
+    - earth_moon_1
+    orbits:
+    - earth_stable_orbit_1
+    radius:
+      value: 0.9999663497030816
+      unit: REarth
+    gravity:
+      value: 9.820957689300874
+      unit: m/s²
+    escape_velocity:
+      value: 11186.353410986456
+      unit: m/s
+    surface_gravity:
+      value: 9.82096323892298
+      unit: m/s²
+    habitable: false
+    main_star_tidal_forces:
+      value:
+      - 4.80610269481893e-07
+      - 5.312676842066407e-07
+      unit: m/s²/m
+    max_total_tidal_forces:
+      value: 2.9411884873864666e-05
+      unit: m/s²/m
+  - type: Orbit
+    id: solar_stable_habitable_orbit
+    name: ''
+    description: ''
+    semi_major_axis:
+      value: 1.0
+      unit: ASol
+    eccentricity: 0.0167
+    inclination:
+      value: 5.0e-05
+      unit: deg
+    longitude_of_periapsis:
+      value: 102.94719
+      unit: deg
+    parent_celestial_object: sol
+    longitude_of_apoapsis:
+      value: 282.94719
+      unit: deg
+    v_periapsis:
+      value: 30286.77767766315
+      unit: m/s
+    v_apoapsis:
+      value: 29291.815176990436
+      unit: m/s
+    orbital_period:
+      value: 31557718.872965652
+      unit: s
+    perihelion_distance:
+      value: 0.9833
+      unit: ASol
+    aphelion_distance:
+      value: 1.0167
+      unit: ASol
+  - type: Moon
+    id: earth_moon_1
+    mass:
+      value: 1.0
+      unit: MMoon
+    hill_radius:
+      value: 0.0
+      unit: m
+    name: ''
+    description: ''
+    position: []
+    density:
+      value: 3344.0
+      unit: kg/m³
+    albedo_bond: 0.11
+    albedo_gemoetric: 0.12
+    parent_orbit: earth_stable_orbit_1
+    parent_planet: earth
+    radius:
+      value: 1.0000460886514313
+      unit: RMoon
+    outer_moon_zone:
+      value: 0.0
+      unit: m
+    inner_moon_zone:
+      value: 18364663.76621037
+      unit: m
+    stable: false
+    escape_velocity:
+      value: 2375.281754283528
+      unit: m/s
+    tidal_force:
+      value: 2.4380340094419783e-05
+      unit: m/s²/m
+    _reflected_luminosity:
+      value: 2.27804213719327e+28
+      unit: W
+    absolute_magnitude:
+      value: 0.39352544023785896
+      unit: mag
+    main_planet_tidal_forces:
+      value:
+      - 2.0768535946907065e-05
+      - 2.8880617189658025e-05
+      unit: m/s²/m
+    main_planet_tidal_range:
+      value:
+      - 11.107473483900003
+      - 15.445994385587234
+      unit: m
+    main_planet_tidal_period:
+      value: 44706.18815252894
+      unit: s
+  - type: Orbit
+    id: earth_stable_orbit_1
+    name: ''
+    description: ''
+    semi_major_axis:
+      value: 384400.0
+      unit: km
+    eccentricity: 0.0549
+    inclination:
+      value: 5.145
+      unit: deg
+    longitude_of_periapsis:
+      value: 83.3
+      unit: deg
+    parent_celestial_object: earth
+    longitude_of_apoapsis:
+      value: 263.3
+      unit: deg
+    v_periapsis:
+      value: 1075.833611463872
+      unit: m/s
+    v_apoapsis:
+      value: 963.8547219589587
+      unit: m/s
+    orbital_period:
+      value: 2371837.3483692296
+      unit: s
+    perihelion_distance:
+      value: 363296.44
+      unit: km
+    aphelion_distance:
+      value: 405503.56
+      unit: km

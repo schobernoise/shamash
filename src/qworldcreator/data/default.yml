@@ -2,24 +2,33 @@ world:
   name: Universe
   description: Our universe.
   entities:
-    Star:
+    - type: Star
       id: sol
       name: Sol
       description: Our Sun.
       mass:
         value: 1.0
         unit: MSol
+      radius:
+        value: 1.0
+        unit: RSol
       current_age:
         value: 4.6
         unit: Gyr
       planets:
         - earth
       orbits:
-        solar_stable_habitable_orbit
-    Planet:
+        - solar_stable_habitable_orbit
+    - type: Planet
       id: earth
       name: Earth
       description: Our Home Planet.
+      mass:
+        value: 1.0
+        unit: MEarth
+      density:
+        value: 5514
+        unit: kg/m³
       albedo_bond: 0.306
       greenhouse_effect: 1.0
       height_observer:
@@ -37,7 +46,7 @@ world:
         - earth_moon_1
       orbits:
         - earth_stable_orbit_1
-    Orbit:
+    - type: Orbit
       id: solar_stable_habitable_orbit
       semi_major_axis:
         value: 1.0
@@ -50,16 +59,19 @@ world:
         value: 102.94719
         unit: deg
       parent_celestial_object: sol
-    Moon:
+    - type: Moon
       id: earth_moon_1
       mass:
         value: 1.0
         unit: MMoon
+      density:
+        value: 3344
+        unit: kg/m³
       albedo_bond: 0.11
       albedo_gemoetric: 0.12
       parent_orbit: earth_stable_orbit_1
       parent_planet: earth
-    Orbit:
+    - type: Orbit
       id: earth_stable_orbit_1
       semi_major_axis:
         value: 384400

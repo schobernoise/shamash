@@ -12,12 +12,18 @@ dependencies = [
     "tomli",
     "numpy",
     "matplotlib",
-    "plotly",
     "scipy",
-    "omniastro",
     "black",
-    "marimo"
-    
+    "pyyaml"
+]
+
+[project.optional-dependencies]
+# Only notebooks/ (marimo prototypes) need these — the main app doesn't.
+notebooks = [
+    "omniastro",
+    "astropy",
+    "marimo",
+    "plotly",
 ]
 
 [project.scripts]

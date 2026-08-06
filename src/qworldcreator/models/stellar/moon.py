@@ -5,6 +5,7 @@ from omniastro.twobody import Orbit
 
 @dataclass
 class Moon:
+    parent_planet: str = field(default_factory=str)
 
     @property
     def orbit(self) -> Orbit:

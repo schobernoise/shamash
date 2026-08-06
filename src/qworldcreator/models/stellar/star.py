@@ -6,7 +6,13 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import stellar
 
 @dataclass(kw_only=True, repr=False)
 class Star(Object):
-    age: float = field(default_factory=float)  # What is up with that?
+    """Required:
+    - mass
+    - current_age
+    """
+
+    current_age: float
+    planets: list[str]
 
     @property
     def temperature(self) -> float:
@@ -20,9 +26,13 @@ class Star(Object):
     def max_age(self) -> float:
         return stellar.main_sequence_lifetime(self.mass)
 
+    @property
+    def density(self) -> float:
+        pass
+
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
-    def star_habitable_zone(self) -> tuple[float, float]:
+    def habitable_zone(self) -> tuple[float, float]:
         return (
             round((self.luminosity / 1.1) ** 0.5, 4),
             round((self.luminosity / 0.53) ** 0.5, 4),

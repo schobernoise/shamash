@@ -1,6 +1,10 @@
+from dataclasses import field
+
+
+@dataclass
 class Atmosphere:
-    def __init__(self):
-        pass
+    parent_moon_planet: str = field(default_factory=str)
+    composition: dict = field(default_factory=dict)
 
     @property
     def atm_molar_mass(self) -> float:

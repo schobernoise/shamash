@@ -22,8 +22,8 @@ class Physical:
     """These properties are required for existing physical objects."""
 
     mass: float
-    radius: float
-    hill_radius: float
+    radius: float = field(default_factory=float)
+    hill_radius: float = field(default_factory=float)
 
 
 @dataclass(kw_only=True, repr=False)

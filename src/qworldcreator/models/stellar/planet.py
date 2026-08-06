@@ -6,7 +6,7 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import planetary
 
 @dataclass(kw_only=True)
 class Planet:
-    parent: str = field(default_factory=str)
+    parent_star: str = field(default_factory=str)
     moons: list[str] = field(default_factory=list)
     atmosphere: str = field(default_factory=str)
 

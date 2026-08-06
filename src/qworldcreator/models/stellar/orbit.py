@@ -5,6 +5,7 @@ from qworldcreator.core.config import settings
 
 @dataclass(kw_only=True, repr=False)
 class Orbit:
+    parent_celestial_object: str = field(default_factory=str)
 
     @property
     def semi_major_axis(self) -> float:

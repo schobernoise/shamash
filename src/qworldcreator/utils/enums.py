@@ -18,3 +18,9 @@ class ConceptType(Enum):
     BELIEFE = 2
     SOCIALCONSTRUCT = 3
     ECONOMICAL = 4
+
+
+class EclipsesPossible(Enum):
+    YES = 1
+    PARTLY = 2
+    NO = 3

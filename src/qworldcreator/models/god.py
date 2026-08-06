@@ -12,8 +12,11 @@ class God:
     world: dict = field(default_factory=dict)
 
     def creates(self, entity) -> str:
-        _id = str(uuid4())
-        entity.id = _id  # optional: let the entity know its own id
+        if not entity._id:
+            _id = str(uuid4())
+            entity._id = _id
+        else:
+            _id = entity._id
         self.world[_id] = entity
         return _id
 

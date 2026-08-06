@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from qworldcreator.models.existence import Object
 from qworldcreator.models.stellar.planet import Planet
 from qworldcreator.naturedynamics.naturedynamics.astrophysics import stellar
+from qworldcreator.services.celestial.service import CelestialService
 
 
 @dataclass(kw_only=True, repr=False)
@@ -19,6 +20,11 @@ class Star(Object):
         return stellar.virial_temperature(self.mass, self.radius)
 
     @property
+    def star_color(self) -> float:
+        celestial_service = CelesialService()
+        return celestial_service.kelvin_to_rgb(self.temperature)
+
+    @property
     def luminosity(self) -> float:
         return stellar.stellar_luminosity(self.mass, self.temperature, self.radius)
 
@@ -28,6 +34,10 @@ class Star(Object):
 
     @property
     def density(self) -> float:
+        pass
+
+    @property
+    def magnitude(self) -> float:
         pass
 
     # TODO This must produce logging WARNING if no Habitable Zone is set
@@ -44,3 +54,14 @@ class Star(Object):
         if not (0.5 <= self.mass <= 1.4):
             return False
         return self.age >= 3.5
+
+    # Relative proiperties, observer is required
+
+    def apparent_size(self, observer_id: str) -> float:
+        pass
+
+    def apparent_brightness(self, observer_id: str) -> float:
+        pass
+
+    def apparent_magnitude(self, observer_id: str) -> float:
+        pass

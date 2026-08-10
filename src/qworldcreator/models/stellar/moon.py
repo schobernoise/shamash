@@ -28,9 +28,19 @@ class Moon(Object):
 
     @property
     def outer_moon_zone(self) -> float:
-        """Farthest stable distance (m) from the parent planet: half the
-        Hill radius (m) — the same threshold `stable` checks against."""
-        return 0.5 * self.hill_radius
+        """Farthest stable distance (m) from the parent planet: half the Hill
+        radius of the *planet* with respect to its star — the region where the
+        planet's gravity dominates the star's tidal pull. Uses the planet's
+        perihelion (worst case, sphere at its smallest) and the 0.5 prograde
+        stability factor. The same threshold `stable` checks against.
+        """
+        planet = god.summons(self.parent_planet)
+        star = god.summons(planet.parent_star)
+        planet_orbit = god.summons(planet.parent_orbit)
+        hill_sphere = planetary.hill_sphere_radius(
+            star.mass, planet.mass, planet_orbit.perihelion_distance
+        )
+        return 0.5 * hill_sphere
 
     @property
     def inner_moon_zone(self) -> float:

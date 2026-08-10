@@ -32,7 +32,6 @@ class Physical:
     """
 
     mass: float
-    hill_radius: float = field(default_factory=float)
 
 
 @dataclass(kw_only=True, repr=False)

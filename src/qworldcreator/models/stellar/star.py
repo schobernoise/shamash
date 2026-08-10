@@ -25,16 +25,28 @@ class Star(Object):
     orbits: list[str] = field(default_factory=list)
 
     @property
+    def luminosity(self) -> float:
+        """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
+        return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
+
+    @property
     def temperature(self) -> float:
+        """Temperature (K) from mass (kg) and radius (m)."""
+        return stellar.effective_temperature(
+            luminosity=self.luminosity, radius=self.radius
+        )
+
+    @property
+    def core_temperature(self) -> float:
         """Virial temperature (K) from mass (kg) and radius (m)."""
         return stellar.virial_temperature(self.mass, self.radius)
 
     @property
     def star_color(self) -> float:
-        """Approximate (R, G, B) color from this star's temperature (K)."""
-        celestial_service = CelestialService()
-        return celestial_service.kelvin_to_rgb(self.temperature)
+        """Approximate (R, G, B) and Hex color from this star's temperature (K)."""
+        return stellar.perceived_color(temperature=self.temperature)
 
+    @property
     def star_class(self) -> tuple[nd_constants.STARCLASS, float]:
         for star_class, (high, low) in nd_constants.CLASS_TEMP_RANGES.items():
             if low <= self.temperature <= high:
@@ -44,11 +56,6 @@ class Star(Object):
         raise ValueError(
             f"Temperature {self.temperature:.0f}K is outside supported range"
         )
-
-    @property
-    def luminosity(self) -> float:
-        """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
-        return stellar.stellar_luminosity(self.mass, self.temperature, self.radius)
 
     @property
     def max_age(self) -> float:

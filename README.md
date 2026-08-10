@@ -24,13 +24,16 @@
   - Orbital Period++
 - [x] Star Class Calculation
 - [x] Add Star Classes as Enums, maybe directly into naturedynamics
+- [ ] Fix Hillsphere Calculation and Inner/Outer Moon Zone Error
+- [ ] Fix main_star_apparent_size=<error: division by zero>,
 - [ ] Add Horizon Distance
 - [ ] Add proper error handling
 - [ ] Improve logging
   - Add a flag to write to a log file
 - [ ] Add a flag to init a new world yaml file
   - `world init new_world`
-- [x] Add Flag to point to yaml file
+- [x] Add Flag to point to yaml world file
+- [ ] Make color calculation refined and add Hexcolor support
 - [ ] Rename Project
 
 ## v2026.0.1

@@ -35,6 +35,16 @@ class Star(Object):
         celestial_service = CelestialService()
         return celestial_service.kelvin_to_rgb(self.temperature)
 
+    def star_class(self) -> tuple[nd_constants.STARCLASS, float]:
+        for star_class, (high, low) in nd_constants.CLASS_TEMP_RANGES.items():
+            if low <= self.temperature <= high:
+                fraction = (high - self.temperature) / (high - low)
+                subclass = round(fraction * 10, 1)
+                return star_class, subclass
+        raise ValueError(
+            f"Temperature {self.temperature:.0f}K is outside supported range"
+        )
+
     @property
     def luminosity(self) -> float:
         """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""

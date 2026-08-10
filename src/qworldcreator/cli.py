@@ -25,6 +25,20 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=None,
         help="Export the loaded world as YAML to PATH",
     )
+    parser.add_argument(
+        "-w",
+        "--worldfile",
+        metavar="PATH",
+        default=None,
+        help="Input Path of a World YAML File.",
+    )
+    parser.add_argument(
+        "-i",
+        "--init",
+        metavar="PATH",
+        default=None,
+        help="Input Path of a new World YAML file to initialize.",
+    )
     return parser.parse_args(argv)
 
 
@@ -35,7 +49,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         logger.info("Starting %s v%s", settings.app_name, settings.get_version())
 
-        BaseService().run(export_path=args.export)
+        BaseService().run(export_path=args.export, input_path=args.worldfile)
 
         logger.info("EXIT SUCCESSFUL")
         return 0

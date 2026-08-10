@@ -236,19 +236,12 @@ class QWorldloader:
 
 
 class BaseService:
-    def run(self, export_path=None) -> dict:
-        """Load data/default.yml into the god registry and return it.
-
-        export_path: optional filesystem path (str or Path) — if given,
-            the loaded world is also written there via QWorldloader.export
-            (e.g. from the CLI's -e/--export flag).
-        The default.yml path is resolved relative to this package's own
-        location (not the current working directory), so `make run`
-        behaves the same regardless of where it's invoked from.
-        """
-        data_path = Path(__file__).resolve().parent.parent / "data" / "default.yml"
+    def run(self, export_path=None, input_path=None, initialize=None) -> dict:
+        """Load data/default.yml into the god registry and return it."""
+        if not input_path:
+            input_path = Path(__file__).resolve().parent.parent / "data" / "default.yml"
         loader = QWorldloader()
-        world = loader.load(data_path)
+        world = loader.load(input_path)
         if export_path is not None:
             loader.export(export_path)
         pprint(world, sort_dicts=False, width=60)

@@ -30,18 +30,30 @@ from qworldcreator.utils.decorators import PropertyMeta
 
 @dataclass(kw_only=True, repr=False)
 class Star(Object):
-    """Required:
-    - mass
-    - current_age
-    """
+    """A star. Required inputs are marked in each field's metadata."""
 
-    mass: float = field(metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MSOL})
-    current_age: float = field(
-        metadata={"si_unit": TimeUnit.S, "export_unit": TimeUnit.GYR}
+    mass: float = field(
+        metadata={
+            "si_unit": MassUnit.KG,
+            "export_unit": MassUnit.MSOL,
+            "required": True,
+        }
     )
+    current_age: float = field(
+        metadata={
+            "si_unit": TimeUnit.S,
+            "export_unit": TimeUnit.GYR,
+            "required": True,
+        }
+    )
+    # No default: a radius of 0.0 loaded silently and then divided by zero
+    # in temperature/density.
     radius: float = field(
-        default_factory=float,
-        metadata={"si_unit": LengthUnit.M, "export_unit": LengthUnit.RSOL},
+        metadata={
+            "si_unit": LengthUnit.M,
+            "export_unit": LengthUnit.RSOL,
+            "required": True,
+        }
     )
     planets: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)

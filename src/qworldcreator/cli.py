@@ -19,6 +19,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     -l/--log: additionally log to settings.log_file (off by default,
     stdout-only otherwise) via utils.logger.configure_logging.
+
+    -p/--print: write the loaded world to stdout as YAML. Rendered by
+    Worldloader.dumps(), the same call -e writes to a file, so the two
+    forms are byte-identical.
     """
     parser = argparse.ArgumentParser(prog=settings.app_name)
     parser.add_argument(
@@ -48,6 +52,13 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         action="store_true",
         help="Also log to the logfile specified in settings (core.config.settings.log_file).",
     )
+    parser.add_argument(
+        "-p",
+        "--print",
+        dest="print_world",
+        action="store_true",
+        help="Print the loaded world to stdout as YAML, identical to -e output.",
+    )
     return parser.parse_args(argv)
 
 
@@ -63,6 +74,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             export_path=args.export,
             input_path=args.worldfile,
             initialize_path=args.init,
+            print_world=args.print_world,
         )
 
         logger.info("EXIT SUCCESSFUL")

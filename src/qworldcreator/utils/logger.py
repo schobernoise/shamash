@@ -21,8 +21,14 @@ class _DefaultAppFields(logging.Filter):
 
 
 def configure_logging() -> None:
-    """Configure the root logger's handlers and level from core.config.settings."""
-    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+    """Configure the root logger's handlers and level from core.config.settings.
+
+    Logs go to stderr so stdout carries only the program's actual output —
+    the CLI's -p/--print writes the world as YAML there, and mixing log
+    lines in would make `qworldcreator -p > world.yml` produce a file that
+    doesn't parse.
+    """
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
     if settings.log_to_file:
         handlers.append(logging.FileHandler(settings.log_file))
 

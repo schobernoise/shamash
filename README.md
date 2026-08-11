@@ -18,14 +18,24 @@ but have their foundation in recent scientific discoveries and fundamental conce
   - regarding how many greenhouse gases exist
   - Axial Tilt
   - Orbital Period++
+- [ ] Introduce cli verbs capability
+  - [ ] `world create`
+    - [ ] `orbits <star/planet_id> <resonanz_ratio>`
+      - if no orbits yet: create without further questions
+      - if one orbit:
+        - warning! Use this as first orbit or wipe and recreate as first orbit with same id?
+      - if multiple orbits:
+        - warning! Multiple Orbits exist already. Should orbits be added or existing regenerated, reusing ids?
 
 ### v2026.0.2 (Not Released)
 
-- [ ] Unify Units handling, refactor bad claude code
+- [ ] Refactor export/import handling
+  - do not use pprint, but format in cli as well
+  - use flag for cli dump
+- [ ] Rename Project
+- [x] Unify Units handling, refactor bad claude code
   - Every function should have their units as metadata with them - decorators?
   - Distances in space are AU/Parsecs/Lightyears
-- [ ] Refactor export/import handling
-- [ ] Rename Project
 - [x] Fix main_star_apparent_size=<error: division by zero>
 - [x] Improve logging
   - [x] Add a flag to write to a log file

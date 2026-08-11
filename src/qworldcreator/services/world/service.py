@@ -26,7 +26,7 @@ class Worldloader:
         self.world_name = "Universe"
         self.world_description = ""
 
-    def load(self, path) -> dict:w3 school
+    def load(self, path) -> dict:
         """Parse the YAML world file at path and spawn its entities into god.
 
         path: filesystem path (str or Path) to a world YAML file —
@@ -86,10 +86,13 @@ class Worldloader:
             return to_si(value["value"], unit_from_symbol(value["unit"]))
         return value
 
-    def export(self, path, world: dict | None = None) -> None:
-        """Write world (default: god.world) to path in default.yml's shape.
+    def dumps(self, world: dict | None = None) -> str:
+        """Render world (default: god.world) as YAML, in default.yml's shape.
 
-        path: filesystem path (str or Path) to write the YAML to.
+        The single source of the serialized form — `export` writes this to
+        a file and the CLI's -p/--print writes it to stdout, so the two can
+        never drift apart.
+
         world: dict of id -> entity (defaults to the current god.world).
         Every entity becomes one `entities` list item with ALL its
         available data: every dataclass field (regardless of default
@@ -97,10 +100,9 @@ class Worldloader:
         that raises (e.g. a documented NotImplementedError stub) is just
         omitted, since it has no value to export. This is a full
         snapshot for inspection; loading it back only picks up the
-        fields default.yml itself defines (see load()), so re-loading an
-        exported file works fine even though it carries more than that.
+        fields each dataclass accepts (see load()), so re-loading an
+        exported dump works fine even though it carries more than that.
         """
-        logger.info("Starting export")
         world = god.world if world is None else world
         data = {
             "world": {
@@ -109,8 +111,13 @@ class Worldloader:
                 "entities": [self._dump_entity(entity) for entity in world.values()],
             }
         }
+        return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+    def export(self, path, world: dict | None = None) -> None:
+        """Write the YAML from dumps() to path."""
+        logger.info("Starting export")
         with open(path, "w", encoding="utf-8") as handle:
-            yaml.safe_dump(data, handle, sort_keys=False, allow_unicode=True)
+            handle.write(self.dumps(world))
         logger.info("Wrote YAML file to %s", path)
 
     def _dump_entity(self, entity) -> dict:

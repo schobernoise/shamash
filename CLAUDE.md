@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-QWorldCreator is a toolbox for building a physically-modelled world (stars, planets, moons, atmospheres) for worldbuilding purposes. Calculations are speculative but grounded in real physics. `ressources/The WorldSmith 8.00 - Constructed World I 2025.xlsx` is the design reference this codebase is progressively porting into Python.
+Mushkhushshu is a toolbox for building a physically-modelled world (stars, planets, moons, atmospheres) for worldbuilding purposes. Calculations are speculative but grounded in real physics. `ressources/The WorldSmith 8.00 - Constructed World I 2025.xlsx` is the design reference this codebase is progressively porting into Python.
 
 The project is early-stage and under active restructuring — expect stub methods (some deliberately raising `NotImplementedError` with a docstring explaining what's missing) and half-ported modules. Don't assume a stub or gap is something you introduced; check git history/blame before "fixing" what may be intentionally unfinished. A `NotImplementedError` carrying a docstring is scaffolding, not a bug.
 
@@ -16,22 +16,24 @@ The project is early-stage and under active restructuring — expect stub method
 git submodule update --init --recursive   # required: naturedynamics is a submodule, src won't import without it
 make venv                                  # creates ./venv with uv (python 3.13), installs requirements.txt
 venv/bin/python -m pip install -e .        # use this, NOT `make install` (see Known issues)
-make run                                   # venv/bin/python -m qworldcreator
+make run                                   # venv/bin/python -m mushkhushshu -p
 ./scripts/module_rename.sh OLD NEW         # renames the src package dir, updates pyproject.toml/Makefile refs
 ```
 
 CLI flags (all optional, `cli.parse_args`):
 
 ```bash
-venv/bin/python -m qworldcreator                    # load src/qworldcreator/data/default.yml (no stdout output)
-venv/bin/python -m qworldcreator -w PATH            # load a different world YAML instead
-venv/bin/python -m qworldcreator -e PATH            # also export the loaded world as YAML to PATH
-venv/bin/python -m qworldcreator -p                 # also print that same YAML to stdout
-venv/bin/python -m qworldcreator -i PATH            # copy the input world to PATH to seed a new world, then exit
-venv/bin/python -m qworldcreator -l                 # also log to settings.log_file
+venv/bin/python -m mushkhushshu                    # load src/mushkhushshu/data/default.yml (no stdout output)
+venv/bin/python -m mushkhushshu -w PATH            # load a different world YAML instead
+venv/bin/python -m mushkhushshu -e PATH            # also export the loaded world as YAML to PATH
+venv/bin/python -m mushkhushshu -p                 # also print that same YAML to stdout
+venv/bin/python -m mushkhushshu -i PATH            # copy the input world to PATH to seed a new world, then exit
+venv/bin/python -m mushkhushshu -l                 # also log to settings.log_file
 ```
 
-A plain run prints nothing — it loads the world and returns. `-p` writes the world to stdout through `Worldloader.dumps()`, the same renderer `-e` writes to a file, so the printed and exported forms are byte-identical and `qworldcreator -p > world.yml` yields a file that loads straight back with `-w`. **Logging goes to stderr** precisely so that redirect stays clean; don't move it back to stdout.
+A plain run prints nothing — it loads the world and returns. `-p` writes the world to stdout through `Worldloader.dumps()`, the same renderer `-e` writes to a file, so the printed and exported forms are byte-identical and `mushkhushshu -p > world.yml` yields a file that loads straight back with `-w`. **Logging goes to stderr** precisely so that redirect stays clean; don't move it back to stdout.
+
+`utils.helpers.print_yaml` does the writing, and its two branches both matter. On a terminal it syntax-highlights via `rich`; when stdout isn't a TTY it writes the raw string, which is what keeps the redirect byte-identical (rich would also drop colour when piped, but the explicit branch makes the guarantee obvious). It writes with `sys.stdout.write`, not `print` — `print` would append a second newline the exported file doesn't have. On the terminal branch it passes `crop=False, soft_wrap=True`: rich crops to console width by default, which in a narrow terminal silently truncates a full-precision float into a dump that still parses as YAML but holds different numbers; and rich's own word wrapping would insert real newlines mid-value, breaking the structure for copy-paste. Letting the terminal reflow whole logical lines avoids both. If you touch this, re-check it at 30 columns, not just at your own width.
 
 Note the asymmetry: `BaseService.run(print_world=True)` defaults to printing when called as a library, but `cli.main` always passes the flag explicitly, so the CLI is silent unless `-p` is given.
 
@@ -39,7 +41,9 @@ Note the asymmetry: `BaseService.run(print_world=True)` defaults to printing whe
 
 No linter/type-checker is wired into `make`; `pyrightconfig.json` points pyright at `./venv` for `src` and `notebooks` for manual type-checking.
 
-`pyproject.toml` splits dependencies: `dependencies` (`tomli`, `numpy`, `matplotlib`, `scipy`, `black`, `pyyaml`) are what the main app needs; a `notebooks` extra (`omniastro`, `astropy`, `marimo`, `plotly`) is only for `notebooks/`. `requirements.txt` (used by `make venv`) mirrors the main-app list only.
+`pyproject.toml` splits dependencies: `dependencies` (`tomli`, `numpy`, `matplotlib`, `scipy`, `black`, `pyyaml`, `rich`) are what the main app needs; a `notebooks` extra (`omniastro`, `astropy`, `marimo`, `plotly`) is only for `notebooks/`. `requirements.txt` (used by `make venv`) mirrors the main-app list only — keep the two in sync by hand when adding a dependency.
+
+`rich` is used only for `-p`'s syntax highlighting (`rich.console`/`rich.syntax`). Depend on `rich`, not `rich-cli` — the latter is the standalone `rich` command-line tool, which drags in `requests`, `textual`, `docutils`, `rich-rst` and their transitive deps, and pins `rich` to an old release, for a binary this project never calls.
 
 ### Known issues
 
@@ -48,15 +52,18 @@ These are live and verified — don't burn time rediscovering them:
 - `make install` runs `pip install -e ".[dev]"`, but no `dev` extra exists in `pyproject.toml`, so it fails. Use `venv/bin/python -m pip install -e .`.
 - `venv/bin/python -m pip install -e ".[notebooks]"` fails — `omniastro` isn't on PyPI under that name. Only affects notebook work.
 - `cli.main` wraps everything in a bare `except Exception: return 1`, so **any** failure inside `BaseService.run` surfaces as a silent exit 1 with no traceback. When something goes wrong, call `BaseService().run(...)` directly in Python to see the real error.
-- `pyproject.toml`'s `[project.scripts]` entry point is still `my-package = "qworldcreator.cli:main"` — a leftover from an incomplete template rename.
+- `venv/bin/black src` fails: the submodule's `naturedynamics/solutions/field_theory.py` contains a markdown code fence and doesn't parse. Format the app's own code with `venv/bin/black --extend-exclude 'naturedynamics/' src/mushkhushshu`.
+- The venv's console scripts (`venv/bin/black`, `pip`, ...) hardcode an absolute shebang, so renaming or moving the *checkout directory* breaks them with `bad interpreter`. `venv/bin/python -m <tool>` still works; the fix is a sed over `venv/bin/` or a fresh `make venv`.
 
 ## Architecture
 
-**Package layout**: src-layout (`src/qworldcreator/`), Python >= 3.12, setuptools.
+**Package layout**: src-layout (`src/mushkhushshu/`), Python >= 3.12, setuptools.
 
-**Entry flow**: `python -m qworldcreator` → `__main__.py` → `cli.main()` → `parse_args()` → `settings.log_to_file` set from `-l` → `configure_logging()` → `BaseService.run(export_path=, input_path=, initialize_path=, print_world=)`. `run()` defaults `input_path` to `data/default.yml` resolved relative to the installed package (not cwd), loads it via `Worldloader`, then either copies it to `initialize_path` (returning early) or optionally exports to `export_path` and prints to stdout, and returns `god.world`.
+**Entry flow**: `python -m mushkhushshu` → `__main__.py` → `cli.main()` → `parse_args()` → `settings.log_to_file` set from `-l` → `configure_logging()` → `BaseService.run(export_path=, input_path=, initialize_path=, print_world=)`. `run()` defaults `input_path` to `data/default.yml` resolved relative to the installed package (not cwd), loads it via `Worldloader`, then either copies it to `initialize_path` (returning early) or optionally exports to `export_path` and prints to stdout, and returns `god.world`.
 
-All internal imports use the installed package name (`from qworldcreator...`). `python -m src.qworldcreator` used to be a parallel way to run the app, but that created two module identities for the same files (`qworldcreator.X` vs `src.qworldcreator.X`), silently breaking `isinstance`/`god` registry lookups. Everything now goes through `qworldcreator`.
+All internal imports go through the installed package name, aliased once per module as `import mushkhushshu as mk` (see **Import conventions**). `python -m src.mushkhushshu` used to be a parallel way to run the app, but that created two module identities for the same files (`mushkhushshu.X` vs `src.mushkhushshu.X`), silently breaking `isinstance`/`god` registry lookups. Everything now goes through `mushkhushshu`.
+
+The package was called `qworldcreator` until 2026-08-11; the rename touched the src directory, the submodule path, and every import. If you rename it again, `scripts/module_rename.sh` only moves `src/<pkg>/` and seds `pyproject.toml`/`Makefile` — it does **not** rewrite imports, the submodule bookkeeping (`.gitmodules` section name, `.git/modules/<name>`, the submodule's `.git` gitdir pointer), or `core/config.py`'s `log_file`. Re-run `venv/bin/python -m pip install -e .` afterwards: the editable install is an absolute path in a `.pth` file, and a stale one fails as `ModuleNotFoundError` for a package that is plainly right there.
 
 **The `god` registry — how entities reference each other** (`models/god.py`): there is no `World` container class (an earlier `models/world.py` and `models/stellar/solarsystem.py` were deleted). A module-level singleton `god = God()` holds every entity in one flat dict (`god.world`, keyed by `_id`). Entities never hold direct references to each other — they store the *id string* of related entities (`Planet.parent_star`, `Moon.parent_planet`, `Star.planets: list[str]`) and resolve them on demand via `god.summons(id)`, which raises `EntityDoesNotExistError` for unknown ids. `god.creates(entity)` assigns a fresh `uuid4` to `entity._id` (if unset) and registers it; `god.summons_all_of_type(cls)` queries by type. When adding a relationship between model classes, follow this id-then-`god.summons()` pattern rather than storing object references or adding a container type.
 
@@ -102,7 +109,7 @@ When annotating something new, check what unit `naturedynamics` actually returns
   Several members are unit-bearing but structurally invisible to export/repr, because `iter_computed_properties` only walks zero-arg `property` descriptors: `Star.apparent_size`/`apparent_brightness`/`apparent_magnitude`/`distances_from_orbit` take an `observer_id`, `Moon.apparent_size`/`apparent_magnitude`/`eclipses_possible` take an optional observer, and `Planet.horizon_distance` is zero-arg but declared as a plain method rather than a property. `Planet`'s `main_star_*` properties exist precisely to give zero-arg, exportable wrappers around `Star`'s observer-taking methods.
 - `models/planetary/athmosphere.py`: `Atmosphere` subclasses `Metaphysical`; not populated by the loader (no `Atmosphere` entries in `default.yml`). `atm_molar_mass`/`surface_density`/`probe_temperature`/`probe_pressure`/`probe_density` raise `NotImplementedError` — they need a species→molar-mass table and an altitude/atmospheric-profile model that exist nowhere in this repo or `naturedynamics`. `specific_gas_constant`/`sound_speed` call into `naturedynamics.thermodynamics.laws` but propagate that same error today via `atm_molar_mass`.
 
-**Physics backend — `naturedynamics` submodule**: `src/qworldcreator/naturedynamics` is a separate git repo vendored as a submodule; note the doubled path — the submodule's own package is also named `naturedynamics`, so imports look like `qworldcreator.naturedynamics.naturedynamics.astrophysics.stellar`. It's a general physics formula library organized by domain (mechanics, quantum, relativity, thermodynamics, plasma, nuclear, electromagnetism, ...) plus `constants.py` (SI values, mostly hardcoded literals), `utils/conversions.py` (per-dimension factor tables and conversion functions) and `utils/units.py` (the typed unit enums described above).
+**Physics backend — `naturedynamics` submodule**: `src/mushkhushshu/naturedynamics` is a separate git repo vendored as a submodule; note the doubled path — the submodule's own package is also named `naturedynamics`, so imports look like `mushkhushshu.naturedynamics.naturedynamics.astrophysics.stellar`. It's a general physics formula library organized by domain (mechanics, quantum, relativity, thermodynamics, plasma, nuclear, electromagnetism, ...) plus `constants.py` (SI values, mostly hardcoded literals), `utils/conversions.py` (per-dimension factor tables and conversion functions) and `utils/units.py` (the typed unit enums described above).
 
 Note that `conversions.py` is only half-tidy: 8 families expose a module-level table (`LENGTH_`, `MASS_`, `TIME_`, `TEMPERATURE_`, `ENERGY_`, `POWER_`, `PRESSURE_`, `ANGLE_CONVERSIONS`), and 3 more were promoted to module level for this app (`DENSITY_`, `VELOCITY_`, `ACCELERATION_CONVERSIONS`), but the remaining 9 (volume, area, force, frequency, voltage, current, charge, magnetic field, capacitance, inductance, resistance) still bury their table in a local variable inside the function, so they can't be introspected. Promote a table before relying on its keys. Temperature is the one non-multiplicative family — a 4×4 matrix of from→to lambdas, since the scales have offsets.
 
@@ -114,7 +121,7 @@ Its formulas aren't always physically tight at the edges — `astrophysics.stell
 
 Because the submodule is a separate repo, changes there need their own commit/push (the README roadmap notes "also push naturedynamics when pushing worldcreator").
 
-**`utils/logger.py`**: one shared app-wide `logger` (`logging.getLogger(__name__)`, i.e. always named `qworldcreator.utils.logger` regardless of which module logs through it — intentional, not per-module) plus `configure_logging()` (stdout + optional file handler, formatter with `status_code`/`error_code`/`traceback` fields backfilled by a `_DefaultAppFields` filter so plain log calls don't `KeyError`). Two separate settings drive the file handler and shouldn't be conflated: `settings.log_file` is *where* (a path that always has a value), `settings.log_to_file` is *whether* (the boolean `-l` sets, and the one `configure_logging` gates on). `cli.main` assigns `log_to_file` before calling `configure_logging()`, so the flag has to be parsed first. New modules should `from qworldcreator.utils.logger import logger` rather than calling `logging.getLogger(__name__)` themselves.
+**`utils/logger.py`**: one shared app-wide `logger` (`logging.getLogger(__name__)`, i.e. always named `mushkhushshu.utils.logger` regardless of which module logs through it — intentional, not per-module) plus `configure_logging()` (stdout + optional file handler, formatter with `status_code`/`error_code`/`traceback` fields backfilled by a `_DefaultAppFields` filter so plain log calls don't `KeyError`). Two separate settings drive the file handler and shouldn't be conflated: `settings.log_file` is *where* (a path that always has a value), `settings.log_to_file` is *whether* (the boolean `-l` sets, and the one `configure_logging` gates on). `cli.main` assigns `log_to_file` before calling `configure_logging()`, so the flag has to be parsed first. New modules should log through `mk.logger` rather than calling `logging.getLogger(__name__)` themselves.
 
 **`core/`**: `config.py` defines a `Settings` dataclass (module-level singleton `settings`) that loads `app_name`/`app_description`/version from `pyproject.toml` at runtime (`load_pyproject`, cached), plus logging settings (`log_level`, `log_file`, `log_to_file`) and a nested `Settings.Config` holding simulation defaults (`DEFAULT_MOON_ORBIT_SLOTS`, `DEFAULT_LAPLACE_RESONANCE_RATIO`, `DEFAULT_FIRST_MOON_ORBIT_RADIUS`). `exceptions/` defines a broad `AppError` hierarchy (config/DB/validation/auth/resource/business-logic/file/rate-limit) that logs on construction, plus an `ExceptionRegistry` and response-mapping helpers — mostly general-purpose scaffolding; prefer raising the most specific existing subclass over adding a new hierarchy.
 
@@ -124,28 +131,46 @@ Because the submodule is a separate repo, changes there need their own commit/pu
 - `services/world/` — `Worldloader`, the YAML load/dump codec described above.
 - `services/celestial/` — `CelestialService`: `kelvin_to_rgb` (color-temperature → RGB, ported from the `worldsmith.py` notebook — this is where that lives, not `utils/helpers.py`, which now holds `_to_plain`) and `planet_orbit_generator`/`star_orbit_generator`, which generate and `god.creates()` a resonance-spaced series of candidate `Orbit`s from `settings.Config`.
 
-**Import conventions** — the re-exports below exist so consumers write one short import instead of reaching into each module:
+**Import conventions** — every first-party module imports the package exactly once, as `mk`, and reaches through it. There are no first-party `from ... import <symbol>` lines left in the package (the two deliberate exceptions are listed below):
 
-| Import from | Gives you |
+```python
+import mushkhushshu as mk
+
+@dataclass(kw_only=True, repr=False)
+class Star(mk.models.Object):
+    mass: float = field(metadata={"si_unit": mk.utils.units.MassUnit.KG, ...})
+
+    @property
+    @mk.utils.PropertyMeta(si_unit=..., export_unit=...)
+    def temperature(self) -> float:
+        orbit = mk.god.summons(self.orbit)
+```
+
+| Spelling | Gives you |
 |---|---|
-| `qworldcreator.models` | `god`, `ENTITY_TYPES`, `Star`/`Planet`/`Moon`/`Orbit`, `Metaphysical`/`Physical`/`Object`/`Concept` |
-| `qworldcreator.services` | `BaseService`, `Worldloader`, `CelestialService` |
-| `qworldcreator.utils` | `logger`, `configure_logging`, `PropertyMeta`, the metadata helpers, `AutoReprMixin` |
-| `qworldcreator.utils.units` | every unit enum plus `convert`/`to_si`/`from_si`/`unit_from_symbol` |
-| `qworldcreator.core.exceptions` | the whole `AppError` hierarchy |
+| `mk.god`, `mk.logger`, `mk.settings` | the three singletons, hoisted to the top level |
+| `mk.models.X` | `ENTITY_TYPES`, `Star`/`Planet`/`Moon`/`Orbit`, `Metaphysical`/`Physical`/`Object`/`Concept` |
+| `mk.services.X` | `BaseService`, `Worldloader`, `CelestialService` |
+| `mk.core.exceptions.X` | the whole `AppError` hierarchy |
+| `mk.utils.X` | `PropertyMeta`, the metadata helpers, `AutoReprMixin`, `configure_logging` |
+| `mk.utils.units.X` | every unit enum plus `convert`/`to_si`/`from_si`/`unit_from_symbol` |
+| `mk.utils.<module>.X` | anything not re-exported, e.g. `mk.utils.helpers._to_plain` |
 
-`utils/units.py` is a **pure re-export shim** for the submodule's `naturedynamics.naturedynamics.utils.units` (the doubled path is a mouthful in every model); add units in the submodule, never here.
+Two things stay on explicit `from ... import ...` lines, both for the same reason — attribute traversal only works on packages whose `__init__` imports their children:
+
+- **`naturedynamics`.** Its `__init__.py` files are empty and its two outer levels have none at all (PEP 420 namespace packages), so `mk.naturedynamics....astrophysics.stellar` cannot resolve; keep `from mushkhushshu.naturedynamics.naturedynamics.astrophysics import stellar`.
+- **`utils/units.py`**, itself a **pure re-export shim** for the submodule's `naturedynamics.naturedynamics.utils.units` (the doubled path is a mouthful in every model); add units in the submodule, never here.
 
 Three rules keep this working — all three have already caused real breakage:
 
-1. **A package `__init__` that re-exports a name shadowed by a submodule must bind it explicitly, last.** `models/god.py` and `utils/logger.py` are modules whose names collide with the objects (`god`, `logger`) people want. Any module doing `from qworldcreator.models.god import god` binds the *module* as an attribute of the package, so without an explicit `from .god import god` at the end of `models/__init__.py`, `from qworldcreator.models import god` silently returns the module and `god.creates()` fails with `AttributeError` — not `ImportError`, so it surfaces far from the cause.
-2. **Modules inside `models/` must use leaf imports** (`from qworldcreator.models.existence import Object`, `from qworldcreator.models.god import god`), never `from qworldcreator.models import ...` — `models/__init__` imports them, so that would be circular.
-3. **No model may import a service at module level.** `star.py` carried an unused `from qworldcreator.services.celestial.service import CelestialService` that closed the cycle `models → star → services.celestial → models` the moment `models/__init__` started importing `star`. If a model genuinely needs a service, import it inside the function that uses it — `orbit.orbital_distance_unit` does exactly that for `Star`.
+1. **Every re-exporting `__init__` is a lazy PEP 562 `__getattr__` map, not eager imports.** A leaf module's *class body* asks for names through `mk.` — base classes, field metadata, decorators — while the package that owns that leaf is still importing; eager `from .stellar.star import Star` lines in `models/__init__.py` would hand those class bodies a half-initialised package. Each `__init__` therefore only defines a `name -> (module, attribute)` table and resolves on first access. Add a new export to **both** `_EXPORTS` and the `if TYPE_CHECKING:` block below it — type checkers can't see `__getattr__` exports, and pyright is otherwise blind to the whole model layer.
+2. **The two names shadowed by same-named modules — `god` and `logger` — are bound eagerly, last, in `models/__init__.py` and `utils/__init__.py`.** Importing `mushkhushshu.models.god` makes the import machinery bind that *module* as the package's `god` attribute, and a present attribute means `__getattr__` never fires: a lazy entry would hand back the module and `god.creates()` would fail with `AttributeError`, not `ImportError`, far from the cause. This bit again during the `mk` conversion. An eager binding wins the name back for good, because the machinery sets a parent attribute only on a submodule's *first* load. Neither `models/god.py` nor `utils/logger.py` imports anything that reaches back, so the eager import costs no cycle. Spell them `mk.god` / `mk.logger`, and don't import either module by path.
+3. **No model may touch `mk.services...` at module level** — only inside the function that uses it, as `orbit.orbital_distance_unit` does for `mk.services.CelestialService`. The laziness above makes attribute access defer, so this is far less sharp than it was (a stray module-level `from ...services.celestial.service import CelestialService` in `star.py` used to close the cycle `models → star → services.celestial → models`), but the rule stands: module-level attribute access still resolves at import time.
 
 After changing imports, check every module still loads from a cold start, not just that the app runs — the app happens to import in an order that hides cycles:
 
 ```bash
-for m in $(find src/qworldcreator -name '*.py' -not -path '*/naturedynamics/*' -not -name '__main__.py' \
+for m in $(find src/mushkhushshu -name '*.py' -not -path '*/naturedynamics/*' -not -name '__main__.py' \
   | sed 's|^src/||; s|\.py$||; s|/|.|g; s|\.__init__$||' | sort -u); do
   venv/bin/python -c "import $m" >/dev/null 2>&1 || echo "FAIL $m"
 done

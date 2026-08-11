@@ -1,4 +1,8 @@
-# QWorldCreator
+# Mushkhushshu
+
+> The mušḫuššu (𒈲𒍽; formerly also read as sirrušu or sirrush) or mushkhushshu (Akkadian pronunciation: [muʃˈχuʃ.ʃum]) is a creature from ancient Mesopotamian mythology. A mythological hybrid, it is a scaly animal with hind legs resembling the talons of an eagle, lion-like forelimbs, a long neck and tail, two horns on its head, a snake-like tongue, and a crest. The mušḫuššu most famously appears on the Ishtar Gate of the city of Babylon, dating to the sixth century BCE.
+>
+> > https://en.wikipedia.org/wiki/Mu%C5%A1%E1%B8%ABu%C5%A1%C5%A1u
 
 This aims to be a physically accurate-ish worldcreator. A lot of these calculations are stil highly speculative,
 but have their foundation in recent scientific discoveries and fundamental concepts of nature.
@@ -7,6 +11,8 @@ but have their foundation in recent scientific discoveries and fundamental conce
 
 ### v2026.0.3 (Not Released
 
+- [ ] Refactor and Introduce Atmospheric model
+  - Maybe even in naturedynamics, taking atmospheric models from omniastro
 - [ ] Introduce Plant Color and Biosphere Module
   - Based on Star and Atmosphere
 - [ ] Geomagnetic Dynamics/ Solarmagnetic Dynamics
@@ -26,13 +32,17 @@ but have their foundation in recent scientific discoveries and fundamental conce
         - warning! Use this as first orbit or wipe and recreate as first orbit with same id?
       - if multiple orbits:
         - warning! Multiple Orbits exist already. Should orbits be added or existing regenerated, reusing ids?
+- [ ] Add LSol as Unit for Luminosity
+- [ ] Change ASol to AU
 
-### v2026.0.2 (Not Released)
+### v2026.0.2
 
-- [ ] Refactor export/import handling
+Settled on name for project: Mushkhushshu.
+
+- [x] Rename Project
+- [x] Refactor export/import handling
   - do not use pprint, but format in cli as well
   - use flag for cli dump
-- [ ] Rename Project
 - [x] Unify Units handling, refactor bad claude code
   - Every function should have their units as metadata with them - decorators?
   - Distances in space are AU/Parsecs/Lightyears
@@ -53,7 +63,7 @@ but have their foundation in recent scientific discoveries and fundamental conce
 
 ### v2026.0.1
 
-Finally, first working version finished, qworldcreator.
+Finally, first working version finished, mushkhushshu.
 
 ## Notes
 

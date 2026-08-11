@@ -4,3 +4,4 @@ black
 matplotlib
 scipy
 pyyaml
+rich

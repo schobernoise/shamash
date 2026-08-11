@@ -1,0 +1,227 @@
+import math
+from dataclasses import dataclass, field
+
+import mushkhushshu as mk
+from mushkhushshu.naturedynamics.naturedynamics import constants as nd_constants
+from mushkhushshu.naturedynamics.naturedynamics.astrophysics import (
+    photometry,
+    planetary,
+    stellar,
+)
+
+# NOTE: do not import mushkhushshu.services.celestial here. models/__init__
+# imports this module, so a service import at module level closes the cycle
+# models -> star -> services.celestial -> models. CelestialService was
+# imported here but never used; if a star ever needs it, import it inside
+# the function that uses it (as orbit.orbital_distance_unit does for Star).
+
+
+@dataclass(kw_only=True, repr=False)
+class Star(mk.models.Object):
+    """A star. Required inputs are marked in each field's metadata."""
+
+    mass: float = field(
+        metadata={
+            "si_unit": mk.utils.units.MassUnit.KG,
+            "export_unit": mk.utils.units.MassUnit.MSOL,
+            "required": True,
+        }
+    )
+    current_age: float = field(
+        metadata={
+            "si_unit": mk.utils.units.TimeUnit.S,
+            "export_unit": mk.utils.units.TimeUnit.GYR,
+            "required": True,
+        }
+    )
+    # No default: a radius of 0.0 loaded silently and then divided by zero
+    # in temperature/density.
+    radius: float = field(
+        metadata={
+            "si_unit": mk.utils.units.LengthUnit.M,
+            "export_unit": mk.utils.units.LengthUnit.RSOL,
+            "required": True,
+        }
+    )
+    planets: list[str] = field(default_factory=list)
+    orbits: list[str] = field(default_factory=list)
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.PowerUnit.W, export_unit=mk.utils.units.PowerUnit.W
+    )
+    def luminosity(self) -> float:
+        """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
+        return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.TemperatureUnit.K,
+        export_unit=mk.utils.units.TemperatureUnit.K,
+    )
+    def temperature(self) -> float:
+        """Temperature (K) from mass (kg) and radius (m)."""
+        return stellar.effective_temperature(
+            luminosity=self.luminosity, radius=self.radius
+        )
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.TemperatureUnit.K,
+        export_unit=mk.utils.units.TemperatureUnit.K,
+    )
+    def core_temperature(self) -> float:
+        """Virial temperature (K) from mass (kg) and radius (m)."""
+        return stellar.virial_temperature(self.mass, self.radius)
+
+    @property
+    def star_color(self) -> float:
+        """Approximate (R, G, B) and Hex color from this star's temperature (K)."""
+        return stellar.perceived_color(temperature=self.temperature)
+
+    @property
+    def star_class(self) -> tuple[nd_constants.STARCLASS, float]:
+        for star_class, (high, low) in nd_constants.CLASS_TEMP_RANGES.items():
+            if low <= self.temperature <= high:
+                fraction = (high - self.temperature) / (high - low)
+                subclass = round(fraction * 10, 1)
+                return star_class, subclass
+        raise ValueError(
+            f"Temperature {self.temperature:.0f}K is outside supported range"
+        )
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.TimeUnit.S, export_unit=mk.utils.units.TimeUnit.GYR
+    )
+    def max_age(self) -> float:
+        """Main-sequence lifetime (s) from mass (kg).
+
+        naturedynamics.stellar.main_sequence_lifetime returns years, but
+        every duration stored on this model (e.g. current_age) is in
+        seconds — converted here via naturedynamics.constants
+        .EARTH_ORBITAL_PERIOD (seconds/year) so max_age and current_age
+        stay directly comparable.
+        """
+        return (
+            stellar.main_sequence_lifetime(self.mass)
+            * nd_constants.EARTH_ORBITAL_PERIOD
+        )
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.DensityUnit.KG_M3,
+        export_unit=mk.utils.units.DensityUnit.KG_M3,
+    )
+    def density(self) -> float:
+        """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
+        return planetary.density_from_mass_radius(self.mass, self.radius)
+
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.IdentityUnit.MAG,
+        export_unit=mk.utils.units.IdentityUnit.MAG,
+    )
+    def magnitude(self) -> float:
+        """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
+
+        naturedynamics.constants.SOLAR_ABSOLUTE_MAGNITUDE is the fixed
+        calibration point of the magnitude scale (a defined reference,
+        not derivable from other physical constants).
+        """
+        return photometry.absolute_magnitude(
+            self.luminosity,
+            nd_constants.SOLAR_LUMINOSITY,
+            nd_constants.SOLAR_ABSOLUTE_MAGNITUDE,
+        )
+
+    # TODO This must produce logging WARNING if no Habitable Zone is set
+    @property
+    @mk.utils.PropertyMeta(
+        si_unit=mk.utils.units.LengthUnit.M, export_unit=mk.utils.units.LengthUnit.ASOL
+    )
+    def habitable_zone(self) -> tuple[float, float]:
+        """Conservative habitable zone bounds (m) from this star.
+
+        Standard inverse-square-law formula, which takes luminosity in
+        units of solar luminosity (self.luminosity is in watts, so it's
+        divided by naturedynamics.constants.SOLAR_LUMINOSITY first) and
+        naturally produces a result in AU — converted to meters here via
+        naturedynamics.constants.ASTRONOMICAL_UNIT, like every other
+        distance on this model, rather than being the one exception.
+        """
+        luminosity_lsun = self.luminosity / nd_constants.SOLAR_LUMINOSITY
+        inner_au = (luminosity_lsun / 1.1) ** 0.5
+        outer_au = (luminosity_lsun / 0.53) ** 0.5
+        return (
+            inner_au * nd_constants.ASTRONOMICAL_UNIT,
+            outer_au * nd_constants.ASTRONOMICAL_UNIT,
+        )
+
+    # TODO This must also take habitable zone into account
+    @property
+    def star_supports_earthlike_life(self) -> bool:
+        """Whether mass (kg) and current_age (s) fall in the range
+        needed for earthlike-life-supporting stars: 0.5-1.4 solar masses
+        (mass is compared in units of naturedynamics.constants.SOLAR_MASS)
+        and old enough (>= 3.5 billion years) for life to have evolved."""
+        mass_msun = self.mass / nd_constants.SOLAR_MASS
+        if not (0.5 <= mass_msun <= 1.4):
+            return False
+        return self.current_age >= 3.5 * 1e9 * nd_constants.EARTH_ORBITAL_PERIOD
+
+    # Relative properties, observer is required
+
+    # TODO: Implement eccentricity, so distance can be calculated as a function
+    def distances_from_orbit(self, observer_id) -> tuple[float]:
+        """Aphelion and Perihelion Distance to an Observer,
+        orbiting this star."""
+        observer = mk.god.summons(observer_id)
+        if observer.parent_star == self._id:
+            observing_orbit = mk.god.summons(observer.parent_orbit)
+            return (
+                observing_orbit.perihelion_distance,
+                observing_orbit.aphelion_distance,
+            )
+        raise mk.core.exceptions.NoOrbitRelationError
+
+    # def _distance_to(self, observer_id: str) -> float:
+    #     """Straight-line distance (m) between this star and an observer.
+    #
+    #     observer_id: id of another registered Object (looked up via god).
+    #     Both objects' `position` fields must be (x, y, z) tuples in meters.
+    #     For now only observer on existing orbits can be calculated.
+    #     """
+    #     observer = mk.god.summons(observer_id)
+    #     return math.dist(self.position, observer.position)
+
+    def apparent_size(self, observer_id: str) -> tuple[float]:
+        """Angular diameter (radians) as seen from observer_id in orbit,
+        returns a tuple."""
+        distances = self.distances_from_orbit(observer_id)
+        return (
+            photometry.angular_diameter(self.radius, distances[0]),
+            photometry.angular_diameter(self.radius, distances[1]),
+        )
+
+    def apparent_brightness(self, observer_id: str) -> tuple[float]:
+        """Flux (W/m^2) received at observer_id, via the inverse-square law."""
+        distances = self.distances_from_orbit(observer_id)
+        return (
+            photometry.inverse_square_flux(self.luminosity, distances[0]),
+            photometry.inverse_square_flux(self.luminosity, distances[1]),
+        )
+
+    def apparent_magnitude(self, observer_id: str) -> float:
+        """Apparent magnitude at observer_id, via the distance modulus.
+
+        distance is converted from meters to parsecs using
+        naturedynamics.constants.PARSEC first.
+        """
+        distances_pc = [
+            d / nd_constants.PARSEC for d in self.distances_from_orbit(observer_id)
+        ]
+        return (
+            photometry.apparent_magnitude(self.magnitude, distances_pc[0]),
+            photometry.apparent_magnitude(self.magnitude, distances_pc[1]),
+        )

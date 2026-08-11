@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "qworldcreator"
+name = "Mushkhushshu"
 version = "2026.0.2"
 description = "A Toolbox for creating a physically modelled world for worldbuilding purposes."
 readme = "README.md"
@@ -14,7 +14,8 @@ dependencies = [
     "matplotlib",
     "scipy",
     "black",
-    "pyyaml"
+    "pyyaml",
+    "rich"
 ]
 
 [project.optional-dependencies]
@@ -26,8 +27,7 @@ notebooks = [
     "plotly",
 ]
 
-[project.scripts]
-my-package = "qworldcreator.cli:main"
+
 
 [tool.setuptools]
 package-dir = {"" = "src"}

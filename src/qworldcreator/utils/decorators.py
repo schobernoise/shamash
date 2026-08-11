@@ -17,12 +17,22 @@ Both forms accept a callable as `export_unit`, taking the entity and
 returning a unit member, for the cases where the natural unit depends on
 what the entity is related to rather than on its class (an orbit around a
 star reads in ASol, the same orbit around a planet in km).
+
+Field metadata also carries `required`, marking the fields a world file
+must supply. That is the code-side definition of the input schema —
+everything else on an entity is either optional or computed. It exists
+separately from "has no dataclass default" because the two disagree:
+Star.radius and Orbit.parent_celestial_object used to default to 0.0 and
+"", which loaded without complaint and then failed downstream as a
+division by zero or a missing-entity lookup.
 """
 
+import dataclasses
 from functools import cached_property
 
 SI_UNIT_KEY = "si_unit"
 EXPORT_UNIT_KEY = "export_unit"
+REQUIRED_KEY = "required"
 
 
 def PropertyMeta(si_unit, export_unit):
@@ -85,3 +95,19 @@ def resolve_export_unit(export_unit, entity):
     if callable(export_unit):
         return export_unit(entity)
     return export_unit
+
+
+def required_fields(cls) -> set:
+    """Names of the fields a world file must supply for cls.
+
+    The code-side input schema — nothing infers this from data/default.yml,
+    which is just one example world and may omit or include anything.
+    """
+    return {
+        f.name for f in dataclasses.fields(cls) if f.metadata.get(REQUIRED_KEY, False)
+    }
+
+
+def missing_required_fields(cls, provided: set) -> list:
+    """Required field names of cls absent from provided, sorted."""
+    return sorted(required_fields(cls) - set(provided))

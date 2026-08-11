@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from uuid import uuid4
 
-from qworldcreator.core.exceptions.spacetimeerror import EntityDoesNotExistError
+from qworldcreator.core.exceptions import EntityDoesNotExistError
 
 
 @dataclass

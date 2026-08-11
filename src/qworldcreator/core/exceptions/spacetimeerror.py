@@ -35,3 +35,34 @@ class EntityDoesNotExistError(AppError):
             status_code=ErrorCategory.SPACE_TIME + 2,
             details=details,
         )
+
+
+class MissingRequiredFieldError(AppError):
+    """Raised when a world file omits fields an entity cannot exist without.
+
+    Caught before the entity is constructed, so the failure names the
+    entity and every missing field at once, rather than surfacing later
+    as a division by zero or a failed summons.
+    """
+
+    def __init__(
+        self,
+        entity_type: str,
+        entity_id: str,
+        missing: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "{} '{}' is missing required field(s): {}".format(
+            entity_type, entity_id, ", ".join(missing)
+        )
+        super().__init__(
+            message=message,
+            error_code="MISSING_REQUIRED_FIELD",
+            status_code=ErrorCategory.SPACE_TIME + 3,
+            details={
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "missing": missing,
+                **(details or {}),
+            },
+        )

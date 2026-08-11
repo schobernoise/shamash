@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from qworldcreator.models.existence import Object
 from qworldcreator.models.god import god
 from qworldcreator.naturedynamics.naturedynamics.astrophysics import planetary, tidal
-from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+from qworldcreator.utils.units import (
     AccelerationUnit,
     AngleUnit,
     DensityUnit,
@@ -19,25 +19,45 @@ from qworldcreator.utils.decorators import PropertyMeta
 @dataclass(kw_only=True, repr=False)
 class Planet(Object):
     mass: float = field(
-        metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MEARTH}
+        metadata={
+            "si_unit": MassUnit.KG,
+            "export_unit": MassUnit.MEARTH,
+            "required": True,
+        }
     )
     density: float = field(
-        metadata={"si_unit": DensityUnit.KG_M3, "export_unit": DensityUnit.KG_M3}
+        metadata={
+            "si_unit": DensityUnit.KG_M3,
+            "export_unit": DensityUnit.KG_M3,
+            "required": True,
+        }
     )
-    albedo_bond: float
-    greenhouse_effect: float
+    albedo_bond: float = field(metadata={"required": True})
+    greenhouse_effect: float = field(metadata={"required": True})
     height_observer: float = field(
-        metadata={"si_unit": LengthUnit.M, "export_unit": LengthUnit.M}
+        metadata={
+            "si_unit": LengthUnit.M,
+            "export_unit": LengthUnit.M,
+            "required": True,
+        }
     )
     rotation_period: float = field(
-        metadata={"si_unit": TimeUnit.S, "export_unit": TimeUnit.H}
+        metadata={
+            "si_unit": TimeUnit.S,
+            "export_unit": TimeUnit.H,
+            "required": True,
+        }
     )
     subsolar_longitude: float = field(
-        metadata={"si_unit": AngleUnit.RAD, "export_unit": AngleUnit.DEG}
+        metadata={
+            "si_unit": AngleUnit.RAD,
+            "export_unit": AngleUnit.DEG,
+            "required": True,
+        }
     )
 
-    parent_star: str
-    parent_orbit: str
+    parent_star: str = field(metadata={"required": True})
+    parent_orbit: str = field(metadata={"required": True})
     moons: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
 

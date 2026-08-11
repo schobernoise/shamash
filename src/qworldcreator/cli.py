@@ -6,7 +6,7 @@ from typing import Sequence
 from qworldcreator.utils.logger import configure_logging, logger
 
 from .core.config import settings
-from .core.exceptions.apperror import AppError
+from .core.exceptions import AppError
 from .services.base.service import BaseService
 
 

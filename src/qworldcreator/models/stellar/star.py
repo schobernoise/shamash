@@ -1,7 +1,7 @@
 import math
 from dataclasses import dataclass, field
 
-from qworldcreator.core.exceptions.spacetimeerror import NoOrbitRelationError
+from qworldcreator.core.exceptions import NoOrbitRelationError
 from qworldcreator.models.existence import Object
 from qworldcreator.models.god import god
 from qworldcreator.naturedynamics.naturedynamics import constants as nd_constants
@@ -10,7 +10,7 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
     planetary,
     stellar,
 )
-from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+from qworldcreator.utils.units import (
     DensityUnit,
     IdentityUnit,
     LengthUnit,
@@ -19,9 +19,13 @@ from qworldcreator.naturedynamics.naturedynamics.utils.units import (
     TemperatureUnit,
     TimeUnit,
 )
-from qworldcreator.services.celestial.service import CelestialService
-from qworldcreator.utils import logger
 from qworldcreator.utils.decorators import PropertyMeta
+
+# NOTE: do not import qworldcreator.services.celestial here. models/__init__
+# imports this module, so a service import at module level closes the cycle
+# models -> star -> services.celestial -> models. CelestialService was
+# imported here but never used; if a star ever needs it, import it inside
+# the function that uses it (as orbit.orbital_distance_unit does for Star).
 
 
 @dataclass(kw_only=True, repr=False)

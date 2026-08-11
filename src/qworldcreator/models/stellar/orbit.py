@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from qworldcreator.models.existence import Metaphysical
 from qworldcreator.models.god import god
 from qworldcreator.naturedynamics.naturedynamics.astrophysics import planetary, stellar
-from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+from qworldcreator.utils.units import (
     AngleUnit,
     LengthUnit,
     TimeUnit,
@@ -30,17 +30,31 @@ def orbital_distance_unit(orbit) -> LengthUnit:
 @dataclass(kw_only=True, repr=False)
 class Orbit(Metaphysical):
     semi_major_axis: float = field(
-        metadata={"si_unit": LengthUnit.M, "export_unit": orbital_distance_unit}
+        metadata={
+            "si_unit": LengthUnit.M,
+            "export_unit": orbital_distance_unit,
+            "required": True,
+        }
     )
-    eccentricity: float
+    eccentricity: float = field(metadata={"required": True})
     inclination: float = field(
-        metadata={"si_unit": AngleUnit.RAD, "export_unit": AngleUnit.DEG}
+        metadata={
+            "si_unit": AngleUnit.RAD,
+            "export_unit": AngleUnit.DEG,
+            "required": True,
+        }
     )
     longitude_of_periapsis: float = field(
-        metadata={"si_unit": AngleUnit.RAD, "export_unit": AngleUnit.DEG}
+        metadata={
+            "si_unit": AngleUnit.RAD,
+            "export_unit": AngleUnit.DEG,
+            "required": True,
+        }
     )
 
-    parent_celestial_object: str = field(default_factory=str)
+    # No default: an empty parent id loaded silently and then failed as a
+    # missing-entity summons in orbital_period/v_periapsis.
+    parent_celestial_object: str = field(metadata={"required": True})
 
     @property
     @PropertyMeta(si_unit=AngleUnit.RAD, export_unit=AngleUnit.DEG)
@@ -71,15 +85,15 @@ class Orbit(Metaphysical):
         """Orbital speed (m/s) at apoapsis."""
         return self._speed_at(self.aphelion_distance)
 
-    @property
-    @PropertyMeta(si_unit=VelocityUnit.M_S, export_unit=VelocityUnit.M_S)
-    def current_speed(self) -> float:
-        """Not implemented: needs the current true_anomaly, which needs a
-        current-time/epoch concept this app doesn't track yet."""
-        raise NotImplementedError(
-            "current_speed requires true_anomaly, which requires a "
-            "current-time/epoch model that doesn't exist yet"
-        )
+    # @property
+    # @PropertyMeta(si_unit=VelocityUnit.M_S, export_unit=VelocityUnit.M_S)
+    # def current_speed(self) -> float:
+    #     """Not implemented: needs the current true_anomaly, which needs a
+    #     current-time/epoch concept this app doesn't track yet."""
+    #     raise NotImplementedError(
+    #         "current_speed requires true_anomaly, which requires a "
+    #         "current-time/epoch model that doesn't exist yet"
+    #     )
 
     @property
     @PropertyMeta(si_unit=TimeUnit.S, export_unit=TimeUnit.S)
@@ -89,13 +103,13 @@ class Orbit(Metaphysical):
         central_mass = god.summons(self.parent_celestial_object).mass
         return planetary.kepler_third_law(self.semi_major_axis, central_mass)
 
-    @property
-    @PropertyMeta(si_unit=AngleUnit.RAD, export_unit=AngleUnit.DEG)
-    def raan(self) -> float:
-        """Not implemented: right ascension of the ascending node isn't
-        derivable from the other orbital elements stored on this model —
-        it's an independent input this dataclass doesn't have a field for."""
-        raise NotImplementedError("raan is not tracked as a field on Orbit")
+    # @property
+    # @PropertyMeta(si_unit=AngleUnit.RAD, export_unit=AngleUnit.DEG)
+    # def raan(self) -> float:
+    #     """Not implemented: right ascension of the ascending node isn't
+    #     derivable from the other orbital elements stored on this model —
+    #     it's an independent input this dataclass doesn't have a field for."""
+    #     raise NotImplementedError("raan is not tracked as a field on Orbit")
 
     @property
     @PropertyMeta(si_unit=AngleUnit.RAD, export_unit=AngleUnit.DEG)

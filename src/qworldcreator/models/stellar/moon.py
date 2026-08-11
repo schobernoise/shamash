@@ -9,7 +9,7 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
     planetary,
     tidal,
 )
-from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+from qworldcreator.utils.units import (
     DensityUnit,
     IdentityUnit,
     LengthUnit,
@@ -25,16 +25,24 @@ from qworldcreator.utils.enums import EclipsesPossible
 @dataclass(kw_only=True, repr=False)
 class Moon(Object):
     mass: float = field(
-        metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MMOON}
+        metadata={
+            "si_unit": MassUnit.KG,
+            "export_unit": MassUnit.MMOON,
+            "required": True,
+        }
     )
     density: float = field(
-        metadata={"si_unit": DensityUnit.KG_M3, "export_unit": DensityUnit.KG_M3}
+        metadata={
+            "si_unit": DensityUnit.KG_M3,
+            "export_unit": DensityUnit.KG_M3,
+            "required": True,
+        }
     )
-    albedo_bond: float
-    albedo_gemoetric: float
+    albedo_bond: float = field(metadata={"required": True})
+    albedo_gemoetric: float = field(metadata={"required": True})
 
-    parent_orbit: str
-    parent_planet: str
+    parent_orbit: str = field(metadata={"required": True})
+    parent_planet: str = field(metadata={"required": True})
 
     @property
     @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.RMOON)

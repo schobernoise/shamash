@@ -1,6 +1,7 @@
 import math
 from dataclasses import dataclass, field
 
+from qworldcreator.core.exceptions.spacetimeerror import NoOrbitRelationError
 from qworldcreator.models.existence import Object
 from qworldcreator.models.god import god
 from qworldcreator.naturedynamics.naturedynamics import constants as nd_constants
@@ -10,6 +11,7 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
     stellar,
 )
 from qworldcreator.services.celestial.service import CelestialService
+from qworldcreator.utils import logger
 
 
 @dataclass(kw_only=True, repr=False)
@@ -20,8 +22,8 @@ class Star(Object):
     """
 
     current_age: float
-    radius: float
-    planets: list[str]
+    radius: float = field(default_factory=float)
+    planets: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
 
     @property
@@ -125,24 +127,45 @@ class Star(Object):
 
     # Relative properties, observer is required
 
-    def _distance_to(self, observer_id: str) -> float:
-        """Straight-line distance (m) between this star and an observer.
-
-        observer_id: id of another registered Object (looked up via god).
-        Both objects' `position` fields must be (x, y, z) tuples in meters.
-        """
+    # TODO: Implement eccentricity, so distance can be calculated as a function
+    def distances_from_orbit(self, observer_id) -> tuple[float]:
+        """Aphelion and Perihelion Distance to an Observer,
+        orbiting this star."""
         observer = god.summons(observer_id)
-        return math.dist(self.position, observer.position)
+        if observer.parent_star == self._id:
+            observing_orbit = god.summons(observer.parent_orbit)
+            return (
+                observing_orbit.perihelion_distance,
+                observing_orbit.aphelion_distance,
+            )
+        raise NoOrbitRelationError
 
-    def apparent_size(self, observer_id: str) -> float:
-        """Angular diameter (radians) as seen from observer_id."""
-        distance = self._distance_to(observer_id)
-        return photometry.angular_diameter(self.radius, distance)
+    # def _distance_to(self, observer_id: str) -> float:
+    #     """Straight-line distance (m) between this star and an observer.
+    #
+    #     observer_id: id of another registered Object (looked up via god).
+    #     Both objects' `position` fields must be (x, y, z) tuples in meters.
+    #     For now only observer on existing orbits can be calculated.
+    #     """
+    #     observer = god.summons(observer_id)
+    #     return math.dist(self.position, observer.position)
 
-    def apparent_brightness(self, observer_id: str) -> float:
+    def apparent_size(self, observer_id: str) -> tuple[float]:
+        """Angular diameter (radians) as seen from observer_id in orbit,
+        returns a tuple."""
+        distances = self.distances_from_orbit(observer_id)
+        return (
+            photometry.angular_diameter(self.radius, distances[0]),
+            photometry.angular_diameter(self.radius, distances[1]),
+        )
+
+    def apparent_brightness(self, observer_id: str) -> tuple[float]:
         """Flux (W/m^2) received at observer_id, via the inverse-square law."""
-        distance = self._distance_to(observer_id)
-        return photometry.inverse_square_flux(self.luminosity, distance)
+        distances = self.distances_from_orbit(observer_id)
+        return (
+            photometry.inverse_square_flux(self.luminosity, distances[0]),
+            photometry.app(self.luminosity, distances[1]),
+        )
 
     def apparent_magnitude(self, observer_id: str) -> float:
         """Apparent magnitude at observer_id, via the distance modulus.
@@ -150,5 +173,10 @@ class Star(Object):
         distance is converted from meters to parsecs using
         naturedynamics.constants.PARSEC first.
         """
-        distance_pc = self._distance_to(observer_id) / nd_constants.PARSEC
-        return photometry.apparent_magnitude(self.magnitude, distance_pc)
+        distances_pc = [
+            d / nd_constants.PARSEC for d in self.distances_from_orbit(observer_id)
+        ]
+        return (
+            photometry.apparent_magnitude(self.magnitude, distances_pc[0]),
+            photometry.apparent_magnitude(self.magnitude, distances_pc[1]),
+        )

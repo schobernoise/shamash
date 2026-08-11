@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from uuid import uuid4
 
+from qworldcreator.core.exceptions.spacetimeerror import EntityDoesNotExistError
+
 
 @dataclass
 class God:
@@ -24,8 +26,12 @@ class God:
         return _id
 
     def summons(self, _id: str) -> object | None:
-        """Look up a registered entity by its _id string, or None if unknown."""
-        return self.world.get(_id)
+        """Look up a registered entity by its _id string, or Raise."""
+        entity = self.world.get(_id)
+        if entity:
+            return entity
+        else:
+            raise EntityDoesNotExistError()
 
     def summons_all_of_type(self, cls: type) -> list:
         """Return every registered entity that is an instance of cls."""

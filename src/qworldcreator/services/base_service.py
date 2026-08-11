@@ -1,6 +1,7 @@
 import dataclasses
 from pathlib import Path
 from pprint import pprint
+import shutil
 
 import yaml
 from qworldcreator.utils.logger import logger
@@ -238,12 +239,16 @@ class QWorldloader:
 
 
 class BaseService:
-    def run(self, export_path=None, input_path=None, initialize=None) -> dict:
+    def run(self, export_path=None, input_path=None, initialize_path=None) -> dict:
         """Load data/default.yml into the god registry and return it."""
         if not input_path:
             input_path = Path(__file__).resolve().parent.parent / "data" / "default.yml"
-        loader = QWorldloader()
+            loader = QWorldloader()
         world = loader.load(input_path)
+        # TODO: Make intialize exclusive, so only base.yaml is taken
+        if initialize_path:
+            shutil.copy(input_path, initialize_path)
+            return world
         if export_path is not None:
             loader.export(export_path)
         pprint(world, sort_dicts=False, width=60)

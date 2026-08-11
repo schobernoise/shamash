@@ -22,10 +22,11 @@ class Settings:
     """This class contains development relevant settings"""
 
     debug: bool = False
-    log_level: str = "INFO"
+    log_level: str = "DEBUG"
     log_file: Optional[str] = None
     app_name: str = field(init=False)
     app_description: str = field(init=False)
+    error_trace_level = 10
 
     def __post_init__(self):
         config = self.get_project_config()

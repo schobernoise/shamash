@@ -6,19 +6,35 @@ from qworldcreator.core.config import settings
 logger = logging.getLogger(__name__)
 
 
-def configure_logging() -> None:
-    """Configure the root logger's handlers and level from core.config.settings.
+class _DefaultAppFields(logging.Filter):
+    """Ensures status_code/error_code/traceback exist on every record,
+    so the format string doesn't KeyError on plain log calls without extra=."""
 
-    Always streams to stdout; also adds a FileHandler if
-    settings.log_file is set. Level comes from settings.log_level,
-    falling back to INFO for an unrecognized name.
-    """
+    def filter(self, record: logging.LogRecord) -> bool:
+        if not hasattr(record, "status_code"):
+            record.status_code = "-"
+        if not hasattr(record, "error_code"):
+            record.error_code = "-"
+        if not hasattr(record, "traceback"):
+            record.traceback = "-"
+        return True
+
+
+def configure_logging() -> None:
+    """Configure the root logger's handlers and level from core.config.settings."""
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
     if settings.log_file:
         handlers.append(logging.FileHandler(settings.log_file))
 
+    formatter = logging.Formatter(
+        "%(asctime)s - %(status_code)s - %(error_code)s - %(levelname)s - %(message)s - %(traceback)s"
+    )
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        handler.addFilter(_DefaultAppFields())
+
     logging.basicConfig(
         level=getattr(logging, settings.log_level.upper(), logging.INFO),
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         handlers=handlers,
+        force=True,
     )

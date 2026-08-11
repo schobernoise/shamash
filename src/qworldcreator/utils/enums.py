@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, IntEnum
 
 
 class InHabitableZone(Enum):
@@ -24,3 +24,9 @@ class EclipsesPossible(Enum):
     YES = 1
     PARTLY = 2
     NO = 3
+
+
+class ErrorCategory(IntEnum):
+    APPLICATION = 1000
+    CALCULATION = 2000
+    SPACE_TIME = 3000

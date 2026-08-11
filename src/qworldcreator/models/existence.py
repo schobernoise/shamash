@@ -5,6 +5,9 @@ from qworldcreator.utils.autorepr import AutoReprMixin
 
 
 class Exist:
+    """This class was just a little experiment,
+    waiting to be used."""
+
     def __init__(self, **kwargs) -> None:
         for k, val in kwargs.items():
             # print(k, val)

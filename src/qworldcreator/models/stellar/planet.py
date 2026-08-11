@@ -19,6 +19,13 @@ class Planet(Object):
     moons: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
 
+    def __post_init__(self):
+        self.main_star_apparent_size = self.calc_main_star_apparent_size()
+        self.main_star_apparent_magnitude = self.calc_main_star_apparent_magnitude()
+        self.main_star_apparent_brightness = self.main_star_apparent_brightness()
+        self.main_star_tidal_forces = self.calc_main_star_tidal_forces()
+        self.max_total_tidal_forces = self.calc_max_total_tidal_forces()
+
     @property
     def radius(self) -> float:
         """Radius (m) from mass (kg) and density (kg/m^3), sphere volume."""
@@ -30,6 +37,9 @@ class Planet(Object):
         return planetary.planetary_surface_gravity(
             self.mass, self.radius + self.height_observer
         )
+
+    def horizon_distance(self) -> float:
+        return planetary.distance_to_horizon(self.height_observer, self.radius)
 
     @property
     def escape_velocity(self) -> float:
@@ -50,23 +60,22 @@ class Planet(Object):
         inner, outer = star.habitable_zone
         return inner <= orbit.semi_major_axis <= outer
 
-    @property
-    def main_star_apparent_size(self) -> float:
+    def calc_main_star_apparent_size(self) -> tuple[float, float:wa]:
         """Angular diameter (radians) of the parent star, as seen from here."""
-        return god.summons(self.parent_star).apparent_size(self._id)
+        star = god.summons(self.parent_star)
+        return star.apparent_size(self._id)
 
-    @property
-    def main_star_apparent_brightness(self) -> float:
+    def calc_main_star_apparent_brightness(self) -> tuple[float, float]:
         """Flux (W/m^2) received here from the parent star."""
-        return god.summons(self.parent_star).apparent_brightness(self._id)
+        star = god.summons(self.parent_star)
+        return star.apparent_brightness(self._id)
 
-    @property
-    def main_star_apparent_magnitude(self) -> float:
+    def calc_main_star_apparent_magnitude(self) -> tuple[float, float]:
         """Apparent magnitude of the parent star, as seen from here."""
-        return god.summons(self.parent_star).apparent_magnitude(self._id)
+        star = god.summons(self.parent_star)
+        return star.apparent_magnitude(self._id)
 
-    @property
-    def main_star_tidal_forces(self) -> tuple[float, float]:
+    def calc_main_star_tidal_forces(self) -> tuple[float, float]:
         """Min/max tidal acceleration gradient (m/s^2/m) from the parent star.
 
         Uses tidal.tidal_force(primary_mass, secondary_mass, distance,
@@ -83,8 +92,7 @@ class Planet(Object):
         )
         return (min_tidal_force, max_tidal_force)
 
-    @property
-    def max_total_tidal_forces(self) -> float:
+    def calc_max_total_tidal_forces(self) -> float:
         """Max tidal acceleration gradient (m/s^2/m) from the star plus all moons."""
         max_force = self.main_star_tidal_forces[1]
         for moon_id in self.moons:

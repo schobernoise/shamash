@@ -6,7 +6,7 @@ from typing import Sequence
 from qworldcreator.utils.logger import configure_logging, logger
 
 from .core.config import settings
-from .core.exceptions import AppError
+from .core.exceptions.apperror import AppError
 from .services.base_service import BaseService
 
 
@@ -49,16 +49,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         logger.info("Starting %s v%s", settings.app_name, settings.get_version())
 
-        BaseService().run(export_path=args.export, input_path=args.worldfile)
+        BaseService().run(
+            export_path=args.export,
+            input_path=args.worldfile,
+            initialize_path=args.init,
+        )
 
         logger.info("EXIT SUCCESSFUL")
         return 0
-    except AppError as exc:
-        logger.error("Application error: %s", exc)
-        return 1
-    except KeyboardInterrupt:
-        logger.info("Application interrupted by user")
-        return 130
     except Exception:
-        logger.exception("Unexpected error")
         return 1

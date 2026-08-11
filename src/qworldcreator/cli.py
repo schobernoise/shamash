@@ -7,7 +7,7 @@ from qworldcreator.utils.logger import configure_logging, logger
 
 from .core.config import settings
 from .core.exceptions.apperror import AppError
-from .services.base_service import BaseService
+from .services.base.service import BaseService
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -16,6 +16,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     -e/--export PATH: after loading the world, also write it back out as
     YAML (same shape as data/default.yml) to PATH, via
     BaseService.run(export_path=...) -> QWorldloader.export.
+
+    -l/--log: additionally log to settings.log_file (off by default,
+    stdout-only otherwise) via utils.logger.configure_logging.
     """
     parser = argparse.ArgumentParser(prog=settings.app_name)
     parser.add_argument(
@@ -39,11 +42,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=None,
         help="Input Path of a new World YAML file to initialize.",
     )
+    parser.add_argument(
+        "-l",
+        "--log",
+        action="store_true",
+        help="Also log to the logfile specified in settings (core.config.settings.log_file).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    settings.log_to_file = args.log
     configure_logging()
 
     try:

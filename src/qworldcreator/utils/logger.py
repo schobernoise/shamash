@@ -23,7 +23,7 @@ class _DefaultAppFields(logging.Filter):
 def configure_logging() -> None:
     """Configure the root logger's handlers and level from core.config.settings."""
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
-    if settings.log_file:
+    if settings.log_to_file:
         handlers.append(logging.FileHandler(settings.log_file))
 
     formatter = logging.Formatter(

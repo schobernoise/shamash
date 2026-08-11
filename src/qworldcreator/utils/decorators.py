@@ -1,0 +1,87 @@
+"""Decorators for annotating model members with their units.
+
+A physical value on a model is stored in SI but usually wants exporting in
+something friendlier -- a stellar mass reads better as 1.0 MSol than as
+1.98847e+30 kg. `PropertyMeta` records both units on the property itself,
+so the unit lives next to the thing it describes instead of in a lookup
+table somewhere else.
+
+Dataclass *fields* carry the same two keys through the stdlib field
+metadata mapping::
+
+    mass: float = field(
+        metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MSOL}
+    )
+
+Both forms accept a callable as `export_unit`, taking the entity and
+returning a unit member, for the cases where the natural unit depends on
+what the entity is related to rather than on its class (an orbit around a
+star reads in ASol, the same orbit around a planet in km).
+"""
+
+from functools import cached_property
+
+SI_UNIT_KEY = "si_unit"
+EXPORT_UNIT_KEY = "export_unit"
+
+
+def PropertyMeta(si_unit, export_unit):
+    """Attach SI and export units to the function behind a property.
+
+    Apply it *under* @property, so it annotates the raw function before
+    property() wraps it::
+
+        @property
+        @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.REARTH)
+        def radius(self) -> float:
+            ...
+
+    The metadata is set at decoration time (not on first call), so it can
+    be read by introspection without evaluating the property.
+    """
+
+    def decorator(func):
+        setattr(func, SI_UNIT_KEY, si_unit)
+        setattr(func, EXPORT_UNIT_KEY, export_unit)
+        return func
+
+    return decorator
+
+
+def _underlying_function(descriptor):
+    """The function behind a property/cached_property, or None."""
+    if isinstance(descriptor, property):
+        return descriptor.fget
+    if isinstance(descriptor, cached_property):
+        return descriptor.func
+    return None
+
+
+def property_units(cls, name):
+    """Return (si_unit, export_unit) for a property, or None if unannotated.
+
+    Walks the MRO so an inherited property keeps its units.
+    """
+    descriptor = getattr(cls, name, None)
+    func = _underlying_function(descriptor)
+    if func is None:
+        return None
+    si_unit = getattr(func, SI_UNIT_KEY, None)
+    if si_unit is None:
+        return None
+    return si_unit, getattr(func, EXPORT_UNIT_KEY, None)
+
+
+def field_units(field):
+    """Return (si_unit, export_unit) for a dataclass field, or None."""
+    si_unit = field.metadata.get(SI_UNIT_KEY)
+    if si_unit is None:
+        return None
+    return si_unit, field.metadata.get(EXPORT_UNIT_KEY)
+
+
+def resolve_export_unit(export_unit, entity):
+    """Resolve an export unit that may be a callable of the entity."""
+    if callable(export_unit):
+        return export_unit(entity)
+    return export_unit

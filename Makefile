@@ -9,9 +9,6 @@ install:
 format:
 	venv/bin/black src tests
 
-test:
-	venv/bin/python -m unittest discover -s tests
-
 rename:
 	./scripts/module_rename.sh $(OLD) $(NEW)
 

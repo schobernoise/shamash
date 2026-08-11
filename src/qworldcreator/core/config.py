@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 try:
     import tomllib
@@ -23,7 +23,8 @@ class Settings:
 
     debug: bool = False
     log_level: str = "DEBUG"
-    log_file: Optional[str] = None
+    log_file: str = "qworldcreator.log"
+    log_to_file: bool = False
     app_name: str = field(init=False)
     app_description: str = field(init=False)
     error_trace_level = 10

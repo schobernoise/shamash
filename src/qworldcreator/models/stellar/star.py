@@ -10,8 +10,18 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
     planetary,
     stellar,
 )
+from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+    DensityUnit,
+    IdentityUnit,
+    LengthUnit,
+    MassUnit,
+    PowerUnit,
+    TemperatureUnit,
+    TimeUnit,
+)
 from qworldcreator.services.celestial.service import CelestialService
 from qworldcreator.utils import logger
+from qworldcreator.utils.decorators import PropertyMeta
 
 
 @dataclass(kw_only=True, repr=False)
@@ -21,17 +31,25 @@ class Star(Object):
     - current_age
     """
 
-    current_age: float
-    radius: float = field(default_factory=float)
+    mass: float = field(metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MSOL})
+    current_age: float = field(
+        metadata={"si_unit": TimeUnit.S, "export_unit": TimeUnit.GYR}
+    )
+    radius: float = field(
+        default_factory=float,
+        metadata={"si_unit": LengthUnit.M, "export_unit": LengthUnit.RSOL},
+    )
     planets: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
 
     @property
+    @PropertyMeta(si_unit=PowerUnit.W, export_unit=PowerUnit.W)
     def luminosity(self) -> float:
         """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
         return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
 
     @property
+    @PropertyMeta(si_unit=TemperatureUnit.K, export_unit=TemperatureUnit.K)
     def temperature(self) -> float:
         """Temperature (K) from mass (kg) and radius (m)."""
         return stellar.effective_temperature(
@@ -39,6 +57,7 @@ class Star(Object):
         )
 
     @property
+    @PropertyMeta(si_unit=TemperatureUnit.K, export_unit=TemperatureUnit.K)
     def core_temperature(self) -> float:
         """Virial temperature (K) from mass (kg) and radius (m)."""
         return stellar.virial_temperature(self.mass, self.radius)
@@ -60,6 +79,7 @@ class Star(Object):
         )
 
     @property
+    @PropertyMeta(si_unit=TimeUnit.S, export_unit=TimeUnit.GYR)
     def max_age(self) -> float:
         """Main-sequence lifetime (s) from mass (kg).
 
@@ -75,11 +95,13 @@ class Star(Object):
         )
 
     @property
+    @PropertyMeta(si_unit=DensityUnit.KG_M3, export_unit=DensityUnit.KG_M3)
     def density(self) -> float:
         """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
         return planetary.density_from_mass_radius(self.mass, self.radius)
 
     @property
+    @PropertyMeta(si_unit=IdentityUnit.MAG, export_unit=IdentityUnit.MAG)
     def magnitude(self) -> float:
         """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
 
@@ -95,6 +117,7 @@ class Star(Object):
 
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
+    @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.ASOL)
     def habitable_zone(self) -> tuple[float, float]:
         """Conservative habitable zone bounds (m) from this star.
 
@@ -164,7 +187,7 @@ class Star(Object):
         distances = self.distances_from_orbit(observer_id)
         return (
             photometry.inverse_square_flux(self.luminosity, distances[0]),
-            photometry.app(self.luminosity, distances[1]),
+            photometry.inverse_square_flux(self.luminosity, distances[1]),
         )
 
     def apparent_magnitude(self, observer_id: str) -> float:

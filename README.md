@@ -10,13 +10,7 @@ but have their foundation in recent scientific discoveries and fundamental conce
 - [ ] Introduce Plant Color and Biosphere Module
   - Based on Star and Atmosphere
 - [ ] Geomagnetic Dynamics/ Solarmagnetic Dynamics
-
-### v2026.0.2 (Not Released)
-
-- [ ] Unify Units handling, refactor bad claude code
-  - Every function should have their units as metadata with them - decorators?
-  - Distances in space are AU/Parsecs/Lightyears
-- [ ] Refactor export/import handling
+- [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
 - [ ] Make Habitability not true or false but a probability scale, taking into account:
   - Class of the Star and Brightness
   - Calculation Method relative habitability to how far the planet is away
@@ -24,11 +18,17 @@ but have their foundation in recent scientific discoveries and fundamental conce
   - regarding how many greenhouse gases exist
   - Axial Tilt
   - Orbital Period++
-- [ ] Fix main_star_apparent_size=<error: division by zero>,
-- [ ] Rename Project
 
+### v2026.0.2 (Not Released)
+
+- [ ] Unify Units handling, refactor bad claude code
+  - Every function should have their units as metadata with them - decorators?
+  - Distances in space are AU/Parsecs/Lightyears
+- [ ] Refactor export/import handling
+- [ ] Rename Project
+- [x] Fix main_star_apparent_size=<error: division by zero>
 - [x] Improve logging
-  - [ ] Add a flag to write to a log file
+  - [x] Add a flag to write to a log file
 - [x] Star Class Calculation
 - [x] Add Star Classes as Enums, maybe directly into naturedynamics
 - [x] Fix Hillsphere Calculation and Inner/Outer Moon Zone Error

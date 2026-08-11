@@ -1,5 +1,5 @@
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from qworldcreator.models.existence import Object
 from qworldcreator.models.god import god
@@ -9,12 +9,27 @@ from qworldcreator.naturedynamics.naturedynamics.astrophysics import (
     planetary,
     tidal,
 )
+from qworldcreator.naturedynamics.naturedynamics.utils.units import (
+    DensityUnit,
+    IdentityUnit,
+    LengthUnit,
+    MassUnit,
+    PowerUnit,
+    TimeUnit,
+    VelocityUnit,
+)
+from qworldcreator.utils.decorators import PropertyMeta
 from qworldcreator.utils.enums import EclipsesPossible
 
 
 @dataclass(kw_only=True, repr=False)
 class Moon(Object):
-    density: float
+    mass: float = field(
+        metadata={"si_unit": MassUnit.KG, "export_unit": MassUnit.MMOON}
+    )
+    density: float = field(
+        metadata={"si_unit": DensityUnit.KG_M3, "export_unit": DensityUnit.KG_M3}
+    )
     albedo_bond: float
     albedo_gemoetric: float
 
@@ -22,11 +37,13 @@ class Moon(Object):
     parent_planet: str
 
     @property
+    @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.RMOON)
     def radius(self) -> float:
         """Radius (m) from mass (kg) and density (kg/m^3), sphere volume."""
         return planetary.sphere_radius_from_mass_density(self.mass, self.density)
 
     @property
+    @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.M)
     def outer_moon_zone(self) -> float:
         """Farthest stable distance (m) from the parent planet: half the Hill
         radius of the *planet* with respect to its star — the region where the
@@ -43,6 +60,7 @@ class Moon(Object):
         return 0.5 * hill_sphere
 
     @property
+    @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.M)
     def inner_moon_zone(self) -> float:
         """Roche limit (m): closest stable distance from the parent planet.
 
@@ -60,11 +78,15 @@ class Moon(Object):
         return orbit.aphelion_distance < self.outer_moon_zone
 
     @property
+    @PropertyMeta(si_unit=VelocityUnit.M_S, export_unit=VelocityUnit.M_S)
     def escape_velocity(self) -> float:
         """Escape velocity (m/s) from mass (kg) and radius (m)."""
         return planetary.escape_velocity(self.mass, self.radius)
 
     @property
+    @PropertyMeta(
+        si_unit=IdentityUnit.TIDAL_GRADIENT, export_unit=IdentityUnit.TIDAL_GRADIENT
+    )
     def tidal_force(self) -> float:
         """Tidal acceleration gradient (m/s^2/m) from the parent planet.
 
@@ -80,6 +102,7 @@ class Moon(Object):
         )
 
     @property
+    @PropertyMeta(si_unit=PowerUnit.W, export_unit=PowerUnit.W)
     def _reflected_luminosity(self) -> float:
         """Luminosity-equivalent (W) of starlight this moon reflects.
 
@@ -99,12 +122,14 @@ class Moon(Object):
         )
 
     @property
+    @PropertyMeta(si_unit=IdentityUnit.FLUX, export_unit=IdentityUnit.FLUX)
     def brightness(self) -> float:
         """Apparent brightness (W/m^2) of reflected light, seen from parent_planet."""
         distance = math.dist(self.position, god.summons(self.parent_planet).position)
         return photometry.inverse_square_flux(self._reflected_luminosity, distance)
 
     @property
+    @PropertyMeta(si_unit=IdentityUnit.MAG, export_unit=IdentityUnit.MAG)
     def absolute_magnitude(self) -> float:
         """Magnitude-scale brightness of reflected light vs solar luminosity.
 
@@ -122,6 +147,9 @@ class Moon(Object):
 
     # TODO Unify this with the planet-star tidal forces
     @property
+    @PropertyMeta(
+        si_unit=IdentityUnit.TIDAL_GRADIENT, export_unit=IdentityUnit.TIDAL_GRADIENT
+    )
     def main_planet_tidal_forces(self) -> tuple[float, float]:
         """Min/max tidal acceleration gradient (m/s^2/m) from the parent planet.
 
@@ -140,6 +168,7 @@ class Moon(Object):
         return (min_tidal_force, max_tidal_force)
 
     @property
+    @PropertyMeta(si_unit=LengthUnit.M, export_unit=LengthUnit.M)
     def main_planet_tidal_range(self) -> tuple[float, float]:
         """Min/max tidal range (m) raised on this moon by the parent planet.
 
@@ -158,6 +187,7 @@ class Moon(Object):
         return (min_tidal_range, max_tidal_range)
 
     @property
+    @PropertyMeta(si_unit=TimeUnit.S, export_unit=TimeUnit.S)
     def main_planet_tidal_period(self) -> float:
         """Tidal period (s) from the parent planet's rotation_period (s)
         and this moon's orbital_period (s)."""

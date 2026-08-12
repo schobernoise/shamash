@@ -1,7 +1,7 @@
 .PHONY: run install format test rename venv
 
 run:
-	venv/bin/python -m mushkhushshu -p
+	venv/bin/python -m shamash -p
 
 install:
 	venv/bin/python -m pip install -e ".[dev]"

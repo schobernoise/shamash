@@ -1,15 +1,18 @@
-# Mushkhushshu
+# Shamash
 
-> The mušḫuššu (𒈲𒍽; formerly also read as sirrušu or sirrush) or mushkhushshu (Akkadian pronunciation: [muʃˈχuʃ.ʃum]) is a creature from ancient Mesopotamian mythology. A mythological hybrid, it is a scaly animal with hind legs resembling the talons of an eagle, lion-like forelimbs, a long neck and tail, two horns on its head, a snake-like tongue, and a crest. The mušḫuššu most famously appears on the Ishtar Gate of the city of Babylon, dating to the sixth century BCE.
->
-> > https://en.wikipedia.org/wiki/Mu%C5%A1%E1%B8%ABu%C5%A1%C5%A1u
+> This aims to be a physically accurate-ish worldbuilder. A lot of these calculations are educated guesses rather than well-founded scientific principals, but they all have their foundation in recent scientific discoveries and laws of nature.
 
-This aims to be a physically accurate-ish worldcreator. A lot of these calculations are stil highly speculative,
-but have their foundation in recent scientific discoveries and fundamental concepts of nature.
+Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith" I wanted to continue his journey. Intruiged by building on the very idea of quantifying reality - but at the same time horrified by looking at a spreadsheet - the only logical next step was to build a python application.
+
+## Getting started
+
+`make venv`
+`make install`
+`make run`
 
 ## Releases
 
-### v2026.0.3 (Not Released
+### v2026.0.3 (Not Released)
 
 - [ ] Refactor and Introduce Atmospheric model
   - Maybe even in naturedynamics, taking atmospheric models from omniastro
@@ -25,7 +28,7 @@ but have their foundation in recent scientific discoveries and fundamental conce
   - Axial Tilt
   - Orbital Period++
 - [ ] Introduce cli verbs capability
-  - [ ] `world create`
+  - [ ] `shamash create`
     - [ ] `orbits <star/planet_id> <resonanz_ratio>`
       - if no orbits yet: create without further questions
       - if one orbit:
@@ -37,7 +40,7 @@ but have their foundation in recent scientific discoveries and fundamental conce
 
 ### v2026.0.2
 
-Settled on name for project: Mushkhushshu.
+Settled on name for project: shamash.
 
 - [x] Rename Project
 - [x] Refactor export/import handling
@@ -57,13 +60,13 @@ Settled on name for project: Mushkhushshu.
 - [x] Add Horizon Distance
 - [x] Add proper error handling
 - [x] Add a flag to init a new world yaml file
-  - `world init new_world`
+  - `shamash init new_world`
 - [x] Add Flag to point to yaml world file
 - [x] Make color calculation refined and add Hexcolor support
 
 ### v2026.0.1
 
-Finally, first working version finished, mushkhushshu.
+Finally, first working version finished, shamash.
 
 ## Notes
 

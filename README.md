@@ -20,7 +20,7 @@ Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsm
   - Based on Star and Atmosphere
 - [x] Geomagnetic Dynamics/ Solarmagnetic Dynamics
 - [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
-- [ ] Make Habitability not true or false but a probability scale, taking into account:
+- [x] Make Habitability not true or false but a probability scale, taking into account:
   - Class of the Star and Brightness
   - Calculation Method relative habitability to how far the planet is away
 - [ ] Add Habitable Zone Shift Factor for planets, to shift habitable zone bonds,

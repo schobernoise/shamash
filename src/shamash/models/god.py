@@ -37,5 +37,19 @@ class God:
         """Return every registered entity that is an instance of cls."""
         return [e for e in self.world.values() if isinstance(e, cls)]
 
+    def summons_companion(self, parent_id: str, cls: type):
+        """The cls instance wrapping parent_id, or None if it has none.
+
+        The planetary module's convention: entities that wrap a body
+        (Atmosphere, Biosphere, Magnetosphere) point at it through
+        `parent_moon_or_planet` rather than the body pointing out at them,
+        so finding one means matching on that field. Returns None rather
+        than raising, because a body legitimately may have no atmosphere.
+        """
+        for entity in self.summons_all_of_type(cls):
+            if getattr(entity, "parent_moon_or_planet", None) == parent_id:
+                return entity
+        return None
+
 
 god = God()

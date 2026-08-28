@@ -11,7 +11,7 @@ from shamash.naturedynamics.naturedynamics.astrophysics import (
 
 
 @dataclass(kw_only=True, repr=False)
-class Moon(sh.models.Object):
+class Moon(sh.models.Object, sh.models.Habitable):
     mass: float = field(
         metadata={
             "si_unit": sh.utils.units.MassUnit.KG,
@@ -31,6 +31,19 @@ class Moon(sh.models.Object):
 
     parent_orbit: str = field(metadata={"required": True})
     parent_planet: str = field(metadata={"required": True})
+
+    def habitability_star(self):
+        """Habitable hook: a moon reaches its star through its planet."""
+        return sh.god.summons(sh.god.summons(self.parent_planet).parent_star)
+
+    def habitability_stellar_orbit(self):
+        """Habitable hook: a moon shares its planet's orbit around the star.
+
+        `self.parent_orbit` is the orbit around the *planet*, which is not
+        what the habitable-zone factor wants.
+        """
+        planet = sh.god.summons(self.parent_planet)
+        return sh.god.summons(planet.parent_orbit)
 
     @property
     @sh.utils.PropertyMeta(

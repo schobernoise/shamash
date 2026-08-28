@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING
 
 _EXPORTS = {
     "Concept": ("shamash.models.existence", "Concept"),
+    "Habitable": ("shamash.models.habitability", "Habitable"),
     "Metaphysical": ("shamash.models.existence", "Metaphysical"),
     "Object": ("shamash.models.existence", "Object"),
     "Physical": ("shamash.models.existence", "Physical"),
@@ -75,6 +76,7 @@ def __dir__() -> list[str]:
 
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.models.existence import Concept, Metaphysical, Object, Physical
+    from shamash.models.habitability import Habitable
     from shamash.models.stellar.moon import Moon
     from shamash.models.stellar.orbit import Orbit
     from shamash.models.stellar.planet import Planet
@@ -99,6 +101,7 @@ __all__ = [
     "Physical",
     "Object",
     "Concept",
+    "Habitable",
     "Atmosphere",
     "Biosphere",
     "Magnetosphere",

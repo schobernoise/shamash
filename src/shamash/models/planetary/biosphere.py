@@ -45,10 +45,9 @@ class Biosphere(sh.models.Metaphysical):
         There is no link field either way, so this matches on the shared parent
         rather than storing a second id that could drift out of agreement.
         """
-        for atmosphere in sh.god.summons_all_of_type(sh.models.Atmosphere):
-            if atmosphere.parent_moon_or_planet == self.parent_moon_or_planet:
-                return atmosphere
-        return None
+        return sh.god.summons_companion(
+            self.parent_moon_or_planet, sh.models.Atmosphere
+        )
 
     def surface_irradiance(self) -> list[float]:
         """Spectral irradiance (W/m^2/nm) at the surface, across the CIE band.

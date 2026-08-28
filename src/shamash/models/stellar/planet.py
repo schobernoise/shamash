@@ -12,7 +12,7 @@ from shamash.naturedynamics.naturedynamics.electromagnetism import magnetostatic
 
 
 @dataclass(kw_only=True, repr=False)
-class Planet(sh.models.Object):
+class Planet(sh.models.Object, sh.models.Habitable):
     mass: float = field(
         metadata={
             "si_unit": sh.utils.units.MassUnit.KG,
@@ -115,15 +115,13 @@ class Planet(sh.models.Object):
         """Gravitational acceleration (m/s^2) at the surface (radius, m)."""
         return planetary.planetary_surface_gravity(self.mass, self.radius)
 
-    # TODO should also take atmospheric composition into account, once
-    # Atmosphere is wired up with real composition data
-    @property
-    def habitable(self) -> bool:
-        """Whether this planet's orbit falls within its star's habitable zone."""
-        star = sh.god.summons(self.parent_star)
-        orbit = sh.god.summons(self.parent_orbit)
-        inner, outer = star.habitable_zone
-        return inner <= orbit.semi_major_axis <= outer
+    def habitability_star(self):
+        """Habitable hook: a planet orbits its star directly."""
+        return sh.god.summons(self.parent_star)
+
+    def habitability_stellar_orbit(self):
+        """Habitable hook: a planet's own orbit is the one around the star."""
+        return sh.god.summons(self.parent_orbit)
 
     @property
     @sh.utils.PropertyMeta(

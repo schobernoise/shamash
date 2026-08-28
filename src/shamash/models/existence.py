@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-import shamash as mk
+import shamash as sh
 
 
 class Exist:
@@ -14,7 +14,7 @@ class Exist:
 
 
 @dataclass(kw_only=True, repr=False)
-class Metaphysical(mk.utils.AutoReprMixin):
+class Metaphysical(sh.utils.AutoReprMixin):
     _id: str = field(
         default_factory=str
     )  # Is not required here, because it will be set in god.creates()
@@ -24,14 +24,7 @@ class Metaphysical(mk.utils.AutoReprMixin):
 
 @dataclass(kw_only=True, repr=False)
 class Physical:
-    """These properties are required for existing physical objects.
-
-    `density` and `radius` are intentionally not shared fields here: some
-    subclasses (e.g. Star) take radius as an input and derive density from
-    it, while others (e.g. Planet, Moon) take density as an input and derive
-    radius from it — declaring both as raw fields here would collide with
-    whichever one a subclass wants to define as a computed `@property`.
-    """
+    """These properties are required for existing physical objects."""
 
     mass: float
 
@@ -43,4 +36,4 @@ class Object(Metaphysical, Physical):
 
 @dataclass(kw_only=True, repr=False)
 class Concept(Metaphysical):
-    type: mk.utils.enums.ConceptType = field()
+    type: sh.utils.enums.ConceptType = field()

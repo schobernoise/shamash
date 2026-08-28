@@ -14,9 +14,9 @@ Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsm
 
 ### v2026.0.3 (Not Released)
 
-- [ ] Refactor and Introduce Atmospheric model
+- [x] Refactor and Introduce Atmospheric model
   - Maybe even in naturedynamics, taking atmospheric models from omniastro
-- [ ] Introduce Plant Color and Biosphere Module
+- [x] Introduce Plant Color and Biosphere Module
   - Based on Star and Atmosphere
 - [ ] Geomagnetic Dynamics/ Solarmagnetic Dynamics
 - [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.

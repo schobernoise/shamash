@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from uuid import uuid4
 
-import shamash as mk
+import shamash as sh
 
 
 @dataclass
@@ -31,7 +31,7 @@ class God:
         if entity:
             return entity
         else:
-            raise mk.core.exceptions.EntityDoesNotExistError()
+            raise sh.core.exceptions.EntityDoesNotExistError()
 
     def summons_all_of_type(self, cls: type) -> list:
         """Return every registered entity that is an instance of cls."""

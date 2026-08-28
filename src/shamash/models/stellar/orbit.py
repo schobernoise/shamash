@@ -1,32 +1,32 @@
 import math
 from dataclasses import dataclass, field
 
-import shamash as mk
+import shamash as sh
 from shamash.naturedynamics.naturedynamics.astrophysics import planetary, stellar
 
 
-def orbital_distance_unit(orbit) -> mk.utils.units.LengthUnit:
+def orbital_distance_unit(orbit) -> sh.utils.units.LengthUnit:
     """Pick the export unit for an orbital distance from what it orbits.
 
     A planet's orbit around a star reads naturally in AU, a moon's orbit
     around a planet in kilometres — the same convention data/default.yml
-    uses for its two orbits. Star is resolved through mk at call time,
+    uses for its two orbits. Star is resolved through sh at call time,
     not at module level, because star.py reaches back here through
     CelestialService.
     """
-    parent = mk.god.summons(orbit.parent_celestial_object)
+    parent = sh.god.summons(orbit.parent_celestial_object)
     return (
-        mk.utils.units.LengthUnit.ASOL
-        if isinstance(parent, mk.models.Star)
-        else mk.utils.units.LengthUnit.KM
+        sh.utils.units.LengthUnit.ASOL
+        if isinstance(parent, sh.models.Star)
+        else sh.utils.units.LengthUnit.KM
     )
 
 
 @dataclass(kw_only=True, repr=False)
-class Orbit(mk.models.Metaphysical):
+class Orbit(sh.models.Metaphysical):
     semi_major_axis: float = field(
         metadata={
-            "si_unit": mk.utils.units.LengthUnit.M,
+            "si_unit": sh.utils.units.LengthUnit.M,
             "export_unit": orbital_distance_unit,
             "required": True,
         }
@@ -34,15 +34,15 @@ class Orbit(mk.models.Metaphysical):
     eccentricity: float = field(metadata={"required": True})
     inclination: float = field(
         metadata={
-            "si_unit": mk.utils.units.AngleUnit.RAD,
-            "export_unit": mk.utils.units.AngleUnit.DEG,
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
         }
     )
     longitude_of_periapsis: float = field(
         metadata={
-            "si_unit": mk.utils.units.AngleUnit.RAD,
-            "export_unit": mk.utils.units.AngleUnit.DEG,
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
         }
     )
@@ -52,8 +52,8 @@ class Orbit(mk.models.Metaphysical):
     parent_celestial_object: str = field(metadata={"required": True})
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.AngleUnit.RAD, export_unit=mk.utils.units.AngleUnit.DEG
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG
     )
     def longitude_of_apoapsis(self) -> float:
         """Longitude of apoapsis (radians): longitude_of_periapsis + pi, wrapped to 2*pi."""
@@ -65,31 +65,31 @@ class Orbit(mk.models.Metaphysical):
         orbital_radius: distance (m) from the parent body at the point
         of interest (e.g. perihelion_distance or aphelion_distance).
         """
-        central_mass = mk.god.summons(self.parent_celestial_object).mass
+        central_mass = sh.god.summons(self.parent_celestial_object).mass
         return planetary.vis_viva_equation(
             central_mass, orbital_radius, self.semi_major_axis
         )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.VelocityUnit.M_S,
-        export_unit=mk.utils.units.VelocityUnit.M_S,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.VelocityUnit.M_S,
+        export_unit=sh.utils.units.VelocityUnit.M_S,
     )
     def v_periapsis(self) -> float:
         """Orbital speed (m/s) at periapsis."""
         return self._speed_at(self.perihelion_distance)
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.VelocityUnit.M_S,
-        export_unit=mk.utils.units.VelocityUnit.M_S,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.VelocityUnit.M_S,
+        export_unit=sh.utils.units.VelocityUnit.M_S,
     )
     def v_apoapsis(self) -> float:
         """Orbital speed (m/s) at apoapsis."""
         return self._speed_at(self.aphelion_distance)
 
     # @property
-    # @mk.utils.PropertyMeta(si_unit=mk.utils.units.VelocityUnit.M_S, export_unit=mk.utils.units.VelocityUnit.M_S)
+    # @sh.utils.PropertyMeta(si_unit=sh.utils.units.VelocityUnit.M_S, export_unit=sh.utils.units.VelocityUnit.M_S)
     # def current_speed(self) -> float:
     #     """Not implemented: needs the current true_anomaly, which needs a
     #     current-time/epoch concept this app doesn't track yet."""
@@ -99,17 +99,17 @@ class Orbit(mk.models.Metaphysical):
     #     )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.TimeUnit.S, export_unit=mk.utils.units.TimeUnit.S
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.TimeUnit.S, export_unit=sh.utils.units.TimeUnit.S
     )
     def orbital_period(self) -> float:
         """Orbital period (s) from semi_major_axis (m) and the parent
         body's mass (kg, looked up via god.summons)."""
-        central_mass = mk.god.summons(self.parent_celestial_object).mass
+        central_mass = sh.god.summons(self.parent_celestial_object).mass
         return planetary.kepler_third_law(self.semi_major_axis, central_mass)
 
     # @property
-    # @mk.utils.PropertyMeta(si_unit=mk.utils.units.AngleUnit.RAD, export_unit=mk.utils.units.AngleUnit.DEG)
+    # @sh.utils.PropertyMeta(si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG)
     # def raan(self) -> float:
     #     """Not implemented: right ascension of the ascending node isn't
     #     derivable from the other orbital elements stored on this model —
@@ -117,8 +117,8 @@ class Orbit(mk.models.Metaphysical):
     #     raise NotImplementedError("raan is not tracked as a field on Orbit")
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.AngleUnit.RAD, export_unit=mk.utils.units.AngleUnit.DEG
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG
     )
     def true_anomaly(self) -> float:
         """Not implemented: requires solving Kepler's equation for a given
@@ -129,16 +129,16 @@ class Orbit(mk.models.Metaphysical):
         )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
     )
     def perihelion_distance(self) -> float:
         """Closest distance to the parent body (m), from semi_major_axis (m) and eccentricity."""
         return stellar.perihelion_distance(self.semi_major_axis, self.eccentricity)
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
     )
     def aphelion_distance(self) -> float:
         """Farthest distance from the parent body (m), from semi_major_axis (m) and eccentricity."""

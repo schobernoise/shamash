@@ -1,8 +1,8 @@
-import shamash as mk
+import shamash as sh
 from typing import Any, Dict, Optional, Union
 
 
-class NoOrbitRelationError(mk.core.exceptions.AppError):
+class NoOrbitRelationError(sh.core.exceptions.AppError):
     """Raised, when an Object's calculation is done with
     an unrelated Orbit.
     E.g. Mars calculates distance to the sun, by using Orbit of Earth to Moon."""
@@ -15,12 +15,12 @@ class NoOrbitRelationError(mk.core.exceptions.AppError):
         super().__init__(
             message=message,
             error_code="NO_ORBIT_RELATION_ERROR",
-            status_code=mk.utils.enums.ErrorCategory.SPACE_TIME + 1,
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 1,
             details=details,
         )
 
 
-class EntityDoesNotExistError(mk.core.exceptions.AppError):
+class EntityDoesNotExistError(sh.core.exceptions.AppError):
     """Raised, when God tries to summon an Entity that does not exist."""
 
     def __init__(
@@ -31,12 +31,12 @@ class EntityDoesNotExistError(mk.core.exceptions.AppError):
         super().__init__(
             message=message,
             error_code="ENTITY_DOES_NOT_EXIST",
-            status_code=mk.utils.enums.ErrorCategory.SPACE_TIME + 2,
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 2,
             details=details,
         )
 
 
-class MissingRequiredFieldError(mk.core.exceptions.AppError):
+class MissingRequiredFieldError(sh.core.exceptions.AppError):
     """Raised when a world file omits fields an entity cannot exist without.
 
     Caught before the entity is constructed, so the failure names the
@@ -57,11 +57,36 @@ class MissingRequiredFieldError(mk.core.exceptions.AppError):
         super().__init__(
             message=message,
             error_code="MISSING_REQUIRED_FIELD",
-            status_code=mk.utils.enums.ErrorCategory.SPACE_TIME + 3,
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 3,
             details={
                 "entity_type": entity_type,
                 "entity_id": entity_id,
                 "missing": missing,
                 **(details or {}),
             },
+        )
+
+
+class UnknownSpeciesError(sh.core.exceptions.AppError):
+    """Raised when a composition names a species with no known molar mass.
+
+    Composition keys are hand-written in world YAML, so a typo would
+    otherwise surface as a bare KeyError deep inside a weighted sum. Names
+    every unknown species at once and points at the table to extend.
+    """
+
+    def __init__(
+        self,
+        species: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = (
+            "No molar mass known for species: {}. Add them to "
+            "naturedynamics.constants.MOLAR_MASSES.".format(", ".join(species))
+        )
+        super().__init__(
+            message=message,
+            error_code="UNKNOWN_SPECIES",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 4,
+            details={"species": species, **(details or {})},
         )

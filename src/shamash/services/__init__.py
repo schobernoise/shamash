@@ -1,13 +1,13 @@
 """Re-exports for the services.
 
-    import shamash as mk
+    import shamash as sh
 
-    mk.services.BaseService, mk.services.Worldloader
+    sh.services.BaseService, sh.services.Worldloader
 
 Each service is a subpackage of the form services/<name>/service.py.
 
 Resolution is lazy (PEP 562 `__getattr__`) — see `shamash/__init__.py`
-for why. It is also what lets a model reach `mk.services.CelestialService`
+for why. It is also what lets a model reach `sh.services.CelestialService`
 from inside a function without closing the models -> services -> models cycle;
 keep such access inside the function, never at model module level. Add new
 exports to both `_EXPORTS` and the TYPE_CHECKING block.

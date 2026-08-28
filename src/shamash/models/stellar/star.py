@@ -1,7 +1,7 @@
 import math
 from dataclasses import dataclass, field
 
-import shamash as mk
+import shamash as sh
 from shamash.naturedynamics.naturedynamics import constants as nd_constants
 from shamash.naturedynamics.naturedynamics.astrophysics import (
     photometry,
@@ -17,20 +17,20 @@ from shamash.naturedynamics.naturedynamics.astrophysics import (
 
 
 @dataclass(kw_only=True, repr=False)
-class Star(mk.models.Object):
+class Star(sh.models.Object):
     """A star. Required inputs are marked in each field's metadata."""
 
     mass: float = field(
         metadata={
-            "si_unit": mk.utils.units.MassUnit.KG,
-            "export_unit": mk.utils.units.MassUnit.MSOL,
+            "si_unit": sh.utils.units.MassUnit.KG,
+            "export_unit": sh.utils.units.MassUnit.MSOL,
             "required": True,
         }
     )
     current_age: float = field(
         metadata={
-            "si_unit": mk.utils.units.TimeUnit.S,
-            "export_unit": mk.utils.units.TimeUnit.GYR,
+            "si_unit": sh.utils.units.TimeUnit.S,
+            "export_unit": sh.utils.units.TimeUnit.GYR,
             "required": True,
         }
     )
@@ -38,8 +38,8 @@ class Star(mk.models.Object):
     # in temperature/density.
     radius: float = field(
         metadata={
-            "si_unit": mk.utils.units.LengthUnit.M,
-            "export_unit": mk.utils.units.LengthUnit.RSOL,
+            "si_unit": sh.utils.units.LengthUnit.M,
+            "export_unit": sh.utils.units.LengthUnit.RSOL,
             "required": True,
         }
     )
@@ -47,17 +47,17 @@ class Star(mk.models.Object):
     orbits: list[str] = field(default_factory=list)
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.PowerUnit.W, export_unit=mk.utils.units.PowerUnit.W
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.PowerUnit.W, export_unit=sh.utils.units.PowerUnit.W
     )
     def luminosity(self) -> float:
         """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
         return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.TemperatureUnit.K,
-        export_unit=mk.utils.units.TemperatureUnit.K,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.TemperatureUnit.K,
+        export_unit=sh.utils.units.TemperatureUnit.K,
     )
     def temperature(self) -> float:
         """Temperature (K) from mass (kg) and radius (m)."""
@@ -66,9 +66,9 @@ class Star(mk.models.Object):
         )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.TemperatureUnit.K,
-        export_unit=mk.utils.units.TemperatureUnit.K,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.TemperatureUnit.K,
+        export_unit=sh.utils.units.TemperatureUnit.K,
     )
     def core_temperature(self) -> float:
         """Virial temperature (K) from mass (kg) and radius (m)."""
@@ -91,8 +91,8 @@ class Star(mk.models.Object):
         )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.TimeUnit.S, export_unit=mk.utils.units.TimeUnit.GYR
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.TimeUnit.S, export_unit=sh.utils.units.TimeUnit.GYR
     )
     def max_age(self) -> float:
         """Main-sequence lifetime (s) from mass (kg).
@@ -109,18 +109,18 @@ class Star(mk.models.Object):
         )
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.DensityUnit.KG_M3,
-        export_unit=mk.utils.units.DensityUnit.KG_M3,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.DensityUnit.KG_M3,
+        export_unit=sh.utils.units.DensityUnit.KG_M3,
     )
     def density(self) -> float:
         """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
         return planetary.density_from_mass_radius(self.mass, self.radius)
 
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.IdentityUnit.MAG,
-        export_unit=mk.utils.units.IdentityUnit.MAG,
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.IdentityUnit.MAG,
+        export_unit=sh.utils.units.IdentityUnit.MAG,
     )
     def magnitude(self) -> float:
         """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
@@ -137,8 +137,8 @@ class Star(mk.models.Object):
 
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
-    @mk.utils.PropertyMeta(
-        si_unit=mk.utils.units.LengthUnit.M, export_unit=mk.utils.units.LengthUnit.ASOL
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.ASOL
     )
     def habitable_zone(self) -> tuple[float, float]:
         """Conservative habitable zone bounds (m) from this star.
@@ -174,16 +174,20 @@ class Star(mk.models.Object):
 
     # TODO: Implement eccentricity, so distance can be calculated as a function
     def distances_from_orbit(self, observer_id) -> tuple[float]:
-        """Aphelion and Perihelion Distance to an Observer,
-        orbiting this star."""
-        observer = mk.god.summons(observer_id)
+        """(Perihelion, aphelion) distance (m) to an Observer orbiting this star.
+
+        Perihelion first — apparent_size/apparent_brightness/apparent_magnitude
+        all map over this pair element-wise and inherit the ordering, so
+        element 0 is always the closest/brightest/largest end.
+        """
+        observer = sh.god.summons(observer_id)
         if observer.parent_star == self._id:
-            observing_orbit = mk.god.summons(observer.parent_orbit)
+            observing_orbit = sh.god.summons(observer.parent_orbit)
             return (
                 observing_orbit.perihelion_distance,
                 observing_orbit.aphelion_distance,
             )
-        raise mk.core.exceptions.NoOrbitRelationError
+        raise sh.core.exceptions.NoOrbitRelationError
 
     # def _distance_to(self, observer_id: str) -> float:
     #     """Straight-line distance (m) between this star and an observer.
@@ -192,7 +196,7 @@ class Star(mk.models.Object):
     #     Both objects' `position` fields must be (x, y, z) tuples in meters.
     #     For now only observer on existing orbits can be calculated.
     #     """
-    #     observer = mk.god.summons(observer_id)
+    #     observer = sh.god.summons(observer_id)
     #     return math.dist(self.position, observer.position)
 
     def apparent_size(self, observer_id: str) -> tuple[float]:

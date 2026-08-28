@@ -1,12 +1,12 @@
 """Re-exports for the core package.
 
-    import shamash as mk
+    import shamash as sh
 
-    mk.core.exceptions.EntityDoesNotExistError, mk.settings
+    sh.core.exceptions.EntityDoesNotExistError, sh.settings
 
-`config` and `exceptions` are exposed as submodules so `mk.core.<name>`
+`config` and `exceptions` are exposed as submodules so `sh.core.<name>`
 resolves without anyone importing them by path first. The `settings`
-singleton in `core/config.py` is hoisted to `mk.settings`.
+singleton in `core/config.py` is hoisted to `sh.settings`.
 
 Resolution is lazy (PEP 562 `__getattr__`) — see `shamash/__init__.py`
 for why.

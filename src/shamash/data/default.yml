@@ -30,7 +30,7 @@ world:
         value: 5514
         unit: kg/m³
       albedo_bond: 0.306
-      greenhouse_effect: 1.0
+      greenhouse_effect: 0.615
       height_observer:
         value: 1.80
         unit: m
@@ -84,3 +84,22 @@ world:
         value: 83.3
         unit: deg
       parent_celestial_object: earth
+    - type: Atmosphere
+      id: earth_atmosphere
+      name: Terran Atmosphere
+      description: The atmosphere of our home planet.
+      parent_moon_or_planet: earth
+      atmospheric_pressure:
+        value: 1.0
+        unit: atm
+      atm_composition:
+        o_2: 20.95
+        co_2: 0.04
+        ar: 0.93
+        water_vapor: 0.4
+    - type: Biosphere
+      id: earth_biosphere
+      name: Terran Biosphere
+      description: Photosynthetic life on our home planet.
+      parent_moon_or_planet: earth
+      photosynthesis_type: oxygenic

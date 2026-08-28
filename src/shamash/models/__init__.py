@@ -1,15 +1,15 @@
 """Re-exports for the domain model, so consumers reach one place.
 
-    import shamash as mk
+    import shamash as sh
 
-    mk.models.Star, mk.models.ENTITY_TYPES, mk.god
+    sh.models.Star, sh.models.ENTITY_TYPES, sh.god
 
 rather than reaching into each module. `ENTITY_TYPES` maps the `type` tag
 used in world YAML files to the class that loads it — extend `_EXPORTS` and
 `_ENTITY_TYPE_NAMES` below when a new entity type becomes loadable.
 
 Resolution is lazy (PEP 562 `__getattr__`): the leaf modules ask this package
-for their own base classes at class-body time (`class Star(mk.models.Object)`),
+for their own base classes at class-body time (`class Star(sh.models.Object)`),
 so this file must finish executing before it hands anything out. Eager
 `from .stellar.star import Star` lines here would re-enter a half-initialised
 package instead. Add new exports to both `_EXPORTS` and the TYPE_CHECKING
@@ -39,10 +39,12 @@ _EXPORTS = {
     "Orbit": ("shamash.models.stellar.orbit", "Orbit"),
     "Planet": ("shamash.models.stellar.planet", "Planet"),
     "Star": ("shamash.models.stellar.star", "Star"),
+    "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
+    "Biosphere": ("shamash.models.planetary.biosphere", "Biosphere"),
 }
 
 # The `type` tag in a world YAML -> the class that loads it.
-_ENTITY_TYPE_NAMES = ("Star", "Planet", "Orbit", "Moon")
+_ENTITY_TYPE_NAMES = ("Star", "Planet", "Orbit", "Moon", "Atmosphere", "Biosphere")
 
 
 def __getattr__(name: str):
@@ -68,6 +70,8 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.models.stellar.orbit import Orbit
     from shamash.models.stellar.planet import Planet
     from shamash.models.stellar.star import Star
+    from shamash.models.planetary.athmosphere import Atmosphere
+    from shamash.models.planetary.biosphere import Biosphere
 
     ENTITY_TYPES: dict[str, type]
 
@@ -85,4 +89,6 @@ __all__ = [
     "Physical",
     "Object",
     "Concept",
+    "Atmosphere",
+    "Biosphere",
 ]

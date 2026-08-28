@@ -2,7 +2,7 @@ from typing import Any, Dict, Optional, List
 import inspect
 import logging
 
-import shamash as mk
+import shamash as sh
 
 
 class AppError(Exception):
@@ -22,7 +22,7 @@ class AppError(Exception):
         self,
         message: str = "An application error occurred",
         error_code: Optional[str] = None,
-        status_code: int = mk.utils.enums.ErrorCategory.APPLICATION,
+        status_code: int = sh.utils.enums.ErrorCategory.APPLICATION,
         details: Optional[Dict[str, Any]] = None,
         log_level: int = logging.ERROR,
     ) -> None:
@@ -31,7 +31,7 @@ class AppError(Exception):
         self.status_code = status_code
         self.details = details or {}
         self.stack_trace: List[str] = self._capture_stack_trace(
-            mk.settings.error_trace_level
+            sh.settings.error_trace_level
         )
         super().__init__(self.message)
         self._log(log_level)
@@ -59,7 +59,7 @@ class AppError(Exception):
         return [frame.frame.f_code.co_qualname for frame in relevant[:depth]]
 
     def _log(self, level: int) -> None:
-        mk.logger.error(
+        sh.logger.error(
             self.message,
             extra={
                 "status_code": self.status_code,
@@ -80,7 +80,7 @@ class ConfigurationError(AppError):
         super().__init__(
             message=message,
             error_code="CONFIG_ERROR",
-            status_code=mk.utils.enums.ErrorCategory.APPLICATION + 1,
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 1,
             details=details,
         )
 
@@ -99,7 +99,7 @@ class EnvironmentVariableError(ConfigurationError):
         super().__init__(
             message=error_msg,
             details={"variable": variable_name},
-            status_code=mk.utils.enums.ErrorCategory.APPLICATION + 2,
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 2,
         )
         self.variable_name = variable_name
 
@@ -116,7 +116,7 @@ class FileError(AppError):
         super().__init__(
             message=f"{file_path}: {message}",
             error_code="FILE_ERROR",
-            status_code=mk.utils.enums.ErrorCategory.APPLICATION + 3,
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 3,
             details={"file_path": file_path, **(details or {})},
         )
         self.file_path = file_path
@@ -130,7 +130,7 @@ class FileNotFoundError(FileError):
             file_path=file_path,
             message="File not found",
             error_code="FILE_NOT_FOUND",
-            status_code=mk.utils.enums.ErrorCategory.APPLICATION + 4,
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 4,
         )
 
 
@@ -143,5 +143,5 @@ class FilePermissionError(FileError):
             message=f"Permission denied for {operation}",
             error_code="FILE_PERMISSION_ERROR",
             details={"operation": operation},
-            status_code=mk.utils.enums.ErrorCategory.APPLICATION + 5,
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 5,
         )

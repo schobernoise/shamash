@@ -1,8 +1,8 @@
 """Re-exports for the exception hierarchy.
 
-    import shamash as mk
+    import shamash as sh
 
-    raise mk.core.exceptions.EntityDoesNotExistError()
+    raise sh.core.exceptions.EntityDoesNotExistError()
 
 Prefer raising the most specific existing subclass over adding a new
 hierarchy; when you do add one, export it here too — in both `_EXPORTS` and
@@ -30,6 +30,7 @@ _EXPORTS = {
     "EntityDoesNotExistError": _SPACETIMEERROR,
     "MissingRequiredFieldError": _SPACETIMEERROR,
     "NoOrbitRelationError": _SPACETIMEERROR,
+    "UnknownSpeciesError": _SPACETIMEERROR,
 }
 
 
@@ -59,6 +60,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         EntityDoesNotExistError,
         MissingRequiredFieldError,
         NoOrbitRelationError,
+        UnknownSpeciesError,
     )
 
 __all__ = [
@@ -71,4 +73,5 @@ __all__ = [
     "EntityDoesNotExistError",
     "MissingRequiredFieldError",
     "NoOrbitRelationError",
+    "UnknownSpeciesError",
 ]

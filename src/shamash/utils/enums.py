@@ -30,3 +30,14 @@ class ErrorCategory(IntEnum):
     APPLICATION = 1000
     CALCULATION = 2000
     SPACE_TIME = 3000
+
+
+class PhotosynthesisType(Enum):
+    """Photosynthetic pathway, which sets how red a pigment can usefully absorb.
+
+    Oxygenic splits water and is capped near 700 nm; anoxygenic pathways using
+    H2S/Fe2+/H2 are energetically cheaper and reach into the NIR.
+    """
+
+    OXYGENIC = "oxygenic"
+    ANOXYGENIC = "anoxygenic"

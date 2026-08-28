@@ -2,7 +2,7 @@ import dataclasses
 
 import yaml
 
-import shamash as mk
+import shamash as sh
 
 
 class Worldloader:
@@ -34,8 +34,8 @@ class Worldloader:
         )
         for entry in data["world"]["entities"]:
             entity = self._build_entity(entry)
-            mk.god.creates(entity)
-        return mk.god.world
+            sh.god.creates(entity)
+        return sh.god.world
 
     def _build_entity(self, entry: dict):
         """Construct a single model instance from one `entities` list item.
@@ -52,20 +52,20 @@ class Worldloader:
         """
         entry = dict(entry)
         entity_type = entry.pop("type")
-        cls = mk.models.ENTITY_TYPES[entity_type]
+        cls = sh.models.ENTITY_TYPES[entity_type]
         entity_id = entry.pop("id")
         valid_fields = {f.name for f in dataclasses.fields(cls)}
         kwargs = {"_id": entity_id}
         for key, value in entry.items():
             if key not in valid_fields:
-                mk.logger.debug(
+                sh.logger.debug(
                     "Ignoring %s.%s: not a loadable field", entity_type, key
                 )
                 continue
             kwargs[key] = self._resolve_value(value)
-        missing = mk.utils.missing_required_fields(cls, set(kwargs))
+        missing = sh.utils.missing_required_fields(cls, set(kwargs))
         if missing:
-            raise mk.core.exceptions.MissingRequiredFieldError(
+            raise sh.core.exceptions.MissingRequiredFieldError(
                 entity_type, entity_id, missing
             )
         return cls(**kwargs)
@@ -73,8 +73,8 @@ class Worldloader:
     def _resolve_value(self, value):
         """Convert a `{value, unit}` dict to an SI float; pass anything else through."""
         if isinstance(value, dict) and "value" in value and "unit" in value:
-            return mk.utils.units.to_si(
-                value["value"], mk.utils.units.unit_from_symbol(value["unit"])
+            return sh.utils.units.to_si(
+                value["value"], sh.utils.units.unit_from_symbol(value["unit"])
             )
         return value
 
@@ -95,7 +95,7 @@ class Worldloader:
         fields each dataclass accepts (see load()), so re-loading an
         exported dump works fine even though it carries more than that.
         """
-        world = mk.god.world if world is None else world
+        world = sh.god.world if world is None else world
         data = {
             "world": {
                 "name": self.world_name,
@@ -107,10 +107,10 @@ class Worldloader:
 
     def export(self, path, world: dict | None = None) -> None:
         """Write the YAML from dumps() to path."""
-        mk.logger.info("Starting export")
+        sh.logger.info("Starting export")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(self.dumps(world))
-        mk.logger.info("Wrote YAML file to %s", path)
+        sh.logger.info("Wrote YAML file to %s", path)
 
     def _dump_entity(self, entity) -> dict:
         """Serialize one model instance into a full `entities` list item.
@@ -129,13 +129,13 @@ class Worldloader:
             if f.name == "_id":
                 continue
             entry[f.name] = self._dump_value(
-                entity, getattr(entity, f.name), mk.utils.field_units(f)
+                entity, getattr(entity, f.name), sh.utils.field_units(f)
             )
         for name, value, error in entity.iter_computed_properties():
             if error is not None:
                 continue
             entry[name] = self._dump_value(
-                entity, value, mk.utils.property_units(type(entity), name)
+                entity, value, sh.utils.property_units(type(entity), name)
             )
         return entry
 
@@ -150,15 +150,15 @@ class Worldloader:
         can't represent a Python tuple), and a list value gets converted
         element-wise (e.g. main_star_tidal_forces' (min, max) pair).
         """
-        value = mk.utils.helpers._to_plain(value)
+        value = sh.utils.helpers._to_plain(value)
         if units is None:
             return value
         si_unit, export_unit = units
-        export_unit = mk.utils.resolve_export_unit(export_unit, entity) or si_unit
+        export_unit = sh.utils.resolve_export_unit(export_unit, entity) or si_unit
         if isinstance(value, list):
             converted = [
-                mk.utils.units.convert(item, si_unit, export_unit) for item in value
+                sh.utils.units.convert(item, si_unit, export_unit) for item in value
             ]
         else:
-            converted = mk.utils.units.convert(value, si_unit, export_unit)
+            converted = sh.utils.units.convert(value, si_unit, export_unit)
         return {"value": converted, "unit": export_unit.value}

@@ -3,24 +3,12 @@ from __future__ import annotations
 import argparse
 from typing import Sequence
 
-import shamash as mk
+import shamash as sh
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Parse CLI args.
-
-    -e/--export PATH: after loading the world, also write it back out as
-    YAML (same shape as data/default.yml) to PATH, via
-    BaseService.run(export_path=...) -> Worldloader.export.
-
-    -l/--log: additionally log to settings.log_file (off by default,
-    stdout-only otherwise) via utils.logger.configure_logging.
-
-    -p/--print: write the loaded world to stdout as YAML. Rendered by
-    Worldloader.dumps(), the same call -e writes to a file, so the two
-    forms are byte-identical.
-    """
-    parser = argparse.ArgumentParser(prog=mk.settings.app_name)
+    """Parse CLI args."""
+    parser = argparse.ArgumentParser(prog=sh.settings.app_name)
     parser.add_argument(
         "-e",
         "--export",
@@ -60,22 +48,26 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    mk.settings.log_to_file = args.log
-    mk.utils.configure_logging()
+    sh.settings.log_to_file = args.log
+    sh.utils.configure_logging()
 
     try:
-        mk.logger.info(
-            "Starting %s v%s", mk.settings.app_name, mk.settings.get_version()
+        sh.logger.info(
+            "Starting %s v%s", sh.settings.app_name, sh.settings.get_version()
         )
 
-        mk.services.BaseService().run(
+        sh.services.BaseService().run(
             export_path=args.export,
             input_path=args.worldfile,
             initialize_path=args.init,
             print_world=args.print_world,
         )
 
-        mk.logger.info("EXIT SUCCESSFUL")
+        sh.logger.info("EXIT SUCCESSFUL")
         return 0
     except Exception:
+        # Without this the CLI exits 1 with no output at all — no stdout, no
+        # log line, no traceback — and every failure inside run() looks
+        # identical. Goes to stderr, so `shamash -p > world.yml` stays clean.
+        sh.logger.exception("EXIT FAILED")
         return 1

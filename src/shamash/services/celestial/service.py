@@ -1,6 +1,6 @@
 import math
 
-import shamash as mk
+import shamash as sh
 
 
 class CelestialService:
@@ -8,10 +8,10 @@ class CelestialService:
     def planet_orbit_generator(
         self,
         parent_planet: str,
-        orbit_resonance: float = mk.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
-        first_moon_orbit_radius: float = mk.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
-        slots: int = mk.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
-    ) -> list[mk.models.Orbit]:
+        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
+        first_moon_orbit_radius: float = sh.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
+        slots: int = sh.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
+    ) -> list[sh.models.Orbit]:
         """Generate and register `slots` candidate moon orbits around parent_planet.
 
         parent_planet: id of the planet these orbits circle.
@@ -25,14 +25,14 @@ class CelestialService:
         orbits = []
         radius = first_moon_orbit_radius
         for _ in range(slots):
-            orbit = mk.models.Orbit(
+            orbit = sh.models.Orbit(
                 semi_major_axis=radius,
                 eccentricity=0.0,
                 inclination=0.0,
                 longitude_of_periapsis=0.0,
                 parent_celestial_object=parent_planet,
             )
-            mk.god.creates(orbit)
+            sh.god.creates(orbit)
             orbits.append(orbit)
             radius *= orbit_resonance
         return orbits
@@ -40,10 +40,10 @@ class CelestialService:
     def star_orbit_generator(
         self,
         parent_star: str,
-        orbit_resonance: float = mk.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
-        first_planet_orbit_radius: float = mk.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
-        slots: int = mk.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
-    ) -> list[mk.models.Orbit]:
+        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
+        first_planet_orbit_radius: float = sh.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
+        slots: int = sh.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
+    ) -> list[sh.models.Orbit]:
         """Generate and register `slots` candidate planet orbits around parent_star.
 
         Same resonance-spacing approach as planet_orbit_generator, one

@@ -1,11 +1,11 @@
 """Re-exports for the shared utilities.
 
-    import shamash as mk
+    import shamash as sh
 
-    mk.utils.units.MassUnit, mk.utils.decorators.PropertyMeta, mk.logger
+    sh.utils.units.MassUnit, sh.utils.decorators.PropertyMeta, sh.logger
 
 Both the submodules and the handful of symbols worth a shortcut are exposed;
-unit enums keep their own namespace at `mk.utils.units` rather than being
+unit enums keep their own namespace at `sh.utils.units` rather than being
 flattened in here.
 
 `logger` is the shared *object*, not `utils/logger.py`, and it is the one name

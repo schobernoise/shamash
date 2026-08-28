@@ -1,7 +1,7 @@
 import logging
 import sys
 
-import shamash as mk
+import shamash as sh
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +29,8 @@ def configure_logging() -> None:
     doesn't parse.
     """
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
-    if mk.settings.log_to_file:
-        handlers.append(logging.FileHandler(mk.settings.log_file))
+    if sh.settings.log_to_file:
+        handlers.append(logging.FileHandler(sh.settings.log_file))
 
     formatter = logging.Formatter(
         "%(asctime)s - %(status_code)s - %(error_code)s - %(levelname)s - %(message)s - %(traceback)s"
@@ -40,7 +40,7 @@ def configure_logging() -> None:
         handler.addFilter(_DefaultAppFields())
 
     logging.basicConfig(
-        level=getattr(logging, mk.settings.log_level.upper(), logging.INFO),
+        level=getattr(logging, sh.settings.log_level.upper(), logging.INFO),
         handlers=handlers,
         force=True,
     )

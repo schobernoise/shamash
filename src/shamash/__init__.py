@@ -2,23 +2,23 @@
 
 Modules inside this package reach each other through one aliased import::
 
-    import shamash as mk
+    import shamash as sh
 
-    class Star(mk.models.Object):
-        mass: float = field(metadata={"si_unit": mk.utils.units.MassUnit.KG})
+    class Star(sh.models.Object):
+        mass: float = field(metadata={"si_unit": sh.utils.units.MassUnit.KG})
 
 so nothing has to spell the package name more than once per file. The three
 singletons everything wants — `god`, `logger`, `settings` — are hoisted to the
-top level, since `mk.god` reads better than `mk.models.god` and sidesteps the
+top level, since `sh.god` reads better than `sh.models.god` and sidesteps the
 module/object shadowing trap described in `models/__init__.py`.
 
 Resolution is deliberately lazy (PEP 562 `__getattr__`), not a set of eager
 `from . import models` lines. A leaf module's *class body* asks for names
-through `mk.` — base classes, field metadata, decorators — and that happens
+through `sh.` — base classes, field metadata, decorators — and that happens
 while the package that owns the leaf is still importing. Eager re-exports here
 would hand those class bodies a half-initialised package; resolving on first
 attribute access instead lets every `__init__` finish before anything is asked
-of it. The same laziness is why a model may now touch `mk.services...` inside a
+of it. The same laziness is why a model may now touch `sh.services...` inside a
 function without closing the old models -> services -> models cycle.
 """
 

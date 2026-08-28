@@ -90,3 +90,35 @@ class UnknownSpeciesError(sh.core.exceptions.AppError):
             status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 4,
             details={"species": species, **(details or {})},
         )
+
+
+class MissingModelDataError(sh.core.exceptions.AppError):
+    """Raised when a property needs optional fields the entity doesn't carry.
+
+    Some inputs are deliberately optional -- a planet with no modelled core
+    is still a valid planet, a star with no wind data is still a valid star.
+    The failure therefore surfaces at use, naming every missing field at
+    once, rather than as a TypeError on None deep inside a calculation.
+    """
+
+    def __init__(
+        self,
+        entity_id: str,
+        missing: list,
+        kind: str = "data",
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "'{}' is missing {} this world file does not provide: {}.".format(
+            entity_id, kind, ", ".join(missing)
+        )
+        super().__init__(
+            message=message,
+            error_code="MISSING_MODEL_DATA",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 5,
+            details={
+                "entity_id": entity_id,
+                "missing": missing,
+                "kind": kind,
+                **(details or {}),
+            },
+        )

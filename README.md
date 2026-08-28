@@ -18,7 +18,7 @@ Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsm
   - Maybe even in naturedynamics, taking atmospheric models from omniastro
 - [x] Introduce Plant Color and Biosphere Module
   - Based on Star and Atmosphere
-- [ ] Geomagnetic Dynamics/ Solarmagnetic Dynamics
+- [x] Geomagnetic Dynamics/ Solarmagnetic Dynamics
 - [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
 - [ ] Make Habitability not true or false but a probability scale, taking into account:
   - Class of the Star and Brightness

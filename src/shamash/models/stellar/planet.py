@@ -1,8 +1,14 @@
+import math
 from dataclasses import dataclass, field
 
 import shamash as sh
 from shamash.naturedynamics.naturedynamics.applications import environmental
-from shamash.naturedynamics.naturedynamics.astrophysics import planetary, tidal
+from shamash.naturedynamics.naturedynamics.astrophysics import (
+    magnetism,
+    planetary,
+    tidal,
+)
+from shamash.naturedynamics.naturedynamics.electromagnetism import magnetostatics
 
 
 @dataclass(kw_only=True, repr=False)
@@ -43,6 +49,25 @@ class Planet(sh.models.Object):
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
         }
+    )
+
+    # Interior data, for the dynamo. Optional on purpose, unlike
+    # Atmosphere.atmospheric_pressure: a planet without a modelled core is
+    # still a perfectly good planet, and every other property here works
+    # without these. Only the magnetic chain needs them, and it says so by
+    # name (MissingInteriorDataError) rather than failing on None.
+    core_mass_fraction: float | None = field(
+        default=None, metadata={"description": "percent of total mass"}
+    )
+    core_density: float | None = field(
+        default=None,
+        metadata={
+            "si_unit": sh.utils.units.DensityUnit.KG_M3,
+            "export_unit": sh.utils.units.DensityUnit.KG_M3,
+        },
+    )
+    core_liquid_fraction: float | None = field(
+        default=None, metadata={"description": "percent of core volume that convects"}
     )
 
     parent_star: str = field(metadata={"required": True})
@@ -189,3 +214,106 @@ class Planet(sh.models.Object):
         for moon_id in self.moons:
             max_force += sh.god.summons(moon_id).main_planet_tidal_forces[1]
         return max_force
+
+    def _require_interior(self) -> None:
+        """Raise unless every core field this planet's dynamo needs is set."""
+        missing = [
+            name
+            for name in ("core_mass_fraction", "core_density", "core_liquid_fraction")
+            if getattr(self, name) is None
+        ]
+        if missing:
+            raise sh.core.exceptions.MissingModelDataError(
+                self._id, missing, kind="core data"
+            )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.MassUnit.KG,
+        export_unit=sh.utils.units.MassUnit.MEARTH,
+    )
+    def core_mass(self) -> float:
+        """Mass (kg) of the metallic core, from its percentage of the whole."""
+        self._require_interior()
+        return self.mass * self.core_mass_fraction / 100.0
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.KM,
+    )
+    def core_radius(self) -> float:
+        """Core-mantle boundary radius (m) from core mass and core density.
+
+        Earth's 32.5% at 10900 kg/m^3 gives 3490 km, against a real 3485.
+        """
+        self._require_interior()
+        return planetary.sphere_radius_from_mass_density(
+            self.core_mass, self.core_density
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.DensityUnit.KG_M3,
+        export_unit=sh.utils.units.DensityUnit.KG_M3,
+    )
+    def mantle_density(self) -> float:
+        """Mean density (kg/m^3) of everything outside the core.
+
+        Derived rather than an input, so it doubles as a consistency check:
+        an implausible core shows up here as an absurd mantle. Earth lands
+        at ~4454 against a real ~4500.
+        """
+        self._require_interior()
+        planet_volume = 4.0 / 3.0 * math.pi * self.radius**3
+        core_volume = 4.0 / 3.0 * math.pi * self.core_radius**3
+        shell_volume = planet_volume - core_volume
+        if shell_volume <= 0:
+            raise ValueError(
+                f"{self._id}: core radius {self.core_radius:.3e} m exceeds the "
+                f"planet radius {self.radius:.3e} m"
+            )
+        return (self.mass - self.core_mass) / shell_volume
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.IdentityUnit.MAGNETIC_MOMENT,
+        export_unit=sh.utils.units.IdentityUnit.MAGNETIC_MOMENT,
+    )
+    def magnetic_moment(self) -> float:
+        """Dipole moment (A*m^2) of the planetary dynamo.
+
+        Busse-type scaling on core density, rotation rate and core radius,
+        calibrated against Earth. `core_liquid_fraction` gates it, which is
+        what distinguishes a live dynamo from Venus's dead one.
+        """
+        self._require_interior()
+        angular_velocity = 2.0 * math.pi / self.rotation_period
+        return magnetism.dynamo_magnetic_moment(
+            self.core_density,
+            angular_velocity,
+            self.core_radius,
+            self.core_liquid_fraction / 100.0,
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.MagneticFieldUnit.T,
+        export_unit=sh.utils.units.MagneticFieldUnit.MICROTESLA,
+    )
+    def surface_magnetic_field_equatorial(self) -> float:
+        """Surface field (T) at the magnetic equator. Earth: ~29 uT."""
+        return magnetostatics.magnetic_field_dipole_equatorial(
+            self.magnetic_moment, self.radius
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.MagneticFieldUnit.T,
+        export_unit=sh.utils.units.MagneticFieldUnit.MICROTESLA,
+    )
+    def surface_magnetic_field_polar(self) -> float:
+        """Surface field (T) over the magnetic pole, twice the equatorial."""
+        return magnetostatics.magnetic_field_dipole_axial(
+            self.magnetic_moment, self.radius
+        )

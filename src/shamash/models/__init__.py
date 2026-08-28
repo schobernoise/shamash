@@ -41,10 +41,19 @@ _EXPORTS = {
     "Star": ("shamash.models.stellar.star", "Star"),
     "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
     "Biosphere": ("shamash.models.planetary.biosphere", "Biosphere"),
+    "Magnetosphere": ("shamash.models.planetary.magnetosphere", "Magnetosphere"),
 }
 
 # The `type` tag in a world YAML -> the class that loads it.
-_ENTITY_TYPE_NAMES = ("Star", "Planet", "Orbit", "Moon", "Atmosphere", "Biosphere")
+_ENTITY_TYPE_NAMES = (
+    "Star",
+    "Planet",
+    "Orbit",
+    "Moon",
+    "Atmosphere",
+    "Biosphere",
+    "Magnetosphere",
+)
 
 
 def __getattr__(name: str):
@@ -72,6 +81,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.models.stellar.star import Star
     from shamash.models.planetary.athmosphere import Atmosphere
     from shamash.models.planetary.biosphere import Biosphere
+    from shamash.models.planetary.magnetosphere import Magnetosphere
 
     ENTITY_TYPES: dict[str, type]
 
@@ -91,4 +101,5 @@ __all__ = [
     "Concept",
     "Atmosphere",
     "Biosphere",
+    "Magnetosphere",
 ]

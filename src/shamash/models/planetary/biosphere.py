@@ -19,10 +19,6 @@ class Biosphere(sh.models.Metaphysical):
     coarser than the research-grade version (blackbody rather than a model
     spectrum, Rayleigh scattering only, a two-band pigment rather than PROSPECT),
     so what comes out is a plausibility envelope, not a prediction.
-
-    The spectra are plain **methods**, not properties, deliberately: each is 401
-    floats, and `iter_computed_properties` exports every zero-arg property, so as
-    properties they would bury the YAML dump. Only scalars are exported.
     """
 
     parent_moon_or_planet: str = field(metadata={"required": True})

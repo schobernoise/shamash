@@ -43,6 +43,19 @@ class Star(sh.models.Object):
             "required": True,
         }
     )
+    # Stellar wind, for magnetosphere calculations. Optional like the planet's
+    # core fields: a star without them is still a valid star, and only the
+    # magnetopause needs them. No unit enum exists for a mass loss rate
+    # (kg/s), so it stays undeclared and exports plain.
+    mass_loss_rate: float | None = field(default=None)
+    wind_velocity: float | None = field(
+        default=None,
+        metadata={
+            "si_unit": sh.utils.units.VelocityUnit.M_S,
+            "export_unit": sh.utils.units.VelocityUnit.M_S,
+        },
+    )
+
     planets: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
 

@@ -31,6 +31,7 @@ _EXPORTS = {
     "MissingRequiredFieldError": _SPACETIMEERROR,
     "NoOrbitRelationError": _SPACETIMEERROR,
     "UnknownSpeciesError": _SPACETIMEERROR,
+    "MissingModelDataError": _SPACETIMEERROR,
 }
 
 
@@ -61,6 +62,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         MissingRequiredFieldError,
         NoOrbitRelationError,
         UnknownSpeciesError,
+        MissingModelDataError,
     )
 
 __all__ = [
@@ -74,4 +76,5 @@ __all__ = [
     "MissingRequiredFieldError",
     "NoOrbitRelationError",
     "UnknownSpeciesError",
+    "MissingModelDataError",
 ]

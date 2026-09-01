@@ -29,6 +29,7 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
     - [x] Log normal conditions at DEBUG instead of ERROR
   - [x] Request-scoped `god` registry (`contextvars`)
   - [x] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
+  - [x] `AppError` -> HTTP status, inherited down the MRO
   - [ ] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.

@@ -1,5 +1,4 @@
 import dataclasses
-import re
 from pathlib import Path
 
 import yaml
@@ -7,23 +6,25 @@ import yaml
 import shamash as sh
 
 
-def _dimension_name(unit) -> str:
-    """A readable dimension label for a unit member, e.g. 'magnetic field'.
-
-    Only used to phrase an error, so the enum's own class name is the whole
-    source of truth — there is no dimension table to fall out of sync with,
-    which is the same reason units are declared at their field.
-    """
-    name = type(unit).__name__.removesuffix("Unit")
-    return re.sub(r"(?<!^)(?=[A-Z])", " ", name).lower()
-
-
 class Worldloader:
     """Loads/exports a world definition YAML file (see data/default.yml)."""
 
-    def __init__(self) -> None:
+    def __init__(self, diagnostics: bool = False) -> None:
+        """diagnostics: report the properties that could not be computed.
+
+        A property that raises is omitted from the dump — which is right
+        for a file (a NotImplementedError stub is not data), but over HTTP
+        it means a parseable-but-wrong world comes back 200 with fields
+        quietly absent, and nothing says which or why. With this on, each
+        entity also carries `_unavailable`, mapping the property name to
+        the error it raised.
+
+        Off by default, so `dumps()` stays byte-identical and the
+        `-p`/`-e` invariant holds; the API turns it on per request.
+        """
         self.world_name = "Universe"
         self.world_description = ""
+        self.diagnostics = diagnostics
 
     def load(self, path) -> dict:
         """Parse the YAML world file at path and spawn its entities into god.
@@ -181,7 +182,7 @@ class Worldloader:
         si_unit = units[0] if units else None
         if si_unit is not None and type(unit) is not type(si_unit):
             raise sh.core.exceptions.InvalidUnitError(
-                *context, symbol, expected=_dimension_name(si_unit)
+                *context, symbol, expected=sh.utils.dimension_name(si_unit)
             )
         return sh.utils.units.to_si(value["value"], unit)
 
@@ -261,12 +262,17 @@ class Worldloader:
             entry[f.name] = self._dump_value(
                 entity, getattr(entity, f.name), sh.utils.field_units(f)
             )
+        unavailable = {}
         for name, value, error in entity.iter_computed_properties():
             if error is not None:
+                if self.diagnostics:
+                    unavailable[name] = "{}: {}".format(type(error).__name__, error)
                 continue
             entry[name] = self._dump_value(
                 entity, value, sh.utils.property_units(type(entity), name)
             )
+        if unavailable:
+            entry["_unavailable"] = unavailable
         return entry
 
     def _dump_value(self, entity, value, units):

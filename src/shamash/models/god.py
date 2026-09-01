@@ -85,12 +85,20 @@ class God:
         return _id
 
     def summons(self, _id: str) -> object | None:
-        """Look up a registered entity by its _id string, or Raise."""
+        """Look up a registered entity by its _id string, or Raise.
+
+        Names the id it could not find. It used to raise the bare default
+        message, which said only that *something* was missing — readable
+        enough beside a traceback, useless as an HTTP 422 where the
+        traceback is exactly what the caller does not get.
+        """
         entity = self.world.get(_id)
         if entity:
             return entity
-        else:
-            raise sh.core.exceptions.EntityDoesNotExistError()
+        raise sh.core.exceptions.EntityDoesNotExistError(
+            message="No entity with id '{}' in this world.".format(_id),
+            details={"entity_id": _id},
+        )
 
     def summons_all_of_type(self, cls: type) -> list:
         """Return every registered entity that is an instance of cls."""

@@ -31,7 +31,8 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
   - [x] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
   - [x] `AppError` -> HTTP status, inherited down the MRO
   - [x] `api/` package: app, routers, schemas, JSON/YAML content negotiation
-  - [ ] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
+  - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
+  - [ ] Console entry points, `make api`
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.
   - [ ] `shamash create`

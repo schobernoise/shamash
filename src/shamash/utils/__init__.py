@@ -37,6 +37,7 @@ _EXPORTS = {
     "units": ("shamash.utils.units", None),
     "AutoReprMixin": ("shamash.utils.autorepr", "AutoReprMixin"),
     "PropertyMeta": ("shamash.utils.decorators", "PropertyMeta"),
+    "dimension_name": ("shamash.utils.decorators", "dimension_name"),
     "field_units": ("shamash.utils.decorators", "field_units"),
     "missing_required_fields": (
         "shamash.utils.decorators",
@@ -68,6 +69,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.utils.autorepr import AutoReprMixin
     from shamash.utils.decorators import (
         PropertyMeta,
+        dimension_name,
         field_units,
         missing_required_fields,
         property_units,

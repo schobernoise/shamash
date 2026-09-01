@@ -27,6 +27,7 @@ complaint and then failed downstream as a missing-entity lookup.
 """
 
 import dataclasses
+import re
 from functools import cached_property
 
 SI_UNIT_KEY = "si_unit"
@@ -87,6 +88,19 @@ def field_units(field):
     if si_unit is None:
         return None
     return si_unit, field.metadata.get(EXPORT_UNIT_KEY)
+
+
+def dimension_name(unit) -> str:
+    """A readable dimension label for a unit member, e.g. 'magnetic field'.
+
+    The enum's own class name is the whole source of truth, so there is no
+    dimension table to fall out of sync with — the same reason units are
+    declared at their field rather than in a lookup. Used to phrase a
+    wrong-dimension error at load, and to label a field in the schema the
+    API derives from the models.
+    """
+    name = type(unit).__name__.removesuffix("Unit")
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", name).lower()
 
 
 def resolve_export_unit(export_unit, entity):

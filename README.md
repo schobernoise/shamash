@@ -27,6 +27,14 @@ Neither needs the source tree: both run from an installed wheel.
 
 ## Releases
 
+### 2026.1.0 (Not Released)
+
+- [ ] Put the whole thing in a Docker container for convenience and deployment
+- [ ] Web frontend — React or Angular, still undecided
+  - The API is OpenAPI-first precisely so this stays a late decision: a typed
+    client generates from `/openapi.json` with `openapi-typescript` (React) or
+    `ng-openapi-gen` (Angular) whenever the call is made.
+
 ### 2026.0.4 (Not Released)
 
 - [x] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
@@ -43,10 +51,7 @@ Neither needs the source tree: both run from an installed wheel.
   - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
   - [x] Console entry points (`shamash`, `shamash-api`), `make api`
   - [x] Fix the review findings: caller mistakes returning 500, blind 500 logs, CORS-less error bodies
-- [ ] Web frontend — React or Angular, still undecided
-  - The API is OpenAPI-first precisely so this stays a late decision: a typed
-    client generates from `/openapi.json` with `openapi-typescript` (React) or
-    `ng-openapi-gen` (Angular) whenever the call is made.
+
 - [ ] Bring back a test suite
   - `tests/` was deleted along with the Makefile `test` target. Nothing
     exercises the package automatically today; every check so far has been a
@@ -116,7 +121,7 @@ Finally, first working version finished, shamash.
 - [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
 - [ ] Add LSol as Unit for Luminosity
 - [ ] Change ASol to AU
-- [ ] Decide what log level a *caller's* mistake deserves
+- [ ] Decide what log level a _caller's_ mistake deserves
   - `AppError` logs at ERROR on construction. Over HTTP every 422 is the
     client's bad world, not a server incident, so a busy API fills the error
     log with things no operator can act on — but the same exception from the
@@ -129,30 +134,3 @@ Finally, first working version finished, shamash.
 - [ ] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
   - Both satisfy `requires-python >=3.12`, so nothing is broken; it just means
     `make venv` builds a different interpreter than everything is tested on.
-
-## Notes
-
-```python
-class Planet(Enum):
-     MERCURY = (3.303e+23, 2.4397e6)
-     VENUS   = (4.869e+24, 6.0518e6)
-     EARTH   = (5.976e+24, 6.37814e6)
-     MARS    = (6.421e+23, 3.3972e6)
-     JUPITER = (1.9e+27,   7.1492e7)
-     SATURN  = (5.688e+26, 6.0268e7)
-     URANUS  = (8.686e+25, 2.5559e7)
-     NEPTUNE = (1.024e+26, 2.4746e7)
-     def __init__(self, mass, radius):
-         self.mass = mass       # in kilograms
-         self.radius = radius   # in meters
-     @property
-     def surface_gravity(self):
-         # universal gravitational constant  (m3 kg-1 s-2)
-         G = 6.67300E-11
-         return G * self.mass / (self.radius * self.radius)
-
->>> Planet.EARTH.value
-(5.976e+24, 6378140.0)
->>> Planet.EARTH.surface_gravity
-9.802652743337129
-```

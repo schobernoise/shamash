@@ -20,6 +20,16 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
 
 ### 2026.0.4 (Not Released)
 
+- [ ] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
+  - [x] Phase 0: make the package survive outside its source checkout
+    - [x] Resolve version/name/description without reading `pyproject.toml` at import
+    - [x] Ship `data/default.yml` as declared package data
+    - [x] Stop the exporter crashing on optional fields a world leaves out
+    - [x] Validate a world file's units against the dimension the field declares
+    - [x] Log normal conditions at DEBUG instead of ERROR
+  - [ ] Request-scoped `god` registry (`contextvars`)
+  - [ ] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
+  - [ ] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.
   - [ ] `shamash create`

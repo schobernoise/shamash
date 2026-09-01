@@ -18,6 +18,7 @@ import importlib
 from typing import TYPE_CHECKING
 
 _APPERROR = "shamash.core.exceptions.apperror"
+_CALCULATIONERROR = "shamash.core.exceptions.calculationerror"
 _SPACETIMEERROR = "shamash.core.exceptions.spacetimeerror"
 
 _EXPORTS = {
@@ -25,8 +26,10 @@ _EXPORTS = {
     "ConfigurationError": _APPERROR,
     "EnvironmentVariableError": _APPERROR,
     "FileError": _APPERROR,
-    "FileNotFoundError": _APPERROR,
+    "WorldFileNotFoundError": _APPERROR,
     "FilePermissionError": _APPERROR,
+    "InvalidWorldDataError": _CALCULATIONERROR,
+    "InvalidUnitError": _CALCULATIONERROR,
     "EntityDoesNotExistError": _SPACETIMEERROR,
     "MissingRequiredFieldError": _SPACETIMEERROR,
     "NoOrbitRelationError": _SPACETIMEERROR,
@@ -54,8 +57,12 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         ConfigurationError,
         EnvironmentVariableError,
         FileError,
-        FileNotFoundError,
         FilePermissionError,
+        WorldFileNotFoundError,
+    )
+    from shamash.core.exceptions.calculationerror import (
+        InvalidUnitError,
+        InvalidWorldDataError,
     )
     from shamash.core.exceptions.spacetimeerror import (
         EntityDoesNotExistError,
@@ -70,8 +77,10 @@ __all__ = [
     "ConfigurationError",
     "EnvironmentVariableError",
     "FileError",
-    "FileNotFoundError",
+    "WorldFileNotFoundError",
     "FilePermissionError",
+    "InvalidWorldDataError",
+    "InvalidUnitError",
     "EntityDoesNotExistError",
     "MissingRequiredFieldError",
     "NoOrbitRelationError",

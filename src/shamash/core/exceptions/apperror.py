@@ -59,7 +59,16 @@ class AppError(Exception):
         return [frame.frame.f_code.co_qualname for frame in relevant[:depth]]
 
     def _log(self, level: int) -> None:
-        sh.logger.error(
+        """Log at the level the caller asked for.
+
+        Not every AppError is an incident: MissingModelDataError and
+        NoOrbitRelationError document themselves as normal conditions and
+        iter_computed_properties provokes them as control flow, so they pass
+        `log_level=logging.DEBUG`. This used to hardcode `logger.error`,
+        which made a clean run look like a stream of failures.
+        """
+        sh.logger.log(
+            level,
             self.message,
             extra={
                 "status_code": self.status_code,
@@ -105,25 +114,38 @@ class EnvironmentVariableError(ConfigurationError):
 
 
 class FileError(AppError):
-    """Base exception for file-related errors."""
+    """Base exception for file-related errors.
+
+    Takes `error_code`/`status_code` so subclasses can narrow them. They used
+    to be absent here while both subclasses passed them, so constructing
+    either raised TypeError instead of the error it was meant to report —
+    unnoticed because nothing raised them yet.
+    """
 
     def __init__(
         self,
         file_path: str,
         message: str = "File error",
+        error_code: str = "FILE_ERROR",
+        status_code: int = sh.utils.enums.ErrorCategory.APPLICATION + 3,
         details: Optional[Dict[str, Any]] = None,
     ) -> None:
         super().__init__(
             message=f"{file_path}: {message}",
-            error_code="FILE_ERROR",
-            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 3,
+            error_code=error_code,
+            status_code=status_code,
             details={"file_path": file_path, **(details or {})},
         )
         self.file_path = file_path
 
 
-class FileNotFoundError(FileError):
-    """Raised when a file is not found."""
+class WorldFileNotFoundError(FileError):
+    """Raised when a world file is not found.
+
+    Named for the world rather than plainly `FileNotFoundError`, which
+    shadowed the builtin — `except FileNotFoundError` inside the package
+    would then catch this and miss the OSError it meant.
+    """
 
     def __init__(self, file_path: str) -> None:
         super().__init__(
@@ -142,6 +164,6 @@ class FilePermissionError(FileError):
             file_path=file_path,
             message=f"Permission denied for {operation}",
             error_code="FILE_PERMISSION_ERROR",
-            details={"operation": operation},
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 5,
+            details={"operation": operation},
         )

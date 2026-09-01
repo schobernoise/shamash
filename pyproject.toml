@@ -39,6 +39,12 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The seed world. BaseService.run() resolves it relative to the installed
+# package, so a wheel that ships without it leaves a plain `shamash` run with
+# nothing to load.
+[tool.setuptools.package-data]
+shamash = ["data/*.yml"]
+
 
 [tool.black]
 line-length = 88

@@ -1,3 +1,5 @@
+import logging
+
 import shamash as sh
 from typing import Any, Dict, Optional, Union
 
@@ -5,7 +7,12 @@ from typing import Any, Dict, Optional, Union
 class NoOrbitRelationError(sh.core.exceptions.AppError):
     """Raised, when an Object's calculation is done with
     an unrelated Orbit.
-    E.g. Mars calculates distance to the sun, by using Orbit of Earth to Moon."""
+    E.g. Mars calculates distance to the sun, by using Orbit of Earth to Moon.
+
+    Logs at DEBUG: iter_computed_properties reaches every property on every
+    entity, so asking a body about an orbit it has nothing to do with is a
+    normal step of a normal export, not an incident.
+    """
 
     def __init__(
         self,
@@ -17,6 +24,7 @@ class NoOrbitRelationError(sh.core.exceptions.AppError):
             error_code="NO_ORBIT_RELATION_ERROR",
             status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 1,
             details=details,
+            log_level=logging.DEBUG,
         )
 
 
@@ -99,6 +107,10 @@ class MissingModelDataError(sh.core.exceptions.AppError):
     is still a valid planet, a star with no wind data is still a valid star.
     The failure therefore surfaces at use, naming every missing field at
     once, rather than as a TypeError on None deep inside a calculation.
+
+    Logs at DEBUG for the same reason: a world that declines to model a
+    core raises this once per magnetic property on every dump, and none of
+    those is an error the operator can act on.
     """
 
     def __init__(
@@ -121,4 +133,5 @@ class MissingModelDataError(sh.core.exceptions.AppError):
                 "kind": kind,
                 **(details or {}),
             },
+            log_level=logging.DEBUG,
         )

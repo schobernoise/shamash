@@ -1,8 +1,20 @@
 import dataclasses
+import re
 
 import yaml
 
 import shamash as sh
+
+
+def _dimension_name(unit) -> str:
+    """A readable dimension label for a unit member, e.g. 'magnetic field'.
+
+    Only used to phrase an error, so the enum's own class name is the whole
+    source of truth — there is no dimension table to fall out of sync with,
+    which is the same reason units are declared at their field.
+    """
+    name = type(unit).__name__.removesuffix("Unit")
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", name).lower()
 
 
 class Worldloader:
@@ -54,7 +66,7 @@ class Worldloader:
         entity_type = entry.pop("type")
         cls = sh.models.ENTITY_TYPES[entity_type]
         entity_id = entry.pop("id")
-        valid_fields = {f.name for f in dataclasses.fields(cls)}
+        valid_fields = {f.name: f for f in dataclasses.fields(cls)}
         kwargs = {"_id": entity_id}
         for key, value in entry.items():
             if key not in valid_fields:
@@ -62,7 +74,9 @@ class Worldloader:
                     "Ignoring %s.%s: not a loadable field", entity_type, key
                 )
                 continue
-            kwargs[key] = self._resolve_value(value)
+            kwargs[key] = self._resolve_value(
+                value, valid_fields[key], (entity_type, entity_id, key)
+            )
         missing = sh.utils.missing_required_fields(cls, set(kwargs))
         if missing:
             raise sh.core.exceptions.MissingRequiredFieldError(
@@ -70,13 +84,36 @@ class Worldloader:
             )
         return cls(**kwargs)
 
-    def _resolve_value(self, value):
-        """Convert a `{value, unit}` dict to an SI float; pass anything else through."""
-        if isinstance(value, dict) and "value" in value and "unit" in value:
-            return sh.utils.units.to_si(
-                value["value"], sh.utils.units.unit_from_symbol(value["unit"])
+    def _resolve_value(self, value, field=None, context=("", "", "")):
+        """Convert a `{value, unit}` dict to an SI float; pass anything else through.
+
+        field: the dataclass field being filled, whose `si_unit` metadata says
+            which dimension the value must be in. None skips the check, which
+            is what a dimensionless or undeclared field gets.
+        context: (entity_type, entity_id, field_name), only for phrasing errors.
+
+        Both checks exist because the unit came from a hand-written world
+        file. An unknown symbol used to escape as a bare ValueError naming
+        neither the entity nor the field; and a *real* unit of the wrong
+        dimension was never questioned at all, so `mass: {value: 1, unit: km}`
+        loaded as 1000.0 kg and every derived value was quietly wrong. The
+        enums make the second check a one-liner: one Enum class per
+        dimension, so mismatched dimensions are mismatched types.
+        """
+        if not (isinstance(value, dict) and "value" in value and "unit" in value):
+            return value
+        symbol = value["unit"]
+        try:
+            unit = sh.utils.units.unit_from_symbol(symbol)
+        except (KeyError, ValueError) as exc:
+            raise sh.core.exceptions.InvalidUnitError(*context, symbol) from exc
+        units = sh.utils.field_units(field) if field is not None else None
+        si_unit = units[0] if units else None
+        if si_unit is not None and type(unit) is not type(si_unit):
+            raise sh.core.exceptions.InvalidUnitError(
+                *context, symbol, expected=_dimension_name(si_unit)
             )
-        return value
+        return sh.utils.units.to_si(value["value"], unit)
 
     def dumps(self, world: dict | None = None) -> str:
         """Render world (default: god.world) as YAML, in default.yml's shape.
@@ -142,6 +179,12 @@ class Worldloader:
     def _dump_value(self, entity, value, units):
         """Wrap a unit-bearing value as {value, unit}; pass others through.
 
+        A None *value* exports as a bare null rather than a {value, unit}
+        pair: the optional fields (a planet's core, a star's wind) are
+        legitimately absent, and converting None crashed the whole export
+        with a TypeError from inside the conversion table — so a world that
+        simply declined to model a core could not be dumped at all.
+
         units: the (si_unit, export_unit) pair declared on the field or
         property, or None for values that carry no unit. An export_unit
         may be a callable of the entity, for units that depend on what
@@ -151,7 +194,7 @@ class Worldloader:
         element-wise (e.g. main_star_tidal_forces' (min, max) pair).
         """
         value = sh.utils.helpers._to_plain(value)
-        if units is None:
+        if value is None or units is None:
             return value
         si_unit, export_unit = units
         export_unit = sh.utils.resolve_export_unit(export_unit, entity) or si_unit

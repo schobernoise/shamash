@@ -219,9 +219,21 @@ class Worldloader:
             }
         }
 
+    @staticmethod
+    def render(data: dict) -> str:
+        """Render an already-serialized world mapping as YAML.
+
+        Split out of `dumps` so the HTTP layer can render `to_dict()` output
+        with the identical dumper options rather than its own copy of them.
+        `shamash -p` and a YAML response are then byte-identical by
+        construction, which is the API's whole contract, instead of by two
+        call sites agreeing today and drifting tomorrow.
+        """
+        return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
     def dumps(self, world: dict | None = None) -> str:
         """Render `to_dict` as YAML — `export` writes it to a file, -p to stdout."""
-        return yaml.safe_dump(self.to_dict(world), sort_keys=False, allow_unicode=True)
+        return self.render(self.to_dict(world))
 
     def export(self, path, world: dict | None = None) -> None:
         """Write the YAML from dumps() to path."""

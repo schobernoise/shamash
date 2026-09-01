@@ -41,7 +41,7 @@ Note the asymmetry: `BaseService.run(print_world=True)` defaults to printing whe
 
 No linter/type-checker is wired into `make`; `pyrightconfig.json` points pyright at `./venv` for `src` and `notebooks` for manual type-checking.
 
-`pyproject.toml` splits dependencies: `dependencies` (`tomli`, `numpy`, `matplotlib`, `scipy`, `black`, `pyyaml`, `rich`) are what the main app needs; a `notebooks` extra (`omniastro`, `astropy`, `marimo`, `plotly`) is only for `notebooks/`. `requirements.txt` (used by `make venv`) mirrors the main-app list only — keep the two in sync by hand when adding a dependency.
+`pyproject.toml` splits dependencies: `dependencies` (`tomli`, `numpy`, `matplotlib`, `scipy`, `black`, `pyyaml`, `rich`, `fastapi`, `uvicorn[standard]`) are what the main app needs; a `dev` extra (`httpx2`, what starlette's `TestClient` imports) is what `make install` asks for and, until it existed, never found; a `notebooks` extra (`omniastro`, `astropy`, `marimo`, `plotly`) is only for `notebooks/`. `requirements.txt` (used by `make venv`) mirrors the main-app list only — keep the two in sync by hand when adding a dependency.
 
 `rich` is used only for `-p`'s syntax highlighting (`rich.console`/`rich.syntax`). Depend on `rich`, not `rich-cli` — the latter is the standalone `rich` command-line tool, which drags in `requests`, `textual`, `docutils`, `rich-rst` and their transitive deps, and pins `rich` to an old release, for a binary this project never calls.
 
@@ -49,7 +49,6 @@ No linter/type-checker is wired into `make`; `pyrightconfig.json` points pyright
 
 These are live and verified — don't burn time rediscovering them:
 
-- `make install` runs `pip install -e ".[dev]"`, but no `dev` extra exists in `pyproject.toml`, so it fails. Use `venv/bin/python -m pip install -e .`.
 - `venv/bin/python -m pip install -e ".[notebooks]"` fails — `omniastro` isn't on PyPI under that name. Only affects notebook work.
 - **Scientific notation in a world YAML needs a signed exponent.** PyYAML follows YAML 1.1, where `1.26e9` parses as the **string** `'1.26e9'`, not a float — it then travels all the way into a calculation before failing as `TypeError: unsupported operand type(s) for /: 'str' and 'float'`. Write `1.26e+9`. This bit `Star.mass_loss_rate` in `default.yml`; the loader does no type coercion, so nothing catches it earlier.
 - The venv's console scripts (`venv/bin/black`, `pip`, ...) hardcode an absolute shebang, so renaming or moving the _checkout directory_ breaks them with `bad interpreter`. `venv/bin/python -m <tool>` still works; the fix is a sed over `venv/bin/` or a fresh `make venv`.
@@ -98,7 +97,7 @@ The package was called `qworldcreator` until 2026-08-11; the rename touched the 
 | in | out |
 | --- | --- |
 | `load(path)` — filesystem only; maps `OSError` to `WorldFileNotFoundError`/`FilePermissionError`/`FileError` | `export(path)` — `dumps` + write |
-| `loads(text)` — YAML string, the seam an HTTP body uses | `dumps(world=None)` — YAML string |
+| `loads(text)` — YAML string, the seam an HTTP body uses | `dumps(world=None)` — YAML string, via the `render(data)` staticmethod |
 | `load_data(data)` — an already-parsed mapping; **the real entry point** | `to_dict(world=None)` — **the single source of the serialized form** |
 
 `to_dict` is the mirror of `load_data`, and it is already JSON-serializable (7,762 bytes for the seed world): `_to_plain` normalises Enums and tuples for YAML's safe dumper, which is exactly what JSON needs, so **rendering JSON requires no second serializer**. Anything that needs the world as text calls `dumps()`; anything that needs it as data calls `to_dict()`. Neither re-serializes, so the two can't drift.
@@ -206,7 +205,24 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 
 - **A base class that a subclass narrows must accept `error_code`/`status_code`.** `FileError` and `ConfigurationError` both did not, while `WorldFileNotFoundError`/`FilePermissionError` and `EnvironmentVariableError` were already passing them — so constructing any of the three raised `TypeError` instead of the error it was meant to report. Nothing raises them yet, which is why it went unnoticed twice; the second pair only surfaced when the API layer had to construct every exception class to check its HTTP status. Both bases take the two arguments now.
 
-**`api/`**: the HTTP layer — stateless, world in and computed world out, the same job as `-w`. Follows the same lazy-`__getattr__` convention as `models/` and `services/`.
+**`api/`**: the HTTP layer — stateless, world in and computed world out, the same job as `-w`. Follows the same lazy-`__getattr__` convention as `models/` and `services/`. `app.py` (`create_app`, CORS, error handlers, `serve`), `routes.py`, `schemas.py`, `errors.py`, `payload.py`. Run it with `venv/bin/python -m uvicorn shamash.api.app:app`.
+
+**Handlers must be `async def` and offload the compute themselves.** The obvious shape — a sync `def` handler, which FastAPI runs in a threadpool with the context copied — cannot own its request body. A `body: bytes = Body()` parameter works for YAML and **fails for JSON**, the primary content type: FastAPI decodes the JSON first and then rejects the resulting dict as "not valid bytes", so a perfectly good request gets a 422 in FastAPI's own error shape. So the handler is `async def`, reads `await request.body()` for full control of every content type, and passes the CPU work to `run_in_threadpool`. That keeps the ~117 ms compute off the event loop *and* gives the isolation `god.scope()` needs — verified: a ContextVar set inside the worker does not leak back to the loop.
+
+**`payload.py` decides notation, never meaning.** JSON is the default both ways; YAML is offered so a world file works as `--data-binary @default.yml` and so a response is byte-identical to `shamash -p`. The two directions are deliberately asymmetric: an undecodable **request** is a hard 415 (guessing at a body we were told is something else would compute the wrong world silently), while an unmatchable **`Accept`** falls back to JSON rather than 406. Its YAML branch calls `Worldloader.render` — a staticmethod split out of `dumps` — rather than its own `yaml.safe_dump` call, so the CLI and the API cannot drift apart on dumper options. Negotiation is cruder than RFC 9110 on purpose: q-values ignored, first recognised type wins; with two options a real negotiator would be more code than the thing it decides.
+
+**Non-finite floats are mapped to `null` on the JSON path only.** `json.dumps` writes bare `NaN`/`Infinity`, which is not JSON and which `JSON.parse` rejects outright, so one unbounded property would hand the frontend a body it cannot read at all. YAML has `.nan`/`.inf` and round-trips them, which is exactly why the CLI never noticed. `payload._json_safe` strips them and `allow_nan=False` then asserts the strip worked. Never do this in the loader: `null` is honest output, but it would be a silent data change on the way *in*.
+
+**`schemas.py` models the envelope strictly and the entities loosely.** `Entity` is `type` + `id` + `extra="allow"`. Typing the fields would restate the dataclass metadata — name, unit, required — in a second place and drift, which is precisely the failure `EXPORT_UNITS` already demonstrated. The real per-type schema is derived from the models at runtime by `GET /v1/schema/entities`.
+
+**Every failure renders through one body shape**, registered as exception handlers in `create_app` rather than caught in routes: `AppError` (the whole hierarchy at once), `RequestValidationError` (FastAPI's `{"detail": [...]}` would otherwise be the one response a client parses differently — the original report survives under `details.fields`), Starlette's `HTTPException` (so a 404 is not the odd one out), and a catch-all that logs in full and says nothing. Error bodies honour `Accept` too, so a YAML client gets a YAML error.
+
+`UnsupportedMediaTypeError` (415) is the one error class outside `core/exceptions/` — a media type is meaningless below the HTTP layer — and the one status that is neither 422 nor 500, because the body never got as far as being a world.
+
+**`configure_logging()` is called once, in `create_app`.** It uses `basicConfig(force=True)`, which tears down every existing handler including uvicorn's, so per-request would rebuild the logging tree on every request; `serve()` also runs uvicorn with `access_log=False`, since our formatter expects `status_code`/`error_code` fields uvicorn's access records never set. Relatedly, `settings.log_level` now applies to the **`shamash` logger**, not the root: `basicConfig`'s level is a root level, which also turned on DEBUG for every third-party library in the process. That merely made the CLI chatty; under the API it was a couple of asyncio/httpx DEBUG lines per request, none of them about shamash. Root stays at WARNING so a library can still report something genuinely wrong.
+
+Importing `shamash.api.app` runs `create_app()` as a side effect — the module-level `app` is what `uvicorn shamash.api.app:app` needs. That is the one module in the package whose import configures logging.
+
 
 **`AppError.status_code` is not an HTTP status** — it holds an `ErrorCategory` value (1000 application / 2000 calculation / 3000 space-time) that the log formatter correlates on, despite the name and despite the class docstring, which claimed otherwise until the API needed the truth. Repurposing it would break log formatting and force every raise site to think about HTTP, so `api/errors.py` keeps a separate table.
 

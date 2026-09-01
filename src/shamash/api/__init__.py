@@ -20,7 +20,13 @@ from typing import TYPE_CHECKING
 
 # name -> (module path, attribute); a None attribute means the module itself.
 _EXPORTS = {
+    "app": ("shamash.api.app", None),
     "errors": ("shamash.api.errors", None),
+    "payload": ("shamash.api.payload", None),
+    "routes": ("shamash.api.routes", None),
+    "schemas": ("shamash.api.schemas", None),
+    "create_app": ("shamash.api.app", "create_app"),
+    "serve": ("shamash.api.app", "serve"),
     "error_body": ("shamash.api.errors", "error_body"),
     "error_response": ("shamash.api.errors", "error_response"),
     "http_status_for": ("shamash.api.errors", "http_status_for"),
@@ -43,11 +49,18 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
-    from shamash.api import errors
+    from shamash.api import app, errors, payload, routes, schemas
+    from shamash.api.app import create_app, serve
     from shamash.api.errors import error_body, error_response, http_status_for
 
 __all__ = [
+    "app",
+    "create_app",
     "errors",
+    "payload",
+    "routes",
+    "schemas",
+    "serve",
     "error_body",
     "error_response",
     "http_status_for",

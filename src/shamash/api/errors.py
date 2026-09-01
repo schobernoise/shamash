@@ -25,6 +25,28 @@ import shamash as sh
 #: Fallback for anything not in the table, including plain builtins.
 DEFAULT_STATUS = 500
 
+
+class UnsupportedMediaTypeError(sh.core.exceptions.AppError):
+    """Raised when a request body arrives as something we cannot decode.
+
+    The one error class that lives in the API package rather than in
+    `core/exceptions/`: a media type is meaningless outside HTTP, and
+    nothing below this layer has any use for it. It still descends from
+    `AppError` so it travels the same handler and renders the same body as
+    everything else.
+    """
+
+    def __init__(self, content_type: str, supported: list) -> None:
+        super().__init__(
+            message="Cannot decode '{}'. Send one of: {}.".format(
+                content_type, ", ".join(sorted(supported))
+            ),
+            error_code="UNSUPPORTED_MEDIA_TYPE",
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 6,
+            details={"content_type": content_type, "supported": sorted(supported)},
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     # The submitted world is wrong. 422 rather than 400 throughout: the
     # payload itself parsed and is well-formed, so the complaint is about
@@ -38,6 +60,9 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     # request found its handler perfectly well.
     sh.core.exceptions.EntityDoesNotExistError: 422,
     sh.core.exceptions.NoOrbitRelationError: 422,
+    # The one status that isn't 422 or 500: the body never got as far as
+    # being a world, so there is nothing in it to complain about.
+    UnsupportedMediaTypeError: 415,
     # Ours, all of them. The API takes no filesystem path from anybody, so a
     # file error means the deployment cannot read its own seed world; a 404
     # here would blame the caller for a broken install.

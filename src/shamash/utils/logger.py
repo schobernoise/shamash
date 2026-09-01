@@ -27,6 +27,14 @@ def configure_logging() -> None:
     the CLI's -p/--print writes the world as YAML there, and mixing log
     lines in would make `shamash -p > world.yml` produce a file that
     doesn't parse.
+
+    `settings.log_level` is applied to the `shamash` logger, not to the
+    root: it is a setting about *this* application, and basicConfig's level
+    goes on the root logger, where it also turns on DEBUG for every
+    third-party library in the process. That merely made the CLI chatty;
+    under the API it meant a couple of asyncio/httpx DEBUG lines per
+    request, none of them about shamash. Root keeps WARNING so a library
+    still gets to report something genuinely wrong.
     """
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
     if sh.settings.log_to_file:
@@ -39,8 +47,7 @@ def configure_logging() -> None:
         handler.setFormatter(formatter)
         handler.addFilter(_DefaultAppFields())
 
-    logging.basicConfig(
-        level=getattr(logging, sh.settings.log_level.upper(), logging.INFO),
-        handlers=handlers,
-        force=True,
+    logging.basicConfig(level=logging.WARNING, handlers=handlers, force=True)
+    logging.getLogger("shamash").setLevel(
+        getattr(logging, sh.settings.log_level.upper(), logging.INFO)
     )

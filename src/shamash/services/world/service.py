@@ -1,5 +1,6 @@
 import dataclasses
 import re
+from pathlib import Path
 
 import yaml
 
@@ -37,23 +38,77 @@ class Worldloader:
             Keys that aren't fields of that class are ignored — see
             _build_entity.
         Returns the populated god.world dict.
+
+        The filesystem is the only thing this adds over `loads`: reading a
+        world from a request body, a test or a notebook goes through
+        `loads`/`load_data` and never touches a path.
         """
-        with open(path, encoding="utf-8") as handle:
-            data = yaml.safe_load(handle)
-        self.world_name = data["world"].get("name", self.world_name)
-        self.world_description = data["world"].get(
-            "description", self.world_description
-        )
-        for entry in data["world"]["entities"]:
-            entity = self._build_entity(entry)
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except FileNotFoundError as exc:
+            raise sh.core.exceptions.WorldFileNotFoundError(str(path)) from exc
+        except IsADirectoryError as exc:
+            # Not "not found" — the path exists and is simply the wrong kind
+            # of thing, which is a different mistake to make.
+            raise sh.core.exceptions.FileError(str(path), "Not a file") from exc
+        except PermissionError as exc:
+            raise sh.core.exceptions.FilePermissionError(str(path), "read") from exc
+        return self.loads(text)
+
+    def loads(self, text: str) -> dict:
+        """Parse a YAML world *string* and spawn its entities into god.
+
+        The text counterpart of `load`, and the seam an HTTP handler uses:
+        a request body is text that never became a file.
+        """
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise sh.core.exceptions.MalformedWorldError(
+                "not parseable as YAML ({})".format(exc.__class__.__name__),
+                where="payload",
+            ) from exc
+        return self.load_data(data)
+
+    def load_data(self, data: dict) -> dict:
+        """Spawn a world from an already-parsed mapping. The real entry point.
+
+        data: `{"world": {"name": ..., "description": ..., "entities": [...]}}`.
+            JSON and YAML both arrive here as the same dict, which is what
+            keeps them two renderings of one thing rather than two codecs.
+
+        Every structural failure below used to be a bare `KeyError` or
+        `TypeError` from somewhere inside the loop, naming nothing the
+        caller could act on. They are the caller's payload being wrong, so
+        they raise `MalformedWorldError` with the position in the payload.
+
+        Returns the populated god.world dict — the *active* world, so
+        calling this inside `god.scope()` populates that scope alone.
+        """
+        if not isinstance(data, dict) or not isinstance(data.get("world"), dict):
+            raise sh.core.exceptions.MalformedWorldError(
+                "expected a mapping with a 'world' key", where="payload"
+            )
+        world = data["world"]
+        entities = world.get("entities")
+        if not isinstance(entities, list):
+            raise sh.core.exceptions.MalformedWorldError(
+                "expected a list of entities", where="world.entities"
+            )
+        self.world_name = world.get("name", self.world_name)
+        self.world_description = world.get("description", self.world_description)
+        for index, entry in enumerate(entities):
+            entity = self._build_entity(entry, "world.entities[{}]".format(index))
             sh.god.creates(entity)
         return sh.god.world
 
-    def _build_entity(self, entry: dict):
+    def _build_entity(self, entry: dict, where: str = "world.entities"):
         """Construct a single model instance from one `entities` list item.
 
         entry: a dict with a `type` key naming the model class and an
         `id` key that becomes the entity's `_id`.
+        where: the entry's position in the payload, for error messages —
+        an entry missing its `id` can be named no other way.
 
         The input schema is defined by the model class, not by any
         example world file: keys matching one of the class's dataclass
@@ -62,9 +117,24 @@ class Worldloader:
         work). Fields marked `required` in their metadata must be
         present — they're the ones an entity cannot be derived without.
         """
+        if not isinstance(entry, dict):
+            raise sh.core.exceptions.MalformedWorldError(
+                "expected a mapping, got {}".format(type(entry).__name__), where=where
+            )
         entry = dict(entry)
+        if "type" not in entry:
+            raise sh.core.exceptions.MalformedWorldError("has no 'type'", where=where)
         entity_type = entry.pop("type")
-        cls = sh.models.ENTITY_TYPES[entity_type]
+        entity_types = sh.models.ENTITY_TYPES
+        if entity_type not in entity_types:
+            raise sh.core.exceptions.UnknownEntityTypeError(
+                entity_type, list(entity_types), where=where
+            )
+        cls = entity_types[entity_type]
+        if "id" not in entry:
+            raise sh.core.exceptions.MalformedWorldError(
+                "{} has no 'id'".format(entity_type), where=where
+            )
         entity_id = entry.pop("id")
         valid_fields = {f.name: f for f in dataclasses.fields(cls)}
         kwargs = {"_id": entity_id}
@@ -115,12 +185,15 @@ class Worldloader:
             )
         return sh.utils.units.to_si(value["value"], unit)
 
-    def dumps(self, world: dict | None = None) -> str:
-        """Render world (default: god.world) as YAML, in default.yml's shape.
+    def to_dict(self, world: dict | None = None) -> dict:
+        """The serialized world as a plain dict, in default.yml's shape.
 
-        The single source of the serialized form — `export` writes this to
-        a file and the CLI's -p/--print writes it to stdout, so the two can
-        never drift apart.
+        The single source of the serialized form, and the mirror of
+        `load_data`: `dumps` renders this as YAML and an HTTP handler
+        renders the same dict as JSON, so the two can never describe
+        different worlds. `_to_plain` has already normalised Enums and
+        tuples for YAML's safe dumper, which is exactly what JSON needs
+        too — no second serializer is required.
 
         world: dict of id -> entity (defaults to the current god.world).
         Every entity becomes one `entities` list item with ALL its
@@ -131,16 +204,24 @@ class Worldloader:
         snapshot for inspection; loading it back only picks up the
         fields each dataclass accepts (see load()), so re-loading an
         exported dump works fine even though it carries more than that.
+
+        Call it in the same `god.scope()` that loaded the world: an
+        entity's export unit may resolve through `god.summons()` (see
+        `orbit.orbital_distance_unit`), and that lookup is outside
+        `_dump_entity`'s per-property guard.
         """
         world = sh.god.world if world is None else world
-        data = {
+        return {
             "world": {
                 "name": self.world_name,
                 "description": self.world_description,
                 "entities": [self._dump_entity(entity) for entity in world.values()],
             }
         }
-        return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+    def dumps(self, world: dict | None = None) -> str:
+        """Render `to_dict` as YAML — `export` writes it to a file, -p to stdout."""
+        return yaml.safe_dump(self.to_dict(world), sort_keys=False, allow_unicode=True)
 
     def export(self, path, world: dict | None = None) -> None:
         """Write the YAML from dumps() to path."""

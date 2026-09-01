@@ -27,8 +27,8 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
     - [x] Stop the exporter crashing on optional fields a world leaves out
     - [x] Validate a world file's units against the dimension the field declares
     - [x] Log normal conditions at DEBUG instead of ERROR
-  - [ ] Request-scoped `god` registry (`contextvars`)
-  - [ ] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
+  - [x] Request-scoped `god` registry (`contextvars`)
+  - [x] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
   - [ ] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.

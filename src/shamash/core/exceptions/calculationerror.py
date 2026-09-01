@@ -26,6 +26,63 @@ class InvalidWorldDataError(sh.core.exceptions.AppError):
         )
 
 
+class MalformedWorldError(InvalidWorldDataError):
+    """Raised when a world payload's *shape* is wrong, before any entity exists.
+
+    Everything that used to escape as a bare `KeyError`/`TypeError` from
+    inside the loader: no `world` mapping, no `entities` list, an entry that
+    isn't a mapping, an entry with no `type` or no `id`. Over HTTP each of
+    these is the caller's payload being wrong, so it has to arrive as
+    something an error handler can classify rather than as a stray builtin.
+
+    `where` names the position in the payload — "entities[3]" — because an
+    entity with no `id` cannot be named any other way.
+    """
+
+    def __init__(
+        self,
+        problem: str,
+        where: str = "world",
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(
+            message="{}: {}".format(where, problem),
+            error_code="MALFORMED_WORLD",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 3,
+            details={"where": where, "problem": problem, **(details or {})},
+        )
+
+
+class UnknownEntityTypeError(InvalidWorldDataError):
+    """Raised when an entry's `type` tag names no loadable model class.
+
+    Names every loadable type at once, the way UnknownSpeciesError names
+    every known species: the tag is hand-written, and the useful answer to
+    a typo is the list it was meant to be drawn from.
+    """
+
+    def __init__(
+        self,
+        entity_type: str,
+        known: list,
+        where: str = "world",
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(
+            message="{}: '{}' is not a loadable entity type. Known types: {}.".format(
+                where, entity_type, ", ".join(sorted(known))
+            ),
+            error_code="UNKNOWN_ENTITY_TYPE",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 4,
+            details={
+                "where": where,
+                "entity_type": entity_type,
+                "known_types": sorted(known),
+                **(details or {}),
+            },
+        )
+
+
 class InvalidUnitError(InvalidWorldDataError):
     """Raised when a `{value, unit}` pair names a unit that cannot apply.
 

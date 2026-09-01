@@ -93,7 +93,19 @@ The package was called `qworldcreator` until 2026-08-11; the rename touched the 
 
 `required` is deliberately separate from "has no dataclass default", because the two disagreed. `Orbit.parent_celestial_object` defaulted to `""`, which loaded without complaint and then failed downstream as an `ENTITY_DOES_NOT_EXIST` in `orbital_period` — buried inside an `<error: ...>` marker in the repr, so the world looked like it had loaded fine. That default is now gone. (`Star.radius` was the other half of this story, with a `0.0` default and a `division by zero` in `temperature`/`density`; it is no longer a field at all — see below.) If you add a field that the physics genuinely needs, mark it `required` rather than giving it a placeholder default.
 
-`dumps(world=None)` renders the world as a YAML string and is the single source of the serialized form — `export(path)` writes it to a file, `-p` writes it to stdout. Anything that needs the world as text should call `dumps()` rather than re-serializing, so the two can't drift.
+**Both directions collapse to one dict-level core**, so a file, a YAML string and a JSON body are three ways into the same loader and two ways out of the same serializer:
+
+| in | out |
+| --- | --- |
+| `load(path)` — filesystem only; maps `OSError` to `WorldFileNotFoundError`/`FilePermissionError`/`FileError` | `export(path)` — `dumps` + write |
+| `loads(text)` — YAML string, the seam an HTTP body uses | `dumps(world=None)` — YAML string |
+| `load_data(data)` — an already-parsed mapping; **the real entry point** | `to_dict(world=None)` — **the single source of the serialized form** |
+
+`to_dict` is the mirror of `load_data`, and it is already JSON-serializable (7,762 bytes for the seed world): `_to_plain` normalises Enums and tuples for YAML's safe dumper, which is exactly what JSON needs, so **rendering JSON requires no second serializer**. Anything that needs the world as text calls `dumps()`; anything that needs it as data calls `to_dict()`. Neither re-serializes, so the two can't drift.
+
+Call `to_dict` in the same `god.scope()` that loaded the world — see the scoping note under the `god` registry.
+
+**Structural failures in a payload are typed.** Everything that used to escape as a bare `KeyError`/`TypeError` from inside the loop — no `world` mapping, no `entities` list, an entry that isn't a mapping, an entry with no `type` or no `id`, unparseable YAML — now raises `MalformedWorldError` naming the position (`world.entities[3]`), because an entry missing its `id` can be named no other way. An unrecognised `type` raises `UnknownEntityTypeError`, which lists every loadable type the way `UnknownSpeciesError` lists every known species.
 
 The dump is a _superset_, not a mirror of `load()`: it serializes every dataclass field regardless of default, **and** every currently-computable `@property` across the MRO (temperature, luminosity, tidal forces, ...) via `AutoReprMixin.iter_computed_properties()`. A property that raises (a `NotImplementedError` stub, a `ZeroDivisionError` from an unset `position`) is omitted rather than written as an error marker. Re-loading that file only reconstructs fields each dataclass accepts as constructor args (`_build_entity` filters incoming keys against `dataclasses.fields(cls)`), so the extra computed keys are silently ignored — same as `load()` ignores unrecognized keys in hand-edited YAML.
 

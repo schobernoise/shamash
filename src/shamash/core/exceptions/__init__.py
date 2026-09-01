@@ -29,6 +29,8 @@ _EXPORTS = {
     "WorldFileNotFoundError": _APPERROR,
     "FilePermissionError": _APPERROR,
     "InvalidWorldDataError": _CALCULATIONERROR,
+    "MalformedWorldError": _CALCULATIONERROR,
+    "UnknownEntityTypeError": _CALCULATIONERROR,
     "InvalidUnitError": _CALCULATIONERROR,
     "EntityDoesNotExistError": _SPACETIMEERROR,
     "MissingRequiredFieldError": _SPACETIMEERROR,
@@ -63,6 +65,8 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.core.exceptions.calculationerror import (
         InvalidUnitError,
         InvalidWorldDataError,
+        MalformedWorldError,
+        UnknownEntityTypeError,
     )
     from shamash.core.exceptions.spacetimeerror import (
         EntityDoesNotExistError,
@@ -80,6 +84,8 @@ __all__ = [
     "WorldFileNotFoundError",
     "FilePermissionError",
     "InvalidWorldDataError",
+    "MalformedWorldError",
+    "UnknownEntityTypeError",
     "InvalidUnitError",
     "EntityDoesNotExistError",
     "MissingRequiredFieldError",

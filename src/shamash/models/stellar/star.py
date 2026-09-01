@@ -34,15 +34,7 @@ class Star(sh.models.Object):
             "required": True,
         }
     )
-    # No default: a radius of 0.0 loaded silently and then divided by zero
-    # in temperature/density.
-    radius: float = field(
-        metadata={
-            "si_unit": sh.utils.units.LengthUnit.M,
-            "export_unit": sh.utils.units.LengthUnit.RSOL,
-            "required": True,
-        }
-    )
+
     # Stellar wind, for magnetosphere calculations. Optional like the planet's
     # core fields: a star without them is still a valid star, and only the
     # magnetopause needs them. No unit enum exists for a mass loss rate
@@ -58,6 +50,30 @@ class Star(sh.models.Object):
 
     planets: list[str] = field(default_factory=list)
     orbits: list[str] = field(default_factory=list)
+
+    # We are going with Artifexian's simplified calculation here, to stay light on dependencies.
+    # There is a Python Package that incorporates Star Evolution Grid Models,
+    # Look Here: https://isochrones.readthedocs.io/en/latest/starmodel.html#Defining-a-star-model
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.RSOL
+    )
+    def radius(self) -> float:
+        """Radius (m) from mass (kg), via Artifexian's main-sequence relation.
+
+        The relation is R/R_sun = (M/M_sun)^k -- a **ratio in and a ratio
+        out** -- so mass converts to solar masses first and the result
+        converts back to meters. Handing it kilograms directly puts every
+        star above the M < 1 branch (1.99e30 is not < 1.0) and returns ~1e17
+        "meters", which drives temperature to 0.35 K, star_color to black and
+        star_class to a raise. Sol lands at 1.000 RSol / 5771 K against a
+        real 5772 K; accuracy degrades at the ends of the main sequence
+        (0.5 MSol gives 4152 K against a real ~3800), which is the simplified
+        relation being simplified, not a bug.
+        """
+        mass_solar = self.mass / nd_constants.SOLAR_MASS
+        exponent = 0.8 if mass_solar < 1.0 else 0.57
+        return mass_solar**exponent * nd_constants.SOLAR_RADIUS
 
     @property
     @sh.utils.PropertyMeta(

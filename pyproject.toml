@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamash"
-version = "2026.0.2.1"
+version = "2026.0.3.1"
 description = "A Toolbox for creating a physically modelled world for worldbuilding purposes, based on Artifexian's Worldsmith."
 readme = "README.md"
 requires-python = ">=3.12"

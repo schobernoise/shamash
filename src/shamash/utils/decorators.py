@@ -22,9 +22,8 @@ Field metadata also carries `required`, marking the fields a world file
 must supply. That is the code-side definition of the input schema —
 everything else on an entity is either optional or computed. It exists
 separately from "has no dataclass default" because the two disagree:
-Star.radius and Orbit.parent_celestial_object used to default to 0.0 and
-"", which loaded without complaint and then failed downstream as a
-division by zero or a missing-entity lookup.
+Orbit.parent_celestial_object used to default to "", which loaded without
+complaint and then failed downstream as a missing-entity lookup.
 """
 
 import dataclasses

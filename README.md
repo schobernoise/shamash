@@ -1,33 +1,27 @@
 # Shamash
 
-> This aims to be a physically accurate-ish worldbuilder. A lot of these calculations are educated guesses rather than well-founded scientific principals, but they all have their foundation in recent scientific discoveries and laws of nature.
+> This aims to be a physically accurate worldbuilder. A lot of these calculations are rather educated guesses than well-founded scientific principals, but they all have their foundation in recent scientific discoveries and laws of nature.
 
-Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith" I wanted to continue his journey. Intruiged by building on the very idea of quantifying reality - but at the same time horrified by looking at a spreadsheet - the only logical next step was to build a python application.
+Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith" I wanted to continue his journey. Intruiged by building on the very idea of quantifying reality - but at the same time horrified by looking at a spreadsheet - the only logical next step was to build a python application. :)
+
+**AI Disclaimer:** Yeah, I know, this sucks. Until version 2026.0.3 I wrote everything myself, except some exporting functionality. The architecture, the Design Patterns, I came up with that myself. But with time as the only thing that does not accumulate over time (weird, right?) I simply couldn't stand another project wasting away over the years, and me not having the energy to finish it. Claude assists me - partly heavily now - in writing the planetary modules.
 
 ## Getting started
+
+To simpliy the onboarding process a Makefile is provided. This step makes local development easier. In the future, you will be installing this application via pip (or I rewrite it in rust haha).
 
 `make venv`
 `make install`
 `make run`
 
+Without any paramaters, shamash reads `src/data/default.yml` per default which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
+
 ## Releases
 
-### v2026.0.3 (Not Released)
+### 2026.0.4 (Not Released)
 
-- [x] Refactor and Introduce Atmospheric model
-  - Maybe even in naturedynamics, taking atmospheric models from omniastro
-- [x] Introduce Plant Color and Biosphere Module
-  - Based on Star and Atmosphere
-- [x] Geomagnetic Dynamics/ Solarmagnetic Dynamics
-- [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
-- [x] Make Habitability not true or false but a probability scale, taking into account:
-  - Class of the Star and Brightness
-  - Calculation Method relative habitability to how far the planet is away
-- [ ] Add Habitable Zone Shift Factor for planets, to shift habitable zone bonds,
-  - regarding how many greenhouse gases exist
-  - Axial Tilt
-  - Orbital Period++
 - [ ] Introduce cli verbs capability
+  - [ ] Use "-w" flag to act as selector on which file should be modified.
   - [ ] `shamash create`
     - [ ] `orbits <star/planet_id> <resonanz_ratio>`
       - if no orbits yet: create without further questions
@@ -35,8 +29,17 @@ Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsm
         - warning! Use this as first orbit or wipe and recreate as first orbit with same id?
       - if multiple orbits:
         - warning! Multiple Orbits exist already. Should orbits be added or existing regenerated, reusing ids?
-- [ ] Add LSol as Unit for Luminosity
-- [ ] Change ASol to AU
+
+### v2026.0.3
+
+- [x] Refactor and Introduce Atmospheric model
+  - Maybe even in naturedynamics, taking atmospheric models from omniastro
+- [x] Introduce Plant Color and Biosphere Module
+  - Based on Star and Atmosphere
+- [x] Geomagnetic Dynamics/ Solarmagnetic Dynamics
+- [x] Make Habitability not true or false but a probability scale, taking into account:
+  - Class of the Star and Brightness
+  - Calculation Method relative habitability to how far the planet is away
 
 ### v2026.0.2
 
@@ -67,6 +70,16 @@ Settled on name for project: shamash.
 ### v2026.0.1
 
 Finally, first working version finished, shamash.
+
+### Backlog
+
+- [ ] Add Habitable Zone Shift Factor for planets, to shift habitable zone bonds,
+  - regarding how many greenhouse gases exist
+  - Axial Tilt
+  - Orbital Period
+- [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
+- [ ] Add LSol as Unit for Luminosity
+- [ ] Change ASol to AU
 
 ## Notes
 

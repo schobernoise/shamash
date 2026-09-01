@@ -9,9 +9,6 @@ world:
       mass:
         value: 1.0
         unit: MSol
-      radius:
-        value: 1.0
-        unit: RSol
       current_age:
         value: 4.6
         unit: Gyr

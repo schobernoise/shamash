@@ -8,19 +8,28 @@ Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsm
 
 ## Getting started
 
-To simpliy the onboarding process a Makefile is provided. This step makes local development easier. In the future, you will be installing this application via pip (or I rewrite it in rust haha).
+To simpliy the onboarding process a Makefile is provided. This step makes local development easier. (Or I rewrite it in rust haha.)
 
 `make venv`
 `make install`
 `make run`
 
-Without any paramaters, shamash reads `src/data/default.yml` per default which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
+Without any paramaters, shamash reads `src/shamash/data/default.yml` per default which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
+
+Installing gives you two console scripts:
+
+- `shamash -p` — the CLI.
+- `shamash-api --reload` — the HTTP API, also `make api`. With it running,
+  `http://127.0.0.1:8000/docs` is the interactive schema and
+  `GET /v1/world/default` returns the same world `make run` prints.
+
+Neither needs the source tree: both run from an installed wheel.
 
 ## Releases
 
 ### 2026.0.4 (Not Released)
 
-- [ ] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
+- [x] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
   - [x] Phase 0: make the package survive outside its source checkout
     - [x] Resolve version/name/description without reading `pyproject.toml` at import
     - [x] Ship `data/default.yml` as declared package data
@@ -33,6 +42,17 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
   - [x] `api/` package: app, routers, schemas, JSON/YAML content negotiation
   - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
   - [x] Console entry points (`shamash`, `shamash-api`), `make api`
+- [ ] Web frontend — React or Angular, still undecided
+  - The API is OpenAPI-first precisely so this stays a late decision: a typed
+    client generates from `/openapi.json` with `openapi-typescript` (React) or
+    `ng-openapi-gen` (Angular) whenever the call is made.
+- [ ] Bring back a test suite
+  - `tests/` was deleted along with the Makefile `test` target. Nothing
+    exercises the package automatically today; every check so far has been a
+    one-off script. The seed world is the natural regression fixture — the
+    anchors in `CLAUDE.md` (Sol 1.000 RSol / 5770.8 K / G2.9, Earth
+    habitability 1.000, `#B3F49A`, magnetopause 9.5 R⊕) already read like
+    assertions. `make format` picks a `tests/` directory up on its own.
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.
   - [ ] `shamash create`
@@ -95,6 +115,19 @@ Finally, first working version finished, shamash.
 - [ ] Make Apparent Brightness, etc a function that can be calculated at any given point of the orbit.
 - [ ] Add LSol as Unit for Luminosity
 - [ ] Change ASol to AU
+- [ ] Decide what log level a *caller's* mistake deserves
+  - `AppError` logs at ERROR on construction. Over HTTP every 422 is the
+    client's bad world, not a server incident, so a busy API fills the error
+    log with things no operator can act on — but the same exception from the
+    CLI, against a world file you just edited, is worth an ERROR. One class,
+    two contexts; Phase 0 already established `log_level=` as the mechanism.
+- [ ] Containerise
+  - Unblocked as of 2026-09-01: the package no longer reads `pyproject.toml`
+    at import, ships its seed world as package data, and has been verified
+    running (CLI and API both) from a wheel with no source tree.
+- [ ] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
+  - Both satisfy `requires-python >=3.12`, so nothing is broken; it just means
+    `make venv` builds a different interpreter than everything is tested on.
 
 ## Notes
 

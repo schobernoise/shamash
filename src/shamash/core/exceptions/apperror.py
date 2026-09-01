@@ -14,7 +14,10 @@ class AppError(Exception):
     Attributes:
         message: Human-readable error message
         error_code: Unique error code for categorizing errors
-        status_code: HTTP status code (for API responses)
+        status_code: An `ErrorCategory` value (1000 application / 2000
+            calculation / 3000 space-time), *not* an HTTP status, despite
+            the name. It is what the log formatter correlates on. The HTTP
+            mapping lives in `api/errors.py`, keyed by exception class.
         details: Additional context about the error
     """
 
@@ -37,7 +40,12 @@ class AppError(Exception):
         self._log(log_level)
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert exception to dictionary for API responses."""
+        """The error as a mapping, for an API response body.
+
+        `api.errors.error_body` is the caller, and it re-labels `status_code`
+        to `category` on the way out: an HTTP response carrying a key of that
+        name would have everyone reading it as the HTTP status.
+        """
         return {
             "error": self.message,
             "code": self.error_code,
@@ -50,8 +58,14 @@ class AppError(Exception):
 
     def _capture_stack_trace(self, depth: int) -> List[str]:
         """Minimal call stack at the point this error was constructed,
-        as a list of qualified function names (most recent call last)."""
-        stack = inspect.stack()
+        as a list of qualified function names (most recent call last).
+
+        `stack(0)` asks for no source context. The default reads and caches
+        the source line of every frame off disk, which costs ~0.1 ms per
+        error for lines nothing here ever looks at — only `co_qualname` is
+        used below.
+        """
+        stack = inspect.stack(0)
 
         relevant = [
             f for f in stack if f.function not in ("_capture_stack_trace", "__init__")
@@ -59,7 +73,16 @@ class AppError(Exception):
         return [frame.frame.f_code.co_qualname for frame in relevant[:depth]]
 
     def _log(self, level: int) -> None:
-        sh.logger.error(
+        """Log at the level the caller asked for.
+
+        Not every AppError is an incident: MissingModelDataError and
+        NoOrbitRelationError document themselves as normal conditions and
+        iter_computed_properties provokes them as control flow, so they pass
+        `log_level=logging.DEBUG`. This used to hardcode `logger.error`,
+        which made a clean run look like a stream of failures.
+        """
+        sh.logger.log(
+            level,
             self.message,
             extra={
                 "status_code": self.status_code,
@@ -70,17 +93,27 @@ class AppError(Exception):
 
 
 class ConfigurationError(AppError):
-    """Raised when there's an issue with application configuration."""
+    """Raised when there's an issue with application configuration.
+
+    Takes `error_code`/`status_code` so subclasses can narrow them — the
+    same repair FileError needed, and missed for the same reason:
+    EnvironmentVariableError was already passing `status_code`, so
+    constructing one raised TypeError instead of the error it was meant to
+    report. Nothing raises either today, which is why it went unnoticed
+    until the API layer had to give every exception an HTTP status.
+    """
 
     def __init__(
         self,
         message: str = "Configuration error",
+        error_code: str = "CONFIG_ERROR",
+        status_code: int = sh.utils.enums.ErrorCategory.APPLICATION + 1,
         details: Optional[Dict[str, Any]] = None,
     ) -> None:
         super().__init__(
             message=message,
-            error_code="CONFIG_ERROR",
-            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 1,
+            error_code=error_code,
+            status_code=status_code,
             details=details,
         )
 
@@ -98,32 +131,46 @@ class EnvironmentVariableError(ConfigurationError):
         )
         super().__init__(
             message=error_msg,
-            details={"variable": variable_name},
+            error_code="ENVIRONMENT_VARIABLE_ERROR",
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 2,
+            details={"variable": variable_name},
         )
         self.variable_name = variable_name
 
 
 class FileError(AppError):
-    """Base exception for file-related errors."""
+    """Base exception for file-related errors.
+
+    Takes `error_code`/`status_code` so subclasses can narrow them. They used
+    to be absent here while both subclasses passed them, so constructing
+    either raised TypeError instead of the error it was meant to report —
+    unnoticed because nothing raised them yet.
+    """
 
     def __init__(
         self,
         file_path: str,
         message: str = "File error",
+        error_code: str = "FILE_ERROR",
+        status_code: int = sh.utils.enums.ErrorCategory.APPLICATION + 3,
         details: Optional[Dict[str, Any]] = None,
     ) -> None:
         super().__init__(
             message=f"{file_path}: {message}",
-            error_code="FILE_ERROR",
-            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 3,
+            error_code=error_code,
+            status_code=status_code,
             details={"file_path": file_path, **(details or {})},
         )
         self.file_path = file_path
 
 
-class FileNotFoundError(FileError):
-    """Raised when a file is not found."""
+class WorldFileNotFoundError(FileError):
+    """Raised when a world file is not found.
+
+    Named for the world rather than plainly `FileNotFoundError`, which
+    shadowed the builtin — `except FileNotFoundError` inside the package
+    would then catch this and miss the OSError it meant.
+    """
 
     def __init__(self, file_path: str) -> None:
         super().__init__(
@@ -142,6 +189,6 @@ class FilePermissionError(FileError):
             file_path=file_path,
             message=f"Permission denied for {operation}",
             error_code="FILE_PERMISSION_ERROR",
-            details={"operation": operation},
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 5,
+            details={"operation": operation},
         )

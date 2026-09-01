@@ -16,13 +16,25 @@ dependencies = [
     "black",
     "pyyaml",
     "rich",
+    # The HTTP layer. pydantic arrives transitively with fastapi.
+    "fastapi",
+    "uvicorn[standard]",
     # The physics backend. Canonical source for CI/containers; for local
     # development install the sibling checkout editable instead:
     #     uv pip install -e ../naturedynamics
     "naturedynamics @ git+ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git",
 ]
 
+[project.scripts]
+shamash = "shamash.cli:main"
+shamash-api = "shamash.api.app:serve"
+
 [project.optional-dependencies]
+# `make install` asks for this extra and had nothing to resolve, so it always
+# failed. httpx2 is what starlette's TestClient imports.
+dev = [
+    "httpx2",
+]
 # Only notebooks/ (marimo prototypes) need these — the main app doesn't.
 notebooks = [
     "omniastro",
@@ -38,6 +50,12 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# The seed world. BaseService.run() resolves it relative to the installed
+# package, so a wheel that ships without it leaves a plain `shamash` run with
+# nothing to load.
+[tool.setuptools.package-data]
+shamash = ["data/*.yml"]
 
 
 [tool.black]

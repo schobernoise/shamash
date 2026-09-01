@@ -5,6 +5,8 @@ matplotlib
 scipy
 pyyaml
 rich
+fastapi
+uvicorn[standard]
 # Physics backend — editable sibling checkout for local dev.
 # pyproject.toml pins the git+ssh URL instead, for CI/containers.
 -e ../naturedynamics

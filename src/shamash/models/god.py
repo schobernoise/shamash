@@ -1,14 +1,73 @@
+import contextlib
+import contextvars
 from dataclasses import dataclass, field
 from uuid import uuid4
 
 import shamash as sh
 
+#: The world of the innermost active `God.scope()`, or None outside one.
+#:
+#: The default is deliberately `None` rather than `{}`. `None` means "no
+#: scope is active", which is what lets the CLI keep using the single
+#: process-wide world with no call-site changes at all; an empty-dict
+#: default would silently hand every thread its own blank world and break
+#: the CLI the moment anything ran off the main thread.
+_scoped_world: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "shamash_world", default=None
+)
+
 
 @dataclass
 class God:
-    """The God Class contains all objects in space and time."""
+    """The God Class contains all objects in space and time.
 
-    world: dict = field(default_factory=dict)
+    One process-wide world by default, and one world per `scope()` inside
+    it. Roughly fifty model properties reach `sh.god` from inside a
+    `@property` body, where no registry argument can be threaded through --
+    so isolating a world means swapping what `god.world` *resolves to*,
+    not passing a different registry around. A ContextVar does that and
+    follows into threads and tasks, which is what a request handler needs:
+    without it two concurrent requests share one dict and merge each
+    other's entities (their `_id`s collide or, worse, don't).
+
+    `world` is a property rather than a field, so `God(world=...)` no
+    longer constructs. Nothing did.
+    """
+
+    _process_world: dict = field(default_factory=dict)
+
+    @property
+    def world(self) -> dict:
+        """The active world: the innermost scope's, else the process's."""
+        scoped = _scoped_world.get()
+        return self._process_world if scoped is None else scoped
+
+    @contextlib.contextmanager
+    def scope(self, world: dict | None = None):
+        """Run a block against an isolated world, restoring the previous one.
+
+        world: an existing world to enter, or None for a fresh empty one.
+
+        Both the load and the dump of a request belong inside the same
+        scope. Dumping reaches back into the registry -- an `Orbit`'s
+        export unit depends on what its `parent_celestial_object` resolves
+        to -- so a dump outside the scope that loaded it resolves against
+        the wrong world, or against nothing.
+        """
+        token = _scoped_world.set({} if world is None else world)
+        try:
+            yield self.world
+        finally:
+            _scoped_world.reset(token)
+
+    def reset(self) -> None:
+        """Empty the active world in place, leaving the scope itself alone.
+
+        In place, so `god.world` keeps its identity -- `BaseService.run`
+        hands that dict to its caller. Inside a `scope()` this empties the
+        scoped world, not the process one.
+        """
+        self.world.clear()
 
     def creates(self, entity) -> str:
         """Register entity in the world dict, assigning a uuid4 _id if unset.

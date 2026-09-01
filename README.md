@@ -59,6 +59,8 @@ Settled on name for project: shamash.
 - [x] Add Star Classes as Enums, maybe directly into naturedynamics
 - [x] Fix Hillsphere Calculation and Inner/Outer Moon Zone Error
 - [x] Also push naturedynamics when pushing worldcreator
+  - As of 2026-09-01 naturedynamics is no longer a submodule; it lives at
+    `~/Dev/projects/naturedynamics` and is installed into the venv.
   - Release Versioning and Cycle ?
 - [x] Add Horizon Distance
 - [x] Add proper error handling

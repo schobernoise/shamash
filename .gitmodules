@@ -1,3 +1,0 @@
-[submodule "src/shamash/naturedynamics"]
-	path = src/shamash/naturedynamics
-	url = ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git

@@ -1,16 +1,17 @@
-"""The unit vocabulary, re-exported from the naturedynamics submodule.
+"""The unit vocabulary, re-exported from the naturedynamics package.
 
-Pure re-export — no logic lives here. It exists because the real module
-sits at `shamash.naturedynamics.naturedynamics.utils.units` (the
-submodule's own package repeats the name), which is a mouthful to spell
-in every model. Import units from here:
+Pure re-export — no logic lives here. It exists to give the app a single
+import point for units, so a move or rename on the physics side is one
+edit here rather than one per model. Import units from here:
 
     from shamash.utils.units import LengthUnit, MassUnit
 
-Add a unit or change a conversion in the submodule, not in this file.
+`naturedynamics` is an ordinary installed dependency (its source lives at
+~/Dev/projects/naturedynamics). Add a unit or change a conversion there,
+not in this file.
 """
 
-from shamash.naturedynamics.naturedynamics.utils.units import (
+from naturedynamics.utils.units import (
     AccelerationUnit,
     AngleUnit,
     AMBIGUOUS_SYMBOLS,

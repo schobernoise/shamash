@@ -15,7 +15,11 @@ dependencies = [
     "scipy",
     "black",
     "pyyaml",
-    "rich"
+    "rich",
+    # The physics backend. Canonical source for CI/containers; for local
+    # development install the sibling checkout editable instead:
+    #     uv pip install -e ../naturedynamics
+    "naturedynamics @ git+ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git",
 ]
 
 [project.optional-dependencies]

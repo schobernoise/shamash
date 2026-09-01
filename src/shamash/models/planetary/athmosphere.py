@@ -1,8 +1,8 @@
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics import constants as nd_constants
-from shamash.naturedynamics.naturedynamics.thermodynamics import laws
+from naturedynamics import constants as nd_constants
+from naturedynamics.thermodynamics import laws
 
 
 @dataclass(kw_only=True, repr=False)

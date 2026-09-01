@@ -2,8 +2,8 @@ import math
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics import constants as nd_constants
-from shamash.naturedynamics.naturedynamics.astrophysics import (
+from naturedynamics import constants as nd_constants
+from naturedynamics.astrophysics import (
     photometry,
     planetary,
     tidal,

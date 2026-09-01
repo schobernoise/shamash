@@ -2,13 +2,13 @@ import math
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics.applications import environmental
-from shamash.naturedynamics.naturedynamics.astrophysics import (
+from naturedynamics.applications import environmental
+from naturedynamics.astrophysics import (
     magnetism,
     planetary,
     tidal,
 )
-from shamash.naturedynamics.naturedynamics.electromagnetism import magnetostatics
+from naturedynamics.electromagnetism import magnetostatics
 
 
 @dataclass(kw_only=True, repr=False)

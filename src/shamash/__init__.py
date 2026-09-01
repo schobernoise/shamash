@@ -31,9 +31,7 @@ from .__version__ import __version__
 
 __author__ = "Fabian Schober"
 
-_SUBPACKAGES = frozenset(
-    {"cli", "core", "models", "naturedynamics", "services", "utils"}
-)
+_SUBPACKAGES = frozenset({"cli", "core", "models", "services", "utils"})
 # Read through the owning *package*, not the leaf module: `shamash.models`
 # and `shamash.utils` bind `god` and `logger` to the singletons over the
 # same-named modules, and importing a leaf by path here would re-open exactly
@@ -65,7 +63,7 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
-    from shamash import cli, core, models, naturedynamics, services, utils
+    from shamash import cli, core, models, services, utils
     from shamash.core.config import settings
     from shamash.models.god import god
     from shamash.utils.logger import logger
@@ -78,7 +76,6 @@ __all__ = [
     "god",
     "logger",
     "models",
-    "naturedynamics",
     "services",
     "settings",
     "utils",

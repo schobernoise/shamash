@@ -2,7 +2,7 @@ import math
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics.astrophysics import planetary, stellar
+from naturedynamics.astrophysics import planetary, stellar
 
 
 def orbital_distance_unit(orbit) -> sh.utils.units.LengthUnit:

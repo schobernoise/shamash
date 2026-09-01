@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics.astrophysics import magnetism
+from naturedynamics.astrophysics import magnetism
 
 
 @dataclass(kw_only=True, repr=False)

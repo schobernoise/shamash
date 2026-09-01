@@ -1,13 +1,13 @@
 from dataclasses import dataclass, field
 
 import shamash as sh
-from shamash.naturedynamics.naturedynamics import constants as nd_constants
-from shamash.naturedynamics.naturedynamics.astrophysics import (
+from naturedynamics import constants as nd_constants
+from naturedynamics.astrophysics import (
     atmospheric,
     photometry,
     stellar,
 )
-from shamash.naturedynamics.naturedynamics.biophysics import photosynthesis
+from naturedynamics.biophysics import photosynthesis
 
 
 @dataclass(kw_only=True, repr=False)

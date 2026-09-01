@@ -102,7 +102,7 @@ def _habitable_zone(body):
 @habitability_factor("stellar_mass")
 def _stellar_mass(body):
     """Stars far off one solar mass are too short-lived or too dim."""
-    from shamash.naturedynamics.naturedynamics import constants as nd_constants
+    from naturedynamics import constants as nd_constants
 
     solar_masses = body.habitability_star().mass / nd_constants.SOLAR_MASS
     return band(solar_masses, 0.5, 1.4, 0.3)
@@ -111,7 +111,7 @@ def _stellar_mass(body):
 @habitability_factor("stellar_age")
 def _stellar_age(body):
     """Time for life to arise. Ramps in over the first few billion years."""
-    from shamash.naturedynamics.naturedynamics import constants as nd_constants
+    from naturedynamics import constants as nd_constants
 
     age_gyr = (
         body.habitability_star().current_age / nd_constants.EARTH_ORBITAL_PERIOD / 1e9
@@ -146,7 +146,7 @@ def _atmospheric_carbon_dioxide(body):
 @habitability_factor("atmospheric_pressure", weight=2.0)
 def _atmospheric_pressure(body):
     """Survivable surface pressure, in atmospheres."""
-    from shamash.naturedynamics.naturedynamics import constants as nd_constants
+    from naturedynamics import constants as nd_constants
 
     atmosphere = body.habitability_atmosphere()
     if atmosphere is None:

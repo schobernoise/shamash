@@ -42,6 +42,7 @@ Neither needs the source tree: both run from an installed wheel.
   - [x] `api/` package: app, routers, schemas, JSON/YAML content negotiation
   - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
   - [x] Console entry points (`shamash`, `shamash-api`), `make api`
+  - [x] Fix the review findings: caller mistakes returning 500, blind 500 logs, CORS-less error bodies
 - [ ] Web frontend — React or Angular, still undecided
   - The API is OpenAPI-first precisely so this stays a late decision: a typed
     client generates from `/openapi.json` with `openapi-typescript` (React) or

@@ -90,8 +90,19 @@ def _handle_unexpected(request: Request, exc: Exception) -> Response:
     Logged in full, because nobody else has: unlike an AppError, it did not
     log itself on construction. The client gets a fixed body — the message
     could name a path or a chunk of somebody else's world.
+
+    `exc_info=exc` explicitly, not `logger.exception`: a sync handler is run
+    through a threadpool, where `sys.exc_info()` is empty, so `exception()`
+    wrote a literal "NoneType: None" where the traceback should be. Every
+    500 was therefore undiagnosable — the one thing this function exists to
+    prevent.
     """
-    sh.logger.exception("Unhandled %s on %s", type(exc).__name__, request.url.path)
+    sh.logger.error(
+        "Unhandled %s on %s",
+        type(exc).__name__,
+        request.url.path,
+        exc_info=exc,
+    )
     return _respond(request, 500, sh.api.error_body(exc, 500))
 
 
@@ -104,6 +115,29 @@ def create_app() -> FastAPI:
         description=sh.settings.app_description,
         version=sh.settings.get_version(),
     )
+
+    # Registration order is load-bearing, and backwards from how it reads:
+    # `add_middleware` inserts at the front of the stack, so the middleware
+    # added *last* ends up outermost. CORS must therefore be added after
+    # this one in order to wrap it.
+    #
+    # It has to wrap it because an `Exception` handler is installed in
+    # Starlette's ServerErrorMiddleware, which sits outside the whole user
+    # stack, CORS included — so a 500 came back with no
+    # Access-Control-Allow-Origin, and the browser frontend this layer
+    # formats errors for could not read the body of precisely the failures
+    # it most needed to see. Catching inside the stack puts the response
+    # back where the CORS middleware can add its headers. The handler stays
+    # registered below as a last resort, for an exception raised in the
+    # middleware chain itself.
+    @app.middleware("http")
+    async def catch_unexpected(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:  # noqa: BLE001 — deliberate catch-all
+            if isinstance(exc, sh.core.exceptions.AppError):
+                return _handle_app_error(request, exc)
+            return _handle_unexpected(request, exc)
 
     # The frontend framework is undecided, so both dev servers are allowed by
     # default. Credentials stay off: the API is stateless and has no session

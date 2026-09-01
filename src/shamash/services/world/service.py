@@ -54,6 +54,19 @@ class Worldloader:
             raise sh.core.exceptions.FileError(str(path), "Not a file") from exc
         except PermissionError as exc:
             raise sh.core.exceptions.FilePermissionError(str(path), "read") from exc
+        except UnicodeDecodeError as exc:
+            # Not an OSError -- the file was read fine and simply isn't text
+            # in the encoding every world file is written in.
+            raise sh.core.exceptions.FileError(
+                str(path), "Not valid UTF-8 ({})".format(exc.reason)
+            ) from exc
+        except OSError as exc:
+            # ENOTDIR, ELOOP, ENAMETOOLONG, an I/O error mid-read. Rare, but
+            # the three named above are not the whole of what a path can do,
+            # and an unclassified one reaches an HTTP caller as a bare 500.
+            raise sh.core.exceptions.FileError(
+                str(path), exc.strerror or exc.__class__.__name__
+            ) from exc
         return self.loads(text)
 
     def loads(self, text: str) -> dict:
@@ -171,20 +184,52 @@ class Worldloader:
         enums make the second check a one-liner: one Enum class per
         dimension, so mismatched dimensions are mismatched types.
         """
+        units = sh.utils.field_units(field) if field is not None else None
+        si_unit = units[0] if units else None
+
         if not (isinstance(value, dict) and "value" in value and "unit" in value):
+            self._check_number(value, si_unit, context)
             return value
+
         symbol = value["unit"]
         try:
             unit = sh.utils.units.unit_from_symbol(symbol)
-        except (KeyError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
+            # TypeError included because the symbol arrives from a JSON or
+            # YAML body and need not be hashable at all: `unit: [kg]` raised
+            # "unhashable type" out of the symbol index and escaped as a 500,
+            # while the sibling `unit: 5` was correctly a 422.
             raise sh.core.exceptions.InvalidUnitError(*context, symbol) from exc
-        units = sh.utils.field_units(field) if field is not None else None
-        si_unit = units[0] if units else None
         if si_unit is not None and type(unit) is not type(si_unit):
             raise sh.core.exceptions.InvalidUnitError(
                 *context, symbol, expected=sh.utils.dimension_name(si_unit)
             )
+        self._check_number(value["value"], si_unit, context)
         return sh.utils.units.to_si(value["value"], unit)
+
+    @staticmethod
+    def _check_number(value, si_unit, context) -> None:
+        """Reject a non-number in a field that declares a unit.
+
+        Only dimensional fields are checked, because they are the ones whose
+        value is arithmetic: a declared `si_unit` is the loader's own record
+        that this field holds a quantity. Dimensionless fields carry names,
+        ids, booleans and colours, and have no business being numbers.
+
+        None passes: the optional fields (a planet's core, a star's wind)
+        are legitimately absent, and `_dump_value` already exports them as
+        a bare null. bool is rejected despite being an int subclass --
+        `mass: true` is a mistake in any world.
+
+        Both arrival shapes reach here, the bare value and the `value` of a
+        `{value, unit}` pair, because the trap this exists for -- YAML 1.1
+        reading `1.26e9` as a string -- has already been hit in the bare
+        form, in this project's own seed world.
+        """
+        if si_unit is None or value is None:
+            return
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise sh.core.exceptions.InvalidValueError(*context, value)
 
     def to_dict(self, world: dict | None = None) -> dict:
         """The serialized world as a plain dict, in default.yml's shape.

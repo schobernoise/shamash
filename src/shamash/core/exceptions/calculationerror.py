@@ -1,3 +1,5 @@
+import re
+
 import shamash as sh
 from typing import Any, Dict, Optional
 
@@ -125,6 +127,61 @@ class InvalidUnitError(InvalidWorldDataError):
                 "field": field_name,
                 "unit": symbol,
                 "expected_dimension": expected,
+                **(details or {}),
+            },
+        )
+
+
+#: A number written with an *unsigned* exponent. YAML 1.1 -- which PyYAML
+#: implements -- requires a sign there, so `1.26e9` parses as the string
+#: "1.26e9" while `1.26e+9` parses as a float. Detecting it is what turns a
+#: baffling error into an actionable one.
+_UNSIGNED_EXPONENT = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)[eE]\d+$")
+
+
+class InvalidValueError(InvalidWorldDataError):
+    """Raised when a dimensional field is given something that isn't a number.
+
+    The unit was already checked; this is the other half. A field declaring
+    an `si_unit` holds a quantity, so a string, list or mapping there cannot
+    be converted or computed with -- and nothing downstream tests for it, so
+    it used to travel as far as an arithmetic operation and die there as a
+    bare TypeError naming neither the entity nor the field.
+
+    The overwhelmingly likely cause is scientific notation with an unsigned
+    exponent, which YAML 1.1 parses as a *string*: `1.26e9` is text and
+    `1.26e+9` is a float. That has bitten this project already, in its own
+    seed world (`Star.mass_loss_rate`), so when the value looks like one the
+    message says so outright rather than leaving it to be rediscovered.
+    """
+
+    def __init__(
+        self,
+        entity_type: str,
+        entity_id: str,
+        field_name: str,
+        value: Any,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "{} '{}' field '{}': expected a number, got {} {!r}.".format(
+            entity_type, entity_id, field_name, type(value).__name__, value
+        )
+        if isinstance(value, str) and _UNSIGNED_EXPONENT.match(value.strip()):
+            message += (
+                " YAML reads an unsigned exponent as text -- write {}e+{}"
+                " rather than {}.".format(
+                    *value.strip().lower().split("e"), value.strip()
+                )
+            )
+        super().__init__(
+            message=message,
+            error_code="INVALID_VALUE",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 5,
+            details={
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "field": field_name,
+                "value": value if isinstance(value, (str, int, float)) else repr(value),
                 **(details or {}),
             },
         )

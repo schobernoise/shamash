@@ -21,6 +21,9 @@ runs uvicorn with `access_log=False` and this layer logs requests itself.
 
 from __future__ import annotations
 
+import argparse
+from typing import Sequence
+
 import shamash as sh
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -126,18 +129,40 @@ def create_app() -> FastAPI:
 app = create_app()
 
 
-def serve() -> None:
+def serve(argv: Sequence[str] | None = None) -> int:
     """Run the app under uvicorn — the `shamash-api` console script.
 
+    Flags override `Settings`, which reads SHAMASH_API_HOST/PORT from the
+    environment, so a container needs no flags and a developer needs no
+    environment.
+
     `access_log=False` because `configure_logging()` has already replaced
-    the root handlers with a formatter uvicorn's access records do not fill
-    in; request logging belongs to this layer instead.
+    the root handlers with a formatter uvicorn's access records do not
+    fill in; request logging belongs to this layer instead.
+
+    `--reload` has to hand uvicorn the *import string* rather than the app
+    object: the reloader re-imports the module in a fresh process on every
+    change, which it cannot do with an object it was handed. Passing the
+    object with reload on is silently ignored, so nothing would reload and
+    nothing would say why.
     """
     import uvicorn
 
+    parser = argparse.ArgumentParser(prog="{}-api".format(sh.settings.app_name))
+    parser.add_argument("--host", default=sh.settings.api_host)
+    parser.add_argument("--port", type=int, default=sh.settings.api_port)
+    parser.add_argument(
+        "--reload",
+        action="store_true",
+        help="Restart on source changes (development only).",
+    )
+    args = parser.parse_args(argv)
+
     uvicorn.run(
-        app,
-        host=sh.settings.api_host,
-        port=sh.settings.api_port,
+        "shamash.api.app:app" if args.reload else app,
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
         access_log=False,
     )
+    return 0

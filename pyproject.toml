@@ -25,6 +25,10 @@ dependencies = [
     "naturedynamics @ git+ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git",
 ]
 
+[project.scripts]
+shamash = "shamash.cli:main"
+shamash-api = "shamash.api.app:serve"
+
 [project.optional-dependencies]
 # `make install` asks for this extra and had nothing to resolve, so it always
 # failed. httpx2 is what starlette's TestClient imports.

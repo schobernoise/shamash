@@ -32,7 +32,7 @@ Without any paramaters, shamash reads `src/data/default.yml` per default which r
   - [x] `AppError` -> HTTP status, inherited down the MRO
   - [x] `api/` package: app, routers, schemas, JSON/YAML content negotiation
   - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
-  - [ ] Console entry points, `make api`
+  - [x] Console entry points (`shamash`, `shamash-api`), `make api`
 - [ ] Introduce cli verbs capability
   - [ ] Use "-w" flag to act as selector on which file should be modified.
   - [ ] `shamash create`

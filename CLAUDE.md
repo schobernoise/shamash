@@ -13,12 +13,18 @@ The project is early-stage and under active restructuring — expect stub method
 ## Setup and commands
 
 ```bash
-make venv                                  # creates ./venv with uv (python 3.13), installs requirements.txt
+make venv                                  # creates ./venv with uv, installs requirements.txt
 uv pip install -e ../naturedynamics        # physics backend: sibling checkout, editable
-venv/bin/python -m pip install -e .        # use this, NOT `make install` (see Known issues)
+make install                               # pip install -e ".[dev]"
 make run                                   # venv/bin/python -m shamash -p
+make api                                   # venv/bin/shamash-api --reload
+make format                                # black over src (and tests, when there are any)
 ./scripts/module_rename.sh OLD NEW         # renames the src package dir, updates pyproject.toml/Makefile refs
 ```
+
+The `venv` target still says `uv venv --python 3.13` while the venv in use is **3.14.6** — `requires-python` is `>=3.12`, so both are fine, but `make venv` today would build an environment on a different interpreter than the one everything has been verified against.
+
+**Two console scripts**, declared in `[project.scripts]`: `shamash` (`cli:main`) and `shamash-api` (`api.app:serve`). `serve` takes `--host`/`--port`/`--reload`, defaulting to `Settings`, which reads `SHAMASH_API_HOST`/`SHAMASH_API_PORT` from the environment — so a container needs no flags and a developer needs no environment. `make api` goes through the script rather than calling `python -m uvicorn` directly, because `serve()` is what reads those settings; invoking uvicorn straight would silently ignore both and always listen on :8000. `--reload` hands uvicorn the **import string** rather than the app object, since the reloader re-imports the module in a fresh process and cannot do that with an object it was handed — passing the object with reload on is silently ignored, so nothing reloads and nothing says why.
 
 CLI flags (all optional, `cli.parse_args`):
 
@@ -37,7 +43,7 @@ A plain run prints nothing — it loads the world and returns. `-p` writes the w
 
 Note the asymmetry: `BaseService.run(print_world=True)` defaults to printing when called as a library, but `cli.main` always passes the flag explicitly, so the CLI is silent unless `-p` is given.
 
-**There is currently no test suite** — `tests/` and its `test_smoke.py` were deleted, and the Makefile's `test` target was removed with it (`test` still lingers in `.PHONY`). If you add tests back, `make format`'s `black src tests` already expects a `tests/` directory and fails without one.
+**There is currently no test suite** — `tests/` and its `test_smoke.py` were deleted, along with the Makefile's `test` target. `make format` used to fail outright on the missing directory; it now passes `$(wildcard tests)`, which expands to nothing while there is no suite and picks the directory up on its own once there is one.
 
 No linter/type-checker is wired into `make`; `pyrightconfig.json` points pyright at `./venv` for `src` and `notebooks` for manual type-checking.
 
@@ -63,6 +69,8 @@ These are live and verified — don't burn time rediscovering them:
 venv/bin/python -m pip wheel --no-deps --no-cache-dir -w /tmp/w .
 venv/bin/python -c "import zipfile,glob; zipfile.ZipFile(glob.glob('/tmp/w/shamash-*.whl')[0]).extractall('/tmp/wsim')"
 (cd /tmp && PYTHONPATH=/tmp/wsim <abs>/venv/bin/python -m shamash -p)   # must match `make run`
+(cd /tmp && PYTHONPATH=/tmp/wsim SHAMASH_API_PORT=8142 <abs>/venv/bin/python -c "import shamash as sh; sh.api.serve([])")
+curl -s -H 'Accept: application/yaml' localhost:8142/v1/world/default    # must match it too
 ```
 
 `pyproject.toml` declares `[tool.setuptools.package-data] shamash = ["data/*.yml"]` so the seed world ships in the wheel. Note this is belt-and-braces: setuptools 68+ was already including it without the stanza (checked both ways, cache disabled), but that is implicit behaviour that has changed between releases and `BaseService.run` resolves the path relative to the installed package, so a wheel without it leaves a plain `shamash` run with nothing to load. Use `--no-cache-dir` when testing this — pip's wheel cache is keyed loosely enough to hand back the previous build and make a packaging change look like a no-op.

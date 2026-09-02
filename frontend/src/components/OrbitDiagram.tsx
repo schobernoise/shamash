@@ -4,7 +4,9 @@
  * The ellipse is real: semi-major axis and eccentricity come straight from the
  * computed orbit, the parent sits at the focus (not the centre), and the
  * periapsis/apoapsis markers are the API's own `perihelion_distance` /
- * `aphelion_distance`.
+ * `aphelion_distance`. Around a star the habitable zone is drawn on the same
+ * scale, so whether the orbit falls inside it is something you can see rather
+ * than something you have to read off a number.
  *
  * The *sweep* is schematic, and deliberately so. Placing the body correctly in
  * time means true anomaly, and `Orbit.true_anomaly` raises
@@ -19,17 +21,18 @@ import { useEffect, useRef } from "react";
 import type { Entity } from "../api/types";
 import { isQuantity } from "../api/types";
 import { formatNumber } from "../lib/format";
+import { bodyColor, habitableZone } from "../lib/colors";
 
 const W = 340;
 const H = 150;
+const CX = W / 2;
+const CY = H / 2;
 /** Half-extents the drawing must stay inside, leaving room for the apsis
  *  labels. */
 const MAX_X = 160;
 const MAX_Y = 60;
-const CX = W / 2;
-const CY = H / 2;
 
-function scalar(entity: Entity | undefined, key: string): number | null {
+export function scalar(entity: Entity | undefined, key: string): number | null {
   const value = entity?.[key];
   if (isQuantity(value) && typeof value.value === "number") return value.value;
   if (typeof value === "number") return value;
@@ -44,7 +47,7 @@ function unit(entity: Entity | undefined, key: string): string {
 /** Seconds of wall clock for one revolution. Linear in the real period and
  *  clamped, so Earth (365 d) and its moon (27 d) keep their ratio without the
  *  slow one becoming a still image. */
-function cycleSeconds(periodSeconds: number | null): number {
+export function cycleSeconds(periodSeconds: number | null): number {
   if (!periodSeconds || !Number.isFinite(periodSeconds)) return 8;
   const days = periodSeconds / 86_400;
   return Math.min(24, Math.max(2, days / 60));
@@ -52,12 +55,14 @@ function cycleSeconds(periodSeconds: number | null): number {
 
 export function OrbitDiagram({
   orbit,
-  bodyLabel,
-  parentLabel,
+  parent,
+  body,
+  entities,
 }: {
   orbit: Entity | undefined;
-  bodyLabel: string;
-  parentLabel: string;
+  parent: Entity | undefined;
+  body: Entity | undefined;
+  entities: Entity[];
 }) {
   const dot = useRef<SVGCircleElement>(null);
   const trail = useRef<SVGCircleElement>(null);
@@ -70,23 +75,30 @@ export function OrbitDiagram({
   const apoapsis = scalar(orbit, "aphelion_distance");
   const distanceUnit = unit(orbit, "semi_major_axis");
 
-  // Pixel geometry. `a` only sets the scale -- the drawing is the *shape* of
-  // the orbit, and eccentricity is what actually varies between worlds.
-  //
-  // Both constraints have to hold at once, which a fixed radius does not
-  // manage: the ellipse is as tall as `rx * sqrt(1 - e^2)`, which for a
-  // near-circular orbit (Earth is e = 0.0167) is essentially `rx` and
-  // overflows a box wider than it is tall; and it is offset by `rx * e`
-  // because the parent sits at the focus, so a very eccentric orbit runs off
-  // the far side. Scale to whichever bound binds, and keep the aspect ratio
-  // honest rather than squashing one axis to fit.
+  // The habitable zone only means anything around a star, and only shares a
+  // scale with this orbit because both export in ASol -- `habitable_zone`
+  // always does, and `orbital_distance_unit` picks ASol precisely when the
+  // parent is a Star. Around a planet the units are km and there is no zone.
+  const zone = parent?.type === "Star" ? habitableZone(parent) : null;
+
+  // One scale for everything drawn, chosen so the widest of the orbit and the
+  // zone still fits both bounds. With no zone this reduces exactly to the
+  // orbit-only fit: `rx = min(MAX_X/(1+e), MAX_Y/flattening)`.
   const flattening = Math.sqrt(Math.max(1e-6, 1 - e * e));
-  const rx = Math.min(MAX_X / (1 + e), MAX_Y / flattening);
+  const semiMajor = a && a > 0 ? a : 1;
+  const outerZone = zone ? zone[1] : 0;
+  const scale = Math.min(
+    MAX_X / Math.max(semiMajor * (1 + e), outerZone),
+    MAX_Y / Math.max(semiMajor * flattening, outerZone),
+  );
+  const rx = semiMajor * scale;
   const ry = rx * flattening;
   const c = rx * e; // focus offset
   const ellipseCx = CX + c; // parent sits at the focus, i.e. at CX
 
   const cycle = cycleSeconds(period);
+  const parentFill = parent ? bodyColor(parent, entities) : "var(--warn)";
+  const bodyFill = body ? bodyColor(body, entities) : "var(--accent)";
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,10 +134,50 @@ export function OrbitDiagram({
 
   if (!orbit) return null;
 
+  const inZone =
+    zone !== null &&
+    periapsis !== null &&
+    apoapsis !== null &&
+    periapsis >= zone[0] &&
+    apoapsis <= zone[1];
+
   return (
     <div className="orbit-card">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${bodyLabel} orbit`}>
-        {/* orbit path */}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${body?.id ?? "body"} orbit`}>
+        {zone ? (
+          <>
+            {/* The zone is an annulus, drawn as a fat stroked circle at its
+                mid-radius so no mask or even-odd fill rule is needed. */}
+            <circle
+              cx={CX}
+              cy={CY}
+              r={((zone[0] + zone[1]) / 2) * scale}
+              fill="none"
+              stroke="var(--good)"
+              strokeOpacity="0.17"
+              strokeWidth={(zone[1] - zone[0]) * scale}
+            />
+            <circle
+              cx={CX}
+              cy={CY}
+              r={zone[0] * scale}
+              fill="none"
+              stroke="var(--good)"
+              strokeOpacity="0.4"
+              strokeWidth="0.5"
+            />
+            <circle
+              cx={CX}
+              cy={CY}
+              r={zone[1] * scale}
+              fill="none"
+              stroke="var(--good)"
+              strokeOpacity="0.4"
+              strokeWidth="0.5"
+            />
+          </>
+        ) : null}
+
         <ellipse
           cx={ellipseCx}
           cy={CY}
@@ -135,7 +187,6 @@ export function OrbitDiagram({
           stroke="var(--line-strong)"
           strokeWidth="1"
         />
-        {/* apsidal line */}
         <line
           x1={ellipseCx - rx}
           y1={CY}
@@ -144,14 +195,12 @@ export function OrbitDiagram({
           stroke="var(--line)"
           strokeDasharray="2 3"
         />
-        {/* the parent, at the focus */}
-        <circle cx={CX} cy={CY} r="6" fill="var(--warn)" />
-        <circle cx={CX} cy={CY} r="11" fill="var(--warn)" opacity="0.16" />
+        <circle cx={CX} cy={CY} r="6" fill={parentFill} />
+        <circle cx={CX} cy={CY} r="11" fill={parentFill} opacity="0.16" />
         <text x={CX + 12} y={CY + 4} fontSize="9" fill="var(--fg-faint)">
-          {parentLabel}
+          {parent?.id ?? ""}
         </text>
-        {/* apsides */}
-        <circle cx={ellipseCx - rx} cy={CY} r="2" fill="var(--accent)" />
+        <circle cx={ellipseCx - rx} cy={CY} r="2" fill="var(--fg-dim)" />
         <circle cx={ellipseCx + rx} cy={CY} r="2" fill="var(--fg-faint)" />
         <text x={ellipseCx - rx} y={CY - 7} fontSize="8" fill="var(--fg-faint)" textAnchor="middle">
           peri
@@ -159,12 +208,11 @@ export function OrbitDiagram({
         <text x={ellipseCx + rx} y={CY - 7} fontSize="8" fill="var(--fg-faint)" textAnchor="middle">
           apo
         </text>
-        {/* the body */}
-        <circle ref={trail} r="2.5" fill="var(--accent)" opacity="0.3" />
-        <circle ref={dot} r="4" fill="var(--accent)" />
+        <circle ref={trail} r="2.5" fill={bodyFill} opacity="0.3" />
+        <circle ref={dot} r="4" fill={bodyFill} stroke="var(--line-strong)" strokeWidth="0.5" />
       </svg>
       <div className="orbit-legend">
-        <span>{bodyLabel}</span>
+        <span>{body?.id ?? "body"}</span>
         <span>
           a {a === null ? "—" : formatNumber(a)} {distanceUnit}
         </span>
@@ -175,6 +223,12 @@ export function OrbitDiagram({
             {formatNumber(periapsis)} … {formatNumber(apoapsis)} {distanceUnit}
           </span>
         )}
+        {zone ? (
+          <span style={{ color: inZone ? "var(--good)" : "var(--warn)" }}>
+            hz {formatNumber(zone[0])} … {formatNumber(zone[1])} {distanceUnit}
+            {inZone ? " · inside" : " · outside"}
+          </span>
+        ) : null}
         <span title="Constant-rate sweep: true anomaly needs an epoch model the world does not have yet.">
           sweep schematic · {cycle.toFixed(1)}s/rev
         </span>

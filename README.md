@@ -56,6 +56,18 @@ Neither needs the source tree: both run from an installed wheel.
     Router for the tabs, zustand for the draft, CodeMirror 6 for the YAML tab.
   - `make ui-install`, then `make api` and `make ui` in two shells. `make
     ui-gen` regenerates the typed client against a running API.
+  - Nine tabs, including a **Live View**: the system animated on one scale,
+    with the habitable zone drawn on that same scale and hover tooltips on
+    every body. Bodies are coloured from the model — a star by `star_color`,
+    a planet by its atmosphere's `sky_color`, a moon grey, an airless planet
+    a darker grey.
+  - A command row for `load world` / `save world` / `load default`. Loading
+    posts the file as `application/yaml`, so the loader's opinions stay in
+    one place and a JSON world file works through the same path.
+- [x] Atmospheric `sky_color` — the colour of the sky from the ground
+  - Single-scattered starlight through the Rayleigh column, von Kries adapted
+    to the local star. Earth reads `#788CC4`; a 90 atm column washes out to
+    near-white, which is what a saturated column should do.
 
 ### 2026.0.4 (Not Released)
 

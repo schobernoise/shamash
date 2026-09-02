@@ -10,7 +10,7 @@ accident:
   type would 422 in FastAPI's own error shape. Reading
   `await request.body()` is the only way to negotiate the notation
   ourselves.
-* The compute is ~117 ms of CPU. Running it in the coroutine would block
+* The compute is ~18 ms of CPU. Running it in the coroutine would block
   the event loop for every other request; `run_in_threadpool` puts it on a
   worker with a *copy* of the context, so the `god.scope()` opened inside
   it is invisible to the loop and to every other request.

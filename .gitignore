@@ -7,20 +7,25 @@ __pycache__/
 *.so
 
 # Distribution / packaging
+#
+# Anchored to the repo root with a leading slash. Unanchored, these match at
+# any depth -- `lib/` swallowed `frontend/src/lib/`, so the frontend built
+# locally and would not have built from a fresh clone. They are Python build
+# artefacts and only ever appear at the top level.
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
+/build/
+/develop-eggs/
+/dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
+/share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
@@ -218,3 +223,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

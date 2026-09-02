@@ -1,4 +1,4 @@
-.PHONY: run api install format rename venv
+.PHONY: run api install format rename venv ui ui-install ui-build ui-gen
 
 run:
 	venv/bin/python -m shamash -p
@@ -26,3 +26,23 @@ venv:
 
 # notebook:
 # 	venv/bin/marimo edit notebooks/orbital_mechanics.py
+
+# --------------------------------------------------------------------- ui
+
+ui-install:
+	cd frontend && npm install
+
+# Vite proxies /v1 and /healthz to the API, so the browser only ever talks to
+# :5173 and CORS stays out of the development loop entirely. Run `make api` in
+# another shell.
+ui:
+	cd frontend && npm run dev
+
+ui-build:
+	cd frontend && npm run build
+
+# Regenerate the typed client. Needs a running API (`make api`): the entity
+# schema is derived from the models at request time and exists nowhere else --
+# /openapi.json describes the envelope but, by design, not one entity field.
+ui-gen:
+	cd frontend && npm run gen

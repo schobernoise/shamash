@@ -30,10 +30,32 @@ Neither needs the source tree: both run from an installed wheel.
 ### 2026.1.0 (Not Released)
 
 - [ ] Put the whole thing in a Docker container for convenience and deployment
-- [ ] Web frontend — React or Angular, still undecided
-  - The API is OpenAPI-first precisely so this stays a late decision: a typed
-    client generates from `/openapi.json` with `openapi-typescript` (React) or
-    `ng-openapi-gen` (Angular) whenever the call is made.
+- [x] Web frontend — **React**, in `frontend/`
+  - Settled by a measurement rather than a preference. A full seed-world
+    compute is **~18 ms** for 7.7 KB of JSON, so every edit can debounce into
+    one `POST /v1/world:compute` and replace the whole snapshot. The client
+    needs no physics and no derived-value graph of its own — the reactive
+    graph already exists on the server, as `god.summons()` plus lazy
+    `@property`.
+  - That is what decides it. Angular's strongest cards here are signals and
+    Reactive Forms, and neither has anything to do: there is nothing to derive
+    on the client, and the form is a flat set of numeric inputs generated from
+    `/v1/schema/entities`. What the UI actually is — an unstyled dense numeric
+    matrix and hand-drawn animated orbit diagrams — is where React's headless
+    ecosystem (TanStack Table/Virtual, d3 interop) has no Angular equivalent
+    that is both free and design-language-neutral.
+  - **`/openapi.json` alone is not enough**, and assuming otherwise is the
+    trap. `api/schemas.py` types `Entity` as `type` + `id` + `extra="allow"`
+    on purpose, so OpenAPI describes the envelope, `Quantity` and the error
+    body — and zero entity fields. The per-type schema lives only at
+    `GET /v1/schema/entities`. `frontend/scripts/generate.ts` generates from
+    both; the second half is what lets one generic component render all 54
+    fields and 70 computed properties.
+  - Stack: Vite, React 19, TanStack Query (`keepPreviousData`, so a recompute
+    never blanks the screen), TanStack Table for the matrix tab, TanStack
+    Router for the tabs, zustand for the draft, CodeMirror 6 for the YAML tab.
+  - `make ui-install`, then `make api` and `make ui` in two shells. `make
+    ui-gen` regenerates the typed client against a running API.
 
 ### 2026.0.4 (Not Released)
 

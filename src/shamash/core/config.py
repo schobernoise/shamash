@@ -70,9 +70,11 @@ class Settings:
     )
     api_port: int = field(default_factory=_env_port)
     #: Browser origins allowed to call the API. Defaults to the two dev
-    #: servers the frontend might be served from — Vite's 5173 and Angular's
-    #: 4200 — since the framework choice is still open. Comma-separated in
-    #: SHAMASH_CORS_ORIGINS to override.
+    #: servers the frontend might be served from. 5173 is Vite's, which is
+    #: what `frontend/` uses; 4200 is Angular's, kept because it costs nothing
+    #: and the choice was open when this was written. Development goes through
+    #: Vite's proxy and never exercises CORS at all — this is for a deployed
+    #: build. Comma-separated in SHAMASH_CORS_ORIGINS to override.
     cors_origins: list[str] = field(default_factory=lambda: _env_origins())
 
     def __post_init__(self):

@@ -72,6 +72,12 @@ export const ENTITY_SCHEMA = {
         "export_unit": null
       },
       {
+        "name": "sky_color",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
         "name": "sound_speed",
         "dimension": "velocity",
         "si_unit": "m/s",

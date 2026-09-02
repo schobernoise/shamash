@@ -72,26 +72,15 @@ class Biosphere(sh.models.Metaphysical):
         if atmosphere is None:  # airless body: unfiltered starlight
             return top_of_atmosphere
 
-        composition = atmosphere.full_composition
-        refractivity = atmospheric.mixture_refractivity(
-            composition, nd_constants.REFRACTIVITY_STP
-        )
-        king_factor = atmospheric.mixture_refractivity(
-            composition, nd_constants.KING_FACTOR
-        )
-        column = atmospheric.column_number_density(
-            atmosphere.atmospheric_pressure,
-            body.surface_gravity,
-            atmosphere.atm_molar_mass,
-        )
+        # The column is the atmosphere's own optics, so it is built there --
+        # `Atmosphere.sky_color` needs the same depths to work out what the
+        # beam loses, and two copies of this chain would be two things to
+        # keep in step.
         return [
-            irradiance
-            * atmospheric.beer_lambert_transmission(
-                atmospheric.rayleigh_optical_depth(
-                    wavelength, refractivity, king_factor, column
-                )
+            irradiance * atmospheric.beer_lambert_transmission(depth)
+            for depth, irradiance in zip(
+                atmosphere.rayleigh_optical_depths(wavelengths), top_of_atmosphere
             )
-            for wavelength, irradiance in zip(wavelengths, top_of_atmosphere)
         ]
 
     def surface_photon_flux(self) -> list[float]:

@@ -72,7 +72,7 @@ function ColorCard({ entity, keyName, title }: { entity: Entity | undefined; key
 }
 
 export function Overview() {
-  const { byType, byId } = useWorld();
+  const { byType, byId, entities } = useWorld();
   const star = byType.get("Star")?.[0];
   const planet = byType.get("Planet")?.[0];
   const moon = byType.get("Moon")?.[0];
@@ -182,12 +182,13 @@ export function Overview() {
             </header>
             <OrbitDiagram
               orbit={orbit}
-              bodyLabel={occupantOf(orbit.id)?.id ?? "body"}
-              parentLabel={
+              parent={
                 typeof orbit.parent_celestial_object === "string"
-                  ? orbit.parent_celestial_object
-                  : ""
+                  ? byId.get(orbit.parent_celestial_object)
+                  : undefined
               }
+              body={occupantOf(orbit.id)}
+              entities={entities}
             />
           </section>
         ))}

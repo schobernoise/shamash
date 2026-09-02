@@ -45,7 +45,7 @@ export function TypeTab({ types, wide }: { types: string[]; wide?: boolean }) {
 }
 
 export function OrbitsTab() {
-  const { byType, byId, errorKeys } = useWorld();
+  const { byType, byId, errorKeys, entities } = useWorld();
   const draft = useDraft((s) => s.draft);
   const draftById = new Map(
     (draft?.world.entities ?? []).map((entity) => [entity.id, entity]),
@@ -80,8 +80,9 @@ export function OrbitsTab() {
               </header>
               <OrbitDiagram
                 orbit={orbit}
-                bodyLabel={occupant?.id ?? "body"}
-                parentLabel={byId.get(parentId)?.id ?? parentId}
+                parent={byId.get(parentId)}
+                body={occupant}
+                entities={entities}
               />
               <EntityPanel
                 bare

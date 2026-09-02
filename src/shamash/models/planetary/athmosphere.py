@@ -2,7 +2,14 @@ from dataclasses import dataclass, field
 
 import shamash as sh
 from naturedynamics import constants as nd_constants
+from naturedynamics.astrophysics import atmospheric, photometry, stellar
 from naturedynamics.thermodynamics import laws
+
+#: Air mass for the sky colour: 1.0 is straight up. The zenith is the
+#: least arbitrary place to stand and look, and it is where the classic
+#: Rayleigh-blue answer is computed; nearer the horizon the path lengthens,
+#: the short wavelengths saturate out and the sky pales towards white.
+SKY_AIR_MASS = 1.0
 
 
 @dataclass(kw_only=True, repr=False)
@@ -52,6 +59,36 @@ class Atmosphere(sh.models.Metaphysical):
         so the raw input stays exactly as the world file declared it.
         """
         return {**self.atm_composition, "n_2": self.nitrogen}
+
+    def rayleigh_optical_depths(self, wavelengths: list[float]) -> list[float]:
+        """Rayleigh optical depth through this column, per wavelength (nm).
+
+        A method rather than a property for the usual two reasons: it takes
+        an argument, and it returns one float per wavelength — 401 of them
+        across the CIE band — which `iter_computed_properties` would
+        otherwise write into every dump and every `__repr__`.
+
+        Shared with `Biosphere.surface_irradiance`, which needs the same
+        column to attenuate the direct beam. This is the atmosphere's own
+        optics, so it lives here rather than being built twice.
+        """
+        body = sh.god.summons(self.parent_moon_or_planet)
+        composition = self.full_composition
+        refractivity = atmospheric.mixture_refractivity(
+            composition, nd_constants.REFRACTIVITY_STP
+        )
+        king_factor = atmospheric.mixture_refractivity(
+            composition, nd_constants.KING_FACTOR
+        )
+        column = atmospheric.column_number_density(
+            self.atmospheric_pressure, body.surface_gravity, self.atm_molar_mass
+        )
+        return [
+            atmospheric.rayleigh_optical_depth(
+                wavelength, refractivity, king_factor, column
+            )
+            for wavelength in wavelengths
+        ]
 
     @property
     @sh.utils.PropertyMeta(
@@ -134,4 +171,66 @@ class Atmosphere(sh.models.Metaphysical):
         return (
             laws.sound_speed_ideal_gas(gamma, gas_constant, perihelion),
             laws.sound_speed_ideal_gas(gamma, gas_constant, aphelion),
+        )
+
+    @property
+    def sky_color(self) -> tuple[tuple[int, int, int], str]:
+        """Colour of the daytime sky from the ground, as ((r,g,b), "#hex").
+
+        Single-scattered starlight. The direct beam loses a fraction
+        `1 - exp(-tau)` at each wavelength and that light arrives from
+        overhead instead, so the *scattering fraction* plays exactly the
+        role a reflectance plays for a surface — which is why this goes
+        through `photometry.reflectance_to_srgb` rather than a second
+        colour path. Earth lands on a believable sky blue.
+
+        Von Kries adapted to the local star, matching `Biosphere.plant_color`
+        and for the same reason: an observer standing on the ground adapts
+        to their own sunlight, so the hue reported is the sky's own rather
+        than the starlight's cast. A redder star does not simply make the
+        sky red — Rayleigh still tilts it bluewards *relative to* that
+        star — which is the whole question worth asking.
+
+        **The scattering spectrum is normalised to its own peak, so this is
+        a hue and a saturation, not a brightness.** Earth's zenith sky
+        scatters only about 12% of the beam at 550 nm, and carrying that
+        absolute fraction through gives a correct but nearly black `#4B587D`
+        — the sky really is far dimmer than the sun, and a viewer looking up
+        adapts to it. Normalised, Earth reads `#788CC4`. This matches what
+        the repo's other two colours already report: `plant_color` comes
+        from a reflectance that peaks near 1 in the green, and `star_color`
+        is divided through by its own white point. The absolute radiance
+        ratio is a real quantity, and it is simply not this one.
+
+        Undeclared units: a colour is dimensionless and exports plain, the
+        same as `star_color` and `plant_color`.
+
+        Deliberately coarse, in the same way the rest of the atmosphere
+        model is. It is Rayleigh only — no ozone Chappuis band, which is
+        what deepens a real twilight sky, no aerosol Mie scattering, no
+        multiple scattering, and no water vapour. And it is one number for
+        the whole sky: there is no altitude profile here and no
+        angular dependence, so there is no sunset.
+        """
+        body = sh.god.summons(self.parent_moon_or_planet)
+        star = sh.god.summons(body.parent_star)
+        perihelion, aphelion = body.main_star_apparent_brightness
+        mean_flux = (perihelion + aphelion) / 2.0
+
+        wavelengths = photometry.visible_wavelengths()
+        illuminant = stellar.blackbody_spectrum(
+            wavelengths, star.temperature, mean_flux
+        )
+        scattered = [
+            atmospheric.single_scatter_fraction(depth, SKY_AIR_MASS)
+            for depth in self.rayleigh_optical_depths(wavelengths)
+        ]
+        peak = max(scattered)
+        if peak <= 0.0:
+            # No column worth speaking of: nothing is scattered, so there is
+            # no sky. Black is the honest answer, and it is what an airless
+            # body's daytime "sky" actually looks like.
+            return (0, 0, 0), "#000000"
+        return photometry.reflectance_to_srgb(
+            wavelengths, [value / peak for value in scattered], illuminant
         )

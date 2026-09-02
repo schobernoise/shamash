@@ -18,6 +18,8 @@ import { WorldProvider } from "./state/WorldContext";
 import { useSeed } from "./state/useWorld";
 import { StatusBar } from "./components/StatusBar";
 import { Overview } from "./routes/Overview";
+import { LiveView } from "./routes/LiveView";
+import { CommandBar } from "./components/CommandBar";
 import { TypeTab, OrbitsTab } from "./routes/panels";
 import { MatrixTable } from "./components/MatrixTable";
 import { useWorld } from "./state/WorldContext";
@@ -32,6 +34,7 @@ const YamlTab = lazy(async () => ({
 
 const TABS: Array<{ to: string; label: string }> = [
   { to: "/", label: "overview" },
+  { to: "/live", label: "live view" },
   { to: "/star", label: "star" },
   { to: "/planet", label: "planet" },
   { to: "/moon", label: "moon" },
@@ -60,6 +63,7 @@ function Shell() {
             </Link>
           ))}
         </nav>
+        <CommandBar />
         <main className="content">
           {loading ? (
             <div style={{ color: "var(--fg-dim)" }}>loading the seed world…</div>
@@ -95,6 +99,7 @@ const route = (path: string, component: () => React.ReactNode) =>
 
 const routeTree = rootRoute.addChildren([
   route("/", Overview),
+  route("/live", LiveView),
   route("/star", () => <TypeTab types={["Star"]} />),
   route("/planet", () => <TypeTab types={["Planet"]} />),
   route("/moon", () => <TypeTab types={["Moon"]} />),

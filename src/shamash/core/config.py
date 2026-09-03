@@ -1,5 +1,8 @@
+import dataclasses
 import os
 from dataclasses import dataclass, field
+
+import yaml
 
 import shamash as sh
 
@@ -49,6 +52,36 @@ def _env_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+def _load_config(path: str) -> "Settings.Config":
+    """`Settings.Config` from `path`, or the dataclass defaults.
+
+    Runs from `Settings.__post_init__`, so the same "nothing raises on the
+    way in" rule `_env_port` established applies here too: a missing file
+    (the common case -- nothing has ever been saved yet) or one that fails
+    to parse both fall back to defaults rather than killing the process
+    that was only trying to read its own settings.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = yaml.safe_load(handle) or {}
+    except OSError:
+        return Settings.Config()
+    except yaml.YAMLError as error:
+        sh.logger.warning("%s: could not be parsed as YAML (%s); using defaults.", path, error)
+        return Settings.Config()
+
+    if not isinstance(data, dict):
+        sh.logger.warning("%s: does not contain a mapping; using defaults.", path)
+        return Settings.Config()
+
+    known = {f.name for f in dataclasses.fields(Settings.Config)}
+    try:
+        return Settings.Config(**{k: v for k, v in data.items() if k in known})
+    except TypeError as error:
+        sh.logger.warning("%s: %s; using defaults.", path, error)
+        return Settings.Config()
+
+
 @dataclass
 class Settings:
     """This class contains development relevant settings"""
@@ -76,20 +109,41 @@ class Settings:
     #: Vite's proxy and never exercises CORS at all — this is for a deployed
     #: build. Comma-separated in SHAMASH_CORS_ORIGINS to override.
     cors_origins: list[str] = field(default_factory=lambda: _env_origins())
+    #: Where the live-editable simulation settings persist. Same
+    #: relative-to-cwd convention as `log_file` -- a container sets this
+    #: explicitly, a developer doesn't have to. Absent by default: nothing
+    #: is written here until the Settings page saves for the first time.
+    config_path: str = field(
+        default_factory=lambda: os.getenv("SHAMASH_CONFIG_PATH", "config.yml")
+    )
+    #: The live `Config` instance -- set in `__post_init__`, not a dataclass
+    #: field, because it's derived from `config_path` rather than something
+    #: a caller passes in.
+    config: "Settings.Config" = field(init=False)
 
     def __post_init__(self):
-        config = project_metadata()
-        self.app_name = config["name"]
-        self.app_description = config["description"]
+        info = project_metadata()
+        self.app_name = info["name"]
+        self.app_description = info["description"]
+        self.config = _load_config(self.config_path)
 
     def get_version(self) -> str:
         return project_metadata()["version"]
 
     @dataclass
     class Config:
-        DEFAULT_MOON_ORBIT_SLOTS: int = 4
-        DEFAULT_LAPLACE_RESONANCE_RATIO: float = 2.0
-        DEFAULT_FIRST_MOON_ORBIT_RADIUS: float = 5.0
+        """Simulation defaults, editable at runtime via `PUT /v1/settings`.
+
+        An instance now, not just a namespace of class attributes -- see
+        `sh.settings.config`. Read these at the point of use, never as a
+        function's default parameter value: a default is evaluated once at
+        import time, so it would freeze whatever the value was then and
+        silently ignore every later edit.
+        """
+
+        default_moon_orbit_slots: int = 4
+        default_laplace_resonance_ratio: float = 2.0
+        default_first_moon_orbit_radius: float = 5.0
 
 
 settings = Settings()

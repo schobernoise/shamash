@@ -138,6 +138,31 @@ class EnvironmentVariableError(ConfigurationError):
         self.variable_name = variable_name
 
 
+class InvalidConfigError(AppError):
+    """Raised when a `PUT /v1/settings` payload has a field out of range.
+
+    A sibling of `ConfigurationError`, not a subclass: that one is "our
+    deployment is broken" (500, nothing the caller sent), this is "the
+    settings you submitted are wrong" (422) -- the same split
+    `InvalidWorldDataError` draws for world payloads. Every problem is
+    collected before raising, matching `MissingRequiredFieldError` and
+    `UnknownSpeciesError`'s "name everything wrong at once" convention.
+    """
+
+    def __init__(
+        self,
+        problems: List[str],
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "Invalid settings: {}".format("; ".join(problems))
+        super().__init__(
+            message=message,
+            error_code="INVALID_CONFIG",
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 7,
+            details={"problems": problems, **(details or {})},
+        )
+
+
 class FileError(AppError):
     """Base exception for file-related errors.
 

@@ -8,20 +8,31 @@ class CelestialService:
     def planet_orbit_generator(
         self,
         parent_planet: str,
-        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
-        first_moon_orbit_radius: float = sh.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
-        slots: int = sh.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
+        orbit_resonance: float | None = None,
+        first_moon_orbit_radius: float | None = None,
+        slots: int | None = None,
     ) -> list[sh.models.Orbit]:
         """Generate and register `slots` candidate moon orbits around parent_planet.
 
         parent_planet: id of the planet these orbits circle.
         orbit_resonance: dimensionless multiplier applied to each
             successive orbit's semi_major_axis (m), e.g. a Laplace-style
-            resonance ratio.
+            resonance ratio. Defaults to the live `sh.settings.config`
+            value -- resolved here, not as a parameter default, since a
+            parameter default is frozen at import time and would never see
+            a setting edited afterwards.
         first_moon_orbit_radius: semi_major_axis (m) of the first slot.
         slots: number of orbit slots to generate.
         Each Orbit is registered via god.creates(). Returns the created list.
         """
+        config = sh.settings.config
+        if orbit_resonance is None:
+            orbit_resonance = config.default_laplace_resonance_ratio
+        if first_moon_orbit_radius is None:
+            first_moon_orbit_radius = config.default_first_moon_orbit_radius
+        if slots is None:
+            slots = config.default_moon_orbit_slots
+
         orbits = []
         radius = first_moon_orbit_radius
         for _ in range(slots):
@@ -46,7 +57,7 @@ class CelestialService:
         inclination: float = 0.0,
         longitude_of_periapsis: float = 0.0,
         strategy: str | None = None,
-        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
+        orbit_resonance: float | None = None,
     ) -> sh.models.Orbit:
         """Create (or reconcile) one Orbit around `parent_id`.
 
@@ -68,6 +79,9 @@ class CelestialService:
             orbit's own `_id`. Does not add a new orbit -- "add" already
             covers that.
         """
+        if orbit_resonance is None:
+            orbit_resonance = sh.settings.config.default_laplace_resonance_ratio
+
         existing = [
             o
             for o in sh.god.summons_all_of_type(sh.models.Orbit)
@@ -117,9 +131,9 @@ class CelestialService:
     def star_orbit_generator(
         self,
         parent_star: str,
-        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
-        first_planet_orbit_radius: float = sh.settings.Config.DEFAULT_FIRST_MOON_ORBIT_RADIUS,
-        slots: int = sh.settings.Config.DEFAULT_MOON_ORBIT_SLOTS,
+        orbit_resonance: float | None = None,
+        first_planet_orbit_radius: float | None = None,
+        slots: int | None = None,
     ) -> list[sh.models.Orbit]:
         """Generate and register `slots` candidate planet orbits around parent_star.
 

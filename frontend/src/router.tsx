@@ -19,6 +19,7 @@ import { useSeed } from "./state/useWorld";
 import { StatusBar } from "./components/StatusBar";
 import { Overview } from "./routes/Overview";
 import { LiveView } from "./routes/LiveView";
+import { SettingsPage } from "./routes/SettingsPage";
 import { CommandBar } from "./components/CommandBar";
 import { TypeTab, OrbitsTab } from "./routes/panels";
 import { MatrixTable } from "./components/MatrixTable";
@@ -42,6 +43,7 @@ const TABS: Array<{ to: string; label: string }> = [
   { to: "/orbits", label: "orbits" },
   { to: "/matrix", label: "matrix" },
   { to: "/yaml", label: "yaml" },
+  { to: "/settings", label: "settings" },
 ];
 
 function Shell() {
@@ -113,6 +115,7 @@ const routeTree = rootRoute.addChildren([
       <YamlTab />
     </Suspense>
   )),
+  route("/settings", SettingsPage),
 ]);
 
 export const router = createRouter({ routeTree });

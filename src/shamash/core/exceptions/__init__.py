@@ -24,6 +24,7 @@ _SPACETIMEERROR = "shamash.core.exceptions.spacetimeerror"
 _EXPORTS = {
     "AppError": _APPERROR,
     "ConfigurationError": _APPERROR,
+    "InvalidConfigError": _APPERROR,
     "EnvironmentVariableError": _APPERROR,
     "FileError": _APPERROR,
     "WorldFileNotFoundError": _APPERROR,
@@ -59,6 +60,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.core.exceptions.apperror import (
         AppError,
         ConfigurationError,
+        InvalidConfigError,
         EnvironmentVariableError,
         FileError,
         FilePermissionError,
@@ -83,6 +85,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
 __all__ = [
     "AppError",
     "ConfigurationError",
+    "InvalidConfigError",
     "EnvironmentVariableError",
     "FileError",
     "WorldFileNotFoundError",

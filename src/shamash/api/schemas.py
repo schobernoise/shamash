@@ -131,6 +131,17 @@ class WorldEnvelope(BaseModel):
     )
 
 
+class ConfigEnvelope(BaseModel):
+    """The `{config: ...}` wrapper `GET`/`PUT /v1/settings` use.
+
+    Loosely typed for the same reason `Entity` is: `Settings.Config`'s
+    fields are the source of truth, and `GET /v1/schema/config` derives
+    the real per-field schema from them at request time.
+    """
+
+    config: Dict[str, float]
+
+
 class ErrorDetail(BaseModel):
     """The `error` object every failure carries."""
 
@@ -239,3 +250,21 @@ def describe_entities() -> Dict[str, Any]:
             "computed": sorted(computed, key=lambda entry: entry["name"]),
         }
     return {"entities": entities}
+
+
+def describe_config() -> Dict[str, Any]:
+    """The `Settings.Config` schema, derived from its dataclass fields --
+    same reasoning as `describe_entities`: the Settings page renders
+    straight from this rather than hardcoding a field list that would
+    drift the moment a new setting is added.
+    """
+    fields = []
+    for f in dataclasses.fields(sh.settings.Config):
+        fields.append(
+            {
+                "name": f.name,
+                "type": "int" if f.type is int else "float",
+                "default": f.default,
+            }
+        )
+    return {"fields": fields}

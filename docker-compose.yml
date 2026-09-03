@@ -9,6 +9,11 @@ services:
       ssh: [default]
     expose:
       - "8000"
+    # config.yml (the Settings page's saved values) and shamash.log live in
+    # the api container's cwd (WORKDIR /app) -- named so they survive
+    # `docker compose up --build api` recreating the container.
+    volumes:
+      - api_data:/app
     restart: unless-stopped
 
   frontend:
@@ -20,3 +25,6 @@ services:
     ports:
       - "8080:80"
     restart: unless-stopped
+
+volumes:
+  api_data:

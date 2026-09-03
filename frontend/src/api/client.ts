@@ -169,6 +169,47 @@ export async function createOrbit(
   return (await res.json()) as Envelope;
 }
 
+export interface ConfigFieldSpec {
+  name: string;
+  type: "int" | "float";
+  default: number;
+}
+
+/** `Settings.Config`'s schema, derived from the dataclass -- what the
+ *  Settings page renders its form from. Fetched at runtime rather than
+ *  generated: it's tiny, and unlike `entities.ts` nothing needs it at
+ *  compile time for a cold-clone build. */
+export async function fetchConfigSchema(): Promise<ConfigFieldSpec[]> {
+  const res = await fetch("/v1/schema/config", { headers: { Accept: JSON_TYPE } });
+  if (!res.ok) throw await toError(res);
+  const body = (await res.json()) as { fields: ConfigFieldSpec[] };
+  return body.fields;
+}
+
+/** The live simulation settings. */
+export async function fetchSettings(): Promise<Record<string, number>> {
+  const res = await fetch("/v1/settings", { headers: { Accept: JSON_TYPE } });
+  if (!res.ok) throw await toError(res);
+  const body = (await res.json()) as { config: Record<string, number> };
+  return body.config;
+}
+
+/** Persist an edit -- a merge, not a strict replace: only the fields
+ *  passed here change, and an out-of-range one comes back as an ApiError
+ *  with code INVALID_CONFIG. */
+export async function saveSettings(
+  config: Record<string, number>,
+): Promise<Record<string, number>> {
+  const res = await fetch("/v1/settings", {
+    method: "PUT",
+    headers: { "Content-Type": JSON_TYPE, Accept: JSON_TYPE },
+    body: JSON.stringify({ config }),
+  });
+  if (!res.ok) throw await toError(res);
+  const body = (await res.json()) as { config: Record<string, number> };
+  return body.config;
+}
+
 /** Parse a YAML world into the structured draft, by round-tripping it through
  *  the API -- there is no YAML parser on the client, and adding one would be a
  *  second implementation of the loader's opinions. */

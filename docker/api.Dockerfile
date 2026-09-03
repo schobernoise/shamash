@@ -35,6 +35,10 @@ ENV PATH="/venv/bin:${PATH}"
 # 0.0.0.0: this container has nothing to bind loopback against. Port comes
 # from the image default (8000); override SHAMASH_API_PORT if it changes.
 ENV SHAMASH_API_HOST=0.0.0.0
+# config.yml/shamash.log default to cwd-relative paths (SHAMASH_CONFIG_PATH,
+# settings.log_file); without an explicit WORKDIR this stage's cwd is `/`,
+# which works but isn't a sensible place to volume-mount for persistence.
+WORKDIR /app
 
 EXPOSE 8000
 # No --reload: that's a `make api` dev convenience, and reload here would

@@ -23,8 +23,11 @@ its scope resolves against the wrong world.
 
 from __future__ import annotations
 
+import dataclasses
+import math
 from typing import Any, Dict
 
+import yaml
 import shamash as sh
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -170,7 +173,7 @@ def _create_orbit(
     inclination: float,
     longitude_of_periapsis: float,
     strategy: str | None,
-    orbit_resonance: float,
+    orbit_resonance: float | None,
 ) -> str:
     """Load a world, create one orbit in it, render the result.
 
@@ -239,9 +242,11 @@ async def create_orbit(
         "collision -- a 422 with code ORBIT_COLLISION names the existing "
         "orbits so the caller can ask the user and retry.",
     ),
-    orbit_resonance: float = Query(
-        sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
-        description="Spacing ratio used only by strategy='regenerate'.",
+    orbit_resonance: float
+    | None = Query(
+        None,
+        description="Spacing ratio used only by strategy='regenerate'. "
+        "Defaults to the live default_laplace_resonance_ratio setting.",
     ),
     diagnostics: bool = _DIAGNOSTICS,
 ) -> Response:
@@ -303,6 +308,139 @@ def entity_schema(request: Request) -> Response:
     media_out = sh.api.payload.media_type_out(request.headers.get("accept"))
     return Response(
         content=sh.api.payload.render(sh.api.schemas.describe_entities(), media_out),
+        media_type=media_out,
+    )
+
+
+@v1.get(
+    "/schema/config",
+    tags=["meta"],
+    summary="What the Settings page can edit",
+    response_class=Response,
+    responses={
+        200: {
+            "content": _WORLD_CONTENT,
+            "description": "Per-field name, type ('int'/'float') and "
+            "default, derived from Settings.Config.",
+        }
+    },
+)
+def config_schema(request: Request) -> Response:
+    """The Settings.Config schema, derived from the dataclass itself --
+    same reasoning as `entity_schema`: a form renders straight from this,
+    so a new setting needs nothing added here.
+    """
+    media_out = sh.api.payload.media_type_out(request.headers.get("accept"))
+    return Response(
+        content=sh.api.payload.render(sh.api.schemas.describe_config(), media_out),
+        media_type=media_out,
+    )
+
+
+def _config_dict() -> Dict[str, Any]:
+    return dataclasses.asdict(sh.settings.config)
+
+
+@v1.get(
+    "/settings",
+    tags=["meta"],
+    summary="The live simulation settings",
+    response_class=Response,
+    responses={
+        200: {
+            "model": sh.api.schemas.ConfigEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The current Settings.Config, as loaded from "
+            "SHAMASH_CONFIG_PATH (or the dataclass defaults, if nothing "
+            "has been saved yet).",
+        }
+    },
+)
+def get_settings(request: Request) -> Response:
+    media_out = sh.api.payload.media_type_out(request.headers.get("accept"))
+    return Response(
+        content=sh.api.payload.render({"config": _config_dict()}, media_out),
+        media_type=media_out,
+    )
+
+
+_INT_FIELDS = {"default_moon_orbit_slots"}
+
+
+def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
+    """Every field present in `payload`, checked against the constraint its
+    role implies -- collected as a list so `InvalidConfigError` can name
+    everything wrong at once, rather than stopping at the first bad field.
+    """
+    known = {f.name for f in dataclasses.fields(sh.settings.Config)}
+    problems = []
+    clean: Dict[str, float] = {}
+    for name, value in payload.items():
+        if name not in known:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            problems.append(f"'{name}': expected a number, got {type(value).__name__}")
+            continue
+        if not math.isfinite(value):
+            problems.append(f"'{name}': must be finite")
+            continue
+        if name in _INT_FIELDS:
+            if value != int(value) or value < 1:
+                problems.append(f"'{name}': must be a positive integer")
+                continue
+            value = int(value)
+        elif value <= 0:
+            problems.append(f"'{name}': must be greater than 0")
+            continue
+        clean[name] = value
+    if problems:
+        raise sh.core.exceptions.InvalidConfigError(problems)
+    return clean
+
+
+@v1.put(
+    "/settings",
+    tags=["meta"],
+    summary="Update the live simulation settings",
+    response_class=Response,
+    responses={
+        200: {
+            "model": sh.api.schemas.ConfigEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The settings after the update -- same shape "
+            "as GET /v1/settings.",
+        },
+        422: {
+            "model": sh.api.schemas.ErrorResponse,
+            "description": "A field failed validation (code INVALID_CONFIG) "
+            "or the body couldn't be read as a settings payload.",
+        },
+        415: _ERRORS[415],
+        500: _ERRORS[500],
+    },
+)
+async def put_settings(request: Request) -> Response:
+    """Merge `{config: {...}}` into the live settings and persist them.
+
+    A merge, not a strict replace: unknown keys are ignored and omitted
+    ones keep their current value, the same tolerance `_build_entity`
+    already extends to a world payload. Trivial file I/O (a few bytes), so
+    this stays on the event loop -- unlike the ~18ms world compute, there
+    is nothing here worth a `run_in_threadpool` trip for.
+    """
+    media_in = sh.api.payload.media_type_in(request.headers.get("content-type"))
+    media_out = sh.api.payload.media_type_out(request.headers.get("accept"))
+    data = sh.api.payload.parse(await request.body(), media_in)
+    submitted = data.get("config", {}) if isinstance(data, dict) else {}
+    clean = _validate_config(submitted if isinstance(submitted, dict) else {})
+
+    merged = {**_config_dict(), **clean}
+    sh.settings.config = sh.settings.Config(**merged)
+    with open(sh.settings.config_path, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(merged, handle, allow_unicode=True)
+
+    return Response(
+        content=sh.api.payload.render({"config": _config_dict()}, media_out),
         media_type=media_out,
     )
 

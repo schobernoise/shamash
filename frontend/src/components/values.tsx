@@ -128,7 +128,7 @@ export function ScoreRow({ name, value }: { name: string; value: unknown }) {
  * fight the user on every partially-typed number. The store is updated only
  * when the text currently parses.
  */
-function NumInput({
+export function NumInput({
   value,
   onCommit,
   title,
@@ -165,7 +165,7 @@ function NumInput({
   );
 }
 
-function TextInput({
+export function TextInput({
   value,
   onCommit,
 }: {

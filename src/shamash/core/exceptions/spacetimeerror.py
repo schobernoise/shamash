@@ -100,6 +100,41 @@ class UnknownSpeciesError(sh.core.exceptions.AppError):
         )
 
 
+class OrbitCollisionError(sh.core.exceptions.AppError):
+    """Raised when creating a single orbit finds the parent already occupied.
+
+    `CelestialService.create_single_orbit` needs a caller-chosen strategy
+    (add/reuse_first/regenerate) once a parent already has at least one
+    orbit -- this is the "warning!" moment the README's collision spec
+    describes. Without an explicit strategy there is no safe default: it
+    would either silently overwrite an existing orbit or silently pile up
+    duplicates, either of which is worse than asking.
+    """
+
+    def __init__(
+        self,
+        parent_id: str,
+        existing_orbit_ids: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = (
+            "'{}' already has {} orbit(s) ({}); a strategy is required to "
+            "add another.".format(
+                parent_id, len(existing_orbit_ids), ", ".join(existing_orbit_ids)
+            )
+        )
+        super().__init__(
+            message=message,
+            error_code="ORBIT_COLLISION",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 6,
+            details={
+                "parent_id": parent_id,
+                "existing_orbit_ids": existing_orbit_ids,
+                **(details or {}),
+            },
+        )
+
+
 class MissingModelDataError(sh.core.exceptions.AppError):
     """Raised when a property needs optional fields the entity doesn't carry.
 

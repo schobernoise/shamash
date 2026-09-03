@@ -10,7 +10,7 @@ import { OrbitDiagram } from "../components/OrbitDiagram";
 import { ErrorBanner } from "../components/ErrorBanner";
 
 export function TypeTab({ types, wide }: { types: string[]; wide?: boolean }) {
-  const { byType, errorKeys } = useWorld();
+  const { byType, errorKeys, entities: allEntities } = useWorld();
   const draft = useDraft((s) => s.draft);
   const draftById = new Map(
     (draft?.world.entities ?? []).map((entity) => [entity.id, entity]),
@@ -29,6 +29,7 @@ export function TypeTab({ types, wide }: { types: string[]; wide?: boolean }) {
             entity={entity}
             draftEntity={draftById.get(entity.id)}
             errorKeys={errorKeys}
+            entities={allEntities}
           />
         ))}
         {missing.map((type) => (
@@ -89,6 +90,7 @@ export function OrbitsTab() {
                 entity={orbit}
                 draftEntity={draftById.get(orbit.id)}
                 errorKeys={errorKeys}
+                entities={entities}
               />
             </section>
           );

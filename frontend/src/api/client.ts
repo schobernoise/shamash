@@ -126,6 +126,49 @@ export async function computeYamlText(
   return await res.text();
 }
 
+export interface CreateOrbitParams {
+  parentId: string;
+  orbitId: string;
+  semiMajorAxis: number;
+  eccentricity?: number;
+  inclination?: number;
+  longitudeOfPeriapsis?: number;
+  /** Required once `parentId` already has orbit(s) -- omit to probe: a
+   *  collision comes back as an ApiError with code ORBIT_COLLISION and
+   *  `details.existing_orbit_ids`. */
+  strategy?: "add" | "reuse_first" | "regenerate";
+  orbitResonance?: number;
+}
+
+/** World in, world out, with one orbit created around `parentId` --
+ *  `CreateOrbitDialog`'s call to `POST /v1/world:create-orbit`. */
+export async function createOrbit(
+  envelope: Envelope,
+  params: CreateOrbitParams,
+): Promise<Envelope> {
+  const q = new URLSearchParams({
+    parent_id: params.parentId,
+    orbit_id: params.orbitId,
+    semi_major_axis: String(params.semiMajorAxis),
+  });
+  if (params.eccentricity !== undefined) q.set("eccentricity", String(params.eccentricity));
+  if (params.inclination !== undefined) q.set("inclination", String(params.inclination));
+  if (params.longitudeOfPeriapsis !== undefined) {
+    q.set("longitude_of_periapsis", String(params.longitudeOfPeriapsis));
+  }
+  if (params.strategy) q.set("strategy", params.strategy);
+  if (params.orbitResonance !== undefined) {
+    q.set("orbit_resonance", String(params.orbitResonance));
+  }
+  const res = await fetch(`/v1/world:create-orbit?${q.toString()}`, {
+    method: "POST",
+    headers: { "Content-Type": JSON_TYPE, Accept: JSON_TYPE },
+    body: JSON.stringify(envelope),
+  });
+  if (!res.ok) throw await toError(res);
+  return (await res.json()) as Envelope;
+}
+
 /** Parse a YAML world into the structured draft, by round-tripping it through
  *  the API -- there is no YAML parser on the client, and adding one would be a
  *  second implementation of the loader's opinions. */

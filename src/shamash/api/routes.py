@@ -159,6 +159,120 @@ async def default_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> R
     return Response(content=text, media_type=media_out)
 
 
+def _create_orbit(
+    data: Dict[str, Any],
+    media_type: str,
+    diagnostics: bool,
+    parent_id: str,
+    orbit_id: str,
+    semi_major_axis: float,
+    eccentricity: float,
+    inclination: float,
+    longitude_of_periapsis: float,
+    strategy: str | None,
+    orbit_resonance: float,
+) -> str:
+    """Load a world, create one orbit in it, render the result.
+
+    Same shape as `_compute`: the load, the action and the dump all run in
+    one `god.scope()`, because `create_single_orbit` needs to see the
+    parent's existing orbits (loaded into that scope) and the dump needs
+    the same scope `to_dict()` always needs.
+    """
+    with sh.god.scope():
+        loader = sh.services.Worldloader(diagnostics=diagnostics)
+        loader.load_data(data)
+        sh.services.CelestialService().create_single_orbit(
+            parent_id,
+            orbit_id,
+            semi_major_axis,
+            eccentricity=eccentricity,
+            inclination=inclination,
+            longitude_of_periapsis=longitude_of_periapsis,
+            strategy=strategy,
+            orbit_resonance=orbit_resonance,
+        )
+        return _serialize(loader, media_type)
+
+
+@v1.post(
+    "/world:create-orbit",
+    summary="Create one orbit in a world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": sh.api.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The submitted world with the new (or "
+            "reconciled) orbit added, computed the same way "
+            "`world:compute` would.",
+        },
+        **_ERRORS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+                "application/yaml": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+            },
+        }
+    },
+)
+async def create_orbit(
+    request: Request,
+    parent_id: str = Query(..., description="Id of the Star or Planet to orbit."),
+    orbit_id: str = Query(..., description="Id for the new orbit."),
+    semi_major_axis: float = Query(..., description="Metres."),
+    eccentricity: float = Query(0.0),
+    inclination: float = Query(0.0, description="Radians."),
+    longitude_of_periapsis: float = Query(0.0, description="Radians."),
+    strategy: str
+    | None = Query(
+        None,
+        description="Required once `parent_id` already has orbit(s): "
+        "'add', 'reuse_first', or 'regenerate'. Omit to probe for a "
+        "collision -- a 422 with code ORBIT_COLLISION names the existing "
+        "orbits so the caller can ask the user and retry.",
+    ),
+    orbit_resonance: float = Query(
+        sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
+        description="Spacing ratio used only by strategy='regenerate'.",
+    ),
+    diagnostics: bool = _DIAGNOSTICS,
+) -> Response:
+    """Send a world, get it back with one orbit created around `parent_id`.
+
+    World in, world out -- like `world:compute`, nothing is stored. This
+    exists as its own action rather than something the client assembles
+    itself because deciding what to do about a parent that already has
+    orbit(s) is real business logic (see `CelestialService.create_single_orbit`),
+    not just picking field defaults.
+    """
+    media_in = sh.api.payload.media_type_in(request.headers.get("content-type"))
+    media_out = sh.api.payload.media_type_out(request.headers.get("accept"))
+    data = sh.api.payload.parse(await request.body(), media_in)
+    text = await run_in_threadpool(
+        _create_orbit,
+        data,
+        media_out,
+        diagnostics,
+        parent_id,
+        orbit_id,
+        semi_major_axis,
+        eccentricity,
+        inclination,
+        longitude_of_periapsis,
+        strategy,
+        orbit_resonance,
+    )
+    return Response(content=text, media_type=media_out)
+
+
 @v1.get(
     "/schema/entities",
     tags=["meta"],

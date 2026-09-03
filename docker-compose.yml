@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+      # Forwards the host's ssh-agent (must be running with the
+      # naturedynamics deploy key added) so `pip install .` can fetch the
+      # private git+ssh dependency during the build.
+      ssh: [default]
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped

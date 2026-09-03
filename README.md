@@ -25,11 +25,28 @@ Installing gives you two console scripts:
 
 Neither needs the source tree: both run from an installed wheel.
 
+### Docker
+
+`docker compose up --build` builds and runs both the API and the frontend
+(nginx, proxying `/v1`, `/healthz` and `/openapi.json` to the API container
+the same way `vite.config.ts` does in dev — the browser only ever talks to
+one origin, `http://localhost:8080`, so CORS never comes up). The API image
+needs an SSH agent holding access to the private `naturedynamics` repo —
+the same credential `make install` already needs locally — since
+`pyproject.toml` pulls it via `git+ssh`. Make sure `ssh-add -l` lists a key
+for `dev.fs.or.at` before building; Compose forwards the running agent
+automatically via `build.ssh: [default]`.
+
 ## Releases
 
 ### 2026.1.0 (Not Released)
 
-- [ ] Put the whole thing in a Docker container for convenience and deployment
+- [x] Put the whole thing in a Docker container for convenience and deployment
+  - `docker-compose.yml` + `docker/api.Dockerfile` (BuildKit SSH-forwarded
+    `pip install .`, since `naturedynamics` is a private git+ssh
+    dependency) + `docker/frontend.Dockerfile` (nginx, proxying `/v1`,
+    `/healthz`, `/openapi.json` to the API container). See the "Docker"
+    section above.
 - [x] Web frontend — **React**, in `frontend/`
   - Settled by a measurement rather than a preference. A full seed-world
     compute is **~18 ms** for 7.7 KB of JSON, so every edit can debounce into
@@ -161,10 +178,10 @@ Finally, first working version finished, shamash.
     log with things no operator can act on — but the same exception from the
     CLI, against a world file you just edited, is worth an ERROR. One class,
     two contexts; Phase 0 already established `log_level=` as the mechanism.
-- [ ] Containerise
-  - Unblocked as of 2026-09-01: the package no longer reads `pyproject.toml`
-    at import, ships its seed world as package data, and has been verified
-    running (CLI and API both) from a wheel with no source tree.
+- [x] Containerise — done under 2026.1.0 above, once unblocked on
+  2026-09-01 by the package no longer reading `pyproject.toml` at import,
+  shipping its seed world as package data, and running (CLI and API both)
+  from a wheel with no source tree.
 - [ ] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
   - Both satisfy `requires-python >=3.12`, so nothing is broken; it just means
     `make venv` builds a different interpreter than everything is tested on.

@@ -6,13 +6,36 @@
  * showing them in one undifferentiated list would invite editing a number that
  * the loader silently ignores.
  */
+import { useState } from "react";
 import { fieldsOf, computedOf } from "../api/generated/entities";
 import type { Entity } from "../api/types";
 import { EditRow, ReadRow, ScoreRow } from "./values";
+import { ColorCard } from "./ColorCard";
+import { CreateOrbitDialog } from "./CreateOrbitDialog";
+import { CreateChildBodyDialog } from "./CreateChildBodyDialog";
+import { CreateEntityForm } from "./CreateEntityForm";
+import { Dialog } from "./Dialog";
 import { useDraft } from "../state/store";
+import { atmosphereOf } from "../lib/colors";
+import { companionOf, slugId } from "../lib/entities";
 
 /** Scores that read better as a bar than as a bare float. */
 const SCORES = new Set(["habitability", "photon_availability"]);
+
+/** ~1 AU, for a new planet's first orbit around a star. */
+const STAR_ORBIT_DEFAULT_RADIUS = 1.496e11;
+/** ~the Moon's distance, for a new moon's first orbit around a planet. */
+const PLANET_ORBIT_DEFAULT_RADIUS = 3.844e8;
+
+/** Companion types a Planet can grow, and how their button reads. Each is
+ *  disabled once one already exists -- the explicit `changes.md`
+ *  requirement -- checked via `companionOf`, the same `parent_moon_or_planet`
+ *  match `god.summons_companion` uses server-side. */
+const PLANET_COMPANIONS: { type: string; label: string }[] = [
+  { type: "Atmosphere", label: "+ Atmosphere" },
+  { type: "Magnetosphere", label: "+ Magnetosphere" },
+  { type: "Biosphere", label: "+ Biosphere" },
+];
 
 interface Props {
   /** The computed entity, from the snapshot. */
@@ -22,6 +45,9 @@ interface Props {
   draftEntity: Entity | undefined;
   /** `entityId.field` keys the API complained about. */
   errorKeys: ReadonlySet<string>;
+  /** Every entity in the world -- needed for the Sky Color lookup and the
+   *  creation buttons' "does one already exist" checks. */
+  entities?: Entity[];
   /** Hide the `computed` half, for a panel used purely as an input form. */
   inputsOnly?: boolean;
   title?: string;
@@ -35,6 +61,7 @@ export function EntityPanel({
   entity,
   draftEntity,
   errorKeys,
+  entities,
   inputsOnly,
   title,
   bare,
@@ -43,6 +70,11 @@ export function EntityPanel({
   const setQuantity = useDraft((s) => s.setQuantity);
   const setListItem = useDraft((s) => s.setListItem);
   const setMapEntry = useDraft((s) => s.setMapEntry);
+  const addEntity = useDraft((s) => s.addEntity);
+
+  const [createOrbitOpen, setCreateOrbitOpen] = useState(false);
+  const [createChildOpen, setCreateChildOpen] = useState<"Planet" | "Moon" | null>(null);
+  const [createCompanion, setCreateCompanion] = useState<string | null>(null);
 
   const type = draftEntity?.type ?? entity?.type;
   const id = draftEntity?.id ?? entity?.id;
@@ -51,6 +83,9 @@ export function EntityPanel({
   const fields = fieldsOf(type);
   const computed = computedOf(type);
   const unavailable = entity?._unavailable ?? {};
+  const all = entities ?? [];
+  const skyAtmosphere =
+    type === "Planet" || type === "Moon" ? atmosphereOf(id, all) : undefined;
 
   const body = (
     <>
@@ -64,6 +99,45 @@ export function EntityPanel({
           ) : null}
         </header>
       )}
+
+      {bare ? null : (
+        <div className="create-bar">
+          {type === "Star" ? (
+            <>
+              <button className="btn" onClick={() => setCreateOrbitOpen(true)}>
+                + Orbit
+              </button>
+              <button className="btn" onClick={() => setCreateChildOpen("Planet")}>
+                + Planet
+              </button>
+            </>
+          ) : null}
+          {type === "Planet" ? (
+            <>
+              <button className="btn" onClick={() => setCreateOrbitOpen(true)}>
+                + Orbit
+              </button>
+              <button className="btn" onClick={() => setCreateChildOpen("Moon")}>
+                + Moon
+              </button>
+              {PLANET_COMPANIONS.map(({ type: companionType, label }) => (
+                <button
+                  key={companionType}
+                  className="btn"
+                  disabled={Boolean(companionOf(id, all, companionType))}
+                  onClick={() => setCreateCompanion(companionType)}
+                >
+                  {label}
+                </button>
+              ))}
+            </>
+          ) : null}
+        </div>
+      )}
+
+      {skyAtmosphere ? (
+        <ColorCard entity={skyAtmosphere} keyName="sky_color" title="Sky Color" />
+      ) : null}
 
       <div className="section-label">input</div>
       <div className="rows">
@@ -111,6 +185,54 @@ export function EntityPanel({
               ),
             )}
           </div>
+        </>
+      )}
+
+      {bare ? null : (
+        <>
+          <CreateOrbitDialog
+            open={createOrbitOpen}
+            onClose={() => setCreateOrbitOpen(false)}
+            parentId={id}
+            parentLabel={id}
+            entities={all}
+            defaultRadius={
+              type === "Star" ? STAR_ORBIT_DEFAULT_RADIUS : PLANET_ORBIT_DEFAULT_RADIUS
+            }
+          />
+          {createChildOpen ? (
+            <CreateChildBodyDialog
+              open={Boolean(createChildOpen)}
+              onClose={() => setCreateChildOpen(null)}
+              bodyType={createChildOpen}
+              parentId={id}
+              parentField={createChildOpen === "Planet" ? "parent_star" : "parent_planet"}
+              entities={all}
+              defaultRadius={
+                createChildOpen === "Planet"
+                  ? STAR_ORBIT_DEFAULT_RADIUS
+                  : PLANET_ORBIT_DEFAULT_RADIUS
+              }
+            />
+          ) : null}
+          {createCompanion ? (
+            <Dialog
+              open={Boolean(createCompanion)}
+              onClose={() => setCreateCompanion(null)}
+              title={`New ${createCompanion}`}
+            >
+              <CreateEntityForm
+                type={createCompanion}
+                presetFields={{ parent_moon_or_planet: id }}
+                existingId={slugId(createCompanion, all)}
+                onCreate={(newEntity) => {
+                  addEntity(newEntity);
+                  setCreateCompanion(null);
+                }}
+                onCancel={() => setCreateCompanion(null)}
+              />
+            </Dialog>
+          ) : null}
         </>
       )}
     </>

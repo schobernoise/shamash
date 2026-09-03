@@ -58,6 +58,12 @@ interface DraftState {
   setMapEntry(entityId: string, key: string, mapKey: string, value: number): void;
   setDiagnostics(on: boolean): void;
   replace(envelope: Envelope): void;
+  /** Append a brand-new entity to the draft. The creation dialogs are the
+   *  only callers -- everything else patches an entity that already
+   *  exists. `entity` is already draft-shaped (no computed keys), since it
+   *  was built from `fieldsOf`/`requiredFields` rather than round-tripped
+   *  through the API. */
+  addEntity(entity: Entity): void;
 }
 
 function patchEntity(
@@ -125,6 +131,20 @@ export const useDraft = create<DraftState>((set) => ({
               list[index] = value;
               return { ...e, [key]: list };
             }),
+          }
+        : s,
+    ),
+
+  addEntity: (entity) =>
+    set((s) =>
+      s.draft
+        ? {
+            draft: {
+              world: {
+                ...s.draft.world,
+                entities: [...s.draft.world.entities, entity],
+              },
+            },
           }
         : s,
     ),

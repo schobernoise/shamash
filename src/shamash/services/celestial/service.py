@@ -37,6 +37,83 @@ class CelestialService:
             radius *= orbit_resonance
         return orbits
 
+    def create_single_orbit(
+        self,
+        parent_id: str,
+        orbit_id: str,
+        semi_major_axis: float,
+        eccentricity: float = 0.0,
+        inclination: float = 0.0,
+        longitude_of_periapsis: float = 0.0,
+        strategy: str | None = None,
+        orbit_resonance: float = sh.settings.Config.DEFAULT_LAPLACE_RESONANCE_RATIO,
+    ) -> sh.models.Orbit:
+        """Create (or reconcile) one Orbit around `parent_id`.
+
+        Unlike `planet_orbit_generator`/`star_orbit_generator`, this adds a
+        single orbit to whatever already exists for the parent, and has an
+        opinion about what to do when one already does -- the "warning!"
+        cases from the README's collision spec. `strategy` is only
+        meaningful once a collision exists; passing it when there is
+        nothing to collide with is harmless (it's simply not consulted).
+
+        strategy=None with existing orbits: raises OrbitCollisionError so
+            the caller can ask the user, then retry with a strategy.
+        strategy="add": create the new orbit alongside whatever exists.
+        strategy="reuse_first": overwrite the existing orbit found first
+            (README: "wipe and recreate as first orbit with same id") --
+            keeps that orbit's own `_id`, not `orbit_id`.
+        strategy="regenerate": respace every existing orbit by
+            `orbit_resonance`, starting at `semi_major_axis`, reusing each
+            orbit's own `_id`. Does not add a new orbit -- "add" already
+            covers that.
+        """
+        existing = [
+            o
+            for o in sh.god.summons_all_of_type(sh.models.Orbit)
+            if o.parent_celestial_object == parent_id
+        ]
+
+        def _new_orbit() -> sh.models.Orbit:
+            orbit = sh.models.Orbit(
+                _id=orbit_id,
+                semi_major_axis=semi_major_axis,
+                eccentricity=eccentricity,
+                inclination=inclination,
+                longitude_of_periapsis=longitude_of_periapsis,
+                parent_celestial_object=parent_id,
+            )
+            sh.god.creates(orbit)
+            return orbit
+
+        if not existing:
+            return _new_orbit()
+
+        if strategy is None:
+            raise sh.core.exceptions.OrbitCollisionError(
+                parent_id, [o._id for o in existing]
+            )
+
+        if strategy == "add":
+            return _new_orbit()
+
+        if strategy == "reuse_first":
+            target = existing[0]
+            target.semi_major_axis = semi_major_axis
+            target.eccentricity = eccentricity
+            target.inclination = inclination
+            target.longitude_of_periapsis = longitude_of_periapsis
+            return target
+
+        if strategy == "regenerate":
+            for i, orbit in enumerate(
+                sorted(existing, key=lambda o: o.semi_major_axis)
+            ):
+                orbit.semi_major_axis = semi_major_axis * orbit_resonance**i
+            return existing[0]
+
+        raise ValueError(f"Unknown orbit creation strategy: {strategy!r}")
+
     def star_orbit_generator(
         self,
         parent_star: str,

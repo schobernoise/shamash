@@ -60,6 +60,9 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     # request found its handler perfectly well.
     sh.core.exceptions.EntityDoesNotExistError: 422,
     sh.core.exceptions.NoOrbitRelationError: 422,
+    # Also about the submitted world's state: it already has orbit(s) for
+    # this parent and the caller didn't say how to reconcile that.
+    sh.core.exceptions.OrbitCollisionError: 422,
     # The one status that isn't 422 or 500: the body never got as far as
     # being a world, so there is nothing in it to complain about.
     UnsupportedMediaTypeError: 415,

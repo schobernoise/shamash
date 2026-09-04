@@ -43,17 +43,44 @@ class Star(sh.models.Object):
     # core fields: a star without them is still a valid star, and only the
     # magnetopause needs them. No unit enum exists for a mass loss rate
     # (kg/s), so it stays undeclared and exports plain.
-    mass_loss_rate: float | None = field(default=None)
+    mass_loss_rate: float | None = field(
+        default=None,
+        metadata={
+            "description": "How much mass the star's wind carries away, "
+            "in kg/s. Sol ≈ 1.26e9 kg/s. Optional -- only "
+            "Planet.magnetic_moment's magnetopause calculation needs it; "
+            "everything else works without a modelled wind."
+        },
+    )
     wind_velocity: float | None = field(
         default=None,
         metadata={
             "si_unit": sh.utils.units.VelocityUnit.M_S,
             "export_unit": sh.utils.units.VelocityUnit.M_S,
+            "description": "Speed of the stellar wind. Sol ≈ 400 km/s. "
+            "Optional, like mass_loss_rate -- only needed for a planet's "
+            "magnetopause standoff distance.",
         },
     )
 
-    planets: list[str] = field(default_factory=list)
-    orbits: list[str] = field(default_factory=list)
+    planets: list[str] = field(
+        default_factory=list,
+        metadata={
+            "description": "Ids of the Planets orbiting this star. "
+            "Informational only -- a Planet finds its own star via "
+            "parent_star, not the other way around, so this list is "
+            "never consulted by any calculation."
+        },
+    )
+    orbits: list[str] = field(
+        default_factory=list,
+        metadata={
+            "description": "Ids of the Orbits around this star. Same "
+            "informational role as planets -- an Orbit points at its "
+            "parent via parent_celestial_object, which is what's actually "
+            "used."
+        },
+    )
 
     # We are going with Artifexian's simplified calculation here, to stay light on dependencies.
     # There is a Python Package that incorporates Star Evolution Grid Models,
@@ -110,17 +137,35 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        description="Core temperature via the virial theorem. A leaf "
+        "value -- nothing downstream (luminosity, magnitude, "
+        "habitable_zone) consumes it. Sol reads 1.155e7 K against a real "
+        "~1.57e7 K.",
     )
     def core_temperature(self) -> float:
         """Virial temperature (K) from mass (kg) and radius (m)."""
         return stellar.virial_temperature(self.mass, self.radius)
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="A blackbody-to-sRGB approximation of the star's "
+        "colour, from its temperature. Exports as [[r,g,b], \"#hex\"]. "
+        "Sol: #FFF1EA.",
+    )
     def star_color(self) -> float:
         """Approximate (R, G, B) and Hex color from this star's temperature (K)."""
         return stellar.perceived_color(temperature=self.temperature)
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Spectral classification (letter + subclass number, "
+        "e.g. G2.9) from temperature alone, by matching against known "
+        "class temperature ranges. Sol = G2.9.",
+    )
     def star_class(self) -> tuple[nd_constants.STARCLASS, float]:
         for star_class, (high, low) in nd_constants.CLASS_TEMP_RANGES.items():
             if low <= self.temperature <= high:
@@ -133,7 +178,10 @@ class Star(sh.models.Object):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.TimeUnit.S, export_unit=sh.utils.units.TimeUnit.GYR
+        si_unit=sh.utils.units.TimeUnit.S,
+        export_unit=sh.utils.units.TimeUnit.GYR,
+        description="How long the star stays on the main sequence, "
+        "computed from mass. current_age must stay below this.",
     )
     def max_age(self) -> float:
         """Main-sequence lifetime (s) from mass (kg).
@@ -153,6 +201,8 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.DensityUnit.KG_M3,
         export_unit=sh.utils.units.DensityUnit.KG_M3,
+        description="Mean density, from mass and (computed) radius, "
+        "treating the star as a uniform sphere. Sol = 1408 kg/m³.",
     )
     def density(self) -> float:
         """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
@@ -162,6 +212,9 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.MAG,
         export_unit=sh.utils.units.IdentityUnit.MAG,
+        description="(Bolometric) absolute magnitude: how bright the star "
+        "would appear from 10 parsecs away. More negative = brighter. "
+        "Sol ≈ 4.83.",
     )
     def magnitude(self) -> float:
         """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
@@ -204,6 +257,14 @@ class Star(sh.models.Object):
 
     # TODO This must also take habitable zone into account
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Whether this star could host an Earth-like biosphere "
+        "at all: mass between 0.5 and 1.4 M☉, and at least 3.5 billion "
+        "years old. Doesn't yet check habitable_zone itself -- see "
+        "Planet.habitability for the fuller, per-planet picture.",
+    )
     def star_supports_earthlike_life(self) -> bool:
         """Whether mass (kg) and current_age (s) fall in the range
         needed for earthlike-life-supporting stars: 0.5-1.4 solar masses

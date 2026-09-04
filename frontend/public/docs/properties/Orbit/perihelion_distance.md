@@ -1,0 +1,10 @@
+# Orbit.perihelion_distance (computed)
+
+Closest distance to the parent body, from `semi_major_axis` and
+`eccentricity`. Element 0 of every `(perihelion, aphelion)` pair computed
+elsewhere in the app — `surface_temperature`, `apparent_size`,
+`apparent_brightness`, tidal forces — so it's consistently the
+closest/brightest/hottest end of the year.
+
+For habitable Earth-like planets, this should fall within the star's
+`habitable_zone`.

@@ -21,9 +21,23 @@ class Biosphere(sh.models.Metaphysical):
     so what comes out is a plausibility envelope, not a prediction.
     """
 
-    parent_moon_or_planet: str = field(metadata={"required": True})
+    parent_moon_or_planet: str = field(
+        metadata={
+            "required": True,
+            "description": "Id of the Planet or Moon this biosphere "
+            "lives on. Needs the body's parent_star (for spectrum) and, "
+            "if present, its Atmosphere's rayleigh_optical_depths.",
+        }
+    )
     photosynthesis_type: str = field(
-        default=sh.utils.enums.PhotosynthesisType.OXYGENIC.value
+        default=sh.utils.enums.PhotosynthesisType.OXYGENIC.value,
+        metadata={
+            "description": "\"oxygenic\" or \"anoxygenic\" -- sets the red "
+            "limit pigments can usefully absorb (700 nm oxygenic, further "
+            "into the near-infrared for anoxygenic). Plain str, not an "
+            "Enum field: the loader does no enum coercion, so an "
+            "Enum-typed field would stop round-tripping through export.",
+        },
     )
 
     def _red_limit_nm(self) -> float:
@@ -123,6 +137,9 @@ class Biosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.NM,
+        description="Wavelength carrying the most photons at the "
+        "surface -- the raw photon peak, before any pathway's red-limit "
+        "cap is applied (that's pigment_absorption_peak).",
     )
     def photon_flux_peak(self) -> float:
         """Wavelength (m) carrying the most photons at the surface."""
@@ -137,6 +154,11 @@ class Biosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.NM,
+        description="Where the plant pigment's main absorption band "
+        "(the Qy band) sits -- the photon peak, capped at "
+        "photosynthesis_type's red limit. Around cool stars, where the "
+        "true peak sits past that limit, this settles at the reddest "
+        "wavelength that still drives the reaction.",
     )
     def pigment_absorption_peak(self) -> float:
         """Qy band centre (m): the photon peak, capped at the pathway's limit.
@@ -147,6 +169,15 @@ class Biosphere(sh.models.Metaphysical):
         return self._qy_peak_nm() * 1e-9
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Harvestable photon supply relative to Earth's full "
+        "sun (1.0 = Earth). Below 1.0, pigment bands broaden and foliage "
+        "darkens, since scarce photons force absorption across more of "
+        "the spectrum. The Earth calibration this pipeline is checked "
+        "against: within 5% of the real measured 2000 µmol/m²/s.",
+    )
     def photon_availability(self) -> float:
         """Harvestable photon supply relative to Earth's full sun.
 
@@ -167,6 +198,10 @@ class Biosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.NM,
+        description="Wavelength where leaf reflectance jumps sharply "
+        "past the pigment absorption bands -- the structural feature "
+        "real biosignature searches look for, more than the colour "
+        "itself.",
     )
     def red_edge_wavelength(self) -> float:
         """Wavelength (m) where reflectance jumps past the pigment bands.
@@ -180,6 +215,15 @@ class Biosphere(sh.models.Metaphysical):
         return edge_nm * 1e-9
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Plausible plant colour, von Kries adapted to the "
+        "local star -- a white rock reads white, the hue is the leaf's "
+        "own rather than the starlight's cast. Earth: #B3F49A. Sweeping "
+        "stellar temperature runs red → teal → green (near Sol) → "
+        "yellow-green → olive → near-black around the coolest stars.",
+    )
     def plant_color(self) -> tuple:
         """Plausible ((r, g, b), "#RRGGBB") colour of this world's plants.
 

@@ -27,8 +27,25 @@ class Atmosphere(sh.models.Metaphysical):
     end of the year.
     """
 
-    parent_moon_or_planet: str = field(default_factory=str)
-    atm_composition: dict = field(metadata={"required": True})
+    parent_moon_or_planet: str = field(
+        default_factory=str,
+        metadata={
+            "description": "Id of the Planet or Moon this atmosphere "
+            "wraps. Not marked required, but every property here needs "
+            "it -- an atmosphere on a Moon also raises, since a Moon has "
+            "no surface_temperature to resolve.",
+        },
+    )
+    atm_composition: dict = field(
+        metadata={
+            "required": True,
+            "description": "Species percentages (not fractions), e.g. "
+            "{o_2: 20.95, co_2: 0.04, ar: 0.93, water_vapor: 0.4}. N2 is "
+            "not listed here -- it's whatever percentage the rest leaves "
+            "over (see nitrogen). Keys must be known to "
+            "naturedynamics.constants.MOLAR_MASSES.",
+        }
+    )
     # No default: atmospheric_density needs a real pressure, and a
     # placeholder would load silently and then be quietly wrong.
     atmospheric_pressure: float = field(
@@ -36,10 +53,22 @@ class Atmosphere(sh.models.Metaphysical):
             "si_unit": sh.utils.units.PressureUnit.PA,
             "export_unit": sh.utils.units.PressureUnit.ATM,
             "required": True,
+            "description": "Surface atmospheric pressure. Earth = 1 atm. "
+            "For a habitable Earth-like world this trades off against "
+            "atm_composition's oxygen share -- more O2 needs less total "
+            "pressure to keep its partial pressure survivable.",
         }
     )
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="N2 percentage of the atmosphere: whatever "
+        "atm_composition's other species leave over from 100. Derived, "
+        "not an input -- nitrogen is conventionally the balance rather "
+        "than a directly measured share.",
+    )
     def nitrogen(self) -> float:
         """N2 percentage: whatever the rest of the composition leaves over.
 
@@ -51,6 +80,13 @@ class Atmosphere(sh.models.Metaphysical):
         return 100.0 - sum(self.atm_composition.values())
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="atm_composition plus the derived N2 share (keyed "
+        "n_2), summing to 100 -- the complete breakdown atm_molar_mass "
+        "mole-fraction-weights over.",
+    )
     def full_composition(self) -> dict:
         """`atm_composition` plus the derived N2 share, keyed `n_2`.
 
@@ -94,6 +130,9 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.MOLAR_MASS,
         export_unit=sh.utils.units.IdentityUnit.MOLAR_MASS,
+        description="Mean molar mass, mole-fraction-weighted over "
+        "full_composition. Earth: 0.02893 kg/mol against a real dry-air "
+        "0.02896.",
     )
     def atm_molar_mass(self) -> float:
         """Mean molar mass (kg/mol), mole-fraction-weighted over the species.
@@ -112,6 +151,9 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.SPECIFIC_GAS_CONSTANT,
         export_unit=sh.utils.units.IdentityUnit.SPECIFIC_GAS_CONSTANT,
+        description="Specific gas constant (R/M), from atm_molar_mass -- "
+        "what atmospheric_density and sound_speed both build on via the "
+        "ideal gas law.",
     )
     def specific_gas_constant(self) -> float:
         """Specific gas constant (J/(kg*K)) from atm_molar_mass (kg/mol)."""
@@ -121,6 +163,9 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        description="Just the parent body's surface_temperature, "
+        "resolved here -- composition doesn't affect it. Raises on a "
+        "Moon parent, which has no surface_temperature to resolve.",
     )
     def temperature(self) -> tuple[float, float]:
         """Temperature (K) at (perihelion, aphelion), from the parent body.
@@ -138,6 +183,9 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.DensityUnit.KG_M3,
         export_unit=sh.utils.units.DensityUnit.KG_M3,
+        description="Surface air density at (perihelion, aphelion), via "
+        "the ideal gas law. Earth ≈ 1.2 kg/m³. A surface value only -- no "
+        "altitude profile.",
     )
     def atmospheric_density(self) -> tuple[float, float]:
         """Density (kg/m^3) at the surface, at (perihelion, aphelion).
@@ -156,6 +204,9 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        description="Speed of sound at the surface, at (perihelion, "
+        "aphelion). Uses a fixed diatomic adiabatic index -- would be "
+        "wrong for a CO2-dominated atmosphere.",
     )
     def sound_speed(self) -> tuple[float, float]:
         """Speed of sound (m/s) at the surface, at (perihelion, aphelion).
@@ -174,6 +225,15 @@ class Atmosphere(sh.models.Metaphysical):
         )
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Colour of the daytime sky from the ground: "
+        "single-scattered starlight (Rayleigh only -- no ozone, aerosols, "
+        "or sunset), von Kries adapted to the local star. Earth: "
+        "#788CC4. A denser column washes it toward white; a redder star "
+        "still tilts it bluewards relative to itself.",
+    )
     def sky_color(self) -> tuple[tuple[int, int, int], str]:
         """Colour of the daytime sky from the ground, as ((r,g,b), "#hex").
 

@@ -238,6 +238,15 @@ class Habitable:
         return sh.god.summons_companion(self._id, sh.models.Magnetosphere)
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Every applicable habitability factor's individual "
+        "score (0-1), by name -- what habitability's geometric mean is "
+        "built from. A factor that doesn't apply to this kind of body "
+        "(e.g. surface_temperature on a Moon) is left out, not scored "
+        "zero.",
+    )
     def habitability_factors(self) -> dict:
         """Every applicable factor's score, by name.
 
@@ -252,6 +261,16 @@ class Habitable:
         return scores
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Probability (0-1) this body could host life -- a "
+        "weighted geometric mean of habitability_factors. A zero from any "
+        "veto factor (atmosphere_present, orbital_stability) takes the "
+        "whole score to zero; otherwise mediocre factors give a mediocre "
+        "score rather than decaying toward nothing. Earth = 1.000, Mars = "
+        "0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+    )
     def habitability(self) -> float:
         """Probability (0-1) that this body could host life.
 
@@ -273,6 +292,13 @@ class Habitable:
         return math.exp(weighted_logs / total_weight)
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="The name of the single worst-scoring habitability "
+        "factor -- what to fix first. Blank when every factor scores "
+        "full marks.",
+    )
     def habitability_limiting_factor(self) -> str:
         """Name of the worst-scoring factor -- what to fix first.
 

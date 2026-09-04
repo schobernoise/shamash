@@ -1,0 +1,8 @@
+# Moon.habitability_factors (computed)
+
+Every applicable habitability factor's individual score (0-1), by name —
+what `habitability`'s geometric mean is built from. A factor that doesn't
+apply to a Moon (there is no `surface_temperature` factor here, since a
+Moon has no such property) is left out entirely, not scored zero — only
+`orbital_stability` (built on `stable`) and `atmosphere_present` can
+actually veto a Moon's score to 0.0.

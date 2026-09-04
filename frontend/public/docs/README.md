@@ -12,9 +12,9 @@ at least one (`greenhouse_effect`) uses an inverted scale. Where that's the
 case, the page says so explicitly rather than repeating the spreadsheet's
 framing verbatim.
 
-**Coverage is partial.** This is a representative sample across Star,
-Planet, Moon, Orbit and the Settings page -- not yet all ~124
-properties the schema knows about. A property with no popover in the app
-has no page here yet either.
+**Coverage is complete.** Every field and computed property across all
+seven entity types (Star, Planet, Moon, Orbit, Atmosphere, Biosphere,
+Magnetosphere), plus the Settings page's three simulation defaults, has a
+popover and a page here.
 
 Pick a page from the sidebar, or follow a "docs →" link from a popover.

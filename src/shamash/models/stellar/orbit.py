@@ -45,6 +45,10 @@ class Orbit(sh.models.Metaphysical):
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
+            "description": "How tilted this orbit is relative to the "
+            "primary habitable world's orbital plane, 0-180°. The "
+            "primary world itself: 0°. Lower is better for a stable "
+            "system; major moons especially should stay very low.",
         }
     )
     longitude_of_periapsis: float = field(
@@ -52,16 +56,32 @@ class Orbit(sh.models.Metaphysical):
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
+            "description": "Where in the orbit periapsis (closest "
+            "approach) falls, 0-360°. Mostly free choice -- it fixes the "
+            "orbit's orientation in 3D space (together with "
+            "subsolar_longitude) without needing to mean anything else "
+            "on its own. Earth ≈ 283°.",
         }
     )
 
     # No default: an empty parent id loaded silently and then failed as a
     # missing-entity summons in orbital_period/v_periapsis.
-    parent_celestial_object: str = field(metadata={"required": True})
+    parent_celestial_object: str = field(
+        metadata={
+            "required": True,
+            "description": "Id of the Star or Planet this orbit "
+            "circles. Decides both the export unit (ASol around a Star, "
+            "km around a Planet) and, on create, which collision rules "
+            "apply.",
+        }
+    )
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="Where apoapsis (farthest point) falls: "
+        "longitude_of_periapsis + 180°, wrapped to stay in 0-360°.",
     )
     def longitude_of_apoapsis(self) -> float:
         """Longitude of apoapsis (radians): longitude_of_periapsis + pi, wrapped to 2*pi."""
@@ -82,6 +102,8 @@ class Orbit(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        description="Orbital speed at periapsis (closest approach) -- "
+        "the fastest point of the orbit, via the vis-viva equation.",
     )
     def v_periapsis(self) -> float:
         """Orbital speed (m/s) at periapsis."""
@@ -91,6 +113,8 @@ class Orbit(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        description="Orbital speed at apoapsis (farthest point) -- the "
+        "slowest point of the orbit.",
     )
     def v_apoapsis(self) -> float:
         """Orbital speed (m/s) at apoapsis."""
@@ -108,7 +132,11 @@ class Orbit(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.TimeUnit.S, export_unit=sh.utils.units.TimeUnit.S
+        si_unit=sh.utils.units.TimeUnit.S,
+        export_unit=sh.utils.units.TimeUnit.S,
+        description="One full orbit's duration -- one local year, via "
+        "Kepler's third law from semi_major_axis and the parent body's "
+        "mass.",
     )
     def orbital_period(self) -> float:
         """Orbital period (s) from semi_major_axis (m) and the parent
@@ -126,7 +154,13 @@ class Orbit(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="Where the body currently sits along its orbit. Not "
+        "implemented -- this needs solving Kepler's equation for a "
+        "specific moment in time, and this app tracks no current-time/"
+        "epoch concept. Always raises NotImplementedError; shown as "
+        "unavailable with ?diagnostics=true, silently omitted otherwise.",
     )
     def true_anomaly(self) -> float:
         """Not implemented: requires solving Kepler's equation for a given
@@ -138,7 +172,11 @@ class Orbit(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=orbital_distance_unit,
+        description="Closest distance to the parent body -- element 0 of "
+        "every (perihelion, aphelion) pair computed elsewhere "
+        "(surface_temperature, apparent_size, tidal forces).",
     )
     def perihelion_distance(self) -> float:
         """Closest distance to the parent body (m), from semi_major_axis (m) and eccentricity."""
@@ -146,7 +184,10 @@ class Orbit(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=orbital_distance_unit
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=orbital_distance_unit,
+        description="Farthest distance from the parent body -- element 1 "
+        "of every (perihelion, aphelion) pair.",
     )
     def aphelion_distance(self) -> float:
         """Farthest distance from the parent body (m), from semi_major_axis (m) and eccentricity."""

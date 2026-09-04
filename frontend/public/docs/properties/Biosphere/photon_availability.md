@@ -1,0 +1,11 @@
+# Biosphere.photon_availability (computed)
+
+Harvestable photon supply relative to Earth's full sun (1.0 = Earth).
+Below 1.0, the pigment absorption band broadens — scarce photons force
+absorption across more of the spectrum, which is what darkens foliage
+around cool, dim stars.
+
+This is the property the whole pipeline is calibrated against: Earth's
+value lands within 5% of the real measured photosynthetic photon flux
+density (~2000 µmol/m²/s). If a change breaks that, the change is wrong,
+not the reference.

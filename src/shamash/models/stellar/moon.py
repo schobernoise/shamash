@@ -30,11 +30,38 @@ class Moon(sh.models.Object, sh.models.Habitable):
             "greater than 3 g/cm³. Our Moon = 3.34 g/cm³.",
         }
     )
-    albedo_bond: float = field(metadata={"required": True})
-    albedo_gemoetric: float = field(metadata={"required": True})
+    albedo_bond: float = field(
+        metadata={
+            "required": True,
+            "description": "Bond albedo: fraction of incoming light "
+            "reflected, 0 to 1. Feeds brightness/absolute_magnitude "
+            "(reflected light) -- unlike a Planet, a Moon has no "
+            "surface_temperature to feed instead. Our Moon = 0.136.",
+        }
+    )
+    albedo_gemoetric: float = field(
+        metadata={
+            "required": True,
+            "description": "Geometric albedo: reflectivity at zero phase "
+            "angle (full illumination), as commonly tabulated for solar "
+            "system bodies -- distinct from albedo_bond, which is the "
+            "reflectivity across all angles. Our Moon ≈ 0.113. Not "
+            "currently read by any calculation on this model.",
+        }
+    )
 
-    parent_orbit: str = field(metadata={"required": True})
-    parent_planet: str = field(metadata={"required": True})
+    parent_orbit: str = field(
+        metadata={
+            "required": True,
+            "description": "Id of this moon's Orbit around parent_planet.",
+        }
+    )
+    parent_planet: str = field(
+        metadata={
+            "required": True,
+            "description": "Id of the Planet this moon orbits.",
+        }
+    )
 
     def habitability_star(self):
         """Habitable hook: a moon reaches its star through its planet."""
@@ -51,7 +78,11 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.RMOON
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.RMOON,
+        description="Radius, from mass and density (sphere volume). Major "
+        "moons (worth modelling for tides) typically exceed 0.173 R☾ -- "
+        "our Moon defines that scale at 1 R☾.",
     )
     def radius(self) -> float:
         """Radius (m) from mass (kg) and density (kg/m^3), sphere volume."""
@@ -59,7 +90,12 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.M
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.M,
+        description="Outer edge of where this moon can stay bound to its "
+        "planet: half the planet's Hill radius with respect to its star, "
+        "evaluated at the planet's perihelion. Past this, the star's "
+        "gravity wins. What stable checks the orbit's aphelion against.",
     )
     def outer_moon_zone(self) -> float:
         """Farthest stable distance (m) from the parent planet: half the Hill
@@ -78,7 +114,11 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.M
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.M,
+        description="Inner edge of where this moon can stay intact: the "
+        "planet's Roche limit for this moon's density. Any closer and "
+        "the planet's tides tear it apart.",
     )
     def inner_moon_zone(self) -> float:
         """Roche limit (m): closest stable distance from the parent planet.
@@ -91,6 +131,13 @@ class Moon(sh.models.Object, sh.models.Habitable):
         return planetary.roche_limit(planet.mass, planet.radius, self.density)
 
     @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Whether the orbit's aphelion stays inside "
+        "outer_moon_zone -- the pass/fail the orbital_stability "
+        "habitability factor is built on.",
+    )
     def stable(self) -> bool:
         """Whether the orbit's aphelion distance (m) stays inside outer_moon_zone."""
         orbit = sh.god.summons(self.parent_orbit)
@@ -100,6 +147,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        description="Speed needed to escape the moon's gravity from the "
+        "surface. Our Moon ≈ 2.38 km/s, against Earth's 11.2 km/s.",
     )
     def escape_velocity(self) -> float:
         """Escape velocity (m/s) from mass (kg) and radius (m)."""
@@ -109,6 +158,10 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
         export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
+        description="Tidal acceleration gradient this moon experiences "
+        "from the parent planet, evaluated at semi_major_axis as a "
+        "representative distance (there's no epoch model to pick an "
+        "exact orbital point).",
     )
     def tidal_force(self) -> float:
         """Tidal acceleration gradient (m/s^2/m) from the parent planet.
@@ -150,6 +203,11 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.FLUX,
         export_unit=sh.utils.units.IdentityUnit.FLUX,
+        description="Apparent brightness of reflected starlight, seen "
+        "from parent_planet. Relies on position, which nothing populates "
+        "today (see position) -- both bodies default to the same empty "
+        "point, so this raises ZeroDivisionError in practice rather than "
+        "computing a real value.",
     )
     def brightness(self) -> float:
         """Apparent brightness (W/m^2) of reflected light, seen from parent_planet."""
@@ -160,6 +218,10 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.MAG,
         export_unit=sh.utils.units.IdentityUnit.MAG,
+        description="Magnitude-scale brightness of reflected light, on "
+        "the same solar-calibrated scale as Star.magnitude -- an "
+        "approximation, not the IAU H-G system real solar-system bodies "
+        "use.",
     )
     def absolute_magnitude(self) -> float:
         """Magnitude-scale brightness of reflected light vs solar luminosity.
@@ -181,6 +243,10 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
         export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
+        description="Tidal acceleration gradient raised on this moon by "
+        "the parent planet, at (min, max) -- min at aphelion, max at "
+        "perihelion. Its max is what Planet.max_total_tidal_forces sums "
+        "across every moon.",
     )
     def main_planet_tidal_forces(self) -> tuple[float, float]:
         """Min/max tidal acceleration gradient (m/s^2/m) from the parent planet.
@@ -201,7 +267,12 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.M
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.M,
+        description="The tidal bulge the parent planet raises on this "
+        "moon's own surface, at (min, max) distance -- distinct from "
+        "tidal_force, which is the gradient of that pull rather than the "
+        "resulting bulge height.",
     )
     def main_planet_tidal_range(self) -> tuple[float, float]:
         """Min/max tidal range (m) raised on this moon by the parent planet.
@@ -222,7 +293,12 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.TimeUnit.S, export_unit=sh.utils.units.TimeUnit.S
+        si_unit=sh.utils.units.TimeUnit.S,
+        export_unit=sh.utils.units.TimeUnit.S,
+        description="Tidal period, from the parent planet's own "
+        "rotation_period and this moon's orbital_period -- how often the "
+        "planet's tidal bulge sweeps past a fixed point on the planet as "
+        "it spins relative to the moon.",
     )
     def main_planet_tidal_period(self) -> float:
         """Tidal period (s) from the parent planet's rotation_period (s)

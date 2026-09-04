@@ -17,6 +17,90 @@ import { labelOf } from "../lib/format";
 import { NumInput } from "../components/values";
 import { FieldLabel } from "../components/FieldLabel";
 import { configDocsUrl } from "../lib/docs";
+import { usePreferences } from "../state/preferences";
+import { unitOptions } from "../lib/units";
+
+/** Every dimension worth offering a display-unit choice for -- i.e. every
+ *  one `lib/units.ts` knows more than one unit for. Order roughly matches
+ *  how often each shows up in a world (mass/length/time first). */
+const UNIT_DIMENSIONS = [
+  "mass",
+  "length",
+  "time",
+  "temperature",
+  "pressure",
+  "density",
+  "velocity",
+  "acceleration",
+  "power",
+  "angle",
+  "magnetic field",
+];
+
+/** Purely a client-side display preference -- see `state/preferences.ts`.
+ *  Deliberately not part of the `Settings.Config` panel below: that one is
+ *  server-backed simulation data, this is UI-only and never leaves the
+ *  browser. */
+function DisplayUnitsPanel() {
+  const preferredUnits = usePreferences((s) => s.preferredUnits);
+  const setPreferredUnit = usePreferences((s) => s.setPreferredUnit);
+  const clearPreferredUnit = usePreferences((s) => s.clearPreferredUnit);
+  const rememberUnitChoices = usePreferences((s) => s.rememberUnitChoices);
+  const toggleRememberUnitChoices = usePreferences((s) => s.toggleRememberUnitChoices);
+
+  return (
+    <section className="panel" style={{ maxWidth: 480 }}>
+      <header>
+        <span className="type">Display units</span>
+        <span className="id">this browser only -- never sent to the server</span>
+      </header>
+      <div className="rows">
+        {UNIT_DIMENSIONS.map((dimension) => {
+          const options = unitOptions(dimension);
+          const value = preferredUnits[dimension] ?? "";
+          return (
+            <div className="row" key={dimension} title={`Preferred unit for ${dimension}`}>
+              <FieldLabel label={labelOf(dimension)} description={null} docsHref={null} />
+              <span className="v">
+                <select
+                  className="uselect"
+                  style={{ textAlign: "right" }}
+                  value={value}
+                  onChange={(event) =>
+                    event.target.value
+                      ? setPreferredUnit(dimension, event.target.value)
+                      : clearPreferredUnit(dimension)
+                  }
+                >
+                  <option value="">server default</option>
+                  {options.map((opt) => (
+                    <option key={opt.symbol} value={opt.symbol}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <span className="u" />
+            </div>
+          );
+        })}
+      </div>
+      <div className="dialog-actions">
+        <label
+          className="check"
+          title="Keep per-value unit picks (the small dropdown next to a value's unit) across reloads. Off by default -- those picks are meant to be a quick, throwaway look."
+        >
+          <input
+            type="checkbox"
+            checked={rememberUnitChoices}
+            onChange={toggleRememberUnitChoices}
+          />
+          remember per-value unit picks
+        </label>
+      </div>
+    </section>
+  );
+}
 
 export function SettingsPage() {
   const schemaQuery = useQuery({ queryKey: ["config-schema"], queryFn: fetchConfigSchema });
@@ -48,15 +132,23 @@ export function SettingsPage() {
   });
 
   if (schemaQuery.isLoading || settingsQuery.isLoading || !values) {
-    return <div style={{ color: "var(--fg-dim)" }}>loading settings…</div>;
+    return (
+      <>
+        <DisplayUnitsPanel />
+        <div style={{ color: "var(--fg-dim)", marginTop: 10 }}>loading settings…</div>
+      </>
+    );
   }
   if (schemaQuery.error || settingsQuery.error) {
     const error = (schemaQuery.error ?? settingsQuery.error) as ApiError;
     return (
-      <div className="banner">
-        <span className="code">{error.code}</span>
-        {error.message}
-      </div>
+      <>
+        <DisplayUnitsPanel />
+        <div className="banner" style={{ marginTop: 10 }}>
+          <span className="code">{error.code}</span>
+          {error.message}
+        </div>
+      </>
     );
   }
 
@@ -64,7 +156,8 @@ export function SettingsPage() {
 
   return (
     <>
-      <section className="panel" style={{ maxWidth: 480 }}>
+      <DisplayUnitsPanel />
+      <section className="panel" style={{ maxWidth: 480, marginTop: 10 }}>
         <header>
           <span className="type">Settings</span>
           <span className="id">simulation defaults</span>

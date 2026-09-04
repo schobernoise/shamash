@@ -38,8 +38,13 @@
   --radius: 3px;
 }
 
+/* Dark is the default palette on bare :root above. Light is applied two
+ * ways -- by the OS preference (guarded so an explicit "dark" choice below
+ * can't be overridden by it) and by an explicit [data-theme] attribute,
+ * which the theme button in the status bar sets. "system" (the default)
+ * stamps no attribute, so only the media query applies. */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --bg: #f7f8fa;
     --bg-panel: #ffffff;
     --bg-inset: #f2f4f7;
@@ -57,6 +62,44 @@
     --bad: #c0392b;
     --flash: #f0b429;
   }
+}
+
+:root[data-theme="light"] {
+  --bg: #f7f8fa;
+  --bg-panel: #ffffff;
+  --bg-inset: #f2f4f7;
+  --bg-hover: #eef1f5;
+  --line: #dde2e9;
+  --line-strong: #c3ccd6;
+  --fg: #1d2530;
+  --fg-dim: #5d6a78;
+  --fg-faint: #8d99a6;
+  --fg-key: #3d4a59;
+  --accent: #1f6feb;
+  --accent-dim: #bcd6fb;
+  --good: #1a7f4b;
+  --warn: #9a6b06;
+  --bad: #c0392b;
+  --flash: #f0b429;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0e1116;
+  --bg-panel: #151a21;
+  --bg-inset: #10151b;
+  --bg-hover: #1c232c;
+  --line: #232c37;
+  --line-strong: #33404f;
+  --fg: #ccd6e0;
+  --fg-dim: #7f8c9b;
+  --fg-faint: #55606d;
+  --fg-key: #8fa3b8;
+  --accent: #6fb2ff;
+  --accent-dim: #2b4a6f;
+  --good: #7fd39b;
+  --warn: #e0b657;
+  --bad: #ef7a7a;
+  --flash: #f2c14e;
 }
 
 * { box-sizing: border-box; }
@@ -383,6 +426,28 @@ button.btn {
 }
 button.btn:hover { background: var(--bg-hover); border-color: var(--accent); }
 label.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+button.themebtn {
+  background: transparent; border: 1px solid var(--line-strong);
+  color: var(--fg-dim); font-family: inherit; font-size: var(--size-sm);
+  padding: 2px 7px; border-radius: 2px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+button.themebtn:hover { background: var(--bg-hover); border-color: var(--accent); color: var(--fg); }
+
+/* A unit picker sits where plain unit text otherwise sits: no chrome until
+ * hovered/focused, so a row with no override still reads like every other
+ * row. */
+.uselect {
+  appearance: none; -webkit-appearance: none;
+  width: 100%;
+  background: transparent; border: 1px solid transparent;
+  color: var(--fg-faint); font-family: inherit; font-size: var(--size-sm);
+  padding: 0 2px; border-radius: 2px; cursor: pointer;
+  text-overflow: ellipsis;
+}
+.uselect:hover, .uselect:focus { border-color: var(--line-strong); color: var(--fg); outline: none; }
+.uselect.overridden { color: var(--accent); }
 
 /* --------------------------------------------------------------- editor */
 .cm-host { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

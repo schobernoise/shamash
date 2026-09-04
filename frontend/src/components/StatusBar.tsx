@@ -7,8 +7,11 @@
  */
 import { useWorld } from "../state/WorldContext";
 import { useDraft } from "../state/store";
-import { usePreferences } from "../state/preferences";
+import { usePreferences, type Theme } from "../state/preferences";
 import { buildRows } from "./MatrixTable";
+
+const THEME_CYCLE: Theme[] = ["system", "light", "dark"];
+const THEME_ICON: Record<Theme, string> = { system: "◐", light: "☀", dark: "☾" };
 
 export function StatusBar() {
   const { entities, computing, pending, error, roundTripMs } = useWorld();
@@ -16,6 +19,8 @@ export function StatusBar() {
   const setDiagnostics = useDraft((s) => s.setDiagnostics);
   const showDescriptions = usePreferences((s) => s.showDescriptions);
   const toggleDescriptions = usePreferences((s) => s.toggleDescriptions);
+  const theme = usePreferences((s) => s.theme);
+  const setTheme = usePreferences((s) => s.setTheme);
 
   const unavailable = entities.reduce(
     (total, entity) => total + Object.keys(entity._unavailable ?? {}).length,
@@ -45,6 +50,16 @@ export function StatusBar() {
         </span>
       ) : null}
       <span className="spacer" />
+      <button
+        className="themebtn"
+        title={`Theme: ${theme} (click to change)`}
+        onClick={() => {
+          const next = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
+          setTheme(next);
+        }}
+      >
+        {THEME_ICON[theme]} {theme}
+      </button>
       <label className="check" title="Show a property's description on hover">
         <input
           type="checkbox"

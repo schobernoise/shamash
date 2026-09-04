@@ -8,13 +8,67 @@
  * schema endpoint exists to prevent.
  */
 import { useEffect, useRef, useState } from "react";
-import type { EntityValue } from "../api/types";
+import type { EntityValue, Quantity } from "../api/types";
 import { isColorPair, isPlainRecord, isQuantity } from "../api/types";
-import { formatNumber, formatValue, labelOf, unitOf, EMPTY } from "../lib/format";
+import {
+  formatNumber,
+  formatQuantityValue,
+  formatValue,
+  labelOf,
+  unitOf,
+  EMPTY,
+} from "../lib/format";
 import { useFlash } from "../state/useWorld";
 import { fieldSpec, computedSpec } from "../api/generated/entities";
 import { docsUrl } from "../lib/docs";
 import { FieldLabel } from "./FieldLabel";
+import { usePreferences, useUnitOverrides } from "../state/preferences";
+import { convertQuantity, unitOptions } from "../lib/units";
+
+/**
+ * The unit label for a Quantity, or a small `<select>` in its place when the
+ * dimension has more than one display unit. Picking a non-default option
+ * writes a *session* override (`useUnitOverrides`, `state/preferences.ts`)
+ * keyed by exactly this value -- it does not touch the draft or repost
+ * anything, purely re-renders the already-fetched number in a different
+ * unit. Picking the row back to the default clears the override rather than
+ * storing a redundant one.
+ */
+function UnitCell({
+  overrideKey,
+  dimension,
+  currentUnit,
+  defaultUnit,
+}: {
+  overrideKey: string;
+  dimension: string;
+  currentUnit: string;
+  defaultUnit: string;
+}) {
+  const setOverride = useUnitOverrides((s) => s.setOverride);
+  const clearOverride = useUnitOverrides((s) => s.clearOverride);
+  const options = unitOptions(dimension);
+  const overridden = currentUnit !== defaultUnit;
+  return (
+    <select
+      className={`uselect${overridden ? " overridden" : ""}`}
+      title={`Display unit for this value${overridden ? ` (picked; default is ${defaultUnit})` : ""}`}
+      value={currentUnit}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next === defaultUnit) clearOverride(overrideKey);
+        else setOverride(overrideKey, next);
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {options.map((opt) => (
+        <option key={opt.symbol} value={opt.symbol}>
+          {opt.symbol}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /* ------------------------------------------------------------------ read */
 
@@ -30,6 +84,10 @@ interface ReadRowProps {
    *  couple of legacy call sites that predate the popover -- those just
    *  render a plain label, same as an undocumented property would. */
   type?: string;
+  /** Entity id, for the per-value unit-override key (`type:id:name`).
+   *  Without it the row still renders correctly, just with no quick-switch
+   *  dropdown -- same graceful-omission as `type`. */
+  entityId?: string;
 }
 
 export function ReadRow({
@@ -40,11 +98,33 @@ export function ReadRow({
   unavailable,
   errored,
   type,
+  entityId,
 }: ReadRowProps) {
-  const text = unavailable ? "unavailable" : formatValue(value);
-  const flashing = useFlash(text);
   const spec = type ? (computed ? computedSpec(type, name) : fieldSpec(type, name)) : undefined;
   const description = spec?.description ?? null;
+  const dimension = spec?.dimension ?? null;
+
+  const preferredUnit = usePreferences((s) =>
+    dimension ? s.preferredUnits[dimension] : undefined,
+  );
+  const overrideKey = type && entityId ? `${type}:${entityId}:${name}` : null;
+  const sessionUnit = useUnitOverrides((s) =>
+    overrideKey ? s.overrides[overrideKey] : undefined,
+  );
+
+  const quantity = isQuantity(value) ? value : null;
+  const options = dimension ? unitOptions(dimension) : [];
+  const defaultUnit = preferredUnit ?? quantity?.unit ?? null;
+  const displayUnit = sessionUnit ?? defaultUnit;
+  const displayQuantity: Quantity | null =
+    quantity && dimension && displayUnit ? convertQuantity(quantity, dimension, displayUnit) : quantity;
+
+  const text = unavailable
+    ? "unavailable"
+    : displayQuantity
+      ? formatQuantityValue(displayQuantity)
+      : formatValue(value);
+  const flashing = useFlash(text);
   const classes = [
     "row",
     computed ? "computed" : "",
@@ -79,7 +159,18 @@ export function ReadRow({
             text
           )}
         </span>
-        <span className="u">{unavailable ? "" : unitOf(value)}</span>
+        <span className="u">
+          {unavailable ? null : displayQuantity && overrideKey && dimension && options.length > 1 ? (
+            <UnitCell
+              overrideKey={overrideKey}
+              dimension={dimension}
+              currentUnit={displayQuantity.unit}
+              defaultUnit={defaultUnit ?? displayQuantity.unit}
+            />
+          ) : (
+            unitOf(value)
+          )}
+        </span>
       </div>
       {isPlainRecord(value) && !isQuantity(value) ? (
         <SubMap record={value} />

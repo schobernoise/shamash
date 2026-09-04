@@ -20,10 +20,12 @@ import {
 import type { Entity } from "../api/types";
 import { isQuantity } from "../api/types";
 import { unitSpec, isComputed } from "../api/generated/entities";
-import { formatValue, unitOf, labelOf } from "../lib/format";
+import { formatQuantityValue, formatValue, unitOf, labelOf } from "../lib/format";
 import { useFlash } from "../state/useWorld";
 import { docsUrl } from "../lib/docs";
 import { FieldLabel } from "./FieldLabel";
+import { usePreferences } from "../state/preferences";
+import { convertQuantity } from "../lib/units";
 
 interface Row {
   entity: string;
@@ -39,21 +41,35 @@ interface Row {
 
 const HIDDEN = new Set(["type", "id", "_unavailable"]);
 
-export function buildRows(entities: Entity[]): Row[] {
+/** `preferredUnits` is the global per-dimension display preference
+ *  (`state/preferences.ts`) -- the matrix applies it but, unlike the
+ *  per-entity panel's `ReadRow`, offers no per-cell quick-switch: ~200 dense
+ *  rows is not room for another interactive control per row, and the
+ *  Settings page is one click away. */
+export function buildRows(
+  entities: Entity[],
+  preferredUnits: Record<string, string> = {},
+): Row[] {
   const rows: Row[] = [];
   for (const entity of entities) {
     for (const [key, value] of Object.entries(entity)) {
       if (HIDDEN.has(key)) continue;
       const spec = unitSpec(entity.type, key);
-      const q = isQuantity(value) ? value : null;
+      const dimension = spec?.dimension ?? null;
+      const preferred = dimension ? preferredUnits[dimension] : undefined;
+      const q = isQuantity(value)
+        ? preferred
+          ? convertQuantity(value, dimension, preferred)
+          : value
+        : null;
       rows.push({
         entity: entity.id,
         type: entity.type,
         key,
         source: isComputed(entity.type, key) ? "computed" : "input",
-        text: formatValue(value),
-        unit: unitOf(value),
-        dimension: spec?.dimension ?? "",
+        text: q ? formatQuantityValue(q) : formatValue(value),
+        unit: q ? q.unit : unitOf(value),
+        dimension: dimension ?? "",
         numeric:
           q && typeof q.value === "number"
             ? q.value
@@ -91,11 +107,12 @@ export function MatrixTable({ entities }: { entities: Entity[] }) {
   const [filter, setFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [hideUnavailable, setHideUnavailable] = useState(false);
+  const preferredUnits = usePreferences((s) => s.preferredUnits);
 
   const data = useMemo(() => {
-    const rows = buildRows(entities);
+    const rows = buildRows(entities, preferredUnits);
     return hideUnavailable ? rows.filter((r) => r.source !== "unavailable") : rows;
-  }, [entities, hideUnavailable]);
+  }, [entities, preferredUnits, hideUnavailable]);
 
   const columns = useMemo(
     () => [

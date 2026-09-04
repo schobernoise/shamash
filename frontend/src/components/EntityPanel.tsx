@@ -185,6 +185,7 @@ export function EntityPanel({
                   key={spec.name}
                   name={spec.name}
                   type={type}
+                  entityId={id}
                   value={entity?.[spec.name]}
                   computed
                   unavailable={unavailable[spec.name]}

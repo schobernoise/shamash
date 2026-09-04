@@ -40,9 +40,8 @@ export function FieldLabel({
       onMouseEnter={() => {
         // position: fixed, from the label's own rect -- `.row`'s
         // `overflow: hidden` (for the ellipsis on a long label) would
-        // otherwise clip an absolutely-positioned popover, the same
-        // reason `.tooltip` elsewhere in the app is fixed-positioned
-        // rather than nested in the hovered element.
+        // otherwise clip an absolutely-positioned popover if it were
+        // nested in the hovered element instead.
         const rect = ref.current?.getBoundingClientRect();
         if (!rect) return;
         // Flush against the label, with no gap: the popover is a DOM

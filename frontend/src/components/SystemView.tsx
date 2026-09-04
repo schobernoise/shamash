@@ -65,9 +65,15 @@ interface Placed {
 
 export function SystemView({ entities }: { entities: Entity[] }) {
   const byId = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
-  const [hover, setHover] = useState<{ entity: Entity; x: number; y: number } | null>(
-    null,
-  );
+  // Which body the fixed info box shows: whatever was last hovered, or the
+  // star before anything has been. Deliberately *not* cleared on
+  // mouseleave -- the info box is meant to keep showing it, not track the
+  // cursor. That sidesteps the bug a cursor-following tooltip had here: the
+  // bodies move via `requestAnimationFrame` writing `transform` straight to
+  // the DOM, so a body can drift out from under a stationary cursor with no
+  // real pointer event ever firing to tell React the mouse "left" it --
+  // exactly the case that left the old tooltip stuck open.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef(speed);
   speedRef.current = speed;
@@ -176,16 +182,14 @@ export function SystemView({ entities }: { entities: Entity[] }) {
   }, [planets, moons]);
 
   const starColor = star ? bodyColor(star, entities) : "var(--warn)";
+  // Defaults to the star until something else is hovered.
+  const shownId = hoveredId ?? star?.id ?? null;
+  const shown = shownId ? byId.get(shownId) : undefined;
 
   return (
-    <div
-      className="systemview"
-      onMouseMove={(event) =>
-        setHover((h) => (h ? { ...h, x: event.clientX, y: event.clientY } : h))
-      }
-      onMouseLeave={() => setHover(null)}
-    >
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+    <div className="systemview">
+      <div className="systemview-canvas">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
         {zone ? (
           <>
             <circle
@@ -246,9 +250,8 @@ export function SystemView({ entities }: { entities: Entity[] }) {
 
         {star ? (
           <g
-            onMouseEnter={(event) =>
-              setHover({ entity: star, x: event.clientX, y: event.clientY })
-            }
+            onMouseEnter={() => setHoveredId(star.id)}
+            style={{ cursor: "pointer" }}
           >
             <circle cx={CX} cy={CY} r="26" fill={starColor} opacity="0.18" />
             <circle cx={CX} cy={CY} r="13" fill={starColor} />
@@ -264,9 +267,7 @@ export function SystemView({ entities }: { entities: Entity[] }) {
             ref={(node) => {
               nodes.current.set(body.entity.id, node);
             }}
-            onMouseEnter={(event) =>
-              setHover({ entity: body.entity, x: event.clientX, y: event.clientY })
-            }
+            onMouseEnter={() => setHoveredId(body.entity.id)}
             style={{ cursor: "pointer" }}
           >
             {/* A generous transparent disc, so a 3px moon is still hoverable. */}
@@ -290,7 +291,10 @@ export function SystemView({ entities }: { entities: Entity[] }) {
             </text>
           </g>
         ))}
-      </svg>
+        </svg>
+
+        {shown ? <InfoBox entity={shown} /> : null}
+      </div>
 
       <div className="systemview-controls">
         {[0, 0.25, 1, 4].map((value) => (
@@ -307,29 +311,18 @@ export function SystemView({ entities }: { entities: Entity[] }) {
           are not · sweep schematic
         </span>
       </div>
-
-      {hover ? <Tooltip entity={hover.entity} x={hover.x} y={hover.y} /> : null}
     </div>
   );
 }
 
-function Tooltip({ entity, x, y }: { entity: Entity; x: number; y: number }) {
+/** Fixed to the canvas's bottom-right corner rather than following the
+ *  cursor -- see the `hoveredId` comment above for why. Shows the last body
+ *  hovered, or the star before anything has been. */
+function InfoBox({ entity }: { entity: Entity }) {
   const keys = TOOLTIP_KEYS[entity.type] ?? [];
   const unavailable = entity._unavailable ?? {};
-  // Flip to the other side near the right or bottom edge, so the tooltip is
-  // never clipped by the window.
-  const flipX = x > window.innerWidth - 260;
-  const flipY = y > window.innerHeight - 200;
   return (
-    <div
-      className="tooltip"
-      style={{
-        left: flipX ? undefined : x + 14,
-        right: flipX ? window.innerWidth - x + 14 : undefined,
-        top: flipY ? undefined : y + 14,
-        bottom: flipY ? window.innerHeight - y + 14 : undefined,
-      }}
-    >
+    <div className="infobox">
       <header>
         <span className="type">{entity.type}</span>
         <span className="id">{entity.id}</span>

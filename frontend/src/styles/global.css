@@ -253,8 +253,7 @@ body {
   text-underline-offset: 2px;
 }
 /* position: fixed, computed from the label's own rect in FieldLabel.tsx --
-   nested `.row`s clip with overflow: hidden (the label's own ellipsis),
-   the same reason `.tooltip` below is fixed rather than nested. */
+   nested `.row`s clip with overflow: hidden (the label's own ellipsis). */
 .field-popover {
   position: fixed;
   z-index: 20;
@@ -491,7 +490,6 @@ button.btn.on { border-color: var(--accent); color: var(--accent); }
 .liveview { height: 100%; display: flex; flex-direction: column; gap: 8px; }
 
 .systemview {
-  position: relative;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -501,7 +499,11 @@ button.btn.on { border-color: var(--accent); color: var(--accent); }
   border-radius: var(--radius);
   overflow: hidden;
 }
-.systemview svg { flex: 1 1 auto; width: 100%; height: 100%; display: block; }
+/* Its own positioning context, separate from `.systemview` as a whole, so
+   `.infobox` anchors to the diagram's corner and not the controls bar
+   below it. */
+.systemview-canvas { position: relative; flex: 1 1 auto; display: flex; min-height: 0; }
+.systemview-canvas svg { flex: 1 1 auto; width: 100%; height: 100%; display: block; }
 
 .systemview-controls {
   flex: 0 0 auto;
@@ -518,20 +520,27 @@ button.btn.on { border-color: var(--accent); color: var(--accent); }
   font-size: var(--size-sm);
 }
 
-/* -------------------------------------------------------------- tooltip */
+/* -------------------------------------------------------------- infobox */
 
-.tooltip {
-  position: fixed;
-  z-index: 20;
-  min-width: 260px;
-  max-width: 380px;
+/* Anchored to the canvas's bottom-right corner, not the cursor -- see the
+   `hoveredId` comment in SystemView.tsx. Absolute against
+   `.systemview-canvas`, which exactly bounds the SVG, so this never drifts
+   over the controls bar below it and needs no clipping-avoidance logic. */
+.infobox {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 5;
+  min-width: 240px;
+  max-width: 340px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   background: var(--bg-panel);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
-  pointer-events: none;
 }
-.tooltip > header {
+.infobox > header {
   display: flex;
   gap: 8px;
   align-items: baseline;
@@ -539,22 +548,22 @@ button.btn.on { border-color: var(--accent); color: var(--accent); }
   background: var(--bg-inset);
   border-bottom: 1px solid var(--line);
 }
-.tooltip .type {
+.infobox .type {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: var(--size-sm);
   color: var(--accent);
   font-weight: 700;
 }
-.tooltip .id { color: var(--fg-dim); font-size: var(--size-sm); }
-.tooltip .name { padding: 3px var(--pad) 0; color: var(--fg-dim); font-size: var(--size-sm); }
-.tooltip .row:hover { background: none; }
-/* Wider value column than the panel default: a tooltip has no neighbouring
-   column to line up with, and truncating the one number someone hovered for
-   defeats the point. */
-.tooltip .row { grid-template-columns: minmax(0, 1fr) auto 42px; }
-.tooltip .row .k { color: var(--fg-dim); }
-.tooltip .row .v { overflow: visible; }
+.infobox .id { color: var(--fg-dim); font-size: var(--size-sm); }
+.infobox .name { padding: 3px var(--pad) 0; color: var(--fg-dim); font-size: var(--size-sm); }
+.infobox .row:hover { background: none; }
+/* Wider value column than the panel default: the info box has no
+   neighbouring column to line up with, and truncating the one number
+   someone hovered for defeats the point. */
+.infobox .row { grid-template-columns: minmax(0, 1fr) auto 42px; }
+.infobox .row .k { color: var(--fg-dim); }
+.infobox .row .v { overflow: visible; }
 
 /* ------------------------------------------------------- creation flows */
 

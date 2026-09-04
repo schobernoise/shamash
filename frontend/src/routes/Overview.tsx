@@ -33,11 +33,12 @@ function Headline({
       <div className="rows">
         {keys.map((key) =>
           key === "habitability" || key === "photon_availability" ? (
-            <ScoreRow key={key} name={key} value={entity[key]} />
+            <ScoreRow key={key} name={key} value={entity[key]} type={entity.type} />
           ) : (
             <ReadRow
               key={key}
               name={key}
+              type={entity.type}
               value={entity[key]}
               computed
               unavailable={unavailable[key]}

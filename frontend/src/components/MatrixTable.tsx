@@ -22,6 +22,8 @@ import { isQuantity } from "../api/types";
 import { unitSpec, isComputed } from "../api/generated/entities";
 import { formatValue, unitOf, labelOf } from "../lib/format";
 import { useFlash } from "../state/useWorld";
+import { docsUrl } from "../lib/docs";
+import { FieldLabel } from "./FieldLabel";
 
 interface Row {
   entity: string;
@@ -101,7 +103,17 @@ export function MatrixTable({ entities }: { entities: Entity[] }) {
       column.accessor("type", { header: "type" }),
       column.accessor("key", {
         header: "key",
-        cell: (info) => labelOf(info.getValue()),
+        cell: (info) => {
+          const { type, key } = info.row.original;
+          const description = unitSpec(type, key)?.description ?? null;
+          return (
+            <FieldLabel
+              label={labelOf(key)}
+              description={description}
+              docsHref={description ? docsUrl(type, key) : null}
+            />
+          );
+        },
       }),
       column.accessor("source", { header: "src" }),
       column.accessor("text", {

@@ -17,6 +17,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MMOON,
             "required": True,
+            "description": "The moon's mass, in Moon masses (Moon = 1 M☾). "
+            "Should be less massive than its planet.",
         }
     )
     density: float = field(
@@ -24,6 +26,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "required": True,
+            "description": "Average density. Rocky moons: typically "
+            "greater than 3 g/cm³. Our Moon = 3.34 g/cm³.",
         }
     )
     albedo_bond: float = field(metadata={"required": True})

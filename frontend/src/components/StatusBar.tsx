@@ -7,12 +7,15 @@
  */
 import { useWorld } from "../state/WorldContext";
 import { useDraft } from "../state/store";
+import { usePreferences } from "../state/preferences";
 import { buildRows } from "./MatrixTable";
 
 export function StatusBar() {
   const { entities, computing, pending, error, roundTripMs } = useWorld();
   const diagnostics = useDraft((s) => s.diagnostics);
   const setDiagnostics = useDraft((s) => s.setDiagnostics);
+  const showDescriptions = usePreferences((s) => s.showDescriptions);
+  const toggleDescriptions = usePreferences((s) => s.toggleDescriptions);
 
   const unavailable = entities.reduce(
     (total, entity) => total + Object.keys(entity._unavailable ?? {}).length,
@@ -42,6 +45,14 @@ export function StatusBar() {
         </span>
       ) : null}
       <span className="spacer" />
+      <label className="check" title="Show a property's description on hover">
+        <input
+          type="checkbox"
+          checked={showDescriptions}
+          onChange={toggleDescriptions}
+        />
+        descriptions
+      </label>
       <label className="check" title="Report properties that could not be computed">
         <input
           type="checkbox"

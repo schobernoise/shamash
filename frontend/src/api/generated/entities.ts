@@ -13,6 +13,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -20,6 +21,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -27,6 +29,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_moon_or_planet",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -34,6 +37,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "atm_composition",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -41,6 +45,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "atmospheric_pressure",
         "required": true,
+        "description": null,
         "dimension": "pressure",
         "si_unit": "Pa",
         "export_unit": "atm"
@@ -49,48 +54,56 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "atm_molar_mass",
+        "description": null,
         "dimension": "identity",
         "si_unit": "kg/mol",
         "export_unit": "kg/mol"
       },
       {
         "name": "atmospheric_density",
+        "description": null,
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
       },
       {
         "name": "full_composition",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "nitrogen",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "sky_color",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "sound_speed",
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
       },
       {
         "name": "specific_gas_constant",
+        "description": null,
         "dimension": "identity",
         "si_unit": "J/(kg·K)",
         "export_unit": "J/(kg·K)"
       },
       {
         "name": "temperature",
+        "description": null,
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K"
@@ -102,6 +115,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -109,6 +123,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -116,6 +131,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_moon_or_planet",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -123,6 +139,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "photosynthesis_type",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -131,30 +148,35 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "photon_availability",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "photon_flux_peak",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm"
       },
       {
         "name": "pigment_absorption_peak",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm"
       },
       {
         "name": "plant_color",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "red_edge_wavelength",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm"
@@ -166,6 +188,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -173,6 +196,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -180,6 +204,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_moon_or_planet",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -188,42 +213,49 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "bow_shock_distance",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth"
       },
       {
         "name": "magnetopause_standoff",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth"
       },
       {
         "name": "magnetosheath_thickness",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth"
       },
       {
         "name": "magnetotail_length",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth"
       },
       {
         "name": "shielded",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "stellar_wind_density",
+        "description": null,
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
       },
       {
         "name": "stellar_wind_pressure",
+        "description": null,
         "dimension": "pressure",
         "si_unit": "Pa",
         "export_unit": "Pa"
@@ -235,6 +267,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mass",
         "required": true,
+        "description": "The moon's mass, in Moon masses (Moon = 1 M☾). Should be less massive than its planet.",
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MMoon"
@@ -242,6 +275,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -249,6 +283,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -256,6 +291,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "position",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -263,6 +299,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "density",
         "required": true,
+        "description": "Average density. Rocky moons: typically greater than 3 g/cm³. Our Moon = 3.34 g/cm³.",
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
@@ -270,6 +307,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "albedo_bond",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -277,6 +315,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "albedo_gemoetric",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -284,6 +323,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_orbit",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -291,6 +331,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_planet",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -299,84 +340,98 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "absolute_magnitude",
+        "description": null,
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag"
       },
       {
         "name": "brightness",
+        "description": null,
         "dimension": "identity",
         "si_unit": "W/m²",
         "export_unit": "W/m²"
       },
       {
         "name": "escape_velocity",
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
       },
       {
         "name": "habitability",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "habitability_factors",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "habitability_limiting_factor",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "inner_moon_zone",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m"
       },
       {
         "name": "main_planet_tidal_forces",
+        "description": null,
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m"
       },
       {
         "name": "main_planet_tidal_period",
+        "description": null,
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "s"
       },
       {
         "name": "main_planet_tidal_range",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m"
       },
       {
         "name": "outer_moon_zone",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m"
       },
       {
         "name": "radius",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "RMoon"
       },
       {
         "name": "stable",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "tidal_force",
+        "description": null,
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m"
@@ -388,6 +443,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -395,6 +451,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -402,6 +459,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "semi_major_axis",
         "required": true,
+        "description": "Average orbital distance from the parent body -- around a star this reads in ASol, around a planet in km.",
         "dimension": "length",
         "si_unit": "m",
         "export_unit": null,
@@ -410,6 +468,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "eccentricity",
         "required": true,
+        "description": "How elliptical the orbit is: 0 = perfect circle, close to 1 = highly elongated. Earth = 0.0167.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -417,6 +476,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "inclination",
         "required": true,
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
@@ -424,6 +484,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "longitude_of_periapsis",
         "required": true,
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
@@ -431,6 +492,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_celestial_object",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -439,6 +501,7 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "aphelion_distance",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": null,
@@ -446,18 +509,21 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "longitude_of_apoapsis",
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
       },
       {
         "name": "orbital_period",
+        "description": null,
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "s"
       },
       {
         "name": "perihelion_distance",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": null,
@@ -465,18 +531,21 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "true_anomaly",
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
       },
       {
         "name": "v_apoapsis",
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
       },
       {
         "name": "v_periapsis",
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
@@ -488,6 +557,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mass",
         "required": true,
+        "description": "The planet's mass, in Earth masses (Earth = 1 M⊕). Terrestrial planets: roughly 0.1-10 M⊕.",
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MEarth"
@@ -495,6 +565,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -502,6 +573,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -509,6 +581,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "position",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -516,6 +589,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "density",
         "required": true,
+        "description": "Average density. An input here (unlike the original spreadsheet, which computes it from mass and a separately-input radius) -- radius is derived from mass and density instead.",
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
@@ -523,6 +597,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "albedo_bond",
         "required": true,
+        "description": "Bond albedo: fraction of incoming starlight reflected, 0 (absorbs everything) to 1 (reflects everything). Earth = 0.306.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -530,6 +605,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "greenhouse_effect",
         "required": true,
+        "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = bare blackbody, no greenhouse warming. Earth = 0.615.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -537,6 +613,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "height_observer",
         "required": true,
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m"
@@ -544,6 +621,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "rotation_period",
         "required": true,
+        "description": "Length of the planet's day, one full rotation. Habitable Earth-like planets: roughly 6-48 hours.",
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "h"
@@ -551,6 +629,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "subsolar_longitude",
         "required": true,
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
@@ -558,6 +637,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_mass_fraction",
         "required": false,
+        "description": "Percent of the planet's total mass held in its iron core. Earth ≈ 32.5%; close to that is what gives a habitable world a protective magnetic field.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -565,6 +645,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_density",
         "required": false,
+        "description": null,
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
@@ -572,6 +653,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_liquid_fraction",
         "required": false,
+        "description": "Percent of the core that is liquid and convecting. This is what separates a live dynamo from a dead one -- drop it to zero and the magnetic field goes with it.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -579,6 +661,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_star",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -586,6 +669,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "parent_orbit",
         "required": true,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -593,6 +677,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "moons",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -600,6 +685,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "orbits",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -608,114 +694,133 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "core_mass",
+        "description": null,
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MEarth"
       },
       {
         "name": "core_radius",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "km"
       },
       {
         "name": "escape_velocity",
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
       },
       {
         "name": "gravity",
+        "description": null,
         "dimension": "acceleration",
         "si_unit": "m/s²",
         "export_unit": "m/s²"
       },
       {
         "name": "habitability",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "habitability_factors",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "habitability_limiting_factor",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "magnetic_moment",
+        "description": null,
         "dimension": "identity",
         "si_unit": "A·m²",
         "export_unit": "A·m²"
       },
       {
         "name": "main_star_apparent_brightness",
+        "description": null,
         "dimension": "identity",
         "si_unit": "W/m²",
         "export_unit": "W/m²"
       },
       {
         "name": "main_star_apparent_magnitude",
+        "description": null,
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag"
       },
       {
         "name": "main_star_apparent_size",
+        "description": null,
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
       },
       {
         "name": "main_star_tidal_forces",
+        "description": null,
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m"
       },
       {
         "name": "mantle_density",
+        "description": null,
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
       },
       {
         "name": "max_total_tidal_forces",
+        "description": null,
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m"
       },
       {
         "name": "radius",
+        "description": null,
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth"
       },
       {
         "name": "surface_gravity",
+        "description": null,
         "dimension": "acceleration",
         "si_unit": "m/s²",
         "export_unit": "m/s²"
       },
       {
         "name": "surface_magnetic_field_equatorial",
+        "description": null,
         "dimension": "magnetic field",
         "si_unit": "T",
         "export_unit": "µT"
       },
       {
         "name": "surface_magnetic_field_polar",
+        "description": null,
         "dimension": "magnetic field",
         "si_unit": "T",
         "export_unit": "µT"
       },
       {
         "name": "surface_temperature",
+        "description": "Equilibrium surface temperature at (perihelion, aphelion), from stellar flux, albedo_bond, and greenhouse_effect. Earth models to 289 K against a real ~288 K.",
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K"
@@ -727,6 +832,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mass",
         "required": true,
+        "description": "The star's mass, in solar masses (Sol = 1 M☉). Drives every other stellar property.",
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MSol"
@@ -734,6 +840,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "name",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -741,6 +848,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "description",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -748,6 +856,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "position",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -755,6 +864,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "current_age",
         "required": true,
+        "description": "How far along the star's main-sequence lifetime it is. Must stay below max_age.",
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "Gyr"
@@ -762,6 +872,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mass_loss_rate",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -769,6 +880,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "wind_velocity",
         "required": false,
+        "description": null,
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s"
@@ -776,6 +888,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "planets",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -783,6 +896,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "orbits",
         "required": false,
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
@@ -791,66 +905,77 @@ export const ENTITY_SCHEMA = {
     "computed": [
       {
         "name": "core_temperature",
+        "description": null,
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K"
       },
       {
         "name": "density",
+        "description": null,
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³"
       },
       {
         "name": "habitable_zone",
+        "description": "The distance range (inner, outer) where a planet receives Earth-like levels of stellar heating.",
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol"
       },
       {
         "name": "luminosity",
+        "description": "How much light the star emits, computed from its mass and age. Sol = 1 L☉ = 3.846e26 W.",
         "dimension": "power",
         "si_unit": "W",
         "export_unit": "W"
       },
       {
         "name": "magnitude",
+        "description": null,
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag"
       },
       {
         "name": "max_age",
+        "description": null,
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "Gyr"
       },
       {
         "name": "radius",
+        "description": "The star's radius. Computed from mass via Artifexian's simplified main-sequence relation, not an input.",
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "RSol"
       },
       {
         "name": "star_class",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "star_color",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "star_supports_earthlike_life",
+        "description": null,
         "dimension": null,
         "si_unit": null,
         "export_unit": null
       },
       {
         "name": "temperature",
+        "description": "The star's effective surface temperature, computed from its luminosity and radius.",
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K"
@@ -924,6 +1049,7 @@ export interface UnitSpec {
   si_unit: string | null;
   export_unit: string | null;
   export_unit_is_context_dependent?: boolean;
+  description: string | null;
 }
 export interface FieldSpec extends UnitSpec {
   name: string;

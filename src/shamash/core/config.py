@@ -141,9 +141,32 @@ class Settings:
         silently ignore every later edit.
         """
 
-        default_moon_orbit_slots: int = 4
-        default_laplace_resonance_ratio: float = 2.0
-        default_first_moon_orbit_radius: float = 5.0
+        default_moon_orbit_slots: int = field(
+            default=4,
+            metadata={
+                "description": "How many candidate moon-orbit slots "
+                "planet_orbit_generator/star_orbit_generator create at once."
+            },
+        )
+        default_laplace_resonance_ratio: float = field(
+            default=2.0,
+            metadata={
+                "description": "Spacing multiplier applied to each "
+                "successive generated orbit's semi_major_axis -- a "
+                "Laplace/Bode's-Law-style resonance ratio. The original "
+                "spreadsheet's equivalent modifier is 0.3 for our solar "
+                "system; this app's default of 2.0 doubles each slot's "
+                "radius instead of scaling it logarithmically.",
+            },
+        )
+        default_first_moon_orbit_radius: float = field(
+            default=5.0,
+            metadata={
+                "description": "semi_major_axis (m) of the first generated "
+                "orbit slot, before the resonance ratio is applied to the "
+                "rest.",
+            },
+        )
 
 
 settings = Settings()

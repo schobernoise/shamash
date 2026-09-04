@@ -173,6 +173,7 @@ export interface ConfigFieldSpec {
   name: string;
   type: "int" | "float";
   default: number;
+  description: string | null;
 }
 
 /** `Settings.Config`'s schema, derived from the dataclass -- what the

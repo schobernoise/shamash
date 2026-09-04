@@ -81,6 +81,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world:create-orbit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one orbit in a world
+         * @description Send a world, get it back with one orbit created around `parent_id`.
+         *
+         *     World in, world out -- like `world:compute`, nothing is stored. This
+         *     exists as its own action rather than something the client assembles
+         *     itself because deciding what to do about a parent that already has
+         *     orbit(s) is real business logic (see `CelestialService.create_single_orbit`),
+         *     not just picking field defaults.
+         */
+        post: operations["create_orbit_v1_world_create_orbit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schema/entities": {
         parameters: {
             query?: never;
@@ -112,10 +138,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schema/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Settings page can edit
+         * @description The Settings.Config schema, derived from the dataclass itself --
+         *     same reasoning as `entity_schema`: a form renders straight from this,
+         *     so a new setting needs nothing added here.
+         */
+        get: operations["config_schema_v1_schema_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live simulation settings */
+        get: operations["get_settings_v1_settings_get"];
+        /**
+         * Update the live simulation settings
+         * @description Merge `{config: {...}}` into the live settings and persist them.
+         *
+         *     A merge, not a strict replace: unknown keys are ignored and omitted
+         *     ones keep their current value, the same tolerance `_build_entity`
+         *     already extends to a world payload. Trivial file I/O (a few bytes), so
+         *     this stays on the event loop -- unlike the ~18ms world compute, there
+         *     is nothing here worth a `run_in_threadpool` trip for.
+         */
+        put: operations["put_settings_v1_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ConfigEnvelope
+         * @description The `{config: ...}` wrapper `GET`/`PUT /v1/settings` use.
+         *
+         *     Loosely typed for the same reason `Entity` is: `Settings.Config`'s
+         *     fields are the source of truth, and `GET /v1/schema/config` derives
+         *     the real per-field schema from them at request time.
+         */
+        ConfigEnvelope: {
+            /** Config */
+            config: {
+                [key: string]: number;
+            };
+        };
         /**
          * Entity
          * @description One body, orbit or envelope in a world.
@@ -406,6 +495,77 @@ export interface operations {
             };
         };
     };
+    create_orbit_v1_world_create_orbit_post: {
+        parameters: {
+            query: {
+                /** @description Id of the Star or Planet to orbit. */
+                parent_id: string;
+                /** @description Id for the new orbit. */
+                orbit_id: string;
+                /** @description Metres. */
+                semi_major_axis: number;
+                eccentricity?: number;
+                /** @description Radians. */
+                inclination?: number;
+                /** @description Radians. */
+                longitude_of_periapsis?: number;
+                /** @description Required once `parent_id` already has orbit(s): 'add', 'reuse_first', or 'regenerate'. Omit to probe for a collision -- a 422 with code ORBIT_COLLISION names the existing orbits so the caller can ask the user and retry. */
+                strategy?: string | null;
+                /** @description Spacing ratio used only by strategy='regenerate'. Defaults to the live default_laplace_resonance_ratio setting. */
+                orbit_resonance?: number | null;
+                /** @description Report the properties that could not be computed. A property that raises is normally omitted, so a world that is parseable but wrong comes back 200 with fields quietly missing. With this on, each entity also carries `_unavailable`, mapping the property name to the error it raised. */
+                diagnostics?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description The submitted world with the new (or reconciled) orbit added, computed the same way `world:compute` would. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     entity_schema_v1_schema_entities_get: {
         parameters: {
             query?: never;
@@ -423,6 +583,96 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/yaml": unknown;
+                };
+            };
+        };
+    };
+    config_schema_v1_schema_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-field name, type ('int'/'float') and default, derived from Settings.Config. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/yaml": unknown;
+                };
+            };
+        };
+    };
+    get_settings_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current Settings.Config, as loaded from SHAMASH_CONFIG_PATH (or the dataclass defaults, if nothing has been saved yet). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+        };
+    };
+    put_settings_v1_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings after the update -- same shape as GET /v1/settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field failed validation (code INVALID_CONFIG) or the body couldn't be read as a settings payload. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

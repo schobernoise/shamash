@@ -15,6 +15,8 @@ import {
 } from "../api/client";
 import { labelOf } from "../lib/format";
 import { NumInput } from "../components/values";
+import { FieldLabel } from "../components/FieldLabel";
+import { configDocsUrl } from "../lib/docs";
 
 export function SettingsPage() {
   const schemaQuery = useQuery({ queryKey: ["config-schema"], queryFn: fetchConfigSchema });
@@ -70,7 +72,11 @@ export function SettingsPage() {
         <div className="rows">
           {fields.map((spec) => (
             <div className="row" key={spec.name}>
-              <span className="k">{labelOf(spec.name)}</span>
+              <FieldLabel
+                label={labelOf(spec.name)}
+                description={spec.description}
+                docsHref={spec.description ? configDocsUrl(spec.name) : null}
+              />
               <span className="v">
                 <NumInput
                   value={values[spec.name] ?? spec.default}

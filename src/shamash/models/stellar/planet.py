@@ -18,6 +18,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MEARTH,
             "required": True,
+            "description": "The planet's mass, in Earth masses (Earth = 1 "
+            "M⊕). Terrestrial planets: roughly 0.1-10 M⊕.",
         }
     )
     density: float = field(
@@ -25,10 +27,28 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "required": True,
+            "description": "Average density. An input here (unlike the "
+            "original spreadsheet, which computes it from mass and a "
+            "separately-input radius) -- radius is derived from mass and "
+            "density instead.",
         }
     )
-    albedo_bond: float = field(metadata={"required": True})
-    greenhouse_effect: float = field(metadata={"required": True})
+    albedo_bond: float = field(
+        metadata={
+            "required": True,
+            "description": "Bond albedo: fraction of incoming starlight "
+            "reflected, 0 (absorbs everything) to 1 (reflects everything). "
+            "Earth = 0.306.",
+        }
+    )
+    greenhouse_effect: float = field(
+        metadata={
+            "required": True,
+            "description": "Effective emissivity for the greenhouse effect "
+            "-- lower is warmer. 1.0 = bare blackbody, no greenhouse "
+            "warming. Earth = 0.615.",
+        }
+    )
     height_observer: float = field(
         metadata={
             "si_unit": sh.utils.units.LengthUnit.M,
@@ -41,6 +61,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.TimeUnit.S,
             "export_unit": sh.utils.units.TimeUnit.H,
             "required": True,
+            "description": "Length of the planet's day, one full rotation. "
+            "Habitable Earth-like planets: roughly 6-48 hours.",
         }
     )
     subsolar_longitude: float = field(
@@ -57,7 +79,12 @@ class Planet(sh.models.Object, sh.models.Habitable):
     # without these. Only the magnetic chain needs them, and it says so by
     # name (MissingInteriorDataError) rather than failing on None.
     core_mass_fraction: float | None = field(
-        default=None, metadata={"description": "percent of total mass"}
+        default=None,
+        metadata={
+            "description": "Percent of the planet's total mass held in its "
+            "iron core. Earth ≈ 32.5%; close to that is what gives a "
+            "habitable world a protective magnetic field."
+        },
     )
     core_density: float | None = field(
         default=None,
@@ -67,7 +94,12 @@ class Planet(sh.models.Object, sh.models.Habitable):
         },
     )
     core_liquid_fraction: float | None = field(
-        default=None, metadata={"description": "percent of core volume that convects"}
+        default=None,
+        metadata={
+            "description": "Percent of the core that is liquid and "
+            "convecting. This is what separates a live dynamo from a dead "
+            "one -- drop it to zero and the magnetic field goes with it."
+        },
     )
 
     parent_star: str = field(metadata={"required": True})
@@ -146,6 +178,9 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        description="Equilibrium surface temperature at (perihelion, "
+        "aphelion), from stellar flux, albedo_bond, and greenhouse_effect. "
+        "Earth models to 289 K against a real ~288 K.",
     )
     def surface_temperature(self) -> tuple[float, float]:
         """Equilibrium surface temperature (K) at (perihelion, aphelion).

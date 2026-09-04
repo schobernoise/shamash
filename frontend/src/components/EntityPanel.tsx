@@ -148,6 +148,7 @@ export function EntityPanel({
             <EditRow
               key={spec.name}
               name={spec.name}
+              type={type}
               value={value}
               required={spec.required}
               dimension={spec.dimension}
@@ -173,11 +174,17 @@ export function EntityPanel({
           <div className="rows">
             {computed.map((spec) =>
               SCORES.has(spec.name) ? (
-                <ScoreRow key={spec.name} name={spec.name} value={entity?.[spec.name]} />
+                <ScoreRow
+                  key={spec.name}
+                  name={spec.name}
+                  value={entity?.[spec.name]}
+                  type={type}
+                />
               ) : (
                 <ReadRow
                   key={spec.name}
                   name={spec.name}
+                  type={type}
                   value={entity?.[spec.name]}
                   computed
                   unavailable={unavailable[spec.name]}

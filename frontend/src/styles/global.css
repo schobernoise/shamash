@@ -202,6 +202,40 @@ body {
 }
 .row .u { color: var(--fg-faint); font-size: var(--size-sm); }
 
+/* ----------------------------------------------------- field descriptions */
+
+.k.has-doc {
+  cursor: help;
+  text-decoration: underline dotted var(--fg-faint);
+  text-underline-offset: 2px;
+}
+/* position: fixed, computed from the label's own rect in FieldLabel.tsx --
+   nested `.row`s clip with overflow: hidden (the label's own ellipsis),
+   the same reason `.tooltip` below is fixed rather than nested. */
+.field-popover {
+  position: fixed;
+  z-index: 20;
+  max-width: 320px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  padding: 6px var(--pad);
+  color: var(--fg);
+  font-size: var(--size-sm);
+  line-height: 1.4;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.field-popover a {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.field-popover a:hover { text-decoration: underline; }
+
 .row.computed .k { color: var(--fg-dim); }
 .row.computed .v { color: var(--fg); }
 .row.unavailable .k,

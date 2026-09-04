@@ -12,6 +12,9 @@ import type { EntityValue } from "../api/types";
 import { isColorPair, isPlainRecord, isQuantity } from "../api/types";
 import { formatNumber, formatValue, labelOf, unitOf, EMPTY } from "../lib/format";
 import { useFlash } from "../state/useWorld";
+import { fieldSpec, computedSpec } from "../api/generated/entities";
+import { docsUrl } from "../lib/docs";
+import { FieldLabel } from "./FieldLabel";
 
 /* ------------------------------------------------------------------ read */
 
@@ -23,6 +26,10 @@ interface ReadRowProps {
   /** From `_unavailable`: this property raised, and this is what it said. */
   unavailable?: string;
   errored?: boolean;
+  /** Entity type, for the description/docs popover lookup. Omitted by a
+   *  couple of legacy call sites that predate the popover -- those just
+   *  render a plain label, same as an undocumented property would. */
+  type?: string;
 }
 
 export function ReadRow({
@@ -32,9 +39,12 @@ export function ReadRow({
   computed,
   unavailable,
   errored,
+  type,
 }: ReadRowProps) {
   const text = unavailable ? "unavailable" : formatValue(value);
   const flashing = useFlash(text);
+  const spec = type ? (computed ? computedSpec(type, name) : fieldSpec(type, name)) : undefined;
+  const description = spec?.description ?? null;
   const classes = [
     "row",
     computed ? "computed" : "",
@@ -46,11 +56,20 @@ export function ReadRow({
     .filter(Boolean)
     .join(" ");
 
+  const title = unavailable ?? `${name} = ${text}`;
+
   return (
     <>
-      <div className={classes} title={unavailable ?? `${name} = ${text}`}>
-        <span className="k">{labelOf(name)}</span>
-        <span className="v">
+      {/* The native title sits on the value, not the whole row: on a
+          documented label it would otherwise pop up over the description
+          popover after the browser's own hover delay. */}
+      <div className={classes} title={description ? undefined : title}>
+        <FieldLabel
+          label={labelOf(name)}
+          description={description}
+          docsHref={description && type ? docsUrl(type, name) : null}
+        />
+        <span className="v" title={description ? title : undefined}>
           {isColorPair(value) ? (
             <>
               <i className="swatch" style={{ background: value[1] }} />
@@ -99,13 +118,26 @@ function SubRow({ name, value }: { name: string; value: unknown }) {
 /** A 0..1 score, shown as a number and a bar. Used for `habitability`, which
  *  the roadmap turned from a bool into a probability precisely so it could be
  *  read as a degree rather than a verdict. */
-export function ScoreRow({ name, value }: { name: string; value: unknown }) {
+export function ScoreRow({
+  name,
+  value,
+  type,
+}: {
+  name: string;
+  value: unknown;
+  type?: string;
+}) {
   const score = typeof value === "number" ? value : null;
   const text = score === null ? EMPTY : score.toFixed(3);
   const flashing = useFlash(text);
+  const description = type ? (computedSpec(type, name)?.description ?? null) : null;
   return (
     <div className={`row computed ${flashing ? "flash" : ""}`}>
-      <span className="k">{labelOf(name)}</span>
+      <FieldLabel
+        label={labelOf(name)}
+        description={description}
+        docsHref={description && type ? docsUrl(type, name) : null}
+      />
       <span className="v">{text}</span>
       <span className="u">
         {score === null ? null : (
@@ -197,20 +229,31 @@ export interface EditRowProps {
   onValue: (v: unknown) => void;
   onListItem: (index: number, n: number) => void;
   onMapEntry: (key: string, n: number) => void;
+  type?: string;
 }
 
 export function EditRow(props: EditRowProps) {
-  const { name, value, required, dimension, exportUnit, errored } = props;
+  const { name, value, required, dimension, exportUnit, errored, type } = props;
   const unit = unitOf(value) || (dimension ? (exportUnit ?? "") : "");
+  const description = type ? (fieldSpec(type, name)?.description ?? null) : null;
+  const rowTitle = `${name}${dimension ? ` [${dimension}]` : ""}`;
   const classes = ["row", required ? "req" : "", errored ? "errored" : ""]
     .filter(Boolean)
     .join(" ");
 
   return (
     <>
-      <div className={classes} title={`${name}${dimension ? ` [${dimension}]` : ""}`}>
-        <span className="k">{labelOf(name)}</span>
-        <span className="v">{renderControl(props)}</span>
+      {/* See ReadRow: the native title moves off the row when a
+          description popover would otherwise collide with it. */}
+      <div className={classes} title={description ? undefined : rowTitle}>
+        <FieldLabel
+          label={labelOf(name)}
+          description={description}
+          docsHref={description && type ? docsUrl(type, name) : null}
+        />
+        <span className="v" title={description ? rowTitle : undefined}>
+          {renderControl(props)}
+        </span>
         <span className="u">{unit}</span>
       </div>
       {isPlainRecord(value) && !isQuantity(value) ? (

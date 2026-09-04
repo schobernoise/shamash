@@ -25,6 +25,8 @@ class Star(sh.models.Object):
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MSOL,
             "required": True,
+            "description": "The star's mass, in solar masses (Sol = 1 M☉). "
+            "Drives every other stellar property.",
         }
     )
     current_age: float = field(
@@ -32,6 +34,8 @@ class Star(sh.models.Object):
             "si_unit": sh.utils.units.TimeUnit.S,
             "export_unit": sh.utils.units.TimeUnit.GYR,
             "required": True,
+            "description": "How far along the star's main-sequence lifetime "
+            "it is. Must stay below max_age.",
         }
     )
 
@@ -56,7 +60,10 @@ class Star(sh.models.Object):
     # Look Here: https://isochrones.readthedocs.io/en/latest/starmodel.html#Defining-a-star-model
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.RSOL
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.RSOL,
+        description="The star's radius. Computed from mass via Artifexian's "
+        "simplified main-sequence relation, not an input.",
     )
     def radius(self) -> float:
         """Radius (m) from mass (kg), via Artifexian's main-sequence relation.
@@ -77,7 +84,10 @@ class Star(sh.models.Object):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.PowerUnit.W, export_unit=sh.utils.units.PowerUnit.W
+        si_unit=sh.utils.units.PowerUnit.W,
+        export_unit=sh.utils.units.PowerUnit.W,
+        description="How much light the star emits, computed from its mass "
+        "and age. Sol = 1 L☉ = 3.846e26 W.",
     )
     def luminosity(self) -> float:
         """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
@@ -87,6 +97,8 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        description="The star's effective surface temperature, computed "
+        "from its luminosity and radius.",
     )
     def temperature(self) -> float:
         """Temperature (K) from mass (kg) and radius (m)."""
@@ -167,7 +179,10 @@ class Star(sh.models.Object):
     # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.LengthUnit.M, export_unit=sh.utils.units.LengthUnit.ASOL
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.ASOL,
+        description="The distance range (inner, outer) where a planet "
+        "receives Earth-like levels of stellar heating.",
     )
     def habitable_zone(self) -> tuple[float, float]:
         """Conservative habitable zone bounds (m) from this star.

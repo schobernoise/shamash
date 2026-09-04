@@ -227,6 +227,7 @@ def describe_entities() -> Dict[str, Any]:
                 {
                     "name": f.name,
                     "required": f.name in required,
+                    "description": sh.utils.field_description(f),
                     **_unit_names(sh.utils.field_units(f)),
                 }
             )
@@ -241,6 +242,7 @@ def describe_entities() -> Dict[str, Any]:
                     computed.append(
                         {
                             "name": name,
+                            "description": sh.utils.property_description(cls, name),
                             **_unit_names(sh.utils.property_units(cls, name)),
                         }
                     )
@@ -265,6 +267,7 @@ def describe_config() -> Dict[str, Any]:
                 "name": f.name,
                 "type": "int" if f.type is int else "float",
                 "default": f.default,
+                "description": sh.utils.field_description(f),
             }
         )
     return {"fields": fields}

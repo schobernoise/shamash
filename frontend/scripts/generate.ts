@@ -29,6 +29,7 @@ interface UnitSpec {
   si_unit: string | null;
   export_unit: string | null;
   export_unit_is_context_dependent?: boolean;
+  description: string | null;
 }
 type FieldSpec = UnitSpec & { name: string; required: boolean };
 type ComputedSpec = UnitSpec & { name: string };
@@ -122,6 +123,7 @@ export interface UnitSpec {
   si_unit: string | null;
   export_unit: string | null;
   export_unit_is_context_dependent?: boolean;
+  description: string | null;
 }
 export interface FieldSpec extends UnitSpec {
   name: string;

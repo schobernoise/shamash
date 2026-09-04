@@ -28,7 +28,7 @@ export function ColorCard({
       <div style={{ display: "flex", alignItems: "stretch", gap: 0 }}>
         <div style={{ background: value[1], width: 84, minHeight: 62 }} />
         <div className="rows" style={{ flex: 1 }}>
-          <ReadRow name={keyName} value={value} computed />
+          <ReadRow name={keyName} type={entity?.type} value={value} computed />
           <ReadRow name="rgb" value={value[0]} computed />
         </div>
       </div>

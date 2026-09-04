@@ -29,9 +29,17 @@ class Orbit(sh.models.Metaphysical):
             "si_unit": sh.utils.units.LengthUnit.M,
             "export_unit": orbital_distance_unit,
             "required": True,
+            "description": "Average orbital distance from the parent body "
+            "-- around a star this reads in ASol, around a planet in km.",
         }
     )
-    eccentricity: float = field(metadata={"required": True})
+    eccentricity: float = field(
+        metadata={
+            "required": True,
+            "description": "How elliptical the orbit is: 0 = perfect "
+            "circle, close to 1 = highly elongated. Earth = 0.0167.",
+        }
+    )
     inclination: float = field(
         metadata={
             "si_unit": sh.utils.units.AngleUnit.RAD,

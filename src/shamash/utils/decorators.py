@@ -33,10 +33,12 @@ from functools import cached_property
 SI_UNIT_KEY = "si_unit"
 EXPORT_UNIT_KEY = "export_unit"
 REQUIRED_KEY = "required"
+DESCRIPTION_KEY = "description"
 
 
-def PropertyMeta(si_unit, export_unit):
-    """Attach SI and export units to the function behind a property.
+def PropertyMeta(si_unit, export_unit, description=None):
+    """Attach SI/export units, and optionally a short description, to the
+    function behind a property.
 
     Apply it *under* @property, so it annotates the raw function before
     property() wraps it::
@@ -47,12 +49,18 @@ def PropertyMeta(si_unit, export_unit):
             ...
 
     The metadata is set at decoration time (not on first call), so it can
-    be read by introspection without evaluating the property.
+    be read by introspection without evaluating the property. `description`
+    is independent of the unit pair -- a dimensionless computed property
+    (a bool, a classification) can carry one without either unit -- so it
+    is read separately, by `property_description`, rather than folded into
+    the (si_unit, export_unit) tuple `property_units` returns.
     """
 
     def decorator(func):
         setattr(func, SI_UNIT_KEY, si_unit)
         setattr(func, EXPORT_UNIT_KEY, export_unit)
+        if description is not None:
+            setattr(func, DESCRIPTION_KEY, description)
         return func
 
     return decorator
@@ -88,6 +96,25 @@ def field_units(field):
     if si_unit is None:
         return None
     return si_unit, field.metadata.get(EXPORT_UNIT_KEY)
+
+
+def property_description(cls, name):
+    """The short description on a property, or None if undeclared.
+
+    Independent of `property_units`: most properties have no description
+    yet (only a representative subset does), and some that will get one
+    have no units to begin with.
+    """
+    descriptor = getattr(cls, name, None)
+    func = _underlying_function(descriptor)
+    if func is None:
+        return None
+    return getattr(func, DESCRIPTION_KEY, None)
+
+
+def field_description(field):
+    """The short description on a dataclass field, or None if undeclared."""
+    return field.metadata.get(DESCRIPTION_KEY)
 
 
 def dimension_name(unit) -> str:

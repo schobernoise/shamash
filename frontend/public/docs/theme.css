@@ -1,0 +1,87 @@
+/**
+ * Overrides docsify's vendored "vue" theme to match the app's palette.
+ *
+ * Not a shared file with `frontend/src/styles/global.css` -- deliberately.
+ * That file is Vite-bundled via a JS `import` into a hashed asset; this is
+ * a static page outside that pipeline entirely, and forcing them to share
+ * one file would mean either restructuring how the main app loads its own
+ * CSS or a fragile relative-path hack, for a purely cosmetic win. Instead
+ * this hand-copies global.css's dark `:root` token *values* -- vue.css
+ * itself only exposes one real CSS variable (--theme-color); everything
+ * else in it is a hardcoded hex, so matching the app means overriding
+ * those selectors directly, not just redefining variables.
+ */
+:root {
+  --theme-color: #6fb2ff;
+}
+
+body,
+.sidebar {
+  background-color: #0e1116;
+}
+
+body {
+  color: #ccd6e0;
+  font-family:
+    ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", "DejaVu Sans Mono",
+    Menlo, Consolas, monospace;
+}
+
+.sidebar {
+  color: #ccd6e0;
+  border-right: 1px solid #232c37;
+}
+.sidebar > h1 {
+  font-weight: 600;
+}
+.sidebar ul li a {
+  color: #7f8c9b;
+}
+.sidebar ul li a:hover {
+  color: #ccd6e0;
+}
+.sidebar ul li.active > a {
+  color: #6fb2ff;
+  border-right-color: #6fb2ff;
+}
+
+.markdown-section h1,
+.markdown-section h2,
+.markdown-section h3,
+.markdown-section h4,
+.markdown-section strong {
+  color: #ccd6e0;
+}
+.markdown-section {
+  color: #ccd6e0;
+}
+.markdown-section a {
+  color: #6fb2ff;
+}
+.markdown-section em {
+  color: #7f8c9b;
+}
+.markdown-section code,
+.markdown-section pre {
+  background-color: #151a21;
+}
+.markdown-section code {
+  color: #e0b657;
+}
+.markdown-section pre > code {
+  color: #ccd6e0;
+}
+.markdown-section blockquote {
+  border-left-color: #6fb2ff;
+  color: #7f8c9b;
+}
+.markdown-section table tr {
+  border-top-color: #232c37;
+}
+.markdown-section td,
+.markdown-section th {
+  border-color: #232c37;
+}
+.markdown-section tr:nth-child(2n) {
+  background-color: #10151b;
+}

@@ -3,10 +3,6 @@ services:
     build:
       context: .
       dockerfile: docker/api.Dockerfile
-      # Forwards the host's ssh-agent (must be running with the
-      # naturedynamics deploy key added) so `pip install .` can fetch the
-      # private git+ssh dependency during the build.
-      ssh: [default]
     expose:
       - "8000"
     # config.yml (the Settings page's saved values) and shamash.log live in

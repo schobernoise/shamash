@@ -1,21 +1,15 @@
-# syntax=docker/dockerfile:1
-#
-# `naturedynamics` is declared in pyproject.toml as a private git+ssh
-# dependency (dev.fs.or.at). Fetching it here needs the same SSH access a
-# developer already needs for `make install` / `uv pip install -e
-# ../naturedynamics` locally -- forwarded via a BuildKit SSH mount rather
-# than baked into the image or a deploy key committed anywhere. Build with
-# an ssh-agent running and `build.ssh: [default]` set on this service in
-# docker-compose.yml (Compose forwards the agent automatically), or
-# `docker build --ssh default` if building this file standalone.
+# `naturedynamics` (declared in pyproject.toml) is a public repo, fetched
+# over plain HTTPS -- no credentials, no SSH agent, no BuildKit SSH mount.
+# Verified anonymously reachable with `git ls-remote
+# https://dev.fs.or.at/schobernoise/naturedynamics.git`. If this ever moves
+# back to a private/SSH-only remote, this build needs SSH forwarding again
+# (see git history around 2026-09 for the mount=type=ssh version).
 
 FROM python:3.12-slim AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential git openssh-client \
+        build-essential git \
     && rm -rf /var/lib/apt/lists/*
-RUN mkdir -p -m 0700 /root/.ssh \
-    && ssh-keyscan -p 2222 dev.fs.or.at >> /root/.ssh/known_hosts 2>/dev/null
 
 WORKDIR /app
 # Only what `pip install .` needs to resolve and build the package --
@@ -23,7 +17,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 
-RUN --mount=type=ssh python -m venv /venv \
+RUN python -m venv /venv \
     && /venv/bin/pip install --no-cache-dir --upgrade pip \
     && /venv/bin/pip install --no-cache-dir .
 

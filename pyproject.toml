@@ -22,7 +22,12 @@ dependencies = [
     # The physics backend. Canonical source for CI/containers; for local
     # development install the sibling checkout editable instead:
     #     uv pip install -e ../naturedynamics
-    "naturedynamics @ git+ssh://git@dev.fs.or.at:2222/schobernoise/naturedynamics.git",
+    # Public repo, plain HTTPS, no credentials needed -- verified with
+    # `git ls-remote https://dev.fs.or.at/schobernoise/naturedynamics.git`
+    # anonymously. Do not switch this back to git+ssh: that requires an
+    # ssh-agent with a deploy key at build/install time, which is exactly
+    # what broke `docker compose build` before this was fixed.
+    "naturedynamics @ git+https://dev.fs.or.at/schobernoise/naturedynamics.git",
 ]
 
 [project.scripts]

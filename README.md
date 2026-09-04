@@ -30,23 +30,20 @@ Neither needs the source tree: both run from an installed wheel.
 `docker compose up --build` builds and runs both the API and the frontend
 (nginx, proxying `/v1`, `/healthz` and `/openapi.json` to the API container
 the same way `vite.config.ts` does in dev — the browser only ever talks to
-one origin, `http://localhost:8080`, so CORS never comes up). The API image
-needs an SSH agent holding access to the private `naturedynamics` repo —
-the same credential `make install` already needs locally — since
-`pyproject.toml` pulls it via `git+ssh`. Make sure `ssh-add -l` lists a key
-for `dev.fs.or.at` before building; Compose forwards the running agent
-automatically via `build.ssh: [default]`.
+one origin, `http://localhost:8080`, so CORS never comes up). No
+credentials needed: `naturedynamics` is a public repo, fetched over plain
+HTTPS at build time.
 
 ## Releases
 
 ### 2026.1.0 (Not Released)
 
 - [x] Put the whole thing in a Docker container for convenience and deployment
-  - `docker-compose.yml` + `docker/api.Dockerfile` (BuildKit SSH-forwarded
-    `pip install .`, since `naturedynamics` is a private git+ssh
-    dependency) + `docker/frontend.Dockerfile` (nginx, proxying `/v1`,
-    `/healthz`, `/openapi.json` to the API container). See the "Docker"
-    section above.
+  - `docker-compose.yml` + `docker/api.Dockerfile` (`pip install .`,
+    fetching `naturedynamics` over plain HTTPS — the repo is public, no
+    credentials needed) + `docker/frontend.Dockerfile` (nginx, proxying
+    `/v1`, `/healthz`, `/openapi.json` to the API container). See the
+    "Docker" section above.
 - [x] Web frontend — **React**, in `frontend/`
   - Settled by a measurement rather than a preference. A full seed-world
     compute is **~18 ms** for 7.7 KB of JSON, so every edit can debounce into

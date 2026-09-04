@@ -55,9 +55,29 @@ export function slugId(type: string, entities: Entity[]): string {
   return id;
 }
 
+/** m per unit, for the two non-SI units `semi_major_axis` ever exports in
+ *  (`orbital_distance_unit`: ASol around a Star, km around a Planet).
+ *  Matches naturedynamics.utils.units.to_si exactly (verified against a
+ *  live import, not approximated) -- getting this wrong here would mean
+ *  silently mis-seeding every "+ Orbit"/"+ Planet"/"+ Moon" default by 11
+ *  orders of magnitude, which is exactly the bug this fixes. */
+const TO_METRES: Record<string, number> = {
+  m: 1,
+  km: 1000,
+  ASol: 149_597_870_700,
+};
+
 function radiusOf(orbit: Entity): number | null {
   const v = orbit.semi_major_axis;
-  if (isQuantity(v)) return typeof v.value === "number" ? v.value : null;
+  if (isQuantity(v)) {
+    if (typeof v.value !== "number") return null;
+    const factor = TO_METRES[v.unit];
+    // An unrecognised unit means don't guess -- filtered out by the
+    // caller, which falls back to a hardcoded default radius instead.
+    return factor === undefined ? null : v.value * factor;
+  }
+  // A draft entity's value is already SI (the loader converts on load),
+  // so a bare number needs no conversion.
   return typeof v === "number" ? v : null;
 }
 

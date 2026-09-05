@@ -11,14 +11,19 @@
 import { useRef, useState } from "react";
 import { ApiError, computeWorldAsYaml, fetchDefaultWorld, yamlToEnvelope } from "../api/client";
 import { useDraft } from "../state/store";
+import { useWorld } from "../state/WorldContext";
+import { DatasheetPrintView } from "./DatasheetPrintView";
+import { exportDatasheetPdf } from "../lib/pdfExport";
 
-type Busy = "load" | "save" | "default" | null;
+type Busy = "load" | "save" | "default" | "pdf" | null;
 
 export function CommandBar() {
   const draft = useDraft((s) => s.draft);
   const replace = useDraft((s) => s.replace);
   const seed = useDraft((s) => s.seed);
+  const { entities, snapshot } = useWorld();
   const picker = useRef<HTMLInputElement>(null);
+  const printRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
@@ -79,6 +84,17 @@ export function CommandBar() {
     });
   }
 
+  async function exportPdf() {
+    await run("pdf", async () => {
+      const node = printRef.current;
+      if (!node || entities.length === 0) throw new Error("no computed world to export");
+      const worldName = snapshot?.world.name || draft?.world.name || "world";
+      const name = `${worldName.replace(/\s+/g, "_").toLowerCase()}.pdf`;
+      await exportDatasheetPdf(node, name);
+      return `exported ${name}`;
+    });
+  }
+
   return (
     <div className="commandbar">
       <input
@@ -102,6 +118,13 @@ export function CommandBar() {
       <button className="btn" disabled={busy !== null} onClick={loadDefault}>
         {busy === "default" ? "loading…" : "load default"}
       </button>
+      <button
+        className="btn"
+        disabled={busy !== null || entities.length === 0}
+        onClick={exportPdf}
+      >
+        {busy === "pdf" ? "exporting…" : "export pdf"}
+      </button>
       <span className="spacer" />
       {message ? (
         <span className={message.bad ? "msg bad" : "msg"}>{message.text}</span>
@@ -111,6 +134,16 @@ export function CommandBar() {
           <code>shamash -w</code>
         </span>
       )}
+
+      {/* Off-screen, not unmounted: `exportDatasheetPdf` needs real, painted
+          geometry, and staying mounted means the diagrams' own animation
+          loops have already run by the time an export is requested. */}
+      <div className="pdf-offscreen" ref={printRef} aria-hidden="true">
+        <DatasheetPrintView
+          worldName={snapshot?.world.name ?? draft?.world.name ?? "world"}
+          entities={entities}
+        />
+      </div>
     </div>
   );
 }

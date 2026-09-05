@@ -609,3 +609,36 @@ button.btn.on { border-color: var(--accent); color: var(--accent); }
 .dialog-body { padding: var(--pad); }
 .dialog-hint { color: var(--fg-dim); font-size: var(--size-sm); margin: 4px 0; }
 .dialog-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+/* ---------------------------------------------------------- pdf datasheet */
+
+/* Kept mounted at all times rather than only while exporting: html2canvas
+   needs real, laid-out geometry (not `display:none`), and SystemView's/
+   OrbitDiagram's positions are written by their own `requestAnimationFrame`
+   loops -- staying mounted means those loops have already run by the time an
+   export is requested, so there is no "wait a frame" step to get right. */
+.pdf-offscreen {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+  pointer-events: none;
+}
+.pdf-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 820px;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--size);
+}
+.pdf-title h1 { margin: 0 0 4px; font-size: 20px; }
+.pdf-title p { margin: 0; color: var(--fg-dim); font-size: var(--size-sm); }
+/* A fixed height gives `.systemview`'s internal `flex: 1 1 auto` the same
+   definite container it gets from `.liveview` in the real route -- without
+   it the diagram has nothing to grow into and collapses. */
+.pdf-diagram { height: 480px; display: flex; flex-direction: column; }
+/* The speed controls are interactive chrome, not data. */
+.pdf-sheet .systemview-controls { display: none; }

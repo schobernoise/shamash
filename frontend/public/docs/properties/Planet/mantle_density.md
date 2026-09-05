@@ -1,6 +1,11 @@
 # Planet.mantle_density (computed)
 
-Density of everything outside the core, derived rather than input — an
-implausible core (too dense, too large) shows up here as an absurd
-mantle density, which is what makes it a useful sanity check. Earth: ≈
-4454 kg/m³ against a real ~4500.
+Density of everything outside the core:
+
+$$
+\rho_{\text{mantle}} = \frac{M - M_{\text{core}}}{\tfrac{4}{3}\pi(R^3 - R_{\text{core}}^3)}
+$$
+
+Derived rather than input — an implausible core (too dense, too large)
+shows up here as an absurd mantle density, which is what makes it a
+useful sanity check. Earth: ≈ 4454 kg/m³ against a real ~4500.

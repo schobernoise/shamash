@@ -1,15 +1,21 @@
 # Magnetosphere.magnetopause_standoff (computed)
 
-Subsolar magnetopause distance from the body's centre — where the
-planet's own dipole magnetic pressure matches `stellar_wind_pressure`.
-This is the one genuinely-*derived* boundary in the whole magnetosphere
-model; every other distance here (`bow_shock_distance`,
-`magnetosheath_thickness`, `magnetotail_length`) hangs off this one as a
-fitted empirical multiplier, not a separate calculation.
+Subsolar [magnetopause](https://en.wikipedia.org/wiki/Magnetopause)
+distance from the body's centre — where the planet's own dipole magnetic
+pressure matches `stellar_wind_pressure`:
 
-Earth: 9.6 planetary radii against an observed ~10. Includes the
-Chapman-Ferraro factor, which accounts for boundary currents roughly
+$$
+R_{\text{mp}} = R_{\text{body}} \left(\frac{(k \cdot B_{\text{surf}})^{2} / (2\mu_0)}{P_{\text{ram}}}\right)^{1/6}
+$$
+
+where $k$ is the Chapman-Ferraro factor (boundary currents roughly
 doubling the effective field — dropping it puts Earth at 7.6 radii
-instead.
+instead of 9.6) and $\mu_0$ the vacuum permeability. This is the one
+genuinely-*derived* boundary in the whole magnetosphere model; every
+other distance here (`bow_shock_distance`, `magnetosheath_thickness`,
+`magnetotail_length`) hangs off this one as a fitted empirical
+multiplier, not a separate calculation.
+
+Earth: 9.6 planetary radii against an observed ~10.
 
 Compared directly against the body's own `radius` to decide `shielded`.

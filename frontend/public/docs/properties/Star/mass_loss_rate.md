@@ -1,6 +1,10 @@
 # Star.mass_loss_rate
 
-How much mass the star's wind carries away, in kg/s. Sol ≈ 1.26×10⁹ kg/s.
+How much mass the [stellar wind](https://en.wikipedia.org/wiki/Stellar_wind)
+carries away, in kg/s. Sol ≈ 1.26×10⁹ kg/s (~2×10⁻¹⁴ solar masses per
+year — negligible over a single main-sequence lifetime for a Sol-like
+star, though not for a young, fast-rotating or high-mass one, which can
+shed a significant fraction of its mass this way over its lifetime).
 
 Optional, like a planet's core fields — a star with no wind data is still
 a perfectly good star, and only `Planet.magnetic_moment`'s magnetopause

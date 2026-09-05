@@ -1,6 +1,7 @@
 # Atmosphere.atmospheric_pressure
 
-Surface atmospheric pressure. Earth = 1 atm.
+Surface [atmospheric pressure](https://en.wikipedia.org/wiki/Atmospheric_pressure).
+Earth = 1 atm (101,325 Pa).
 
 For a habitable Earth-like world, this trades off directly against
 `atm_composition`'s oxygen share — more O₂ needs a lower total pressure

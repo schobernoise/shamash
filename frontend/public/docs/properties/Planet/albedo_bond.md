@@ -1,7 +1,8 @@
 # Planet.albedo_bond
 
-Bond albedo: the fraction of incoming starlight the planet reflects back
-to space, on a scale of 0 to 1.
+[Bond albedo](https://en.wikipedia.org/wiki/Bond_albedo): the fraction of
+incoming starlight the planet reflects back to space, on a scale of 0 to
+1.
 
 - 0 = a perfect absorber — the planet absorbs 100% of the radiation it
   receives.

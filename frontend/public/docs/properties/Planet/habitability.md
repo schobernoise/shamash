@@ -1,11 +1,20 @@
 # Planet.habitability (computed)
 
-Probability (0-1) this planet could host life — a weighted geometric mean
-of `habitability_factors`. `atmosphere_present` is the one veto factor
-for a Planet (returning a literal 0.0 takes the whole score to zero);
-every other factor, including `atmosphere_retention` (built on
-`escape_velocity`), is graded and floors above zero instead of decaying
-toward nothing the way a raw product would.
+Probability (0-1) this planet could host life — a weighted
+[geometric mean](https://en.wikipedia.org/wiki/Geometric_mean) of
+`habitability_factors`:
+
+$$
+H = \exp\left(\frac{\sum_i w_i \ln s_i}{\sum_i w_i}\right)
+$$
+
+`atmosphere_present` is the one veto factor for a Planet (returning a
+literal 0.0 takes the whole score to zero); every other factor, including
+`atmosphere_retention` (built on `escape_velocity`), is graded and floors
+above zero instead of decaying toward nothing the way a raw product
+would. This is explicitly an **educated guess, not a calculation** — the
+weights and tolerance curves encode a worldbuilding judgement, not a
+first-principles derivation.
 
 **Regression baseline**, reproduced by driving the seed world to each
 configuration: Earth **1.000**, Titan 0.177, Mars 0.171, Venus 0.084.

@@ -1,6 +1,7 @@
 # Orbit.eccentricity
 
-How elliptical the orbit is, on a scale of 0 to 1:
+How elliptical the [orbit](https://en.wikipedia.org/wiki/Orbital_eccentricity)
+is, on a scale of 0 to 1:
 
 - **0** = a perfect circle.
 - **close to 1** = a highly elongated ellipse (1 itself is a parabola —

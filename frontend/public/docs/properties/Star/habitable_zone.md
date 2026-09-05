@@ -12,6 +12,18 @@ account for).
 ## How it's computed
 
 Standard inverse-square-law bounds around the star's `luminosity`
-(converted to solar luminosities first): inner edge at `(L/1.1)^0.5` AU,
-outer edge at `(L/0.53)^0.5` AU. Earth's own orbit (1 AU) sits inside Sol's
-zone by construction.
+(converted to solar luminosities first):
+
+$$
+d_{\mathrm{inner}} = \sqrt{\frac{L/L_\odot}{1.1}}\ \mathrm{AU}, \qquad
+d_{\mathrm{outer}} = \sqrt{\frac{L/L_\odot}{0.53}}\ \mathrm{AU}
+$$
+
+The 1.1 and 0.53 coefficients are the "conservative" habitable-zone flux
+limits (runaway greenhouse at the inner edge, maximum-greenhouse CO₂
+condensation at the outer edge) from Kasting, Whitmire & Reynolds,
+["Habitable Zones around Main Sequence Stars"](https://en.wikipedia.org/wiki/Circumstellar_habitable_zone)
+(*Icarus*, 1993) — one of the foundational papers in the field, still the
+usual starting point hobbyist and research habitable-zone calculators
+alike build from. Earth's own orbit (1 AU) sits inside Sol's zone by
+construction (Sol reads 0.9535–1.3736 AU).

@@ -2,9 +2,14 @@
 
 Plausible `[[r,g,b], "#hex"]` colour of this world's plant life, run
 through the same colour pipeline as `Star.star_color` and
-`Atmosphere.sky_color`. Von Kries adapted to the local star: a white
-object still reads white regardless of the sun's own colour, so what
-comes out is the *leaf's own hue*, not the starlight's cast.
+`Atmosphere.sky_color`:
+[surface irradiance](https://en.wikipedia.org/wiki/Irradiance) →
+photon flux → pigment absorption peak → leaf reflectance → CIE XYZ →
+sRGB, in the style of Kiang et al.'s work on alien-star photosynthesis.
+[Von Kries adapted](https://en.wikipedia.org/wiki/Von_Kries_coefficient_law)
+to the local star: a white object still reads white regardless of the
+sun's own colour, so what comes out is the *leaf's own hue*, not the
+starlight's cast.
 
 **Earth's calibration is the test that matters**: this must land on
 `#B3F49A` (green), and `photon_availability` near 1.0. Sweeping stellar

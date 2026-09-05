@@ -1,7 +1,10 @@
 # Orbit.true_anomaly (computed)
 
 Where the occupying body currently sits along its orbit, as an angle from
-periapsis. **Not implemented** — this needs solving Kepler's equation for
+periapsis — the
+[true anomaly](https://en.wikipedia.org/wiki/True_anomaly). **Not
+implemented** — this needs solving
+[Kepler's equation](https://en.wikipedia.org/wiki/Kepler%27s_equation) for
 a specific moment in time, and this app tracks no current-time/epoch
 concept anywhere.
 

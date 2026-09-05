@@ -4,12 +4,20 @@ The star's radius, in solar radii (Sol = 1 R☉ = 695,700 km).
 
 **Computed, not an input.** In the original spreadsheet you'd type this in
 directly. Here it's derived from `mass` alone, via Artifexian's simplified
-main-sequence relation:
+[main-sequence](https://en.wikipedia.org/wiki/Main_sequence) relation:
 
-```
-R / R☉ = (M / M☉) ^ 0.8   if M < 1 M☉
-R / R☉ = (M / M☉) ^ 0.57  if M ≥ 1 M☉
-```
+$$
+\frac{R}{R_\odot} = \left(\frac{M}{M_\odot}\right)^{k}, \qquad
+k = \begin{cases} 0.8 & M < M_\odot \\\\ 0.57 & M \ge M_\odot \end{cases}
+$$
+
+This is a deliberately simplified fit (credited to the worldbuilding
+channel Artifexian, not a peer-reviewed derivation) standing in for the
+real mass–radius relation, which isn't a clean single power law across the
+whole main sequence — it steepens for the outer convective envelopes of
+low-mass stars and flattens for radiative, luminosity-driven high-mass
+ones. The break at exactly 1 M☉ is this model's simplification of that
+real, gradual change in behaviour.
 
 That's a ratio in, ratio out relation — the mass is divided by the solar
 mass first, and the result multiplied by the solar radius, so a value

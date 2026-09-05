@@ -1,8 +1,14 @@
 # Magnetosphere.bow_shock_distance (computed)
 
 Where the stellar wind first goes subsonic, ahead of the magnetopause —
-an empirical **1.3×** `magnetopause_standoff`, not a separately derived
-quantity. Earth: 12.5 planetary radii against an observed ~13.
+a [bow shock](https://en.wikipedia.org/wiki/Bow_shock):
+
+$$
+R_{\text{bs}} = 1.3 \cdot R_{\text{mp}}
+$$
+
+an empirical ratio, not a separately derived quantity. Earth: 12.5
+planetary radii against an observed ~13.
 
 This and the two properties below it (`magnetosheath_thickness`,
 `magnetotail_length`) are the weakest part of the magnetosphere model:

@@ -12,12 +12,18 @@ page to get backwards, so read carefully before typing a number in.
 
 The original spreadsheet's `greenhouse_effect` cell runs the opposite
 direction (0 = none, higher = stronger, with Earth around 1 on a 0-500
-scale). This app's field is passed straight to
-`environmental.greenhouse_effect_temperature(flux, albedo, emissivity)` as
-an emissivity, so **do not port a spreadsheet greenhouse value here
-directly** — it will produce the wrong-direction result. Earth's real
-emissivity-style value, 0.615, is the number to start from and scale
-against.
+scale). This app's field is passed straight into a variant of the
+[planetary equilibrium temperature](https://en.wikipedia.org/wiki/Planetary_equilibrium_temperature)
+formula as an emissivity ($\varepsilon$):
+
+$$
+T = \left(\frac{S(1 - A)}{4\varepsilon\sigma}\right)^{1/4}
+$$
+
+where $S$ is `main_star_apparent_brightness` and $A$ is `albedo_bond` —
+so **do not port a spreadsheet greenhouse value here directly**, it will
+produce the wrong-direction result. Earth's real emissivity-style value,
+0.615, is the number to start from and scale against.
 
 ## How it's used here
 

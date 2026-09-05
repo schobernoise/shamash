@@ -1,8 +1,10 @@
 # Settings.default_laplace_resonance_ratio
 
 The spacing multiplier applied to each successive generated orbit's
-`semi_major_axis` — a Laplace/Bode's-Law-style resonance ratio. Default:
-**2.0** (each orbit slot sits twice as far out as the previous one).
+`semi_major_axis` — a
+[Titius–Bode law](https://en.wikipedia.org/wiki/Titius%E2%80%93Bode_law)-style
+resonance ratio. Default: **2.0** (each orbit slot sits twice as far out
+as the previous one).
 
 The original spreadsheet uses an actual logarithmic Bode's Law spacing,
 with a modifier value of **0.3** tuned for our own solar system's

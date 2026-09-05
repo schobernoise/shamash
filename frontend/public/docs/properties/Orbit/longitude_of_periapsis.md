@@ -1,6 +1,8 @@
 # Orbit.longitude_of_periapsis
 
-Where in the orbit periapsis (closest approach) falls, 0-360°. Mostly a
+Where in the orbit
+[periapsis](https://en.wikipedia.org/wiki/Longitude_of_the_periapsis)
+(closest approach) falls, 0-360°. Mostly a
 free choice within that range — it fixes the orbit's orientation in 3D
 space (together with `subsolar_longitude` on the body occupying it)
 without needing to mean anything else on its own. Earth ≈ 283°.

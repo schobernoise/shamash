@@ -9,9 +9,9 @@ real ~288 K.
 
 1. `main_star_apparent_brightness` gives the flux received from the
    parent star at perihelion and aphelion.
-2. Each is run through
-   `environmental.greenhouse_effect_temperature(flux, albedo_bond,
-   greenhouse_effect)`.
+2. Each is run through a
+   [planetary equilibrium temperature](https://en.wikipedia.org/wiki/Planetary_equilibrium_temperature)
+   formula — see `Planet.greenhouse_effect` for the exact expression.
 
 See `Planet.greenhouse_effect` for why lower values there mean a *warmer*
 result — this property is the most direct place that shows up. Requires

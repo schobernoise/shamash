@@ -1,9 +1,11 @@
 # Magnetosphere.shielded (computed)
 
-Whether `magnetopause_standoff` clears the body's own `radius`. **False**
-means the magnetopause collapses inside the surface and the stellar wind
-strikes the atmosphere directly — the Venus/Mars case, where an
-atmosphere erodes over geological time rather than persists.
+Whether `magnetopause_standoff` clears the body's own `radius`:
+$R_{\text{mp}} > R_{\text{body}}$. **False** means the magnetopause
+collapses inside the surface and the stellar wind strikes the atmosphere
+directly — the Venus/Mars case, where an atmosphere
+[erodes](https://en.wikipedia.org/wiki/Atmospheric_escape) over
+geological time rather than persists.
 
 A frozen core (`core_liquid_fraction` = 0) drives `magnetic_moment` to
 zero and this to `False` regardless of anything else. A slow, Venus-like

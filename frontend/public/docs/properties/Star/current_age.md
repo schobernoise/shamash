@@ -12,3 +12,10 @@ main sequence, which this model doesn't represent.
 `stellar_luminosity_by_age`) and the `star_supports_earthlike_life` check,
 which requires at least 3.5 billion years for life to plausibly have
 evolved.
+
+See [stellar evolution](https://en.wikipedia.org/wiki/Stellar_evolution)
+for the broader picture this model simplifies down to a single
+mass-and-age pair: a real star's luminosity, radius and temperature all
+drift over its main-sequence lifetime as core hydrogen depletes, which is
+exactly the "up to 30% brighter by the end of the main sequence" term
+`luminosity`'s docs describe (currently suppressed by a unit bug there).

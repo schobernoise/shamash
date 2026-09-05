@@ -1,6 +1,13 @@
 # Atmosphere.nitrogen (computed)
 
-N2 percentage of the atmosphere: `100 - sum(atm_composition.values())`.
+N2 percentage of the atmosphere:
+
+$$
+N_2 = 100 - \sum_i x_i
+$$
+
+(all in percentage points, not fractions)
+
 Derived rather than input, matching the original spreadsheet's own
 convention — nitrogen is conventionally reported as whatever balance is
 left over after every other species is accounted for, not measured

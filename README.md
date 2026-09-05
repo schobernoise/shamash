@@ -4,11 +4,18 @@
 
 Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith" I wanted to continue his journey. Intruiged by building on the very idea of quantifying reality - but at the same time horrified by looking at a spreadsheet - the only logical next step was to build a python application. :)
 
-**AI Disclaimer:** Yeah, I know, this sucks. Until version 2026.0.3 I wrote everything myself, except some exporting functionality. The architecture, the Design Patterns, I came up with that myself. But with time as the only thing that does not accumulate over time (weird, right?) I simply couldn't stand another project wasting away over the years, and me not having the energy to finish it. Claude assists me - partly heavily now - in writing the planetary modules.
+> [!important] AI Disclaimer
+> Yeah, I know, this sucks. Until version 2026.0.3 I wrote everything myself, except some exporting functionality. The architecture, the Design Patterns, I came up with that myself. But with time being the only thing that does not accumulate over time (weird, right?) I simply couldn't stand another project wasting away over the years, and me not having the energy to finish it. Claude assists me heavily in writing the API and UI.
+
+So, before the whole thing became a webfrontend with an API I designed it to be a CLI-Application. I like to work from the terminal, but after having hundreds of parameters scrolling past your tired eyes this was just not feasable any more. So I turned the CLI into an API (which still can be used as CLI as well) and created a React-Frontend.
+
+Worldbuilding is an incredibly complex process. This application will never aim at calculating EVERYTHING, you know. I know some of you (including me) have those thoughts and it is only natural to desire a feeling of absolute control over reality. Understanding, caluclating, quantifiying everything until its smallest detail. But look into yourself. The motivation will most likely be fear, or some derivation of it. You are afraid to not be able to hold the world you are building in the palm of your hand.
+
+But the very thing you are seeking to do - describing a reality by natural laws - is something we humans perfected since 300.000 years by immitating our natural surroundings (impressions), using them to express our feelings, pain and pleasure (expressions). This enables you to describe your newly formed reality in a way far more compley than any table of figures can. **Put your world into writing, not into a table, so other humans can comprehend what you are creating.**
 
 ## Getting started
 
-To simpliy the onboarding process a Makefile is provided. This step makes local development easier. (Or I rewrite it in rust haha.)
+A Makefile is provided. This step made local development easier, before I set up Docker.
 
 `make venv`
 `make install`
@@ -25,18 +32,87 @@ Installing gives you two console scripts:
 
 Neither needs the source tree: both run from an installed wheel.
 
+### The CLI application
+
+`shamash` is the terminal-first way to use this project — load a world, optionally change what gets read or written, and exit. A plain `shamash` prints nothing; it just loads the world and returns, which is what makes it safe to script. Every flag is optional and they compose:
+
+```bash
+shamash                    # load src/shamash/data/default.yml, print nothing
+shamash -w my_world.yml    # load a different world file instead
+shamash -p                 # also pretty-print the loaded (and computed) world to stdout
+shamash -e out.yml         # also export the loaded world as YAML to out.yml
+shamash -i new_world.yml   # copy the input world to new_world.yml, to seed a new one, then exit
+shamash -l                 # also log to the configured log file (stderr always gets the log otherwise)
+```
+
+`-p` and `-e` render through the exact same YAML writer, so `shamash -p > world.yml` produces a file that reloads with `-w` byte-for-byte. On a terminal, `-p` syntax-highlights the output with `rich`; piped or redirected, it falls back to the plain string, so the redirect stays clean.
+
+`shamash-api --reload` (or `make api`) exposes the same load/compute/export cycle over HTTP instead — see the Frontend section below for what talks to it.
+
+### The frontend
+
+The web UI (`frontend/`, React + Vite + TypeScript) is a client to that same API: it never runs any physics itself, it just posts the world you're editing and renders back whatever comes out of a compute. Every edit debounces into one request and the whole screen re-renders from the response, so what you see is always something the CLI could also have printed.
+
+Start it with `make ui-install` once, then `make api` and `make ui` in two terminals. The tab bar along the top is the whole app:
+
+#### Overview
+
+The first thing you see after loading a world: every entity in it — star, planet, moon, atmosphere, biosphere, magnetosphere — laid out as a grid of read-only cards, plus the orbit diagrams for whatever orbits exist. It's the "give me the whole system at a glance" view, and the command row above it (`LOAD WORLD` / `SAVE WORLD` / `LOAD DEFAULT` / `EXPORT PDF`) is present on every tab.
+
+![Overview tab](ressources/images/overview.png)
+
+#### Live View
+
+The system animated on one scale: orbit distances and the habitable zone (the green ring) are to scale, so "is this planet in the zone" is something you can just look at. Body sizes, moon orbits and time are deliberately *not* to scale — the caption says so — but the period ratios between orbits are real. Hovering a body pops up its live computed values.
+
+![Live View tab](ressources/images/liveview.png)
+
+#### Star / Planet / Moon
+
+One editable form per entity type, generated from the API's own schema (`GET /v1/schema/entities`) rather than hand-written — so a new dataclass field or computed property shows up here with no frontend change. Each field shows its unit, and a checkbox in the status bar toggles inline docs and diagnostics for fields that failed to compute.
+
+#### Envelopes
+
+The three entities that wrap a body rather than being one: `Atmosphere`, `Biosphere` and `Magnetosphere`. Grouped together because none of them has mass or an orbit of its own — they all just point at a planet or moon by id.
+
+![Envelopes tab](ressources/images/envelopes.png)
+
+#### Orbits
+
+Every `Orbit` in the world as its own editable card, independent of which body it belongs to — useful once a system has more orbits than the Overview grid comfortably shows.
+
+#### Matrix
+
+Every field and computed property, for every entity, as one flat, filterable, sortable table — entity, type, whether it's an input or computed, value, unit, dimension. It's the "just show me all 140 numbers" view, and doubles as a way to spot which properties are unavailable (`hide unavailable` toggle) without hunting through per-type tabs.
+
+![Matrix tab](ressources/images/matrix.png)
+
+#### YAML
+
+The world as raw YAML in a CodeMirror editor — the same text `shamash -p` prints and `shamash -e` writes. Edit it directly and it recomputes like any other tab.
+
+#### Settings
+
+Reads and writes `Settings.Config` (the orbit-generation defaults such as moon-orbit slot count and Laplace resonance ratio) through `GET`/`PUT /v1/settings`. Unlike every world tab, saving here persists to disk and changes process-wide behaviour rather than just the in-memory draft.
+
+### Documentation
+
+Every field and computed property that carries a `description` gets a hover popover on its label (toggle it via the `descriptions` checkbox in the status bar), and its "docs →" link opens a dedicated page in a vendored, offline-capable docsify site under `frontend/public/docs/` — one page per property, organized by entity type in the sidebar, with LaTeX-rendered formulas and links back to the source relation. Coverage is complete: all 128 documented fields and computed properties across the 7 entity types have a page, and nothing is orphaned.
+
+![Property documentation](ressources/images/docs.png)
+
 ### Docker
 
 `docker compose up --build` builds and runs both the API and the frontend
 (nginx, proxying `/v1`, `/healthz` and `/openapi.json` to the API container
 the same way `vite.config.ts` does in dev — the browser only ever talks to
 one origin, `http://localhost:8080`, so CORS never comes up). No
-credentials needed: `naturedynamics` is a public repo, fetched over plain
-HTTPS at build time.
+credentials needed: `naturedynamics` is on PyPI and installs like any other
+dependency.
 
 ## Releases
 
-### 2026.1.0 (Not Released)
+### 2026.1.0
 
 - [x] Put the whole thing in a Docker container for convenience and deployment
   - `docker-compose.yml` + `docker/api.Dockerfile` (`pip install .`,
@@ -69,7 +145,7 @@ HTTPS at build time.
     never blanks the screen), TanStack Table for the matrix tab, TanStack
     Router for the tabs, zustand for the draft, CodeMirror 6 for the YAML tab.
   - `make ui-install`, then `make api` and `make ui` in two shells. `make
-    ui-gen` regenerates the typed client against a running API.
+ui-gen` regenerates the typed client against a running API.
   - Nine tabs, including a **Live View**: the system animated on one scale,
     with the habitable zone drawn on that same scale and hover tooltips on
     every body. Bodies are coloured from the model — a star by `star_color`,
@@ -83,7 +159,7 @@ HTTPS at build time.
     to the local star. Earth reads `#788CC4`; a 90 atm column washes out to
     near-white, which is what a saturated column should do.
 
-### 2026.0.4 (Not Released)
+### 2026.0.4
 
 - [x] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
   - [x] Phase 0: make the package survive outside its source checkout
@@ -176,9 +252,9 @@ Finally, first working version finished, shamash.
     CLI, against a world file you just edited, is worth an ERROR. One class,
     two contexts; Phase 0 already established `log_level=` as the mechanism.
 - [x] Containerise — done under 2026.1.0 above, once unblocked on
-  2026-09-01 by the package no longer reading `pyproject.toml` at import,
-  shipping its seed world as package data, and running (CLI and API both)
-  from a wheel with no source tree.
+      2026-09-01 by the package no longer reading `pyproject.toml` at import,
+      shipping its seed world as package data, and running (CLI and API both)
+      from a wheel with no source tree.
 - [ ] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
   - Both satisfy `requires-python >=3.12`, so nothing is broken; it just means
     `make venv` builds a different interpreter than everything is tested on.

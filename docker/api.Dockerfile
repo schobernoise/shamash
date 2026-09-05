@@ -1,14 +1,7 @@
-# `naturedynamics` (declared in pyproject.toml) is a public repo, fetched
-# over plain HTTPS -- no credentials, no SSH agent, no BuildKit SSH mount.
-# Verified anonymously reachable with `git ls-remote
-# https://dev.fs.or.at/schobernoise/naturedynamics.git`. If this ever moves
-# back to a private/SSH-only remote, this build needs SSH forwarding again
-# (see git history around 2026-09 for the mount=type=ssh version).
-
 FROM python:3.12-slim AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential git \
+        build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

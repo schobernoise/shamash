@@ -147,6 +147,48 @@ dependency.
 
 ## Releases
 
+Development happens on `origin` (`dev.fs.or.at`). A release is an annotated
+tag on `main`, and `codeberg` only ever sees tagged states:
+
+```bash
+git push origin main                          # every day
+git tag -a v2026.1.1 -m "CLI verbs and output formats"
+git push codeberg main v2026.1.1              # publish
+```
+
+So `git tag` is the list of releases, each heading below names one, and the
+version in `pyproject.toml` is bumped in the commit the tag points at.
+`__version__.py` reads it from there — see the note in `CLAUDE.md` about why
+the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.1.1
+
+- [x] Output formats for the CLI — `-f yaml|json|csv`
+  - Notation moved out of both the codec and the HTTP layer into
+    `services/world/formats.py`, so there is one YAML dumper call and one
+    JSON dumper call in the codebase and the CLI and API cannot drift.
+    `-p` and `-e` are byte-identical per format; `shamash -f json -p` is
+    byte-identical to `GET /v1/world/default`.
+  - csv is the flat view — one row per scalar, the same shape the frontend's
+    matrix tab shows — and is one-way.
+  - `Worldloader.loads` now parses a root-level `{` as JSON. PyYAML follows
+    YAML 1.1, where `5e-05` without a dot is a *string*, so the app could not
+    read back a file it had just written with `-f json -e`.
+- [x] CLI verbs — `shamash create <Type> <parent_id>`
+  - `cli.py` grows subparsers and a `VERBS` map; flags work on either side of
+    the verb. `-w` names the file the verb modifies.
+  - What can host what is declared per relationship as `parent_needs` — what
+    the child reads off its parent — never as a table of types. The refusal
+    message is assembled from the models, so it follows them: the day a Moon
+    can compute a `surface_temperature`, moon atmospheres start working with
+    nothing to update.
+  - Services never prompt. They call `self.ask(questions)`; the CLI injects
+    `InteractionService.ask` and everything else gets `refuse_to_ask`, which
+    raises a 422 carrying the questions — a service reading stdin would block
+    a uvicorn worker forever, and `world:create-orbit` runs the same code.
+  - `--set` and `--answer` make a create fully scriptable; with nothing left
+    to ask it needs no terminal at all.
+
 ### 2026.1.0
 
 - [x] Put the whole thing in a Docker container for convenience and deployment
@@ -218,22 +260,6 @@ ui-gen` regenerates the typed client against a running API.
     anchors in `CLAUDE.md` (Sol 1.000 RSol / 5770.8 K / G2.9, Earth
     habitability 1.000, `#B3F49A`, magnetopause 9.5 R⊕) already read like
     assertions. `make format` picks a `tests/` directory up on its own.
-- [ ] Introduce cli verbs capability
-  - [x] Use "-w" flag to act as selector on which file should be modified.
-  - [x] `shamash create <Type> <parent_id>`, any entity type
-    - legality is declared per relationship as what the child needs off its
-      parent (`parent_needs`), never a table of types
-    - questions go through `InteractionService`; services take an `ask`
-      callable, so the same code raises a 422 under the API instead of
-      blocking a worker on stdin
-  - [ ] `shamash create` (original orbit-specific spec, now covered by the above)
-    - [ ] `orbits <star/planet_id> <resonanz_ratio>`
-      - if no orbits yet: create without further questions
-      - if one orbit:
-        - warning! Use this as first orbit or wipe and recreate as first orbit with same id?
-      - if multiple orbits:
-        - warning! Multiple Orbits exist already. Should orbits be added or existing regenerated, reusing ids?
-
 ### v2026.0.3
 
 - [x] Refactor and Introduce Atmospheric model

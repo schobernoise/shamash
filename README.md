@@ -153,8 +153,13 @@ tag on `main`, and `codeberg` only ever sees tagged states:
 ```bash
 git push origin main                          # every day
 git tag -a v2026.1.1 -m "CLI verbs and output formats"
+git push origin --tags                        # keep the markers on dev too
 git push codeberg main v2026.1.1              # publish
 ```
+
+Tags go to **both** remotes; commits go to `origin` until they are released.
+That way the release history survives on the remote that has everything,
+rather than only on the one it is published to.
 
 So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.

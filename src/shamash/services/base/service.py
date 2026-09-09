@@ -24,6 +24,7 @@ class BaseService:
         input_path=None,
         initialize_path=None,
         print_world=True,
+        fmt="yaml",
     ) -> dict:
         """Load a world into the god registry and return it."""
         # sh.logger.info("Base Service Run")
@@ -37,7 +38,7 @@ class BaseService:
             shutil.copy(input_path, initialize_path)
             return world
         if export_path is not None:
-            loader.export(export_path)
+            loader.export(export_path, fmt=fmt)
         if print_world:
-            sh.utils.helpers.print_yaml(loader.dumps(world))
+            sh.utils.helpers.print_highlighted(loader.dumps(world, fmt), fmt)
         return world

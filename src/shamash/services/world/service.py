@@ -1,4 +1,5 @@
 import dataclasses
+import json
 from pathlib import Path
 
 import yaml
@@ -70,11 +71,29 @@ class Worldloader:
         return self.loads(text)
 
     def loads(self, text: str) -> dict:
-        """Parse a YAML world *string* and spawn its entities into god.
+        """Parse a world *string* — YAML, or JSON when it looks like JSON.
 
         The text counterpart of `load`, and the seam an HTTP handler uses:
         a request body is text that never became a file.
+
+        JSON is not merely handed to the YAML parser, even though it nearly
+        is YAML: PyYAML follows YAML 1.1, where an exponent needs a dot as
+        well as a sign, so `json.dumps` writing `5e-05` comes back as the
+        *string* `'5e-05'` and dies much later as a type error about a field
+        nobody edited. `shamash -f json -e` produces exactly that, so a world
+        this app wrote could not be read back. A root-level `{` means JSON
+        here; no hand-written world file starts with one.
         """
+        if text.lstrip().startswith("{"):
+            try:
+                return self.load_data(json.loads(text))
+            except json.JSONDecodeError as exc:
+                raise sh.core.exceptions.MalformedWorldError(
+                    "not parseable as JSON ({}: line {} column {})".format(
+                        exc.msg, exc.lineno, exc.colno
+                    ),
+                    where="payload",
+                ) from exc
         try:
             data = yaml.safe_load(text)
         except yaml.YAMLError as exc:
@@ -265,28 +284,22 @@ class Worldloader:
             }
         }
 
-    @staticmethod
-    def render(data: dict) -> str:
-        """Render an already-serialized world mapping as YAML.
+    def dumps(self, world: dict | None = None, fmt: str = "yaml") -> str:
+        """Render `to_dict` as text — `export` writes it to a file, -p to stdout.
 
-        Split out of `dumps` so the HTTP layer can render `to_dict()` output
-        with the identical dumper options rather than its own copy of them.
-        `shamash -p` and a YAML response are then byte-identical by
-        construction, which is the API's whole contract, instead of by two
+        The notation itself lives in `sh.services.formats`, which the HTTP
+        layer renders through as well, so `shamash -p` and a response of the
+        matching type are byte-identical by construction rather than by two
         call sites agreeing today and drifting tomorrow.
         """
-        return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+        return sh.services.formats.render(self.to_dict(world), fmt)
 
-    def dumps(self, world: dict | None = None) -> str:
-        """Render `to_dict` as YAML — `export` writes it to a file, -p to stdout."""
-        return self.render(self.to_dict(world))
-
-    def export(self, path, world: dict | None = None) -> None:
-        """Write the YAML from dumps() to path."""
+    def export(self, path, world: dict | None = None, fmt: str = "yaml") -> None:
+        """Write the text from dumps() to path."""
         sh.logger.info("Starting export")
         with open(path, "w", encoding="utf-8") as handle:
-            handle.write(self.dumps(world))
-        sh.logger.info("Wrote YAML file to %s", path)
+            handle.write(self.dumps(world, fmt))
+        sh.logger.info("Wrote %s file to %s", fmt, path)
 
     def _dump_entity(self, entity) -> dict:
         """Serialize one model instance into a full `entities` list item.

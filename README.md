@@ -40,12 +40,19 @@ Neither needs the source tree: both run from an installed wheel.
 shamash                    # load src/shamash/data/default.yml, print nothing
 shamash -w my_world.yml    # load a different world file instead
 shamash -p                 # also pretty-print the loaded (and computed) world to stdout
-shamash -e out.yml         # also export the loaded world as YAML to out.yml
+shamash -e out.yml         # also export the loaded world to out.yml
+shamash -f json            # write JSON instead of YAML (also: csv)
 shamash -i new_world.yml   # copy the input world to new_world.yml, to seed a new one, then exit
 shamash -l                 # also log to the configured log file (stderr always gets the log otherwise)
 ```
 
-`-p` and `-e` render through the exact same YAML writer, so `shamash -p > world.yml` produces a file that reloads with `-w` byte-for-byte. On a terminal, `-p` syntax-highlights the output with `rich`; piped or redirected, it falls back to the plain string, so the redirect stays clean.
+`-p` and `-e` render through the exact same writer, so `shamash -p > world.yml` produces a file that reloads with `-w` byte-for-byte. That holds per format: `-f json -e world.json` reloads with `-w` too, and gives back the identical world. On a terminal, `-p` syntax-highlights the output with `rich`; piped or redirected, it falls back to the plain string, so the redirect stays clean.
+
+`-f csv` is the flat one, and the exception: one row per scalar rather than a tree, `entity,type,property,source,value,unit,dimension`, with compound values exploded into rows of their own (`main_star_apparent_size[0]`, `atm_composition.o_2`). It is the same view the frontend's matrix tab shows, and it is **one-way** — a world cannot be read back from it. Use it to pull a computed world into a spreadsheet or a plotting script:
+
+```bash
+shamash -f csv -p | awk -F, '$3 == "habitability"'
+```
 
 `shamash-api --reload` (or `make api`) exposes the same load/compute/export cycle over HTTP instead — see the Frontend section below for what talks to it.
 

@@ -22,7 +22,6 @@ ask for beats no body at all.
 from __future__ import annotations
 
 import json
-import math
 from typing import Any, Dict
 
 import yaml
@@ -121,37 +120,12 @@ def parse(body: bytes, media_type: str) -> Dict[str, Any]:
         ) from exc
 
 
-def _json_safe(value: Any) -> Any:
-    """Replace non-finite floats with None, recursively.
-
-    `json.dumps` writes bare `NaN` and `Infinity`, which are not JSON and
-    which `JSON.parse` rejects outright — so a single unbounded property
-    would hand the frontend a body it cannot read at all. YAML has `.nan`
-    and `.inf` and round-trips them fine, which is exactly why the CLI has
-    never noticed. This is therefore applied on the JSON path only, and
-    never in the loader: `null` is the honest rendering of "no value here"
-    for a client, but it would be a silent data change on the way in.
-    """
-    if isinstance(value, float):
-        return value if math.isfinite(value) else None
-    if isinstance(value, dict):
-        return {key: _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    return value
-
-
 def render(data: Dict[str, Any], media_type: str) -> str:
     """Render a mapping in the negotiated notation.
 
-    The YAML branch goes through `Worldloader.render` rather than calling
-    `yaml.safe_dump` with its own options, so a YAML response and
-    `shamash -p` cannot drift apart.
-
-    `allow_nan=False` on the JSON branch is an assertion, not a setting:
-    `_json_safe` has just removed every non-finite, so if one survives, a
-    500 is better than a 200 carrying a body no JSON parser will accept.
+    Both branches go through `sh.services.formats`, the same module the CLI
+    renders through, rather than this layer keeping its own dumper options.
+    A YAML response and `shamash -p` are then byte-identical because they
+    are the same function, not because two call sites agree.
     """
-    if media_type == YAML:
-        return sh.services.Worldloader.render(data)
-    return json.dumps(_json_safe(data), ensure_ascii=False, allow_nan=False)
+    return sh.services.formats.render(data, "yaml" if media_type == YAML else "json")

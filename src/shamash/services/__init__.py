@@ -4,7 +4,9 @@
 
     sh.services.BaseService, sh.services.Worldloader
 
-Each service is a subpackage of the form services/<name>/service.py.
+Each service is a subpackage of the form services/<name>/service.py;
+`formats` is the one module exported alongside them, holding the three
+notations a serialized world is written in.
 
 Resolution is lazy (PEP 562 `__getattr__`) — see `shamash/__init__.py`
 for why. It is also what lets a model reach `sh.services.CelestialService`
@@ -22,15 +24,18 @@ _EXPORTS = {
     "BaseService": ("shamash.services.base.service", "BaseService"),
     "CelestialService": ("shamash.services.celestial.service", "CelestialService"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
+    # A module rather than a symbol: `sh.services.formats.render(data, fmt)`.
+    "formats": ("shamash.services.world.formats", None),
 }
 
 
 def __getattr__(name: str):
-    """Import a service class on first access."""
+    """Import a service class, or a service module, on first access."""
     if name not in _EXPORTS:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module_path, attribute = _EXPORTS[name]
-    value = getattr(importlib.import_module(module_path), attribute)
+    module = importlib.import_module(module_path)
+    value = module if attribute is None else getattr(module, attribute)
     globals()[name] = value
     return value
 
@@ -43,5 +48,6 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.base.service import BaseService
     from shamash.services.celestial.service import CelestialService
     from shamash.services.world.service import Worldloader
+    from shamash.services.world import formats
 
-__all__ = ["BaseService", "CelestialService", "Worldloader"]
+__all__ = ["BaseService", "CelestialService", "Worldloader", "formats"]

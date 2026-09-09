@@ -5,8 +5,12 @@ from rich.console import Console
 from rich.syntax import Syntax
 
 
-def print_yaml(text: str) -> None:
-    """Write YAML to stdout, syntax-highlighted when stdout is a terminal.
+def print_highlighted(text: str, syntax: str = "yaml") -> None:
+    """Write text to stdout, syntax-highlighted when stdout is a terminal.
+
+    `syntax` is a rich lexer name, and the CLI passes the output format
+    straight through as one. rich never raises on a name it does not know,
+    so csv simply renders unhighlighted rather than needing a mapping here.
 
     Highlighting is skipped whenever stdout isn't a TTY, so redirected
     output stays byte-identical to what Worldloader.export writes and
@@ -22,14 +26,14 @@ def print_yaml(text: str) -> None:
     dump would still parse as YAML while holding different numbers.
     soft_wrap leaves each logical line whole and lets the terminal reflow
     it, which keeps the text copy-pastable; rich's own word wrapping
-    would insert real newlines mid-value and break the YAML structure.
+    would insert real newlines mid-value and break the structure.
     """
     console = Console()
     if not console.is_terminal:
         sys.stdout.write(text)
         return
     console.print(
-        Syntax(text, "yaml", background_color="default"),
+        Syntax(text, syntax, background_color="default"),
         crop=False,
         soft_wrap=True,
     )

@@ -14,7 +14,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--export",
         metavar="PATH",
         default=None,
-        help="Export the loaded world as YAML to PATH",
+        help="Export the loaded world to PATH in the selected format.",
     )
     parser.add_argument(
         "-w",
@@ -37,11 +37,19 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Also log to the logfile specified in settings (core.config.settings.log_file).",
     )
     parser.add_argument(
+        "-f",
+        "--format",
+        choices=sh.services.formats.FORMATS,
+        default="yaml",
+        help="Output notation for -e and -p. csv is a flat row per scalar "
+        "and does not reload with -w; yaml and json do.",
+    )
+    parser.add_argument(
         "-p",
         "--print",
         dest="print_world",
         action="store_true",
-        help="Print the loaded world to stdout as YAML, identical to -e output.",
+        help="Print the loaded world to stdout, identical to -e output.",
     )
     return parser.parse_args(argv)
 
@@ -61,6 +69,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             input_path=args.worldfile,
             initialize_path=args.init,
             print_world=args.print_world,
+            fmt=args.format,
         )
 
         sh.logger.info("EXIT SUCCESSFUL")

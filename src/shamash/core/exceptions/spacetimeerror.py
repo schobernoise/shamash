@@ -100,7 +100,109 @@ class UnknownSpeciesError(sh.core.exceptions.AppError):
         )
 
 
-class OrbitCollisionError(sh.core.exceptions.AppError):
+class AdditionalInputRequiredError(sh.core.exceptions.AppError):
+    """Raised when a service cannot proceed without an answer from the user.
+
+    The generalization of OrbitCollisionError below, which was the first
+    of these: some choices have no safe default, and guessing one silently
+    overwrites or silently duplicates. The questions travel in
+    `details["questions"]` in the shape InteractionService.ask consumes, so
+    a caller that *can* ask -- the CLI -- catches this, asks, and retries,
+    while a caller that cannot -- an HTTP request, a piped run -- reports
+    it as a 422 naming exactly what it would have needed.
+
+    Being the base class is the point: a CLI catch of this one handles
+    every question any service will ever raise, and api/errors.py maps the
+    whole branch to 422 down the MRO with a single entry.
+    """
+
+    def __init__(
+        self,
+        questions: list,
+        message: Optional[str] = None,
+        error_code: str = "ADDITIONAL_INPUT_REQUIRED",
+        status_code: Optional[int] = None,
+        details: Optional[Dict[str, Any]] = None,
+        log_level: int = logging.DEBUG,
+    ) -> None:
+        if message is None:
+            # The question text, not just the field name: this message is
+            # the whole report a piped run or an HTTP caller gets, and
+            # "more input is required: conflict" names nothing they can act
+            # on.
+            message = "More input is required. {}".format(
+                " ".join("{} ({})".format(q["question"], q["name"]) for q in questions)
+            )
+        super().__init__(
+            message=message,
+            error_code=error_code,
+            status_code=(
+                sh.utils.enums.ErrorCategory.SPACE_TIME + 7
+                if status_code is None
+                else status_code
+            ),
+            details={"questions": questions, **(details or {})},
+            # DEBUG, like MissingModelDataError: a caller that can ask
+            # provokes this as control flow -- every interactive orbit
+            # collision would otherwise log an ERROR for a question that was
+            # answered a moment later. When nobody can answer, the failure is
+            # reported by whoever could not: the CLI's EXIT FAILED with the
+            # traceback, or a 422 body.
+            log_level=log_level,
+        )
+
+
+class InvalidParentError(sh.core.exceptions.AppError):
+    """Raised when an entity is asked to hang off a parent that cannot host it.
+
+    The message is built here rather than stored anywhere, from what the
+    child's field says it needs (`parent_needs`) and which types actually
+    provide it. Nothing names a type, so this text follows the models: add
+    surface_temperature to Moon and the sentence refusing a moon
+    atmosphere stops being produced at all, with no edit to this class.
+    """
+
+    def __init__(
+        self,
+        child_type: str,
+        field_name: str,
+        parent_id: str,
+        parent_type: str,
+        missing: list,
+        legal_types: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        article = "an" if parent_type[:1] in "AEIOU" else "a"
+        message = (
+            "{} cannot hang off '{}': {} {} has no {}, which {}.{} needs. "
+            "Types that do: {}.".format(
+                child_type,
+                parent_id,
+                article,
+                parent_type,
+                ", ".join(missing),
+                child_type,
+                field_name,
+                ", ".join(legal_types) or "none",
+            )
+        )
+        super().__init__(
+            message=message,
+            error_code="INVALID_PARENT",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 8,
+            details={
+                "child_type": child_type,
+                "field": field_name,
+                "parent_id": parent_id,
+                "parent_type": parent_type,
+                "missing": missing,
+                "legal_parent_types": legal_types,
+                **(details or {}),
+            },
+        )
+
+
+class OrbitCollisionError(AdditionalInputRequiredError):
     """Raised when creating a single orbit finds the parent already occupied.
 
     `CelestialService.create_single_orbit` needs a caller-chosen strategy
@@ -123,13 +225,123 @@ class OrbitCollisionError(sh.core.exceptions.AppError):
                 parent_id, len(existing_orbit_ids), ", ".join(existing_orbit_ids)
             )
         )
+        # Which strategies are offered depends on how many orbits exist:
+        # reuse_first only makes sense for one, regenerate only for several.
+        # The frontend derives the same two menus from the same number
+        # (CreateOrbitDialog.tsx); this puts the derivation on the server so
+        # both clients read it off the error rather than each hardcoding it.
+        if len(existing_orbit_ids) == 1:
+            options = {
+                "add": "keep it and add the new orbit alongside",
+                "reuse_first": "wipe it and recreate it as the first orbit",
+            }
+        else:
+            options = {
+                "add": "add the new orbit alongside the existing ones",
+                "regenerate": "respace the existing orbits, reusing their ids",
+            }
         super().__init__(
+            questions=[{"name": "strategy", "question": message, "options": options}],
             message=message,
             error_code="ORBIT_COLLISION",
             status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 6,
             details={
                 "parent_id": parent_id,
                 "existing_orbit_ids": existing_orbit_ids,
+                **(details or {}),
+            },
+        )
+
+
+class InvalidAnswerError(sh.core.exceptions.AppError):
+    """Raised when an answer given up front is not one of the offered options.
+
+    A pre-seeded answer skips the menu that would have validated it, so
+    `--answer strategy=bogus` would otherwise travel into the service and
+    die as a bare ValueError about a strategy the caller never saw listed.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        answer,
+        options: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "'{}' is not a valid answer for '{}'. Options: {}.".format(
+            answer, name, ", ".join(options)
+        )
+        super().__init__(
+            message=message,
+            error_code="INVALID_ANSWER",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 10,
+            details={
+                "question": name,
+                "answer": answer,
+                "options": options,
+                **(details or {}),
+            },
+        )
+
+
+class UnknownFieldError(sh.core.exceptions.AppError):
+    """Raised when a value is offered for a field the type does not have.
+
+    The loader ignores unrecognised keys on purpose -- that is what lets a
+    full export, computed properties and all, re-load. A value typed at the
+    CLI is the opposite case: `--set masss=5` is a typo, and dropping it
+    silently would create the entity with a default nobody chose.
+    """
+
+    def __init__(
+        self,
+        entity_type: str,
+        unknown: list,
+        known: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "{} has no field(s): {}. Settable fields: {}.".format(
+            entity_type, ", ".join(unknown), ", ".join(known)
+        )
+        super().__init__(
+            message=message,
+            error_code="UNKNOWN_FIELD",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 11,
+            details={
+                "entity_type": entity_type,
+                "unknown": unknown,
+                "known": known,
+                **(details or {}),
+            },
+        )
+
+
+class EntityAlreadyExistsError(sh.core.exceptions.AppError):
+    """Raised when creating an entity would silently replace one.
+
+    `god.creates` writes straight into the registry, so a reused id
+    destroys whatever held it without a word. Two cases reach here: an id
+    that is already taken, and a companion the user chose not to replace.
+    """
+
+    def __init__(
+        self,
+        entity_id: str,
+        entity_type: str,
+        parent_id: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "{} '{}' already exists{}.".format(
+            entity_type, entity_id, " on '{}'".format(parent_id) if parent_id else ""
+        )
+        super().__init__(
+            message=message,
+            error_code="ENTITY_ALREADY_EXISTS",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 9,
+            details={
+                "entity_id": entity_id,
+                "entity_type": entity_type,
+                "parent_id": parent_id,
                 **(details or {}),
             },
         )

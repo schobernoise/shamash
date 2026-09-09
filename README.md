@@ -54,6 +54,34 @@ shamash -l                 # also log to the configured log file (stderr always 
 shamash -f csv -p | awk -F, '$3 == "habitability"'
 ```
 
+#### Verbs
+
+Flags act on a world; **verbs change one**. `create` makes one entity and hangs it off an existing one:
+
+```bash
+shamash create Atmosphere earth -w my.yml        # asks for what it needs
+shamash create Planet sol -w my.yml              # offers sol's free orbits, or makes one
+shamash create Star --id alpha --set mass=1.0:MSol --set current_age=4.6:Gyr -w my.yml
+```
+
+Flags work on either side of the verb, so `shamash -w my.yml create Orbit sol` reads the same.
+
+Required fields it isn't given, it asks for; `--set key=value` answers one up front. `--set` also reaches the *optional* fields it never asks about — a planet's core (`--set core_density=10900`), a star's wind — and refuses a name the type doesn't have, so a typo is a visible error rather than a value that quietly never arrives. Values are SI unless you give a unit — `--set mass=1.0:MSol` goes through the same conversion and the same checks a world file's `{value: 1.0, unit: MSol}` does, so a wrong dimension is refused rather than quietly scaled.
+
+Choices with no safe default are asked too: a body that already has an atmosphere, a parent that already has orbits, a file about to be overwritten. `--answer name=value` settles those up front (`--answer strategy=add`), which is what makes the whole thing scriptable — including questions about an entity `create` makes along the way, like the orbit a new planet needs (`--answer semi_major_axis=1.52:ASol`). **With nothing to ask and no terminal to ask at, it refuses instead of hanging** — a piped run tells you exactly which answers it was missing and exits 1.
+
+What can host what is not a list anywhere; each relationship declares what the child reads off its parent, and a type qualifies by providing it:
+
+```
+$ shamash create Atmosphere sol -w my.yml
+Atmosphere cannot hang off 'sol': a Star has no surface_temperature,
+which Atmosphere.parent_moon_or_planet needs. Types that do: Planet.
+```
+
+That sentence is assembled from the models every time, so it follows them — the day a Moon can compute a `surface_temperature`, moon atmospheres start working and this refusal stops being produced, with nothing to update.
+
+`create` writes back to the file `-w` names, or to `-e` when given. It refuses without one of them (the default world lives inside the installed package), asks before overwriting unless `-y`, and refuses `-f csv`, which does not reload.
+
 `shamash-api --reload` (or `make api`) exposes the same load/compute/export cycle over HTTP instead — see the Frontend section below for what talks to it.
 
 ### The frontend
@@ -191,8 +219,14 @@ ui-gen` regenerates the typed client against a running API.
     habitability 1.000, `#B3F49A`, magnetopause 9.5 R⊕) already read like
     assertions. `make format` picks a `tests/` directory up on its own.
 - [ ] Introduce cli verbs capability
-  - [ ] Use "-w" flag to act as selector on which file should be modified.
-  - [ ] `shamash create`
+  - [x] Use "-w" flag to act as selector on which file should be modified.
+  - [x] `shamash create <Type> <parent_id>`, any entity type
+    - legality is declared per relationship as what the child needs off its
+      parent (`parent_needs`), never a table of types
+    - questions go through `InteractionService`; services take an `ask`
+      callable, so the same code raises a 422 under the API instead of
+      blocking a worker on stdin
+  - [ ] `shamash create` (original orbit-specific spec, now covered by the above)
     - [ ] `orbits <star/planet_id> <resonanz_ratio>`
       - if no orbits yet: create without further questions
       - if one orbit:

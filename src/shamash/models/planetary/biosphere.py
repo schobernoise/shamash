@@ -24,9 +24,10 @@ class Biosphere(sh.models.Metaphysical):
     parent_moon_or_planet: str = field(
         metadata={
             "required": True,
-            "description": "Id of the Planet or Moon this biosphere "
-            "lives on. Needs the body's parent_star (for spectrum) and, "
-            "if present, its Atmosphere's rayleigh_optical_depths.",
+            "parent_needs": ("parent_star",),
+            "description": "Id of the body this biosphere lives on. "
+            "Needs the body's parent_star (for spectrum) and, if "
+            "present, its Atmosphere's rayleigh_optical_depths.",
         }
     )
     photosynthesis_type: str = field(

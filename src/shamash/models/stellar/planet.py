@@ -118,12 +118,15 @@ class Planet(sh.models.Object, sh.models.Habitable):
     parent_star: str = field(
         metadata={
             "required": True,
+            "parent_needs": ("luminosity",),
+            "backref": "planets",
             "description": "Id of the Star this planet orbits.",
         }
     )
     parent_orbit: str = field(
         metadata={
             "required": True,
+            "parent_needs": ("semi_major_axis",),
             "description": "Id of this planet's own Orbit around "
             "parent_star -- what main_star_apparent_brightness, "
             "surface_temperature and every tidal-force property are "

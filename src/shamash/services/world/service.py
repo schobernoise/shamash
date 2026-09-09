@@ -177,7 +177,7 @@ class Worldloader:
                     "Ignoring %s.%s: not a loadable field", entity_type, key
                 )
                 continue
-            kwargs[key] = self._resolve_value(
+            kwargs[key] = self.resolve_value(
                 value, valid_fields[key], (entity_type, entity_id, key)
             )
         missing = sh.utils.missing_required_fields(cls, set(kwargs))
@@ -187,8 +187,13 @@ class Worldloader:
             )
         return cls(**kwargs)
 
-    def _resolve_value(self, value, field=None, context=("", "", "")):
+    def resolve_value(self, value, field=None, context=("", "", "")):
         """Convert a `{value, unit}` dict to an SI float; pass anything else through.
+
+        Public because it is the one account of how an input value becomes a
+        stored one: `CreateService` puts `--set mass=1.0:MSol` through it so
+        a value typed at the CLI is checked exactly as the same value written
+        in a world file, down to the error class.
 
         field: the dataclass field being filled, whose `si_unit` metadata says
             which dimension the value must be in. None skips the check, which

@@ -23,11 +23,11 @@ class Magnetosphere(sh.models.Metaphysical):
     parent_moon_or_planet: str = field(
         metadata={
             "required": True,
-            "description": "Id of the Planet or Moon this magnetosphere "
-            "shields. Needs the body's parent_star and its "
-            "mass_loss_rate/wind_velocity -- a Moon parent (no "
-            "parent_star) raises, and a star with no wind data raises "
-            "MissingModelDataError.",
+            "parent_needs": ("parent_star", "magnetic_moment"),
+            "description": "Id of the body this magnetosphere shields. "
+            "Needs the body's own dynamo (magnetic_moment) and its "
+            "parent_star's mass_loss_rate/wind_velocity -- a star with "
+            "no wind data raises MissingModelDataError.",
         }
     )
 

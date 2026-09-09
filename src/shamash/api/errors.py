@@ -62,7 +62,18 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.NoOrbitRelationError: 422,
     # Also about the submitted world's state: it already has orbit(s) for
     # this parent and the caller didn't say how to reconcile that.
-    sh.core.exceptions.OrbitCollisionError: 422,
+    # OrbitCollisionError subclasses this, so it is covered by the MRO walk;
+    # the entry is here for every other question a service learns to ask.
+    sh.core.exceptions.AdditionalInputRequiredError: 422,
+    # A parent that cannot host this child is a statement about the
+    # submitted world, not about the request URL.
+    sh.core.exceptions.InvalidParentError: 422,
+    # An answer the caller supplied that was not on the menu.
+    sh.core.exceptions.InvalidAnswerError: 422,
+    # A field name the caller supplied that this type does not have.
+    sh.core.exceptions.UnknownFieldError: 422,
+    # The submitted world already holds this id; the caller picked it.
+    sh.core.exceptions.EntityAlreadyExistsError: 422,
     # A PUT /v1/settings payload with a field out of range -- the caller's
     # mistake, not ConfigurationError's "our deployment is broken".
     sh.core.exceptions.InvalidConfigError: 422,

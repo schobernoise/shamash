@@ -27,14 +27,18 @@ class Atmosphere(sh.models.Metaphysical):
     end of the year.
     """
 
+    # No default: an empty parent id loaded silently and then failed as a
+    # summons("") far downstream, the same shape as the bug that removed
+    # Orbit.parent_celestial_object's default.
     parent_moon_or_planet: str = field(
-        default_factory=str,
         metadata={
-            "description": "Id of the Planet or Moon this atmosphere "
-            "wraps. Not marked required, but every property here needs "
-            "it -- an atmosphere on a Moon also raises, since a Moon has "
-            "no surface_temperature to resolve.",
-        },
+            "required": True,
+            "parent_needs": ("surface_temperature",),
+            "description": "Id of the body this atmosphere wraps. Every "
+            "property here is built on the host's surface_temperature, "
+            "which is what parent_needs names -- so a Planet qualifies "
+            "and a Moon does not, until a Moon can compute one.",
+        }
     )
     atm_composition: dict = field(
         metadata={

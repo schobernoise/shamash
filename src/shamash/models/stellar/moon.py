@@ -53,12 +53,18 @@ class Moon(sh.models.Object, sh.models.Habitable):
     parent_orbit: str = field(
         metadata={
             "required": True,
+            "parent_needs": ("semi_major_axis",),
             "description": "Id of this moon's Orbit around parent_planet.",
         }
     )
     parent_planet: str = field(
         metadata={
             "required": True,
+            # radius and parent_star are what main_planet_tidal_forces and
+            # habitability_star read off the host; a Star has the first but
+            # not the second, which is what makes it an illegal parent.
+            "parent_needs": ("parent_star", "radius"),
+            "backref": "moons",
             "description": "Id of the Planet this moon orbits.",
         }
     )

@@ -69,6 +69,8 @@ class Orbit(sh.models.Metaphysical):
     parent_celestial_object: str = field(
         metadata={
             "required": True,
+            "parent_needs": ("mass",),
+            "backref": "orbits",
             "description": "Id of the Star or Planet this orbit "
             "circles. Decides both the export unit (ASol around a Star, "
             "km around a Planet) and, on create, which collision rules "

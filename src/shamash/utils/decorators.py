@@ -18,6 +18,22 @@ returning a unit member, for the cases where the natural unit depends on
 what the entity is related to rather than on its class (an orbit around a
 star reads in ASol, the same orbit around a planet in km).
 
+A field that points at another entity carries two more keys, declared the
+same way and for the same reason no table holds them::
+
+    parent_planet: str = field(
+        metadata={"parent_needs": ("parent_star", "radius"), "backref": "moons"}
+    )
+
+`parent_needs` names what the child actually reads off its parent, so a
+legal parent is defined by capability rather than by type. No entity type
+is named anywhere, which is what lets the rule and the error message it
+produces follow the models: the moment a Moon can compute a
+surface_temperature it becomes a legal host for an Atmosphere, with no
+edit here. `backref` names the list on the parent that should gain the new
+id -- Planet.moons is read by max_total_tidal_forces, so leaving it out
+understates a planet's tidal total.
+
 Field metadata also carries `required`, marking the fields a world file
 must supply. That is the code-side definition of the input schema —
 everything else on an entity is either optional or computed. It exists
@@ -34,6 +50,8 @@ SI_UNIT_KEY = "si_unit"
 EXPORT_UNIT_KEY = "export_unit"
 REQUIRED_KEY = "required"
 DESCRIPTION_KEY = "description"
+PARENT_NEEDS_KEY = "parent_needs"
+BACKREF_KEY = "backref"
 
 
 def PropertyMeta(si_unit, export_unit, description=None):
@@ -146,6 +164,34 @@ def required_fields(cls) -> set:
     return {
         f.name for f in dataclasses.fields(cls) if f.metadata.get(REQUIRED_KEY, False)
     }
+
+
+def parent_fields(cls) -> list:
+    """The fields of cls that point at a parent entity, in declaration order."""
+    return [f for f in dataclasses.fields(cls) if f.metadata.get(PARENT_NEEDS_KEY)]
+
+
+def field_parent_needs(field) -> tuple:
+    """What a parent must provide to fill this field, or () if it isn't one."""
+    return tuple(field.metadata.get(PARENT_NEEDS_KEY, ()))
+
+
+def field_backref(field):
+    """The parent list a new child's id belongs in, or None."""
+    return field.metadata.get(BACKREF_KEY)
+
+
+def provides(cls, name: str) -> bool:
+    """Does cls carry `name` at all -- as a dataclass field or a property?
+
+    Deliberately asks the *class*, never an instance: getattr on a class
+    hands back the property descriptor itself rather than calling it, so a
+    property that would raise still counts as provided. Asking an instance
+    would evaluate it, and hasattr swallowing that exception would report a
+    real capability as missing. Fields without a default are not class
+    attributes at all, hence the second half.
+    """
+    return hasattr(cls, name) or name in {f.name for f in dataclasses.fields(cls)}
 
 
 def missing_required_fields(cls, provided: set) -> list:

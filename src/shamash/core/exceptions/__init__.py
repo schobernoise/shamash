@@ -39,6 +39,11 @@ _EXPORTS = {
     "NoOrbitRelationError": _SPACETIMEERROR,
     "UnknownSpeciesError": _SPACETIMEERROR,
     "MissingModelDataError": _SPACETIMEERROR,
+    "AdditionalInputRequiredError": _SPACETIMEERROR,
+    "EntityAlreadyExistsError": _SPACETIMEERROR,
+    "InvalidAnswerError": _SPACETIMEERROR,
+    "InvalidParentError": _SPACETIMEERROR,
+    "UnknownFieldError": _SPACETIMEERROR,
     "OrbitCollisionError": _SPACETIMEERROR,
 }
 
@@ -79,6 +84,11 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         NoOrbitRelationError,
         UnknownSpeciesError,
         MissingModelDataError,
+        AdditionalInputRequiredError,
+        EntityAlreadyExistsError,
+        InvalidAnswerError,
+        InvalidParentError,
+        UnknownFieldError,
         OrbitCollisionError,
     )
 
@@ -100,5 +110,10 @@ __all__ = [
     "NoOrbitRelationError",
     "UnknownSpeciesError",
     "MissingModelDataError",
+    "AdditionalInputRequiredError",
+    "EntityAlreadyExistsError",
+    "InvalidAnswerError",
+    "InvalidParentError",
+    "UnknownFieldError",
     "OrbitCollisionError",
 ]

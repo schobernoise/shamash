@@ -14,7 +14,7 @@ class Magnetosphere(sh.models.Metaphysical):
 
     Two of the four boundaries are real physics and two are fitted ratios.
     The magnetopause comes out of a genuine pressure balance and lands at
-    9.6 planetary radii for Earth against an observed ~10. The bow shock,
+    9.5 planetary radii for Earth against an observed ~10. The bow shock,
     magnetosheath and magnetotail all hang off it through empirical
     solar-system multipliers held in naturedynamics.constants -- useful, but
     calibration rather than derivation, and the model's weakest part.
@@ -99,7 +99,7 @@ class Magnetosphere(sh.models.Metaphysical):
         description="Subsolar magnetopause distance -- where the "
         "planet's dipole magnetic pressure matches the wind's ram "
         "pressure. The only genuinely-derived boundary here; every other "
-        "one hangs off this as a fitted multiplier. Earth: 9.6 planetary "
+        "one hangs off this as a fitted multiplier. Earth: 9.5 planetary "
         "radii against an observed ~10.",
     )
     def magnetopause_standoff(self) -> float:
@@ -107,7 +107,7 @@ class Magnetosphere(sh.models.Metaphysical):
 
         Where the dipole's magnetic pressure matches the wind's ram
         pressure. Real physics, and the number every other boundary here is
-        derived from. Earth: 9.6 planetary radii against an observed ~10.
+        derived from. Earth: 9.5 planetary radii against an observed ~10.
         """
         body, star = self._body_and_star()
         self._require_wind(star)
@@ -124,13 +124,13 @@ class Magnetosphere(sh.models.Metaphysical):
         export_unit=sh.utils.units.LengthUnit.REARTH,
         description="Where the solar wind first goes subsonic, ahead of "
         "the magnetopause. An empirical 1.3x the standoff, not a "
-        "derived quantity. Earth: 12.5 planetary radii against an "
+        "derived quantity. Earth: 12.4 planetary radii against an "
         "observed ~13.",
     )
     def bow_shock_distance(self) -> float:
         """Bow shock distance (m), where the wind first goes subsonic.
 
-        An empirical 1.3x the standoff, not a derived quantity. Earth: 12.5
+        An empirical 1.3x the standoff, not a derived quantity. Earth: 12.4
         planetary radii against an observed ~13.
         """
         return magnetism.bow_shock_distance(self.magnetopause_standoff)

@@ -93,6 +93,14 @@ class CreateService:
         if cls is sh.models.Orbit:
             return self._create_orbit(parent, values, entity_id)
 
+        # Both of these are complaints about what the caller typed, so they
+        # come before any question: answering three prompts and then being
+        # told the id was taken, or a field name misspelled, wastes exactly
+        # the input that was hardest to give.
+        self._reject_unknown_fields(cls, type_name, values)
+        if entity_id:
+            self._reject_duplicate(entity_id, None)
+
         self._resolve_parents(cls, parent, values)
         replaced = self._resolve_companion_conflict(cls, parent_id)
         entity_id = entity_id or replaced or self._free_id(type_name)
@@ -142,24 +150,33 @@ class CreateService:
         )
 
     def _resolve_parents(self, cls, parent, values: dict) -> None:
-        """Fill every parent-pointing field, asking or cascading as needed.
+        """Fill every parent-pointing field, refusing before creating anything.
 
         The caller names one parent, but a Planet or a Moon points at two
         things: its host and its own orbit around that host. The named
         parent fills whichever field it qualifies for; a field left over
-        that an Orbit could fill starts the orbit cascade, and anything
-        else is simply the wrong parent for this type.
+        that an Orbit could fill starts the orbit cascade.
+
+        Two passes, and the order is load-bearing. Filling fields in
+        declaration order runs the cascade for `parent_orbit` *before*
+        discovering that a Star cannot be a `parent_planet` -- so
+        `create Moon sol` made an orbit around the star and only then
+        refused, leaving that orbit behind in a world the caller was told
+        nothing had been added to. Deciding legality first makes a refusal
+        cost nothing.
         """
-        for field in sh.utils.parent_fields(cls):
+        fields = sh.utils.parent_fields(cls)
+        for field in fields:
             if values.get(field.name):
                 check_parent(cls.__name__, field, sh.god.summons(values[field.name]))
-                continue
-            if fits(field, parent):
+            elif fits(field, parent):
                 values[field.name] = parent._id
-            elif "Orbit" in legal_parent_types(field):
-                values[field.name] = self._orbit_for(parent)
-            else:
+            elif "Orbit" not in legal_parent_types(field):
                 check_parent(cls.__name__, field, parent)
+
+        for field in fields:
+            if not values.get(field.name):
+                values[field.name] = self._orbit_for(parent)
 
     def _orbit_for(self, parent) -> str:
         """An orbit around `parent` for the body being created.
@@ -310,14 +327,10 @@ class CreateService:
         anything in `values` naming a real field is kept, which is what
         makes `--set core_density=10900` mean something. A name that is not
         a field at all is refused rather than dropped, so `--set masss=5`
-        is a visible mistake instead of a value that quietly never arrives.
+        Unknown names are rejected by `_reject_unknown_fields`, which runs
+        before any question rather than here.
         """
         fields = {f.name: f for f in dataclasses.fields(cls) if f.name != "_id"}
-        unknown = sorted(set(values) - set(fields))
-        if unknown:
-            raise sh.core.exceptions.UnknownFieldError(
-                type_name, unknown, sorted(fields)
-            )
         kwargs = {}
         for name in sorted(set(sh.utils.required_fields(cls)) | set(values)):
             field = fields[name]
@@ -328,6 +341,20 @@ class CreateService:
             else:
                 kwargs[name] = self._ask_field(cls, type_name, entity_id, name)
         return kwargs
+
+    @staticmethod
+    def _reject_unknown_fields(cls, type_name: str, values: dict) -> None:
+        """A value offered for a field the type does not have is a typo.
+
+        The loader ignores unrecognised keys deliberately -- that is what
+        lets a full export, computed properties and all, re-load. A value
+        typed at a CLI is the opposite case: dropping it silently would
+        create the entity with a default nobody chose.
+        """
+        fields = sorted(f.name for f in dataclasses.fields(cls) if f.name != "_id")
+        unknown = sorted(set(values) - set(fields))
+        if unknown:
+            raise sh.core.exceptions.UnknownFieldError(type_name, unknown, fields)
 
     def _ask_field(self, cls, type_name: str, entity_id: str, name: str):
         """Ask for one field, labelled with its unit, and coerce the answer."""

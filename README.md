@@ -166,6 +166,38 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.1.2
+
+- [x] Bring back a test suite — `make test`, stdlib `unittest`, ~1 s
+  - It loads the real seed world and asserts what comes out, rather than
+    mocking collaborators: the physics is a pure function of `default.yml`,
+    so running it *is* the test. Most of it is a transcription of numbers
+    `CLAUDE.md` already presented as regression baselines — Sol at 1.000
+    RSol / 5770.8 K / G2.9, Earth habitability 1.000, `#B3F49A`,
+    magnetopause 9.52 R⊕ — which described a suite nobody had written down.
+  - 70 tests over the physics anchors, the loader's round-trips and error
+    taxonomy, `god.scope()` isolation under 8 threads, the HTTP contracts
+    (including that a 500 still carries its CORS header), the CLI, and the
+    `create` verb's parent rules.
+  - Mutation-probed while being written, which is the only reason to trust
+    it: feeding `Star.radius` kilograms fails 6 tests, dropping
+    `FACTOR_FLOOR` fails the hostile-world test, removing the
+    `Planet.moons` backref fails the tidal one.
+  - `make test-packaging` is separate (~15 s): it builds a wheel and runs
+    the CLI and the API from it with no source tree in sight.
+- [x] Two bugs the suite found before it was finished
+  - `create Moon sol` ran the orbit cascade *before* discovering a Star
+    cannot host a moon, so it created an orbit and then refused — leaving
+    it behind in a world the caller was told nothing had been added to.
+    Legality is now decided first, so a refusal costs nothing.
+  - `create` asked its questions before validating `--set` names and the
+    `--id`, so a typo was reported only after you had answered three
+    prompts. Both are checked up front now.
+- [x] Corrected numbers the docs stated but the code did not produce
+  - `magnetosphere.py` documented Earth's magnetopause at 9.6 planetary
+    radii and the bow shock at 12.5, in five places including user-facing
+    text mirrored into the docs site. The code computes 9.52 and 12.37.
+
 ### 2026.1.1
 
 - [x] Output formats for the CLI — `-f yaml|json|csv`
@@ -258,13 +290,6 @@ ui-gen` regenerates the typed client against a running API.
   - [x] Console entry points (`shamash`, `shamash-api`), `make api`
   - [x] Fix the review findings: caller mistakes returning 500, blind 500 logs, CORS-less error bodies
 
-- [ ] Bring back a test suite
-  - `tests/` was deleted along with the Makefile `test` target. Nothing
-    exercises the package automatically today; every check so far has been a
-    one-off script. The seed world is the natural regression fixture — the
-    anchors in `CLAUDE.md` (Sol 1.000 RSol / 5770.8 K / G2.9, Earth
-    habitability 1.000, `#B3F49A`, magnetopause 9.5 R⊕) already read like
-    assertions. `make format` picks a `tests/` directory up on its own.
 ### v2026.0.3
 
 - [x] Refactor and Introduce Atmospheric model

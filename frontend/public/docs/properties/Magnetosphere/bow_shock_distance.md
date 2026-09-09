@@ -7,7 +7,7 @@ $$
 R_{\text{bs}} = 1.3 \cdot R_{\text{mp}}
 $$
 
-an empirical ratio, not a separately derived quantity. Earth: 12.5
+an empirical ratio, not a separately derived quantity. Earth: 12.4
 planetary radii against an observed ~13.
 
 This and the two properties below it (`magnetosheath_thickness`,

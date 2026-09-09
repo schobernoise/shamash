@@ -1,4 +1,4 @@
-.PHONY: run api install format rename venv ui ui-install ui-build ui-gen
+.PHONY: run api install test test-packaging format rename venv ui ui-install ui-build ui-gen
 
 run:
 	venv/bin/python -m shamash -p
@@ -11,6 +11,16 @@ api:
 
 install:
 	venv/bin/python -m pip install -e ".[dev]"
+
+# Loads the real seed world and asserts what comes out -- the checks the
+# docs already describe in prose, run instead of retyped into a shell.
+test:
+	venv/bin/python -m unittest discover -s tests -t .
+
+# Kept out of `test` because a wheel build is ~15s and the suite belongs in
+# the edit loop. Run it before cutting a release.
+test-packaging:
+	./scripts/test_packaging.sh
 
 # $(wildcard tests) expands to nothing while there is no test suite, so this
 # works either way instead of failing on a directory that isn't there.

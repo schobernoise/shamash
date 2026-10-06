@@ -67,7 +67,7 @@ def add_common_args(parser, suppress: bool = False) -> None:
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """Parse CLI args: the flags, and optionally one verb."""
-    parser = argparse.ArgumentParser(prog=sh.settings.app_name)
+    parser = argparse.ArgumentParser(prog="shamash")
     add_common_args(parser)
     verbs = parser.add_subparsers(dest="verb")
 

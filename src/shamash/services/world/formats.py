@@ -1,11 +1,11 @@
 """Notation: the three ways a serialized world is written out.
 
-The CLI's counterpart to `api/payload.py`. `Worldloader.to_dict` produces
+The CLI's counterpart to shamash-server's `payload.py`. `Worldloader.to_dict` produces
 the mapping and stays the single source of the serialized form; this module
 only decides what that mapping *looks like* as text, and knows nothing about
 what a world means.
 
-Both the CLI and the HTTP layer render through here, so a YAML response and
+Both the CLI and shamash-server render through here, so a YAML response and
 `shamash -p` are byte-identical because they are the same function, not
 because two call sites agree today.
 
@@ -29,7 +29,7 @@ import shamash as sh
 
 FORMATS = ("yaml", "json", "csv")
 
-#: Column parity with the frontend's matrix tab (MatrixTable.tsx buildRows).
+#: Column parity with shamash-web's matrix tab (MatrixTable.tsx buildRows).
 COLUMNS = ("entity", "type", "property", "source", "value", "unit", "dimension")
 
 #: Carried by the row itself, or expanded into rows of its own.
@@ -140,7 +140,7 @@ def _annotate(cls, fields, key):
 
     Neither is in `to_dict` — the serialized form carries values, not the
     metadata behind them. Reading both off the class is the same pattern
-    `api.schemas.describe_entities` uses, so there is no table here to
+    `sh.utils.describe_entities` uses, so there is no table here to
     drift out of sync with the declarations.
     """
     if cls is None:

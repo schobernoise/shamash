@@ -24,15 +24,11 @@ from __future__ import annotations
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
+import tomllib
 from typing import Any, Dict
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib
-
-#: The installed distribution name, which is also the package name.
-DISTRIBUTION = "shamash"
+#: The distribution name on PyPI. The import package is still `shamash`.
+DISTRIBUTION = "shamash-core"
 
 _FALLBACK = {"name": DISTRIBUTION, "description": "", "version": "0.0.0"}
 

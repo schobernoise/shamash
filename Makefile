@@ -1,13 +1,7 @@
-.PHONY: run api install test test-packaging format rename venv ui ui-install ui-build ui-gen
+.PHONY: run install test test-packaging format rename venv dist publish
 
 run:
 	venv/bin/python -m shamash -p
-
-# Through the console script, not `python -m uvicorn`: serve() is what reads
-# SHAMASH_API_HOST/PORT out of Settings, so calling uvicorn directly would
-# quietly ignore both and always listen on :8000.
-api:
-	venv/bin/shamash-api --reload
 
 install:
 	venv/bin/python -m pip install -e ".[dev]"
@@ -34,25 +28,14 @@ venv:
 	uv venv --python 3.13 venv
 	uv pip install -r requirements.txt
 
-# notebook:
-# 	venv/bin/marimo edit notebooks/orbital_mechanics.py
+# Emptied first: uv build adds to dist/ and uv publish uploads all of it,
+# so a wheel left from the last release would go up again.
+dist:
+	rm -rf dist
+	uv build
 
-# --------------------------------------------------------------------- ui
-
-ui-install:
-	cd frontend && npm install
-
-# Vite proxies /v1 and /healthz to the API, so the browser only ever talks to
-# :5173 and CORS stays out of the development loop entirely. Run `make api` in
-# another shell.
-ui:
-	cd frontend && npm run dev
-
-ui-build:
-	cd frontend && npm run build
-
-# Regenerate the typed client. Needs a running API (`make api`): the entity
-# schema is derived from the models at request time and exists nowhere else --
-# /openapi.json describes the envelope but, by design, not one entity field.
-ui-gen:
-	cd frontend && npm run gen
+# Reads UV_PUBLISH_TOKEN from the environment. TestPyPI first:
+#     make publish PUBLISH_URL=https://test.pypi.org/legacy/
+PUBLISH_URL ?= https://upload.pypi.org/legacy/
+publish: dist
+	uv publish --publish-url $(PUBLISH_URL)

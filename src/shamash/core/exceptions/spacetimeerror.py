@@ -112,7 +112,7 @@ class AdditionalInputRequiredError(sh.core.exceptions.AppError):
     it as a 422 naming exactly what it would have needed.
 
     Being the base class is the point: a CLI catch of this one handles
-    every question any service will ever raise, and api/errors.py maps the
+    every question any service will ever raise, and shamash-server maps the
     whole branch to 422 down the MRO with a single entry.
     """
 
@@ -227,7 +227,7 @@ class OrbitCollisionError(AdditionalInputRequiredError):
         )
         # Which strategies are offered depends on how many orbits exist:
         # reuse_first only makes sense for one, regenerate only for several.
-        # The frontend derives the same two menus from the same number
+        # shamash-web derives the same two menus from the same number
         # (CreateOrbitDialog.tsx); this puts the derivation on the server so
         # both clients read it off the error rather than each hardcoding it.
         if len(existing_orbit_ids) == 1:

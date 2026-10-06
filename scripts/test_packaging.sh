@@ -7,7 +7,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 readonly PYTHON="$PWD/venv/bin/python"
-readonly PORT="${SHAMASH_TEST_PORT:-8142}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -17,7 +16,7 @@ echo "building the wheel"
 # back the previous build, which makes a packaging change look like a no-op.
 "$PYTHON" -m pip wheel --no-deps --no-cache-dir -w "$work/wheel" . >/dev/null
 "$PYTHON" -c "import zipfile, glob, sys; zipfile.ZipFile(glob.glob(sys.argv[1])[0]).extractall(sys.argv[2])" \
-    "$work/wheel/shamash-*.whl" "$work/installed"
+    "$work/wheel/shamash_core-*.whl" "$work/installed"
 
 echo "running the CLI with no checkout in sight"
 "$PYTHON" -m shamash -p >"$work/expected.yml" 2>/dev/null
@@ -25,18 +24,9 @@ echo "running the CLI with no checkout in sight"
 diff "$work/expected.yml" "$work/actual.yml"
 echo "  CLI output matches make run"
 
-echo "running the API the same way"
-(cd "$work" && PYTHONPATH="$work/installed" SHAMASH_API_PORT="$PORT" \
-    "$PYTHON" -c "import shamash as sh; sh.api.serve([])" >"$work/api.log" 2>&1) &
-api=$!
-trap 'kill "$api" 2>/dev/null || true; rm -rf "$work"' EXIT
-
-for _ in $(seq 40); do
-    curl -sf "localhost:$PORT/healthz" >/dev/null && break
-    sleep 0.25
-done
-curl -sf -H 'Accept: application/yaml' "localhost:$PORT/v1/world/default" >"$work/api.yml"
-diff "$work/expected.yml" "$work/api.yml"
-echo "  API output matches it too"
+echo "checking every property doc page shipped"
+diff <(cd src/shamash/docs && find . -name '*.md' | sort) \
+     <(cd "$work/installed/shamash/docs" && find . -name '*.md' | sort)
+echo "  $(find src/shamash/docs -name '*.md' | wc -l) pages, same as the checkout"
 
 echo "packaging OK"

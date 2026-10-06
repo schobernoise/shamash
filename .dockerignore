@@ -1,9 +1,0 @@
-venv/
-__pycache__/
-*.pyc
-.git/
-frontend/node_modules/
-frontend/dist/
-*.log
-notebooks/
-.pytest_cache/

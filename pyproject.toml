@@ -1,46 +1,34 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "shamash"
-version = "2026.1.1"
+name = "shamash-core"
+version = "2026.2.0"
 description = "A Toolbox for creating a physically modelled world for worldbuilding purposes, based on Artifexian's Worldsmith."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
-    "tomli",
-    "numpy",
-    "matplotlib",
-    "scipy",
-    "black",
     "pyyaml",
     "rich",
-    # The HTTP layer. pydantic arrives transitively with fastapi.
-    "fastapi",
-    "uvicorn[standard]",
     # The physics backend, published on PyPI. For local development install
     # the sibling checkout editable instead:
     #     uv pip install -e ../naturedynamics
     "naturedynamics>=1.1",
 ]
 
+[project.urls]
+Source = "https://codeberg.org/schobernoise/shamash-core"
+
 [project.scripts]
 shamash = "shamash.cli:main"
-shamash-api = "shamash.api.app:serve"
 
 [project.optional-dependencies]
-# `make install` asks for this extra and had nothing to resolve, so it always
-# failed. httpx2 is what starlette's TestClient imports.
+# What `make install` asks for: `make format` runs black from the venv.
 dev = [
-    "httpx2",
-]
-# Only notebooks/ (marimo prototypes) need these — the main app doesn't.
-notebooks = [
-    "omniastro",
-    "astropy",
-    "marimo",
-    "plotly",
+    "black",
 ]
 
 
@@ -51,11 +39,12 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# The seed world. BaseService.run() resolves it relative to the installed
-# package, so a wheel that ships without it leaves a plain `shamash` run with
-# nothing to load.
+# The seed world, and the property docs a server hands to its frontend.
+# BaseService.run() resolves the world relative to the installed package, so
+# a wheel that ships without it leaves a plain `shamash` run with nothing to
+# load.
 [tool.setuptools.package-data]
-shamash = ["data/*.yml"]
+shamash = ["data/*.yml", "docs/properties/*.md", "docs/properties/*/*.md"]
 
 
 [tool.black]

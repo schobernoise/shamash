@@ -1,10 +1,3 @@
-tomli
-numpy
-black
-matplotlib
-scipy
 pyyaml
 rich
-fastapi
-uvicorn[standard]
 naturedynamics>=1.1

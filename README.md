@@ -13,24 +13,34 @@ Worldbuilding is an incredibly complex process. This application will never aim 
 
 But the very thing you are seeking to do - describing a reality by natural laws - is something we humans perfected since 300.000 years by immitating our natural surroundings (impressions), using them to express our feelings, pain and pleasure (expressions). This enables you to describe your newly formed reality in a way far more compley than any table of figures can. **Put your world into writing, not into a table, so other humans can comprehend what you are creating.**
 
+## The shamash repositories
+
+shamash is split by audience:
+
+- **shamash-core** (this repo) — the physics engine and the `shamash` CLI. Published on PyPI.
+- **[shamash-server](https://codeberg.org/schobernoise/shamash-server)** — the HTTP API around the engine, dockerized.
+- **[shamash-web](https://codeberg.org/schobernoise/shamash-web)** — the React frontend, dockerized, talking to a shamash-server.
+
 ## Getting started
 
-A Makefile is provided. This step made local development easier, before I set up Docker.
+```bash
+pip install shamash-core
+shamash -p
+```
 
-`make venv`
-`make install`
-`make run`
+The distribution is `shamash-core`; the command and the import name are both `shamash`.
 
-Without any paramaters, shamash reads `src/shamash/data/default.yml` per default which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
+For development, a Makefile is provided:
 
-Installing gives you two console scripts:
+```bash
+make venv
+uv pip install -e ../naturedynamics   # the physics backend, as a sibling checkout
+make install
+make run
+make test
+```
 
-- `shamash -p` — the CLI.
-- `shamash-api --reload` — the HTTP API, also `make api`. With it running,
-  `http://127.0.0.1:8000/docs` is the interactive schema and
-  `GET /v1/world/default` returns the same world `make run` prints.
-
-Neither needs the source tree: both run from an installed wheel.
+Without any paramaters, shamash reads the seed world packaged at `src/shamash/data/default.yml`, which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
 
 ### The CLI application
 
@@ -82,68 +92,27 @@ That sentence is assembled from the models every time, so it follows them — th
 
 `create` writes back to the file `-w` names, or to `-e` when given. It refuses without one of them (the default world lives inside the installed package), asks before overwriting unless `-y`, and refuses `-f csv`, which does not reload.
 
-`shamash-api --reload` (or `make api`) exposes the same load/compute/export cycle over HTTP instead — see the Frontend section below for what talks to it.
+### As a library
 
-### The frontend
+Everything the CLI does is reachable from Python. A world loads into a registry, every value on it is computed on access, and `Worldloader` turns it back into text:
 
-The web UI (`frontend/`, React + Vite + TypeScript) is a client to that same API: it never runs any physics itself, it just posts the world you're editing and renders back whatever comes out of a compute. Every edit debounces into one request and the whole screen re-renders from the response, so what you see is always something the CLI could also have printed.
+```python
+import shamash as sh
 
-Start it with `make ui-install` once, then `make api` and `make ui` in two terminals. The tab bar along the top is the whole app:
+with sh.god.scope():
+    loader = sh.services.Worldloader()
+    loader.load(sh.services.BaseService.default_world_path())
+    print(sh.god.summons("earth").habitability)
+    print(loader.dumps(fmt="json"))
+```
 
-#### Overview
+`god.scope()` gives the world a registry of its own, so two worlds can be computed at once without seeing each other — that is what shamash-server does per request.
 
-The first thing you see after loading a world: every entity in it — star, planet, moon, atmosphere, biosphere, magnetosphere — laid out as a grid of read-only cards, plus the orbit diagrams for whatever orbits exist. It's the "give me the whole system at a glance" view, and the command row above it (`LOAD WORLD` / `SAVE WORLD` / `LOAD DEFAULT` / `EXPORT PDF`) is present on every tab.
+`sh.utils.describe_entities()` is the per-type schema — every field and computed property with its unit, whether it is required, and its description — derived from the models rather than written down anywhere.
 
-![Overview tab](ressources/images/overview.png)
+### Property documentation
 
-#### Live View
-
-The system animated on one scale: orbit distances and the habitable zone (the green ring) are to scale, so "is this planet in the zone" is something you can just look at. Body sizes, moon orbits and time are deliberately *not* to scale — the caption says so — but the period ratios between orbits are real. Hovering a body pops up its live computed values.
-
-![Live View tab](ressources/images/liveview.png)
-
-#### Star / Planet / Moon
-
-One editable form per entity type, generated from the API's own schema (`GET /v1/schema/entities`) rather than hand-written — so a new dataclass field or computed property shows up here with no frontend change. Each field shows its unit, and a checkbox in the status bar toggles inline docs and diagnostics for fields that failed to compute.
-
-#### Envelopes
-
-The three entities that wrap a body rather than being one: `Atmosphere`, `Biosphere` and `Magnetosphere`. Grouped together because none of them has mass or an orbit of its own — they all just point at a planet or moon by id.
-
-![Envelopes tab](ressources/images/envelopes.png)
-
-#### Orbits
-
-Every `Orbit` in the world as its own editable card, independent of which body it belongs to — useful once a system has more orbits than the Overview grid comfortably shows.
-
-#### Matrix
-
-Every field and computed property, for every entity, as one flat, filterable, sortable table — entity, type, whether it's an input or computed, value, unit, dimension. It's the "just show me all 140 numbers" view, and doubles as a way to spot which properties are unavailable (`hide unavailable` toggle) without hunting through per-type tabs.
-
-![Matrix tab](ressources/images/matrix.png)
-
-#### YAML
-
-The world as raw YAML in a CodeMirror editor — the same text `shamash -p` prints and `shamash -e` writes. Edit it directly and it recomputes like any other tab.
-
-#### Settings
-
-Reads and writes `Settings.Config` (the orbit-generation defaults such as moon-orbit slot count and Laplace resonance ratio) through `GET`/`PUT /v1/settings`. Unlike every world tab, saving here persists to disk and changes process-wide behaviour rather than just the in-memory draft.
-
-### Documentation
-
-Every field and computed property that carries a `description` gets a hover popover on its label (toggle it via the `descriptions` checkbox in the status bar), and its "docs →" link opens a dedicated page in a vendored, offline-capable docsify site under `frontend/public/docs/` — one page per property, organized by entity type in the sidebar, with LaTeX-rendered formulas and links back to the source relation. Coverage is complete: all 128 documented fields and computed properties across the 7 entity types have a page, and nothing is orphaned.
-
-![Property documentation](ressources/images/docs.png)
-
-### Docker
-
-`docker compose up --build` builds and runs both the API and the frontend
-(nginx, proxying `/v1`, `/healthz` and `/openapi.json` to the API container
-the same way `vite.config.ts` does in dev — the browser only ever talks to
-one origin, `http://localhost:8080`, so CORS never comes up). No
-credentials needed: `naturedynamics` is on PyPI and installs like any other
-dependency.
+Every field and computed property carries a `description`, and each has a long-form page with formulas and sources under `src/shamash/docs/properties/<Type>/<name>.md`. The pages ship inside the package, so a server always hands out the pages for exactly the engine version it runs; shamash-web renders them. `make test` fails if a description has no page or a page documents nothing.
 
 ## Releases
 
@@ -158,6 +127,12 @@ git push codeberg main v2026.1.1              # publish
 ```
 
 Tags go to **both** remotes; commits go to `origin` until they are released.
+Then the same commit goes to PyPI:
+
+```bash
+make publish PUBLISH_URL=https://test.pypi.org/legacy/   # check it installs
+make publish
+```
 That way the release history survives on the remote that has everything,
 rather than only on the one it is published to.
 
@@ -165,6 +140,28 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.2.0
+
+- [x] Split the project into repositories
+  - This repo becomes **shamash-core**: the engine and the CLI, published
+    on PyPI as `shamash-core`. The import name and the command stay
+    `shamash`.
+  - The HTTP layer moved to **shamash-server** and the frontend to
+    **shamash-web**, both dockerized; the marimo notebooks to a private
+    experiments repo. `shamash-api` is gone from this package.
+  - The property docs moved *into* the package
+    (`src/shamash/docs/properties/`), next to the descriptions they expand
+    on, so a page and its description change in one commit. The coverage
+    test moved with them and now checks both directions, the Settings
+    pages and the sidebar — it used to check only that entity descriptions
+    had a page, and skipped itself in any install without the frontend.
+  - `describe_entities`/`describe_config` moved from `api/schemas.py` to
+    `sh.utils`: they read only the models.
+  - MIT licensed, in all three public repos.
+  - Dependencies cut to what the engine imports: `pyyaml`, `rich`,
+    `naturedynamics`. `numpy`/`scipy`/`matplotlib` arrive through
+    `naturedynamics`, which declares them itself.
 
 ### 2026.1.2
 

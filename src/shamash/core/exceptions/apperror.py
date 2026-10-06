@@ -17,7 +17,7 @@ class AppError(Exception):
         status_code: An `ErrorCategory` value (1000 application / 2000
             calculation / 3000 space-time), *not* an HTTP status, despite
             the name. It is what the log formatter correlates on. The HTTP
-            mapping lives in `api/errors.py`, keyed by exception class.
+            mapping lives in shamash-server's `errors.py`, keyed by exception class.
         details: Additional context about the error
     """
 
@@ -42,7 +42,7 @@ class AppError(Exception):
     def to_dict(self) -> Dict[str, Any]:
         """The error as a mapping, for an API response body.
 
-        `api.errors.error_body` is the caller, and it re-labels `status_code`
+        shamash-server's `errors.error_body` is the caller, and it re-labels `status_code`
         to `category` on the way out: an HTTP response carrying a key of that
         name would have everyone reading it as the HTTP status.
         """

@@ -34,6 +34,7 @@ _EXPORTS = {
     "decorators": ("shamash.utils.decorators", None),
     "enums": ("shamash.utils.enums", None),
     "helpers": ("shamash.utils.helpers", None),
+    "schema": ("shamash.utils.schema", None),
     "units": ("shamash.utils.units", None),
     "AutoReprMixin": ("shamash.utils.autorepr", "AutoReprMixin"),
     "PropertyMeta": ("shamash.utils.decorators", "PropertyMeta"),
@@ -52,6 +53,8 @@ _EXPORTS = {
     "property_description": ("shamash.utils.decorators", "property_description"),
     "required_fields": ("shamash.utils.decorators", "required_fields"),
     "resolve_export_unit": ("shamash.utils.decorators", "resolve_export_unit"),
+    "describe_config": ("shamash.utils.schema", "describe_config"),
+    "describe_entities": ("shamash.utils.schema", "describe_entities"),
 }
 
 
@@ -71,7 +74,7 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
-    from shamash.utils import autorepr, decorators, enums, helpers, units
+    from shamash.utils import autorepr, decorators, enums, helpers, schema, units
     from shamash.utils.autorepr import AutoReprMixin
     from shamash.utils.decorators import (
         PropertyMeta,
@@ -88,6 +91,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         required_fields,
         resolve_export_unit,
     )
+    from shamash.utils.schema import describe_config, describe_entities
 
 # Eager, and last — see the `logger` note in the module docstring.
 from shamash.utils.logger import configure_logging, logger  # noqa: E402
@@ -98,6 +102,8 @@ __all__ = [
     "autorepr",
     "configure_logging",
     "decorators",
+    "describe_config",
+    "describe_entities",
     "enums",
     "field_units",
     "field_description",
@@ -108,5 +114,6 @@ __all__ = [
     "property_description",
     "required_fields",
     "resolve_export_unit",
+    "schema",
     "units",
 ]

@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shamash-server"
+version = "2026.2.0"
+description = "The shamash-core worldbuilding engine over HTTP."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    # Pinned exactly: the API's entity schema *is* the engine's, so an
+    # unpinned rebuild would change the API without a commit saying so.
+    # For local development install the sibling checkout editable first:
+    #     uv pip install -e ../shamash-core
+    "shamash-core==2026.2.0",
+]
+
+[project.urls]
+Source = "https://codeberg.org/schobernoise/shamash-server"
+
+[project.scripts]
+shamash-server = "shamash_server.app:serve"
+
+[project.optional-dependencies]
+# httpx2 is what starlette's TestClient imports; black is `make format`.
+dev = [
+    "httpx2",
+    "black",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 88
+target-version = ['py312']

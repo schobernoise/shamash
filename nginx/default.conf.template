@@ -1,0 +1,55 @@
+# Rendered by the nginx image's own entrypoint: every *.template under
+# /etc/nginx/templates goes through envsubst into conf.d at start. Only
+# variables that are set in the environment are substituted, so nginx's own
+# $uri/$host survive -- and an unset SHAMASH_SERVER_URL stays a literal
+# ${...}, which nginx refuses to start on. That is the intended failure.
+#
+# Same three prefixes vite.config.ts proxies in dev (/v1, /healthz,
+# /openapi.json), so the browser only ever talks to this origin and CORS
+# never comes up -- the server is reached by nginx, not by the browser.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # A variable in proxy_pass, so the upstream is resolved per request
+    # rather than once at config load -- a static target makes nginx refuse
+    # to start at all if the server isn't up yet (verified: `nginx: [emerg]
+    # host not found in upstream`), which compose start order does not
+    # guarantee. 127.0.0.11 is Docker's embedded DNS; a server on another
+    # host needs a real resolver in NGINX_RESOLVER.
+    resolver ${NGINX_RESOLVER} valid=10s;
+    # Scheme, host and port, no trailing slash: with a variable proxy_pass a
+    # path part would replace the request URI instead of prefixing it.
+    set $server_upstream ${SHAMASH_SERVER_URL};
+
+    location /v1/ {
+        proxy_pass $server_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location = /healthz {
+        proxy_pass $server_upstream;
+    }
+
+    location = /openapi.json {
+        proxy_pass $server_upstream;
+    }
+
+    # The docs site is static files, not SPA routes, so a miss here must
+    # 404 rather than fall through to index.html. Without this, docsify
+    # fetching a page that doesn't exist yet gets the app shell's HTML
+    # back with a 200 and renders it as the doc body, instead of showing
+    # its own "not found". The property pages themselves are under /v1/
+    # (served by shamash-server); this covers the shell and the home page.
+    location /docs/ {
+        try_files $uri $uri/ =404;
+    }
+
+    # SPA fallback: any other path is a client-side route.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

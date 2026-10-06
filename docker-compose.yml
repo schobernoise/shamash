@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8080:80"
+    environment:
+      # Required: where shamash-server answers, as nginx inside this
+      # container sees it. Scheme, host, port; no trailing slash. Alongside
+      # shamash-server's own compose on the same host that is
+      # http://server:8000, over the network below.
+      SHAMASH_SERVER_URL: ${SHAMASH_SERVER_URL:?e.g. SHAMASH_SERVER_URL=http://server:8000}
+    restart: unless-stopped
+
+# shamash-server's compose names its network `shamash`. A server on another
+# host needs none of this: drop the block and point SHAMASH_SERVER_URL at it.
+networks:
+  default:
+    name: shamash
+    external: true

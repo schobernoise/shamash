@@ -107,6 +107,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world:crs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A coordinate reference system for a body's surface
+         * @description Send a world, get back the CRS of one body in it.
+         *
+         *     Read-only -- like `world:compute`, nothing is stored, and the world is
+         *     not echoed back. PROJ guesses the celestial body from the radius and
+         *     takes a sphere of roughly 6,330-6,423 km for Earth, so a world that
+         *     size will transform to WGS 84 without complaint.
+         */
+        post: operations["world_crs_v1_world_crs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schema/entities": {
         parameters: {
             query?: never;
@@ -204,6 +229,27 @@ export interface components {
             config: {
                 [key: string]: number;
             };
+        };
+        /**
+         * CrsEnvelope
+         * @description What `POST /v1/world:crs` answers with, unless `text/plain` is asked
+         *     for -- then the WKT alone, exactly as `shamash crs` prints it.
+         */
+        CrsEnvelope: {
+            /** Entity Id */
+            entity_id: string;
+            /** Projection */
+            projection: string;
+            /**
+             * Central Meridian
+             * @description Degrees.
+             */
+            central_meridian: number;
+            /**
+             * Wkt
+             * @description WKT2:2019 for a sphere of the body's radius.
+             */
+            wkt: string;
         };
         /**
          * Entity
@@ -535,6 +581,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorldEnvelope"];
                     "application/yaml": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    world_crs_v1_world_crs_post: {
+        parameters: {
+            query: {
+                /** @description A Star, Planet or Moon in the submitted world. */
+                entity_id: string;
+                /** @description geographic is latitude/longitude; the rest are projected, in metres. */
+                projection?: "geographic" | "equirectangular" | "north-polar" | "south-polar" | "sinusoidal" | "mollweide" | "transverse-mercator";
+                /** @description Degrees. The polar projections refuse anything but 0. */
+                central_meridian?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description WKT2:2019 for a sphere of the body's radius, in an envelope -- or, with `Accept: text/plain`, the WKT alone, byte-identical to `shamash crs`. Errors stay JSON either way. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrsEnvelope"];
+                    "application/yaml": unknown;
+                    "text/plain": unknown;
                 };
             };
             /** @description Body sent as something other than JSON or YAML. */

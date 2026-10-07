@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamash-server"
-version = "2026.2.0"
+version = "2026.3.0"
 description = "The shamash-core worldbuilding engine over HTTP."
 readme = "README.md"
 requires-python = ">=3.12"

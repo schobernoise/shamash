@@ -24,7 +24,7 @@ The project is early-stage and under active restructuring — expect stub method
 
 ```bash
 make venv                                  # creates ./venv with uv, installs requirements.txt
-uv pip install -e ../naturedynamics        # physics backend: sibling checkout, editable
+uv pip install --python venv/bin/python -e ../naturedynamics   # physics backend: sibling checkout, editable
 make install                               # pip install -e ".[dev]"
 make run                                   # venv/bin/python -m shamash -p
 make test                                  # stdlib unittest over tests/ (~1 s)

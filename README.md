@@ -34,7 +34,7 @@ For development, a Makefile is provided:
 
 ```bash
 make venv
-uv pip install -e ../naturedynamics   # the physics backend, as a sibling checkout
+uv pip install --python venv/bin/python -e ../naturedynamics   # the physics backend, as a sibling checkout
 make install
 make run
 make test
@@ -58,7 +58,7 @@ shamash -l                 # also log to the configured log file (stderr always 
 
 `-p` and `-e` render through the exact same writer, so `shamash -p > world.yml` produces a file that reloads with `-w` byte-for-byte. That holds per format: `-f json -e world.json` reloads with `-w` too, and gives back the identical world. On a terminal, `-p` syntax-highlights the output with `rich`; piped or redirected, it falls back to the plain string, so the redirect stays clean.
 
-`-f csv` is the flat one, and the exception: one row per scalar rather than a tree, `entity,type,property,source,value,unit,dimension`, with compound values exploded into rows of their own (`main_star_apparent_size[0]`, `atm_composition.o_2`). It is the same view the frontend's matrix tab shows, and it is **one-way** — a world cannot be read back from it. Use it to pull a computed world into a spreadsheet or a plotting script:
+`-f csv` is the flat one, and the exception: one row per scalar rather than a tree, `entity,type,property,source,value,unit,dimension`, with compound values exploded into rows of their own (`main_star_apparent_size[0]`, `atm_composition.o_2`). It is the same view shamash-web's matrix tab shows, and it is **one-way** — a world cannot be read back from it. Use it to pull a computed world into a spreadsheet or a plotting script:
 
 ```bash
 shamash -f csv -p | awk -F, '$3 == "habitability"'
@@ -154,7 +154,7 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
-### 2026.3.0 (unreleased)
+### 2026.3.0
 
 - [x] A terrestrial service and the `crs` verb
   - `services/terrestrial/` is the home for anything on a body's surface.
@@ -201,8 +201,8 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
     magnetopause 9.52 R⊕ — which described a suite nobody had written down.
   - 70 tests over the physics anchors, the loader's round-trips and error
     taxonomy, `god.scope()` isolation under 8 threads, the HTTP contracts
-    (including that a 500 still carries its CORS header), the CLI, and the
-    `create` verb's parent rules.
+    (since moved to shamash-server's suite), the CLI, and the `create`
+    verb's parent rules.
   - Mutation-probed while being written, which is the only reason to trust
     it: feeding `Star.radius` kilograms fails 6 tests, dropping
     `FACTOR_FLOOR` fails the hostile-world test, removing the
@@ -230,7 +230,7 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
     JSON dumper call in the codebase and the CLI and API cannot drift.
     `-p` and `-e` are byte-identical per format; `shamash -f json -p` is
     byte-identical to `GET /v1/world/default`.
-  - csv is the flat view — one row per scalar, the same shape the frontend's
+  - csv is the flat view — one row per scalar, the same shape shamash-web's
     matrix tab shows — and is one-way.
   - `Worldloader.loads` now parses a root-level `{` as JSON. PyYAML follows
     YAML 1.1, where `5e-05` without a dot is a *string*, so the app could not
@@ -252,46 +252,10 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
 ### 2026.1.0
 
-- [x] Put the whole thing in a Docker container for convenience and deployment
-  - `docker-compose.yml` + `docker/api.Dockerfile` (`pip install .`,
-    fetching `naturedynamics` over plain HTTPS — the repo is public, no
-    credentials needed) + `docker/frontend.Dockerfile` (nginx, proxying
-    `/v1`, `/healthz`, `/openapi.json` to the API container). See the
-    "Docker" section above.
-- [x] Web frontend — **React**, in `frontend/`
-  - Settled by a measurement rather than a preference. A full seed-world
-    compute is **~18 ms** for 7.7 KB of JSON, so every edit can debounce into
-    one `POST /v1/world:compute` and replace the whole snapshot. The client
-    needs no physics and no derived-value graph of its own — the reactive
-    graph already exists on the server, as `god.summons()` plus lazy
-    `@property`.
-  - That is what decides it. Angular's strongest cards here are signals and
-    Reactive Forms, and neither has anything to do: there is nothing to derive
-    on the client, and the form is a flat set of numeric inputs generated from
-    `/v1/schema/entities`. What the UI actually is — an unstyled dense numeric
-    matrix and hand-drawn animated orbit diagrams — is where React's headless
-    ecosystem (TanStack Table/Virtual, d3 interop) has no Angular equivalent
-    that is both free and design-language-neutral.
-  - **`/openapi.json` alone is not enough**, and assuming otherwise is the
-    trap. `api/schemas.py` types `Entity` as `type` + `id` + `extra="allow"`
-    on purpose, so OpenAPI describes the envelope, `Quantity` and the error
-    body — and zero entity fields. The per-type schema lives only at
-    `GET /v1/schema/entities`. `frontend/scripts/generate.ts` generates from
-    both; the second half is what lets one generic component render all 54
-    fields and 70 computed properties.
-  - Stack: Vite, React 19, TanStack Query (`keepPreviousData`, so a recompute
-    never blanks the screen), TanStack Table for the matrix tab, TanStack
-    Router for the tabs, zustand for the draft, CodeMirror 6 for the YAML tab.
-  - `make ui-install`, then `make api` and `make ui` in two shells. `make
-ui-gen` regenerates the typed client against a running API.
-  - Nine tabs, including a **Live View**: the system animated on one scale,
-    with the habitable zone drawn on that same scale and hover tooltips on
-    every body. Bodies are coloured from the model — a star by `star_color`,
-    a planet by its atmosphere's `sky_color`, a moon grey, an airless planet
-    a darker grey.
-  - A command row for `load world` / `save world` / `load default`. Loading
-    posts the file as `application/yaml`, so the loader's opinions stay in
-    one place and a JSON world file works through the same path.
+- [x] Docker, and a React web frontend — both now live in their own repos,
+  [shamash-server](https://codeberg.org/schobernoise/shamash-server) and
+  [shamash-web](https://codeberg.org/schobernoise/shamash-web), together with
+  their design notes.
 - [x] Atmospheric `sky_color` — the colour of the sky from the ground
   - Single-scattered starlight through the Rayleigh column, von Kries adapted
     to the local star. Earth reads `#788CC4`; a 90 atm column washes out to
@@ -299,7 +263,9 @@ ui-gen` regenerates the typed client against a running API.
 
 ### 2026.0.4
 
-- [x] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does
+- [x] Stateless HTTP API (FastAPI), so a web frontend can do what `-w` does —
+  now [shamash-server](https://codeberg.org/schobernoise/shamash-server). What
+  it needed from the engine stayed here:
   - [x] Phase 0: make the package survive outside its source checkout
     - [x] Resolve version/name/description without reading `pyproject.toml` at import
     - [x] Ship `data/default.yml` as declared package data
@@ -308,11 +274,7 @@ ui-gen` regenerates the typed client against a running API.
     - [x] Log normal conditions at DEBUG instead of ERROR
   - [x] Request-scoped `god` registry (`contextvars`)
   - [x] `Worldloader.loads`/`load_data`/`to_dict` seams, JSON and YAML in/out
-  - [x] `AppError` -> HTTP status, inherited down the MRO
-  - [x] `api/` package: app, routers, schemas, JSON/YAML content negotiation
-  - [x] `POST /v1/world:compute`, `GET /v1/world/default`, `GET /v1/schema/entities`
-  - [x] Console entry points (`shamash`, `shamash-api`), `make api`
-  - [x] Fix the review findings: caller mistakes returning 500, blind 500 logs, CORS-less error bodies
+  - [x] Console entry point `shamash`
 
 ### v2026.0.3
 

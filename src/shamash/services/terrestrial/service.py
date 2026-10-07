@@ -178,15 +178,21 @@ class TerrestrialService:
             but 0, rather than ignoring it.
         """
         if projection not in PROJECTIONS:
-            raise ValueError(
+            raise sh.core.exceptions.InvalidProjectionError(
                 "unknown projection {!r}, expected one of {}".format(
                     projection, PROJECTIONS
-                )
+                ),
+                projection,
+                central_meridian,
+                PROJECTIONS,
             )
         if projection.endswith("-polar") and central_meridian != 0:
-            raise ValueError(
+            raise sh.core.exceptions.InvalidProjectionError(
                 "{} is centred on the pole; it takes no central meridian "
-                "(got {:g})".format(projection, central_meridian)
+                "(got {:g})".format(projection, central_meridian),
+                projection,
+                central_meridian,
+                PROJECTIONS,
             )
 
         body = sh.god.summons(entity_id)

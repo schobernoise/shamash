@@ -147,11 +147,16 @@ class Refusals(unittest.TestCase):
     def test_a_polar_projection_refuses_a_central_meridian_rather_than_ignoring_it(
         self,
     ):
-        with computed(), self.assertRaises(ValueError):
+        with computed(), self.assertRaises(sh.core.exceptions.InvalidProjectionError):
             sh.services.TerrestrialService().crs("earth", "north-polar", 45)
 
     def test_an_unknown_projection_names_the_known_ones(self):
-        with computed(), self.assertRaisesRegex(ValueError, "mollweide"):
+        with (
+            computed(),
+            self.assertRaisesRegex(
+                sh.core.exceptions.InvalidProjectionError, "mollweide"
+            ),
+        ):
             sh.services.TerrestrialService().crs("earth", "winkel-tripel")
 
 

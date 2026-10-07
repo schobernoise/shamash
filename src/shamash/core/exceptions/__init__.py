@@ -46,6 +46,7 @@ _EXPORTS = {
     "UnknownFieldError": _SPACETIMEERROR,
     "OrbitCollisionError": _SPACETIMEERROR,
     "NoSurfaceError": _SPACETIMEERROR,
+    "InvalidProjectionError": _SPACETIMEERROR,
 }
 
 
@@ -92,6 +93,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         UnknownFieldError,
         OrbitCollisionError,
         NoSurfaceError,
+        InvalidProjectionError,
     )
 
 __all__ = [
@@ -119,4 +121,5 @@ __all__ = [
     "UnknownFieldError",
     "OrbitCollisionError",
     "NoSurfaceError",
+    "InvalidProjectionError",
 ]

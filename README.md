@@ -154,6 +154,13 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.3.1
+
+- [x] `crs` argument mistakes are typed: an unknown projection, or a polar
+  projection given a central meridian, raises `InvalidProjectionError`
+  instead of a bare `ValueError`, so shamash-server can answer them with a
+  422 rather than a 500. The CLI behaves as before.
+
 ### 2026.3.0
 
 - [x] A terrestrial service and the `crs` verb

@@ -417,3 +417,33 @@ class NoSurfaceError(sh.core.exceptions.AppError):
                 **(details or {}),
             },
         )
+
+
+class InvalidProjectionError(sh.core.exceptions.AppError):
+    """Raised when a CRS is asked for in a projection that cannot be given.
+
+    Either the name is not one of the projections on offer, or the
+    projection cannot take the central meridian it was given. Both are the
+    caller's choice, which is why this is typed: a bare ValueError reached
+    an HTTP caller as a 500.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        projection: str,
+        central_meridian: float,
+        projections: tuple,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            error_code="INVALID_PROJECTION",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 13,
+            details={
+                "projection": projection,
+                "central_meridian": central_meridian,
+                "projections": list(projections),
+                **(details or {}),
+            },
+        )

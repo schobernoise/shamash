@@ -8,7 +8,12 @@ services:
       # container sees it. Scheme, host, port; no trailing slash. Alongside
       # shamash-server's own compose on the same host that is
       # http://server:8000, over the network below.
-      SHAMASH_SERVER_URL: ${SHAMASH_SERVER_URL:?e.g. SHAMASH_SERVER_URL=http://server:8000}
+      #
+      # Passed through without a value, so it is enforced where it is used
+      # rather than on every compose command (`down` included): unset here,
+      # it stays unset in the container and nginx refuses to start with
+      # `unknown "shamash_server_url" variable`.
+      - SHAMASH_SERVER_URL
     restart: unless-stopped
 
 # shamash-server's compose names its network `shamash`. A server on another

@@ -24,9 +24,11 @@ format:
 rename:
 	./scripts/module_rename.sh $(OLD) $(NEW)
 
+# --seed puts pip in the venv: uv's venvs have none by default, and
+# `make install` runs `venv/bin/python -m pip`.
 venv:
-	uv venv --python 3.13 venv
-	uv pip install -r requirements.txt
+	uv venv --seed --python 3.14 venv
+	uv pip install --python venv/bin/python -r requirements.txt
 
 # Emptied first: uv build adds to dist/ and uv publish uploads all of it,
 # so a wheel left from the last release would go up again.

@@ -349,6 +349,9 @@ Finally, first working version finished, shamash.
       2026-09-01 by the package no longer reading `pyproject.toml` at import,
       shipping its seed world as package data, and running (CLI and API both)
       from a wheel with no source tree.
-- [ ] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
-  - Both satisfy `requires-python >=3.12`, so nothing is broken; it just means
-    `make venv` builds a different interpreter than everything is tested on.
+- [x] `make venv` pins `--python 3.13` while the venv in use is 3.14.6
+  - Pinned to 3.14, what everything is verified on. It also gained `--seed`:
+    without pip in the venv, `make install` could not run on a fresh one.
+    And its `uv pip install -r requirements.txt` now names `venv/bin/python`:
+    uv looks for `.venv` or an activated env, so it failed unless `venv` was
+    activated.

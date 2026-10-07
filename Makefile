@@ -1,4 +1,4 @@
-.PHONY: run install test test-packaging format rename venv dist publish
+.PHONY: run install test test-packaging format rename venv dist publish publish-test
 
 run:
 	venv/bin/python -m shamash -p
@@ -36,8 +36,14 @@ dist:
 	rm -rf dist
 	uv build
 
-# Reads UV_PUBLISH_TOKEN from the environment. TestPyPI first:
-#     make publish PUBLISH_URL=https://test.pypi.org/legacy/
-PUBLISH_URL ?= https://upload.pypi.org/legacy/
+# Tokens come from ~/.local_bashrc: PYPI_TOKEN for pypi.org, PYPI_TEST_TOKEN
+# for test.pypi.org -- separate sites, separate accounts, and each rejects the
+# other's token with a 403. Handed to uv through its environment rather than
+# --token, so the value is in neither make's echo nor the process list.
 publish: dist
-	uv publish --publish-url $(PUBLISH_URL)
+	@test -n "$$PYPI_TOKEN" || { echo "PYPI_TOKEN is not set; source ~/.local_bashrc" >&2; exit 1; }
+	UV_PUBLISH_TOKEN="$$PYPI_TOKEN" uv publish
+
+publish-test: dist
+	@test -n "$$PYPI_TEST_TOKEN" || { echo "PYPI_TEST_TOKEN is not set; source ~/.local_bashrc" >&2; exit 1; }
+	UV_PUBLISH_TOKEN="$$PYPI_TEST_TOKEN" uv publish --publish-url https://test.pypi.org/legacy/

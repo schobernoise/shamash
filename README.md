@@ -130,8 +130,8 @@ Tags go to **both** remotes; commits go to `origin` until they are released.
 Then the same commit goes to PyPI:
 
 ```bash
-make publish PUBLISH_URL=https://test.pypi.org/legacy/   # check it installs
-make publish
+make publish-test   # TestPyPI, with $PYPI_TEST_TOKEN; check it installs
+make publish        # PyPI, with $PYPI_TOKEN
 ```
 That way the release history survives on the remote that has everything,
 rather than only on the one it is published to.

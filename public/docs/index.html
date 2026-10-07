@@ -21,9 +21,13 @@
         // server runs. Only this shell and the home page live here. Order
         // matters: docsify takes the first matching key, and the sidebar
         // rule must win over the page rule for every route's _sidebar.md.
+        //
+        // Full URLs, not "/v1/...": docsify fetches a root-relative alias
+        // target relative to this page, i.e. /docs/v1/... (seen in nginx's
+        // access log). Only a target containing ":" or "//" is left alone.
         alias: {
-          "/.*_sidebar.md": "/v1/docs/properties/_sidebar.md",
-          "/properties/(.*)": "/v1/docs/properties/$1",
+          "/.*_sidebar.md": location.origin + "/v1/docs/properties/_sidebar.md",
+          "/properties/(.*)": location.origin + "/v1/docs/properties/$1",
         },
         subMaxLevel: 0,
         auto2top: true,

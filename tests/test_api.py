@@ -8,6 +8,7 @@ status mapping, which is the part a caller has to be able to branch on.
 import unittest
 from unittest import mock
 
+import yaml
 from fastapi.testclient import TestClient
 
 import shamash as sh
@@ -258,3 +259,90 @@ class Schema(unittest.TestCase):
         response = self.client.get("/v1/docs/properties/Star/no_such_thing.md")
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["error"]["status"], 404)
+
+
+def core_crs(entity_id: str, projection: str = "geographic") -> str:
+    """What core generates for the seed world -- the WKT `shamash crs` prints."""
+    with computed():
+        return sh.services.TerrestrialService().crs(entity_id, projection)
+
+
+class Crs(unittest.TestCase):
+    """POST /v1/world:crs: one generator behind the CLI and the server, an
+    envelope by default, the bare WKT on request, and a caller's mistake
+    answered as a 422 in the usual error shape -- never a 500.
+    """
+
+    def setUp(self):
+        quiet_logging(self)
+        self.client = TestClient(srv.create_app())
+
+    def post(self, accept="application/json", **params):
+        return self.client.post(
+            "/v1/world:crs",
+            params=params,
+            content=SEED_YAML,
+            headers={"Content-Type": "application/yaml", "Accept": accept},
+        )
+
+    def test_the_envelope_carries_what_core_generates(self):
+        response = self.post(entity_id="earth_moon_1", projection="mollweide")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "entity_id": "earth_moon_1",
+                "projection": "mollweide",
+                "central_meridian": 0.0,
+                "wkt": core_crs("earth_moon_1", "mollweide"),
+            },
+        )
+
+    def test_text_plain_is_the_bare_wkt_the_cli_prints(self):
+        response = self.post(accept="text/plain", entity_id="earth")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("text/plain"))
+        self.assertEqual(response.text, core_crs("earth") + "\n")
+
+    def test_yaml_is_offered_like_everywhere_else(self):
+        response = self.post(accept="application/yaml", entity_id="earth")
+        self.assertEqual(yaml.safe_load(response.text)["wkt"], core_crs("earth"))
+
+    def test_caller_mistakes_are_422_with_their_code(self):
+        cases = {
+            "a body with no radius": ({"entity_id": "earth_atmosphere"}, "NO_SURFACE"),
+            "a polar projection with a central meridian": (
+                {
+                    "entity_id": "earth",
+                    "projection": "north-polar",
+                    "central_meridian": 45,
+                },
+                "INVALID_PROJECTION",
+            ),
+            "an unknown projection": (
+                {"entity_id": "earth", "projection": "winkel-tripel"},
+                "INVALID_PROJECTION",
+            ),
+            "an id not in the world": (
+                {"entity_id": "vulcan"},
+                "ENTITY_DOES_NOT_EXIST",
+            ),
+        }
+        for case, (params, code) in cases.items():
+            with self.subTest(case=case):
+                response = self.post(**params)
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json()["error"]["code"], code)
+
+    def test_an_error_stays_structured_when_text_was_asked_for(self):
+        response = self.post(accept="text/plain", entity_id="earth_atmosphere")
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["error"]["code"], "NO_SURFACE")
+
+    def test_openapi_lists_the_projections_core_offers(self):
+        spec = self.client.get("/openapi.json").json()
+        parameters = spec["paths"]["/v1/world:crs"]["post"]["parameters"]
+        projection = next(p for p in parameters if p["name"] == "projection")
+        self.assertEqual(
+            projection["schema"]["enum"], list(sh.services.terrestrial.PROJECTIONS)
+        )

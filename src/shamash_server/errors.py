@@ -77,6 +77,12 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     # A PUT /v1/settings payload with a field out of range -- the caller's
     # mistake, not ConfigurationError's "our deployment is broken".
     sh.core.exceptions.InvalidConfigError: 422,
+    # A CRS asked of an entity with no radius -- an Atmosphere, an Orbit.
+    # A statement about the submitted world, like InvalidParentError.
+    sh.core.exceptions.NoSurfaceError: 422,
+    # A projection that does not exist, or a polar one given a central
+    # meridian: the caller's choice of parameters.
+    sh.core.exceptions.InvalidProjectionError: 422,
     # The one status that isn't 422 or 500: the body never got as far as
     # being a world, so there is nothing in it to complain about.
     UnsupportedMediaTypeError: 415,

@@ -277,6 +277,92 @@ async def create_orbit(
     return Response(content=text, media_type=media_out)
 
 
+def _crs(
+    data: Dict[str, Any], entity_id: str, projection: str, central_meridian: float
+) -> str:
+    """Load a world and return one body's CRS as WKT.
+
+    The load and `crs()` share one `god.scope()`: the body is resolved from
+    the world just loaded. Returns the WKT string, so nothing touches the
+    registry after the scope closes.
+    """
+    with sh.god.scope():
+        sh.services.Worldloader().load_data(data)
+        return sh.services.TerrestrialService().crs(
+            entity_id, projection, central_meridian
+        )
+
+
+@v1.post(
+    "/world:crs",
+    summary="A coordinate reference system for a body's surface",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.CrsEnvelope,
+            "content": {**_WORLD_CONTENT, srv.payload.TEXT: {}},
+            "description": "WKT2:2019 for a sphere of the body's radius, in "
+            "an envelope -- or, with `Accept: text/plain`, the WKT alone, "
+            "byte-identical to `shamash crs`. Errors stay JSON either way.",
+        },
+        **_ERRORS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+                "application/yaml": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+            },
+        }
+    },
+)
+async def world_crs(
+    request: Request,
+    entity_id: str = Query(
+        ..., description="A Star, Planet or Moon in the submitted world."
+    ),
+    # A plain str on purpose: core's InvalidProjectionError is the one
+    # validator, so the rule and its error code live in one place. The enum
+    # is documentation only, read from the same tuple core checks against.
+    projection: str = Query(
+        "geographic",
+        description="geographic is latitude/longitude; the rest are projected, in metres.",
+        json_schema_extra={"enum": list(sh.services.terrestrial.PROJECTIONS)},
+    ),
+    central_meridian: float = Query(
+        0.0,
+        description="Degrees. The polar projections refuse anything but 0.",
+    ),
+) -> Response:
+    """Send a world, get back the CRS of one body in it.
+
+    Read-only -- like `world:compute`, nothing is stored, and the world is
+    not echoed back. PROJ guesses the celestial body from the radius and
+    takes a sphere of roughly 6,330-6,423 km for Earth, so a world that
+    size will transform to WGS 84 without complaint.
+    """
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(
+        request.headers.get("accept"), plain_text=True
+    )
+    data = srv.payload.parse(await request.body(), media_in)
+    wkt = await run_in_threadpool(_crs, data, entity_id, projection, central_meridian)
+    if media_out == srv.payload.TEXT:
+        return Response(content=wkt + "\n", media_type="text/plain; charset=utf-8")
+    body = {
+        "entity_id": entity_id,
+        "projection": projection,
+        "central_meridian": central_meridian,
+        "wkt": wkt,
+    }
+    return Response(content=srv.payload.render(body, media_out), media_type=media_out)
+
+
 @v1.get(
     "/schema/entities",
     tags=["meta"],

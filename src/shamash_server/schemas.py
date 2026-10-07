@@ -139,6 +139,17 @@ class ConfigEnvelope(BaseModel):
     config: Dict[str, float]
 
 
+class CrsEnvelope(BaseModel):
+    """What `POST /v1/world:crs` answers with, unless `text/plain` is asked
+    for -- then the WKT alone, exactly as `shamash crs` prints it.
+    """
+
+    entity_id: str
+    projection: str
+    central_meridian: float = Field(description="Degrees.")
+    wkt: str = Field(description="WKT2:2019 for a sphere of the body's radius.")
+
+
 class ErrorDetail(BaseModel):
     """The `error` object every failure carries."""
 

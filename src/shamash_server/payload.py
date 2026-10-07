@@ -31,6 +31,8 @@ import shamash_server as srv
 
 JSON = "application/json"
 YAML = "application/yaml"
+#: Offered only by a route that has a bare text answer (`world:crs`).
+TEXT = "text/plain"
 
 #: Everything seen in the wild for YAML. There is one registered type
 #: (application/yaml, RFC 9512, 2023) and a long tail of pre-registration
@@ -71,16 +73,22 @@ def media_type_in(content_type: str | None) -> str:
     raise srv.errors.UnsupportedMediaTypeError(bare, SUPPORTED)
 
 
-def media_type_out(accept: str | None) -> str:
+def media_type_out(accept: str | None, plain_text: bool = False) -> str:
     """The notation to answer in. JSON unless YAML is explicitly preferred.
 
     Deliberately cruder than RFC 9110 content negotiation: q-values are
     ignored and the first recognised type wins. With exactly two options
     and no compression or language dimension, a full negotiator would be
     more code than the thing it decides.
+
+    `plain_text` is for a route whose answer can stand as bare text; only
+    then does `text/plain` count as recognised. Error bodies never pass it,
+    so a failure stays structured whatever the caller accepts.
     """
     for candidate in (accept or "").split(","):
         bare = _bare(candidate)
+        if plain_text and bare == TEXT:
+            return TEXT
         if bare in _YAML_TYPES:
             return YAML
         if bare in _JSON_TYPES:

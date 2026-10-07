@@ -17,7 +17,7 @@ dependencies = [
     # unpinned rebuild would change the API without a commit saying so.
     # For local development install the sibling checkout editable first:
     #     uv pip install -e ../shamash-core
-    "shamash-core==2026.2.0",
+    "shamash-core==2026.3.1",
 ]
 
 [project.urls]

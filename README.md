@@ -35,13 +35,9 @@ The tab bar along the top is the whole app.
 
 The first thing you see after loading a world: every entity in it — star, planet, moon, atmosphere, biosphere, magnetosphere — laid out as a grid of read-only cards, plus the orbit diagrams for whatever orbits exist. It's the "give me the whole system at a glance" view, and the command row above it (`LOAD WORLD` / `SAVE WORLD` / `LOAD DEFAULT` / `EXPORT PDF`) is present on every tab.
 
-![Overview tab](ressources/images/overview.png)
-
 ### Live View
 
 The system animated on one scale: orbit distances and the habitable zone (the green ring) are to scale, so "is this planet in the zone" is something you can just look at. Body sizes, moon orbits and time are deliberately *not* to scale — the caption says so — but the period ratios between orbits are real. Hovering a body pops up its live computed values.
-
-![Live View tab](ressources/images/liveview.png)
 
 ### Star / Planet / Moon
 
@@ -51,8 +47,6 @@ One editable form per entity type, generated from the API's own schema (`GET /v1
 
 The three entities that wrap a body rather than being one: `Atmosphere`, `Biosphere` and `Magnetosphere`. Grouped together because none of them has mass or an orbit of its own — they all just point at a planet or moon by id.
 
-![Envelopes tab](ressources/images/envelopes.png)
-
 ### Orbits
 
 Every `Orbit` in the world as its own editable card, independent of which body it belongs to — useful once a system has more orbits than the Overview grid comfortably shows.
@@ -60,8 +54,6 @@ Every `Orbit` in the world as its own editable card, independent of which body i
 ### Matrix
 
 Every field and computed property, for every entity, as one flat, filterable, sortable table — entity, type, whether it's an input or computed, value, unit, dimension. It's the "just show me all 140 numbers" view, and doubles as a way to spot which properties are unavailable (`hide unavailable` toggle) without hunting through per-type tabs.
-
-![Matrix tab](ressources/images/matrix.png)
 
 ### YAML
 
@@ -75,4 +67,3 @@ Reads and writes `Settings.Config` (the orbit-generation defaults such as moon-o
 
 Every field and computed property that carries a `description` gets a hover popover on its label (toggle it via the `descriptions` checkbox in the status bar), and its "docs →" link opens a dedicated page in a vendored, offline-capable docsify site under `public/docs/` — one page per property, served by shamash-server from the engine it runs, organized by entity type in the sidebar, with LaTeX-rendered formulas and links back to the source relation. Coverage is complete: all 128 documented fields and computed properties across the 7 entity types have a page, and nothing is orphaned.
 
-![Property documentation](ressources/images/docs.png)

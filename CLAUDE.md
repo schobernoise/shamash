@@ -22,6 +22,8 @@ make format
 docker compose up --build    # needs shamash-core's pinned version on PyPI
 ```
 
+`make venv` pins **Python 3.14**, the same as shamash-core; the Docker image runs 3.12, and `requires-python` is `>=3.12`, so both are exercised. Every install goes through `uv pip --python venv/bin/python`, which is why the venv needs no pip of its own.
+
 **The core version is pinned exactly** (`shamash-core==X` in `pyproject.toml`). The API's entity schema *is* the engine's — `GET /v1/schema/entities` is derived from core's models — so an unpinned rebuild would change the API with no commit here saying so. Bumping core is a deliberate edit to that line, followed by `make test` and regenerating shamash-web's client. Locally, `make install` puts the sibling checkout in first, so the pin is already satisfied and pip never reaches PyPI for it; **check `venv/bin/python -c "import shamash; print(shamash.__file__)"` points into `../shamash-core`** before believing a core change is live.
 
 **One console script**, `shamash-server` (`app:serve`). `serve` takes `--host`/`--port`/`--reload`, defaulting to `srv.settings`, which reads `SHAMASH_API_HOST`/`SHAMASH_API_PORT` from the environment — so a container needs no flags and a developer needs no environment. `make run` goes through the script rather than calling `python -m uvicorn` directly, because `serve()` is what reads those settings; invoking uvicorn straight would silently ignore both and always listen on :8000. `--reload` hands uvicorn the **import string** rather than the app object, since the reloader re-imports the module in a fresh process and cannot do that with an object it was handed — passing the object with reload on is silently ignored, so nothing reloads and nothing says why.

@@ -1,7 +1,9 @@
 .PHONY: venv install run test format
 
+# Same interpreter as shamash-core's venv; the image runs 3.12, which
+# `requires-python` also allows. No --seed: every install here goes through uv.
 venv:
-	uv venv venv
+	uv venv --python 3.14 venv
 
 # shamash-core first, editable from the sibling checkout: the pin in
 # pyproject.toml is then already satisfied and pip does not go to PyPI for it.

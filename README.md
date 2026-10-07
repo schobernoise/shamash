@@ -92,6 +92,19 @@ That sentence is assembled from the models every time, so it follows them — th
 
 `create` writes back to the file `-w` names, or to `-e` when given. It refuses without one of them (the default world lives inside the installed package), asks before overwriting unless `-y`, and refuses `-f csv`, which does not reload.
 
+`crs` is the read-only one: it prints a coordinate reference system for a body's surface, so a world can be mapped in QGIS, GDAL or anything else built on PROJ:
+
+```bash
+shamash crs earth > earth.wkt                               # latitude/longitude
+shamash crs earth --projection north-polar                  # or equirectangular, south-polar,
+shamash crs earth_moon_1 --projection mollweide             #    sinusoidal, transverse-mercator
+shamash crs earth --projection equirectangular --central-meridian 180
+```
+
+It writes WKT2 for a sphere of the body's radius, shaped like the IAU's own planetary CRSs (which PROJ ships as `IAU_2015:*`): planetocentric latitude, east-positive longitude, a reference meridian at 0. Anything with a radius qualifies — a Star, Planet or Moon; an Atmosphere or Orbit is refused, naming the types that do.
+
+One catch that is PROJ's, not ours: PROJ decides which celestial body a CRS belongs to from its radius alone, and treats any sphere of roughly 6,330–6,423 km as Earth. A fictional world that close to Earth's size will transform to WGS 84 without complaint; anything further off is refused, as it should be.
+
 ### As a library
 
 Everything the CLI does is reachable from Python. A world loads into a registry, every value on it is computed on access, and `Worldloader` turns it back into text:
@@ -140,6 +153,20 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.3.0 (unreleased)
+
+- [x] A terrestrial service and the `crs` verb
+  - `services/terrestrial/` is the home for anything on a body's surface.
+    First in: WKT2 coordinate reference systems for any entity with a
+    radius — geographic, equirectangular, polar stereographic, sinusoidal,
+    Mollweide and transverse Mercator — mirroring the IAU 2015 definitions
+    PROJ ships.
+  - A sphere for now: a rotational ellipsoid needs a flattening model, and
+    the simple homogeneous one gets Earth wrong (1/232 against 1/298).
+  - Tested against PROJ itself through pyproj (a dev-only dependency):
+    every CRS parses, and known points land where the closed-form
+    projection says they must.
 
 ### 2026.2.0
 

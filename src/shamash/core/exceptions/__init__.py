@@ -45,6 +45,7 @@ _EXPORTS = {
     "InvalidParentError": _SPACETIMEERROR,
     "UnknownFieldError": _SPACETIMEERROR,
     "OrbitCollisionError": _SPACETIMEERROR,
+    "NoSurfaceError": _SPACETIMEERROR,
 }
 
 
@@ -90,6 +91,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         InvalidParentError,
         UnknownFieldError,
         OrbitCollisionError,
+        NoSurfaceError,
     )
 
 __all__ = [
@@ -116,4 +118,5 @@ __all__ = [
     "InvalidParentError",
     "UnknownFieldError",
     "OrbitCollisionError",
+    "NoSurfaceError",
 ]

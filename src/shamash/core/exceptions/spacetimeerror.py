@@ -382,3 +382,38 @@ class MissingModelDataError(sh.core.exceptions.AppError):
             },
             log_level=logging.DEBUG,
         )
+
+
+class NoSurfaceError(sh.core.exceptions.AppError):
+    """Raised when something needs a body's surface and the entity has none.
+
+    "Has a surface" means "provides radius", asked of the class the same way
+    `check_parent` asks, so the list of types that do qualify is assembled
+    by the caller from the models rather than kept here.
+    """
+
+    def __init__(
+        self,
+        entity_id: str,
+        entity_type: str,
+        purpose: str,
+        surface_types: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = (
+            "{} '{}' has no radius, so there is no surface to {}. "
+            "Types that do: {}.".format(
+                entity_type, entity_id, purpose, ", ".join(surface_types) or "none"
+            )
+        )
+        super().__init__(
+            message=message,
+            error_code="NO_SURFACE",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 12,
+            details={
+                "entity_id": entity_id,
+                "entity_type": entity_type,
+                "surface_types": surface_types,
+                **(details or {}),
+            },
+        )

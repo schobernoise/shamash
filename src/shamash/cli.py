@@ -117,6 +117,32 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Overwrite the destination file without asking.",
     )
     add_common_args(create, suppress=True)
+
+    crs = verbs.add_parser(
+        "crs",
+        help="Print a coordinate reference system for a body's surface.",
+        description="Print WKT2:2019 for a sphere of ENTITY_ID's radius, "
+        "for QGIS, GDAL or pyproj. Read-only; redirect stdout to keep it. "
+        "PROJ guesses the celestial body from the radius and treats one of "
+        "roughly 6,330-6,423 km as Earth, so a world that size will "
+        "transform to WGS 84 without complaint.",
+    )
+    crs.add_argument("entity_id", metavar="ENTITY_ID", help="A Star, Planet or Moon.")
+    crs.add_argument(
+        "--projection",
+        choices=sh.services.terrestrial.PROJECTIONS,
+        default="geographic",
+        help="geographic is latitude/longitude; the rest are projected, in metres.",
+    )
+    crs.add_argument(
+        "--central-meridian",
+        type=float,
+        default=0.0,
+        metavar="DEG",
+        help="Longitude of the projection's origin. The polar projections "
+        "refuse anything but 0.",
+    )
+    add_common_args(crs, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -203,7 +229,38 @@ def confirm_overwrite(destination, yes: bool, interaction) -> None:
         raise ValueError("aborted: '{}' was left alone".format(destination))
 
 
-VERBS = {"create": create}
+def crs(args: argparse.Namespace) -> None:
+    """The `crs` verb: load a world and print one body's CRS. Writes no file.
+
+    The shared world-output flags are refused rather than ignored: they
+    arrive with every verb's parser, and `shamash crs earth -e earth.wkt`
+    quietly writing nothing would look like it had worked.
+    """
+    ignored = [
+        flag
+        for flag, given in (
+            ("-e", args.export),
+            ("-i", args.init),
+            ("-p", args.print_world),
+            ("-f", args.format != "yaml"),
+        )
+        if given
+    ]
+    if ignored:
+        raise ValueError(
+            "crs prints WKT to stdout and takes no {}; redirect stdout to "
+            "keep it".format(", ".join(ignored))
+        )
+    input_path = args.worldfile or sh.services.BaseService.default_world_path()
+    with sh.god.scope():
+        sh.services.Worldloader().load(input_path)
+        wkt = sh.services.TerrestrialService().crs(
+            args.entity_id, args.projection, args.central_meridian
+        )
+    sh.utils.helpers.print_highlighted(wkt + "\n", "text")
+
+
+VERBS = {"create": create, "crs": crs}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

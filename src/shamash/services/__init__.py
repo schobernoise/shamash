@@ -30,9 +30,15 @@ _EXPORTS = {
     ),
     "check_parent": ("shamash.services.create.service", "check_parent"),
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
+    "TerrestrialService": (
+        "shamash.services.terrestrial.service",
+        "TerrestrialService",
+    ),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
     # A module rather than a symbol: `sh.services.formats.render(data, fmt)`.
     "formats": ("shamash.services.world.formats", None),
+    # Likewise: `sh.services.terrestrial.PROJECTIONS` drives the crs verb.
+    "terrestrial": ("shamash.services.terrestrial.service", None),
 }
 
 
@@ -56,6 +62,8 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.celestial.service import CelestialService
     from shamash.services.create.service import CreateService, check_parent
     from shamash.services.interaction.service import InteractionService, refuse_to_ask
+    from shamash.services.terrestrial.service import TerrestrialService
+    from shamash.services.terrestrial import service as terrestrial
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
 
@@ -64,8 +72,10 @@ __all__ = [
     "CelestialService",
     "CreateService",
     "InteractionService",
+    "TerrestrialService",
     "Worldloader",
     "check_parent",
     "formats",
     "refuse_to_ask",
+    "terrestrial",
 ]

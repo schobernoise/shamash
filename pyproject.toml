@@ -26,9 +26,12 @@ Source = "https://codeberg.org/schobernoise/shamash-core"
 shamash = "shamash.cli:main"
 
 [project.optional-dependencies]
-# What `make install` asks for: `make format` runs black from the venv.
+# What `make install` asks for: `make format` runs black from the venv, and
+# the tests check every generated CRS against PROJ through pyproj. Test-only:
+# the CRS generator itself only writes text.
 dev = [
     "black",
+    "pyproj",
 ]
 
 

@@ -188,6 +188,8 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   the same shamash that wrote it
 - [x] A planet's template shows each moon's ground track, the path of the
   point directly beneath it over the Blender loop, on a locked layer
+- [x] Every body gets a Blender camera that turns with it, placed per body in
+  `map.yml` (`camera: {lat, lon, distance}`)
 - [x] `shamash map georef` warns about a `map.png` with nothing on it: an
   unpainted template, or a different copy of `map.svg` painted than the one
   `export.sh` reads

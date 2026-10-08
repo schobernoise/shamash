@@ -55,6 +55,10 @@ SETUP_SCRIPT = "setup.sh"
 #: is 255 x 80 m, so each 8-bit grey is 80 m and sea level (0 m) falls
 #: exactly on grey 140 (#8C8C8C), which is what unpainted ground exports as.
 ELEVATION_RANGE = (-11200.0, 9200.0)
+
+#: Where each body's rotation-locked Blender camera sits unless map.yml says
+#: otherwise: above lat/lon in degrees, `distance` body radii from its centre.
+CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -300,6 +304,7 @@ class CartographyService:
                 "width": body_width,
                 "elevation": list(ELEVATION_RANGE),
                 "ocean": has_ocean(body_id, {}),
+                "camera": dict(CAMERA),
             }
             for body_id, body_width in widths.items()
         }
@@ -806,7 +811,39 @@ def read_manifest(directory: Path) -> dict:
             raise sh.core.exceptions.MapProjectError(
                 str(path), "bodies.{}.ocean must be true or false".format(body_id)
             )
+        _check_placement(path, body_id, body, "camera", CAMERA)
+        if placement(body, "camera", CAMERA)["distance"] <= 1:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.camera.distance is in body radii from its centre, so it "
+                "must be more than 1".format(body_id),
+            )
     return manifest
+
+
+def placement(entry: dict, key: str, defaults: dict) -> dict:
+    """A body's map.yml mapping under `key`, over its defaults: a project
+    from before the key existed, or one that sets only some of it, gets the
+    rest from the defaults."""
+    return {**defaults, **entry.get(key, {})}
+
+
+def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: dict):
+    given = body.get(key, {})
+    if (
+        not isinstance(given, dict)
+        or not set(given) <= set(defaults)
+        or any(
+            isinstance(v, bool) or not isinstance(v, (int, float))
+            for v in given.values()
+        )
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "bodies.{}.{} takes numbers for {} (got {!r})".format(
+                body_id, key, ", ".join(defaults), given
+            ),
+        )
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:

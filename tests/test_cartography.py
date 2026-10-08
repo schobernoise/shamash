@@ -452,6 +452,24 @@ class MapProject(unittest.TestCase):
         ):
             sh.services.cartography.read_manifest(project)
 
+    def test_cameras_default_to_three_radii_above_zero_zero_and_refuse_nonsense(self):
+        project = self.init()
+        manifest = sh.services.cartography.read_manifest(project)
+        for body in manifest["bodies"].values():
+            self.assertEqual(body["camera"], {"lat": 0.0, "lon": 0.0, "distance": 3.0})
+        path = project / sh.services.cartography.MANIFEST
+        original = path.read_text()
+        for bad, message in (
+            ("distance: 1.0", "must be more than 1"),
+            ("distance: far", "takes numbers for lat, lon, distance"),
+        ):
+            path.write_text(original.replace("distance: 3.0", bad, 1))
+            with (
+                self.subTest(bad=bad),
+                self.assertRaisesRegex(sh.core.exceptions.MapProjectError, message),
+            ):
+                sh.services.cartography.read_manifest(project)
+
     def test_shamash_layers_are_locked_and_owned_and_yours_are_not(self):
         path = self.init() / "earth" / "map.svg"
         found = layers(path)

@@ -300,8 +300,15 @@ def cameras(specs, clip_end):
         cam.data.lens = spec["lens"]
         cam.data.clip_start = 0.001
         cam.data.clip_end = clip_end
-        cam.location = spec["location"]
-        cam.rotation_euler = (-cam.location).to_track_quat("-Z", "Z").to_euler()
+        if spec.get("parent"):
+            # In the body's own axes, so it turns with the body.
+            cam.parent = bpy.data.objects[spec["parent"]]
+            cam.matrix_basis = (
+                Matrix.Translation(spec["location"]) @ Matrix(spec["rotation"]).to_4x4()
+            )
+        else:
+            cam.location = spec["location"]
+            cam.rotation_euler = (-cam.location).to_track_quat("-Z", "Z").to_euler()
         made.append(cam)
     return made
 

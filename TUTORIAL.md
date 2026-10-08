@@ -188,7 +188,7 @@ What you get:
   - clouds on a shell 10 km up;
   - a thin atmosphere glow at the limb, tinted with the world's computed sky colour.
 - **Motion:** 240 frames at 24 fps cover one orbit of the outermost moon. The moon follows its real elliptical orbit, the planet spins at its real day length, and the star drifts as the planet moves along its own orbit. The loop point is seamless for the moon; the spin and the star jump there, because a month is not a whole number of days.
-- **Cameras:** *close* (Google-Earth-like) and *wide*, which keeps the moon in frame for the whole loop. Switch with *Scene Properties → Camera*. Eevee renders both.
+- **Cameras:** *close* (Google-Earth-like) and *wide*, which keeps the moon in frame for the whole loop, plus one *locked* camera per body that turns with it, like a geostationary satellite. Place each in `map.yml` under that body's `camera: {lat, lon, distance}` (distance in body radii from its centre; default 0°, 0°, 3). Switch with *Scene Properties → Camera*. Eevee renders all of them.
 
 The relief at true scale is subtle from orbit. Everest is 0.14% of Earth's radius, so expect shading, not visible mountains.
 

@@ -177,6 +177,49 @@ class Scene(unittest.TestCase):
         self.assertIsNone(earth["ocean_below"])
         self.assertIsNone(moon["ocean_below"], "without the key: by atmosphere")
 
+    def assertLooksAtCentreNorthUp(self, camera, distance):
+        rotation, location = camera["rotation"], camera["location"]
+        columns = [[rotation[i][c] for i in range(3)] for c in range(3)]
+        for a in range(3):
+            for b in range(3):
+                dot = sum(x * y for x, y in zip(columns[a], columns[b]))
+                self.assertAlmostEqual(dot, 1.0 if a == b else 0.0, places=12)
+        self.assertAlmostEqual(math.hypot(*location), distance, places=12)
+        inward = [-c / distance for c in location]
+        view = [-c for c in columns[2]]  # a camera looks along its -z
+        self.assertAlmostEqual(sum(a * b for a, b in zip(view, inward)), 1.0, places=12)
+        self.assertGreaterEqual(columns[1][2], -1e-12, "north up, level at a pole")
+
+    def test_every_body_gets_a_camera_turning_with_it(self):
+        scene = self.bake()
+        radius = {body["id"]: body["radius"] for body in scene["bodies"]}
+        locked = [c for c in scene["cameras"] if c.get("parent")]
+        self.assertEqual([c["parent"] for c in locked], list(radius))
+        for camera in locked:
+            with self.subTest(camera=camera["name"]):
+                self.assertLooksAtCentreNorthUp(camera, 3 * radius[camera["parent"]])
+                self.assertEqual(camera["location"][1:], [0.0, 0.0], "above 0°, 0°")
+
+    def test_map_yml_places_each_camera(self):
+        self.bake()
+        path = self.tmp / "m" / sh.services.cartography.MANIFEST
+        manifest = yaml.safe_load(path.read_text())
+        manifest["bodies"]["earth"]["camera"] = {"lat": 45, "lon": 90, "distance": 2}
+        manifest["bodies"]["earth_moon_1"]["camera"] = {"lat": 90}
+        path.write_text(yaml.safe_dump(manifest))
+        with computed():
+            sh.services.SceneService().write_blender(self.tmp / "m")
+        scene = json.loads((self.tmp / "m" / "blender" / "scene.json").read_text())
+        earth, moon = [c for c in scene["cameras"] if c.get("parent")]
+        for got, want in zip(
+            earth["location"], (0, 2 * math.sqrt(0.5), 2 * math.sqrt(0.5))
+        ):
+            self.assertAlmostEqual(got, want, places=12)
+        self.assertLooksAtCentreNorthUp(earth, 2)
+        moon_radius = scene["bodies"][1]["radius"]
+        self.assertAlmostEqual(moon["location"][2], 3 * moon_radius, places=12)
+        self.assertLooksAtCentreNorthUp(moon, 3 * moon_radius)  # at the pole too
+
     def test_night_lights_are_a_fraction_of_daylight(self):
         scene = self.bake()
         self.assertAlmostEqual(

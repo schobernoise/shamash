@@ -91,6 +91,12 @@ def _wrap(angle: float) -> float:
     return (angle + math.pi) % (2 * math.pi) - math.pi
 
 
+def _away_from(normal, v) -> tuple:
+    """v less its component along the unit vector `normal`."""
+    along = sum(a * b for a, b in zip(normal, v))
+    return tuple(b - along * a for a, b in zip(normal, v))
+
+
 def _columns(x, y, z) -> list:
     """A rotation matrix, row-major, whose columns are the body's own axes."""
     return [[x[i], y[i], z[i]] for i in range(3)]
@@ -173,6 +179,10 @@ class SceneService:
                     "location": _towards(-60, 30, 4.5 * reach),
                     "lens": 50,
                 },
+            ]
+            + [
+                self._locked_camera(body, planet, manifest["bodies"][body._id])
+                for body in [planet] + moons
             ],
             "clip_end": 7.0 * reach,
             "animation": {
@@ -343,6 +353,32 @@ class SceneService:
         north = orbital.orbit_normal(orbit.inclination, raan)
         facing = _unit(tuple(-c for c in position))
         return list(position), _columns(facing, _cross(north, facing), north)
+
+    def _locked_camera(self, body, planet, entry: dict) -> dict:
+        """A camera parented to the body, so it turns with it: above the
+        map.yml `camera` lat/lon, `distance` body radii from the centre,
+        looking at it with north up. Location and rotation are in the body's
+        own axes (lon 0 on +x, north on +z), in Blender units."""
+        spot = sh.services.cartography.placement(
+            entry, "camera", sh.services.cartography.CAMERA
+        )
+        lat, lon = math.radians(spot["lat"]), math.radians(spot["lon"])
+        up = (
+            math.cos(lat) * math.cos(lon),
+            math.cos(lat) * math.sin(lon),
+            math.sin(lat),
+        )
+        north = _unit(
+            _away_from(up, (0.0, 0.0, 1.0) if abs(up[2]) < 0.999 else (1.0, 0.0, 0.0))
+        )
+        reach = spot["distance"] * body.radius / planet.radius
+        return {
+            "name": "{} locked".format(body._id),
+            "parent": body._id,
+            "location": [reach * c for c in up],
+            "rotation": _columns(_cross(north, up), north, up),
+            "lens": 35,
+        }
 
     def _surface(self, directory: Path, body, planet, manifest, white) -> dict:
         """What a body's ground is made of: its albedo, its exported colour

@@ -292,7 +292,11 @@ class CartographyService:
         for body_id, body_width in widths.items():
             _check_template(body_id, body_width, major, minor)
         bodies = {
-            body_id: {"width": body_width, "elevation": list(ELEVATION_RANGE)}
+            body_id: {
+                "width": body_width,
+                "elevation": list(ELEVATION_RANGE),
+                "ocean": has_ocean(body_id, {}),
+            }
             for body_id, body_width in widths.items()
         }
 
@@ -714,7 +718,21 @@ def read_manifest(directory: Path) -> dict:
                 str(path),
                 "bodies.{} needs width and elevation (got {!r})".format(body_id, body),
             )
+        if not isinstance(body.get("ocean", False), bool):
+            raise sh.core.exceptions.MapProjectError(
+                str(path), "bodies.{}.ocean must be true or false".format(body_id)
+            )
     return manifest
+
+
+def has_ocean(body_id: str, entry: dict) -> bool:
+    """Whether a project's body has an ocean wherever its ground lies at or
+    below sea level: its map.yml `ocean` when set, otherwise whether it has
+    an atmosphere, since liquid water needs surface pressure. Projects from
+    before the key existed get that default too."""
+    if "ocean" in entry:
+        return entry["ocean"]
+    return sh.god.summons_companion(body_id, sh.models.Atmosphere) is not None
 
 
 def _check_template(body_id: str, width: int, major: float, minor: float) -> None:

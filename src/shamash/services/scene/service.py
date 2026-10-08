@@ -288,14 +288,21 @@ class SceneService:
         """What a body's ground is made of: its albedo, its exported colour
         map, and whichever channels have been exported, with the numbers each
         needs -- relief span and cloud height in planet radii, night-light
-        radiance."""
+        radiance, and for a body with an ocean the height-map value below
+        which ground is sea (None without one).
+
+        Height is painted in 8-bit greys, so ground within half a grey of sea
+        level is sea: unpainted ground, which exports exactly at sea level,
+        is ocean, and the first grey above it is land.
+        """
 
         def exported(name):
             path = directory / body._id / (name + ".png")
             return "../{}/{}.png".format(body._id, name) if path.is_file() else None
 
+        entry = manifest["bodies"][body._id]
         (low, high), _ = sh.services.cartography.snapped_elevation(
-            body._id, manifest["bodies"][body._id]["elevation"]
+            body._id, entry["elevation"]
         )
         return {
             "id": body._id,
@@ -306,6 +313,11 @@ class SceneService:
             "relief": (high - low) / planet.radius,
             "clouds_radius": (body.radius + CLOUD_ALTITUDE) / planet.radius,
             "night_emission": NIGHT_FRACTION * white,
+            "ocean_below": (
+                -low / (high - low) + 0.5 / 255
+                if sh.services.cartography.has_ocean(body._id, entry)
+                else None
+            ),
         }
 
     def _atmosphere(self, planet, white: float):

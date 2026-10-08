@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
 from naturedynamics.astrophysics import orbital, photometry
 
 import shamash as sh
@@ -153,6 +154,28 @@ class Scene(unittest.TestCase):
         self.assertAlmostEqual(
             (body["clouds_radius"] - 1) * radius, scene_service.CLOUD_ALTITUDE, places=6
         )
+
+    def test_unpainted_ground_is_sea_where_there_is_an_ocean(self):
+        earth, moon = self.bake()["bodies"]
+        # Sea level is grey 140 of the default range; 141 is the first land.
+        self.assertLess(140 / 255, earth["ocean_below"])
+        self.assertLess(earth["ocean_below"], 141 / 255)
+        self.assertIsNone(moon["ocean_below"], "no atmosphere, no ocean")
+
+    def test_map_yml_decides_which_bodies_have_an_ocean(self):
+        self.bake()
+        path = self.tmp / "m" / sh.services.cartography.MANIFEST
+        manifest = yaml.safe_load(path.read_text())
+        manifest["bodies"]["earth"]["ocean"] = False
+        del manifest["bodies"]["earth_moon_1"]["ocean"]
+        path.write_text(yaml.safe_dump(manifest))
+        with computed():
+            sh.services.SceneService().write_blender(self.tmp / "m")
+        earth, moon = json.loads(
+            (self.tmp / "m" / "blender" / "scene.json").read_text()
+        )["bodies"]
+        self.assertIsNone(earth["ocean_below"])
+        self.assertIsNone(moon["ocean_below"], "without the key: by atmosphere")
 
     def test_night_lights_are_a_fraction_of_daylight(self):
         scene = self.bake()

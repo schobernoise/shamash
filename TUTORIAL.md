@@ -74,7 +74,7 @@ Open `earth-map/earth/map.svg`. The Layers panel (Ctrl+Shift+L) shows, bottom to
 |---|---|---|
 | **surface** | you | the colours of the ground: land, sea, ice, deserts. Add as many layers of your own as you like; all of them count as surface. |
 | **height** | you, hidden | elevation as grey (see below) |
-| **water** | you, hidden | paint where the oceans are, in any colour; only *where* matters |
+| **water** | you, hidden | lakes above sea level, in any colour; only *where* matters. Oceans come from height (see below) |
 | **night** | you, hidden | city lights, in the colour you want them to glow |
 | **clouds** | you, hidden | clouds, usually white; transparency counts |
 | **shamash: grid** | shamash, locked | minor and major graticule, tropics and polar circles |
@@ -91,7 +91,7 @@ The four channel layers start hidden so they don't cover your surface while you 
 | `#8C8C8C` | **0 m (sea level)**, and what unpainted ground exports as |
 | `#FFFFFF` | +9200 m |
 
-Paint the sea floor darker than `#8C8C8C` and land lighter. Flat fills give 80 m steps, while blurs and gradients use the full 16-bit export, so a Gaussian blur on mountain ranges gives smooth slopes. To change the range, edit `elevation:` for that body in `map.yml`. shamash nudges a range that straddles 0 m so sea level stays exactly on one grey step, and warns when it does. Then run `shamash map layers earth-map` to rewrite `export.sh`.
+Paint the sea floor darker than `#8C8C8C` and land lighter. **Height is also where the oceans are**: on a body with `ocean: true` in `map.yml` (by default every body with an atmosphere, so not an airless moon), everything at or below sea level is sea, and that includes everything you haven't painted. A fresh planet is an ocean world until you raise land in this layer. Flat fills give 80 m steps, while blurs and gradients use the full 16-bit export, so a Gaussian blur on mountain ranges gives smooth slopes. To change the range, edit `elevation:` for that body in `map.yml`. shamash nudges a range that straddles 0 m so sea level stays exactly on one grey step, and warns when it does. Then run `shamash map layers earth-map` to rewrite `export.sh`.
 
 Equirectangular maps stretch towards the poles. A circle painted at 60°N covers half as much ground as it looks. That is the projection, not a bug; check polar regions in QGIS's polar view (step 6).
 
@@ -181,7 +181,7 @@ What you get:
   - Stars in the background are physically too faint to show at daylight exposure. Raise the exposure in *Render Properties → Color Management* by about 20 stops to reveal them.
 - **Surface:** your `map.png` over a grey of the planet's albedo, so unpainted ground looks like bare rock, not black. On top of that:
   - height as relief shading;
-  - water as smooth, glossy ocean that catches a glint of the star;
+  - oceans below sea level, and painted lakes, as smooth water that catches a glint of the star;
   - city lights glowing only on the night side;
   - clouds on a shell 10 km up;
   - a thin atmosphere glow at the limb, tinted with the world's computed sky colour.

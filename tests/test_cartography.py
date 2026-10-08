@@ -205,7 +205,9 @@ class Georeference(unittest.TestCase):
 
     def test_blank_means_every_pixel_transparent(self):
         blank = sh.services.cartography.png_is_blank
-        write_png(self.tmp / "empty.png", 64, 32, colour=6, last_pixel=b"\xff\xff\xff\0")
+        write_png(
+            self.tmp / "empty.png", 64, 32, colour=6, last_pixel=b"\xff\xff\xff\0"
+        )
         write_png(self.tmp / "dot.png", 64, 32, colour=6, last_pixel=b"\0\0\0\1")
         write_png(self.tmp / "black.png", 64, 32, colour=2)
         self.assertTrue(blank(self.tmp / "empty.png"))
@@ -433,6 +435,20 @@ class MapProject(unittest.TestCase):
                 self.assertEqual(root.get("width"), "{}px".format(width))
                 self.assertEqual(root.get("height"), "{}px".format(width // 2))
                 self.assertEqual(root.get(INKSCAPE + "export-filename"), "map.png")
+
+    def test_bodies_with_an_atmosphere_get_an_ocean(self):
+        project = self.init()
+        manifest = sh.services.cartography.read_manifest(project)
+        self.assertEqual(
+            {body_id: body["ocean"] for body_id, body in manifest["bodies"].items()},
+            {"earth": True, "earth_moon_1": False},
+        )
+        path = project / sh.services.cartography.MANIFEST
+        path.write_text(path.read_text().replace("ocean: true", "ocean: maybe"))
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "earth.ocean must be true or false"
+        ):
+            sh.services.cartography.read_manifest(project)
 
     def test_shamash_layers_are_locked_and_owned_and_yours_are_not(self):
         path = self.init() / "earth" / "map.svg"

@@ -15,8 +15,11 @@ shamash and naturedynamics.
 A body's surface is a flat grey of its Bond albedo, with its exported
 map.png, when there is one, laid over it by the PNG's alpha: whatever is not
 painted yet reads as bare ground rather than as black. Each exported channel
-then adds what it holds: height as bump, water as glossy ocean, night lights
-as emission on the dark side, clouds as a shell just above the ground. Blender's default UV sphere already maps an
+then adds what it holds: height as bump, water as glossy lakes, night lights
+as emission on the dark side, clouds as a shell just above the ground. A body
+with an ocean is glossy wherever its height lies at sea level or below, which
+includes everything not painted in height -- or all of it when height is not
+exported. Blender's default UV sphere already maps an
 equirectangular image the way shamash draws it: lon 0 on local +x, 90°E on
 +y, north on +z, the seam at lon 180.
 """
@@ -66,6 +69,34 @@ def mix(nodes, links, factor, a, b, data_type="FLOAT"):
     return node
 
 
+def wet(nodes, links, body, height):
+    """A socket that is 1 where the ground is water, or None for none: below
+    the body's sea level when it has an ocean, and wherever water is painted."""
+    masks = []
+    if body["ocean_below"] is not None:
+        if height:
+            below = nodes.new("ShaderNodeMath")
+            below.operation = "LESS_THAN"
+            below.inputs[1].default_value = body["ocean_below"]
+            links.new(height.outputs["Color"], below.inputs[0])
+            masks.append(below.outputs[0])
+        else:
+            everywhere = nodes.new("ShaderNodeValue")
+            everywhere.outputs[0].default_value = 1.0
+            masks.append(everywhere.outputs[0])
+    if body["channels"]["water"]:
+        masks.append(
+            image(nodes, body["channels"]["water"], data=True).outputs["Alpha"]
+        )
+    if len(masks) < 2:
+        return masks[0] if masks else None
+    union = nodes.new("ShaderNodeMath")
+    union.operation = "MAXIMUM"
+    links.new(masks[0], union.inputs[0])
+    links.new(masks[1], union.inputs[1])
+    return union.outputs[0]
+
+
 def surface(body, star):
     """The ground: albedo grey with the colour map over it by its alpha,
     then each exported channel. Returns the material and the nodes that read
@@ -84,6 +115,7 @@ def surface(body, star):
         over = mix(nodes, links, colour.outputs["Alpha"], grey, grey, "RGBA")
         links.new(colour.outputs["Color"], over.inputs["B"])
         links.new(over.outputs["Result"], bsdf.inputs["Base Color"])
+    height = None
     if channels["height"]:
         # Grey 0-1 spans the elevation range; at true scale the span is a
         # fraction of a percent of the radius, and the bump reads its slopes.
@@ -92,9 +124,9 @@ def surface(body, star):
         bump.inputs["Distance"].default_value = body["relief"]
         links.new(height.outputs["Color"], bump.inputs["Height"])
         links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    if channels["water"]:
-        # Painted = ocean: smooth enough to show the star's glint.
-        water = image(nodes, channels["water"], data=True).outputs["Alpha"]
+    water = wet(nodes, links, body, height)
+    if water:
+        # Sea, and painted lakes: smooth enough to show the star's glint.
         rough = mix(nodes, links, water, 1.0, 0.05)
         links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
         shine = mix(nodes, links, water, 0.1, 0.5)

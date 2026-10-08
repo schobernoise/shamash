@@ -218,6 +218,17 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     qgis.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(qgis, suppress=True)
 
+    layers = actions.add_parser(
+        "layers",
+        help="Add the channel layers a project's templates lack, and rewrite export.sh.",
+        description="Give every template the hidden, unlocked channel layers "
+        "(height, water, night, clouds) it does not have yet, and rewrite "
+        "DIRECTORY/export.sh, which exports map.png and one PNG per channel "
+        "through Inkscape. Painted layers are left alone.",
+    )
+    layers.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(layers, suppress=True)
+
     blender = actions.add_parser(
         "blender",
         help="Write the data and script that build a Blender scene of the system.",
@@ -395,6 +406,9 @@ MAP_ACTIONS = {
     "init": map_init,
     "grid": in_project_world(
         lambda directory: sh.services.CartographyService().update_grids(directory)
+    ),
+    "layers": in_project_world(
+        lambda directory: sh.services.CartographyService().add_layers(directory)
     ),
     "georef": in_project_world(
         lambda directory: sh.services.CartographyService().georef(directory)

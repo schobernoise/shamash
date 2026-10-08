@@ -49,6 +49,15 @@ RIM_FRACTION = 0.6
 FRAMES = 240
 FPS = 24
 
+#: Height of the cloud layer above the ground, metres, true scale: Earth's
+#: clouds sit mostly below ~12 km, so they hug the surface from orbit.
+CLOUD_ALTITUDE = 10_000.0
+
+#: Emitted radiance of fully painted night lights, as a fraction of a white
+#: surface's E/pi. Artistic: real city lights are ~1e-4 of daylight and
+#: would vanish at a daylight exposure, like the stars.
+NIGHT_FRACTION = 0.05
+
 #: Starfield radiance as a fraction of a white surface's E/pi. A guess at
 #: the order of magnitude, chosen so stars are invisible at a daylight
 #: exposure (as in real photos from orbit) and appear when exposure is
@@ -143,7 +152,7 @@ class SceneService:
             "starfield_emission": STARFIELD_FRACTION * white,
             "bodies": [
                 {
-                    **self._surface(directory, body),
+                    **self._surface(directory, body, planet, manifest, white),
                     "radius": body.radius / planet.radius,
                     "location": start[body._id][0],
                     "rotation": start[body._id][1],
@@ -275,13 +284,28 @@ class SceneService:
         facing = _unit(tuple(-c for c in position))
         return list(position), _columns(facing, _cross(north, facing), north)
 
-    def _surface(self, directory: Path, body) -> dict:
-        texture = directory / body._id / "map.png"
+    def _surface(self, directory: Path, body, planet, manifest, white) -> dict:
+        """What a body's ground is made of: its albedo, its exported colour
+        map, and whichever channels have been exported, with the numbers each
+        needs -- relief span and cloud height in planet radii, night-light
+        radiance."""
+
+        def exported(name):
+            path = directory / body._id / (name + ".png")
+            return "../{}/{}.png".format(body._id, name) if path.is_file() else None
+
+        (low, high), _ = sh.services.cartography.snapped_elevation(
+            body._id, manifest["bodies"][body._id]["elevation"]
+        )
         return {
             "id": body._id,
             "name": body.name or body._id,
-            "texture": "../{}/map.png".format(body._id) if texture.is_file() else None,
+            "texture": exported("map"),
             "albedo": body.albedo_bond,
+            "channels": {name: exported(name) for name in sh.services.svg.CHANNELS},
+            "relief": (high - low) / planet.radius,
+            "clouds_radius": (body.radius + CLOUD_ALTITUDE) / planet.radius,
+            "night_emission": NIGHT_FRACTION * white,
         }
 
     def _atmosphere(self, planet, white: float):

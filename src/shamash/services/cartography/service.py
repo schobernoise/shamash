@@ -44,6 +44,12 @@ PROJECTIONS = (
 )
 
 MANIFEST = "map.yml"
+EXPORT_SCRIPT = "export.sh"
+
+#: Default elevation range of a height map, metres, black to white. The span
+#: is 255 x 80 m, so each 8-bit grey is 80 m and sea level (0 m) falls
+#: exactly on grey 140 (#8C8C8C), which is what unpainted ground exports as.
+ELEVATION_RANGE = (-11200.0, 9200.0)
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 #: Scripts that run inside another application (QGIS, later Blender), shipped
@@ -277,11 +283,15 @@ class CartographyService:
                 str(directory), "not empty; map init only starts a new project"
             )
         body = self._surface(entity_id)
-        bodies = {entity_id: width}
+        widths = {entity_id: width}
         if sh.utils.provides(type(body), "moons"):
-            bodies.update({moon: moon_width for moon in body.moons})
-        for body_id, body_width in bodies.items():
+            widths.update({moon: moon_width for moon in body.moons})
+        for body_id, body_width in widths.items():
             _check_template(body_id, body_width, major, minor)
+        bodies = {
+            body_id: {"width": body_width, "elevation": list(ELEVATION_RANGE)}
+            for body_id, body_width in widths.items()
+        }
 
         manifest = {
             "shamash_core": sh.__version__,
@@ -290,9 +300,10 @@ class CartographyService:
             "grid": {"major": major, "minor": minor},
             "bodies": bodies,
         }
-        for body_id, body_width in bodies.items():
+        for body_id, body_width in widths.items():
             (directory / body_id).mkdir(parents=True)
             document = sh.services.svg.document(body_width)
+            sh.services.svg.add_channels(document)
             sh.services.svg.put_layer(
                 document, self._grid(body_id, body_width, major, minor)
             )
@@ -303,6 +314,21 @@ class CartographyService:
             encoding="utf-8",
         )
         sh.logger.info("Wrote %s", directory / MANIFEST)
+        self._write_export_script(directory, manifest)
+
+    def add_layers(self, directory: Path) -> None:
+        """Give every template in a project the channel layers it lacks, and
+        rewrite export.sh. Painted channels are left exactly as they are."""
+        manifest = read_manifest(directory)
+        for body_id in manifest["bodies"]:
+            path = self._template(directory, body_id)
+            document = sh.services.svg.read(path)
+            added = sh.services.svg.add_channels(document)
+            if added:
+                shutil.copy2(path, path.with_name("map.svg.bak"))
+                sh.services.svg.write(document, path)
+                sh.logger.info("Added %s to %s", ", ".join(added), path)
+        self._write_export_script(directory, manifest)
 
     def update_grids(self, directory: Path) -> None:
         """Redraw the grid layer of every template in a project, e.g. after
@@ -311,53 +337,45 @@ class CartographyService:
         """
         manifest = read_manifest(directory)
         grid = manifest["grid"]
-        for body_id, width in manifest["bodies"].items():
-            path = directory / body_id / "map.svg"
-            if not path.is_file():
-                raise sh.core.exceptions.MapProjectError(
-                    str(path), "missing; map.yml lists {} as a body".format(body_id)
-                )
+        for body_id, body in manifest["bodies"].items():
+            path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
             sh.services.svg.put_layer(
-                document, self._grid(body_id, width, grid["major"], grid["minor"])
+                document,
+                self._grid(body_id, body["width"], grid["major"], grid["minor"]),
             )
             shutil.copy2(path, path.with_name("map.svg.bak"))
             sh.services.svg.write(document, path)
             sh.logger.info("Redrew the grid of %s", path)
 
     def georef(self, directory: Path) -> None:
-        """Georeference every exported map.png in a project for GDAL/QGIS: a
-        world file (map.pgw) for its placement and map.png.aux.xml for its
-        CRS, the body's equirectangular sphere.
+        """Georeference every exported PNG of a project -- map.png and each
+        channel -- for GDAL/QGIS: a world file (.pgw) for its placement and
+        .png.aux.xml for its CRS, the body's equirectangular sphere. The
+        height channel also gets the Scale/Offset that turn its grey into
+        metres, so QGIS reads it as a DEM.
 
-        The size is read from the PNG itself, so an export at any resolution
-        is placed correctly. Bodies not exported yet are named in a warning;
+        Sizes are read from each PNG, so an export at any resolution is
+        placed correctly. Bodies with no map.png yet are named in a warning;
         a project with no export at all is refused.
         """
         manifest = read_manifest(directory)
         missing = []
-        for body_id in manifest["bodies"]:
-            png = directory / body_id / "map.png"
-            if not png.is_file():
+        for body_id, body in manifest["bodies"].items():
+            if not (directory / body_id / "map.png").is_file():
                 missing.append(body_id)
                 continue
-            width, height = png_size(png)
-            if width != 2 * height:
-                raise sh.core.exceptions.MapProjectError(
-                    str(png),
-                    "{} x {} px is not 2:1, so it cannot be a whole equirectangular "
-                    "map; export the page, not the drawing".format(width, height),
-                )
             radius = self._surface(body_id).radius
-            png.with_suffix(".pgw").write_text(
-                "\n".join(map(repr, world_file(radius, width))) + "\n", encoding="utf-8"
-            )
-            png.with_name("map.png.aux.xml").write_text(
-                '<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">{}</SRS>\n'
-                "</PAMDataset>\n".format(escape(self.crs(body_id, "equirectangular"))),
-                encoding="utf-8",
-            )
-            sh.logger.info("Georeferenced %s (%d x %d px)", png, width, height)
+            wkt = self.crs(body_id, "equirectangular")
+            for name in ("map",) + sh.services.svg.CHANNELS:
+                png = directory / body_id / (name + ".png")
+                if png.is_file():
+                    elevation = (
+                        snapped_elevation(body_id, body["elevation"])[0]
+                        if name == "height"
+                        else None
+                    )
+                    _georeference(png, radius, wkt, elevation)
         if len(missing) == len(manifest["bodies"]):
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
@@ -404,6 +422,62 @@ class CartographyService:
             str((qgis / "build_project.py").resolve()),
             str((qgis / "build_project.py").resolve()),
         )
+
+    def _template(self, directory: Path, body_id: str) -> Path:
+        path = directory / body_id / "map.svg"
+        if not path.is_file():
+            raise sh.core.exceptions.MapProjectError(
+                str(path), "missing; map.yml lists {} as a body".format(body_id)
+            )
+        return path
+
+    def _write_export_script(self, directory: Path, manifest: dict) -> None:
+        """export.sh: every PNG Blender and QGIS read, through Inkscape's own
+        command line, one file per run. The colour map hides the grid and
+        the channels; each channel is exported alone at page size (hidden
+        layers are shown in memory first; the SVG on disk is not touched),
+        height as 16-bit grey filled with the sea-level grey, so unpainted
+        ground is 0 m rather than the white Inkscape would otherwise give it.
+        """
+        channels = sh.services.svg.CHANNELS
+        hide = ",".join(["shamash-grid"] + ["channel-" + n for n in channels])
+        lines = [
+            "#!/usr/bin/env bash",
+            "# Written by `shamash map layers`/`map init`; rerun either to regenerate.",
+            "# Exports each body's map.png (no grid, no channels) and one PNG per",
+            "# channel, from Inkscape. Then: shamash map georef, map qgis, map blender.",
+            "set -euo pipefail",
+            'cd "$(dirname "$0")"',
+            'command -v inkscape >/dev/null || { echo "inkscape not found" >&2; exit 1; }',
+            "",
+        ]
+        for body_id, body in manifest["bodies"].items():
+            grey = snapped_elevation(body_id, body["elevation"])[1]
+            svg = "{}/map.svg".format(body_id)
+            lines.append(
+                'inkscape {} --actions="select-by-id:{};object-set-attribute:style,'
+                "display:none;select-clear;export-area-page;"
+                'export-filename:{}/map.png;export-do"'.format(svg, hide, body_id)
+            )
+            for name in channels:
+                extra = (
+                    "export-png-color-mode:Gray_16;export-background:#{0:02X}{0:02X}{0:02X};"
+                    "export-background-opacity:1;".format(grey)
+                    if name == "height"
+                    else ""
+                )
+                lines.append(
+                    'inkscape {svg} --actions="select-by-id:channel-{n};'
+                    "object-set-attribute:style,display:inline;select-clear;"
+                    "export-id:channel-{n};export-id-only;export-area-page;{extra}"
+                    'export-filename:{body}/{n}.png;export-do"'.format(
+                        svg=svg, n=name, extra=extra, body=body_id
+                    )
+                )
+        script = directory / EXPORT_SCRIPT
+        script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        script.chmod(0o755)
+        sh.logger.info("Wrote %s", script)
 
     def _surface(self, entity_id: str):
         body = sh.god.summons(entity_id)
@@ -467,15 +541,86 @@ class CartographyService:
         return (tropic, -tropic, polar, -polar)
 
 
-def png_size(path: Path) -> tuple:
-    """(width, height) in pixels, from the IHDR chunk every PNG opens with:
-    8 signature bytes, a 4-byte length, b"IHDR", then two big-endian uint32s.
-    """
+def png_header(path: Path) -> tuple:
+    """(width, height, bit depth, colour type) from the IHDR chunk every PNG
+    opens with: 8 signature bytes, a 4-byte length, b"IHDR", two big-endian
+    uint32s, then one byte each. Colour type 0 is greyscale."""
     with open(path, "rb") as file:
-        head = file.read(24)
+        head = file.read(26)
     if head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
         raise sh.core.exceptions.MapProjectError(str(path), "not a PNG")
-    return struct.unpack(">II", head[16:24])
+    return struct.unpack(">IIBB", head[16:26])
+
+
+def png_size(path: Path) -> tuple:
+    """(width, height) in pixels."""
+    return png_header(path)[:2]
+
+
+def snapped_elevation(body_id: str, elevation) -> tuple:
+    """((low, high) metres, sea-level grey 0-255) for a height map's range.
+
+    Unpainted ground exports as one 8-bit grey, so sea level is only exact if
+    0 m falls on one. A range straddling 0 is shifted (span kept) until it
+    does, with a warning when that moved it; a range not straddling 0 is
+    kept, and unpainted ground is its nearer end.
+    """
+    low, high = (float(v) for v in elevation)
+    span = high - low
+    if span <= 0:
+        raise ValueError(
+            "{}: elevation range {} has no height; give [low, high] in metres".format(
+                body_id, list(elevation)
+            )
+        )
+    if not low < 0 < high:
+        return (low, high), 0 if low >= 0 else 255
+    grey = round(-low / span * 255)
+    snapped = (-grey * span / 255, -grey * span / 255 + span)
+    if not math.isclose(snapped[0], low, abs_tol=1e-9):
+        sh.logger.warning(
+            "%s: elevation range %s moved to [%g, %g] so that sea level is grey %d",
+            body_id,
+            [low, high],
+            *snapped,
+            grey,
+        )
+    return snapped, grey
+
+
+def _georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
+    """World file and .aux.xml for one whole-globe PNG; with an elevation
+    range, also the band Scale/Offset from its grey to metres."""
+    width, height, depth, colour = png_header(png)
+    if width != 2 * height:
+        raise sh.core.exceptions.MapProjectError(
+            str(png),
+            "{} x {} px is not 2:1, so it cannot be a whole equirectangular "
+            "map; export the page, not the drawing".format(width, height),
+        )
+    band = ""
+    if elevation is not None:
+        if colour != 0:
+            raise sh.core.exceptions.MapProjectError(
+                str(png), "a height map must be greyscale; export it with export.sh"
+            )
+        low, high = elevation
+        band = (
+            '  <PAMRasterBand band="1">\n    <Description>elevation</Description>\n'
+            "    <UnitType>m</UnitType>\n    <Offset>{!r}</Offset>\n"
+            "    <Scale>{!r}</Scale>\n  </PAMRasterBand>\n".format(
+                low, (high - low) / (2**depth - 1)
+            )
+        )
+    png.with_suffix(".pgw").write_text(
+        "\n".join(map(repr, world_file(radius, width))) + "\n", encoding="utf-8"
+    )
+    png.with_name(png.name + ".aux.xml").write_text(
+        '<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">{}</SRS>\n{}'
+        "</PAMDataset>\n".format(escape(wkt), band),
+        encoding="utf-8",
+    )
+    sh.logger.info("Georeferenced %s (%d x %d px)", png, width, height)
 
 
 def world_file(radius: float, width: int) -> tuple:
@@ -514,6 +659,12 @@ def read_manifest(directory: Path) -> dict:
         raise sh.core.exceptions.MapProjectError(
             str(path), "missing {}".format(", ".join(missing))
         )
+    for body_id, body in manifest["bodies"].items():
+        if not isinstance(body, dict) or not {"width", "elevation"} <= set(body):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{} needs width and elevation (got {!r})".format(body_id, body),
+            )
     return manifest
 
 

@@ -14,7 +14,9 @@ shamash and naturedynamics.
 
 A body's surface is a flat grey of its Bond albedo, with its exported
 map.png, when there is one, laid over it by the PNG's alpha: whatever is not
-painted yet reads as bare ground rather than as black. Blender's default UV sphere already maps an
+painted yet reads as bare ground rather than as black. Each exported channel
+then adds what it holds: height as bump, water as glossy ocean, night lights
+as emission on the dark side, clouds as a shell just above the ground. Blender's default UV sphere already maps an
 equirectangular image the way shamash draws it: lon 0 on local +x, 90°E on
 +y, north on +z, the seam at lon 180.
 """
@@ -44,23 +46,102 @@ def sphere(name, radius):
     return obj
 
 
-def surface(body):
+def image(nodes, path, data=False):
+    """An image texture node; channels that hold numbers rather than colour
+    (height, masks) must not be decoded from sRGB."""
+    node = nodes.new("ShaderNodeTexImage")
+    node.image = bpy.data.images.load(str((HERE / path).resolve()))
+    if data:
+        node.image.colorspace_settings.name = "Non-Color"
+    return node
+
+
+def mix(nodes, links, factor, a, b, data_type="FLOAT"):
+    """A Mix node blending constants a -> b by a factor socket."""
+    node = nodes.new("ShaderNodeMix")
+    node.data_type = data_type
+    node.inputs["A"].default_value = a
+    node.inputs["B"].default_value = b
+    links.new(factor, node.inputs["Factor"])
+    return node
+
+
+def surface(body, star):
+    """The ground: albedo grey with the colour map over it by its alpha,
+    then each exported channel. Returns the material and the nodes that read
+    the star's direction, which are keyed per frame with the sun."""
     mat, nodes, links = material(body["id"])
     bsdf = nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = 1.0
     bsdf.inputs["Specular IOR Level"].default_value = 0.1
     albedo = body["albedo"]
-    bsdf.inputs["Base Color"].default_value = (albedo, albedo, albedo, 1.0)
+    grey = (albedo, albedo, albedo, 1.0)
+    bsdf.inputs["Base Color"].default_value = grey
+    channels = body["channels"]
+    star_readers = []
     if body["texture"]:
-        texture = nodes.new("ShaderNodeTexImage")
-        texture.image = bpy.data.images.load(str((HERE / body["texture"]).resolve()))
-        over = nodes.new("ShaderNodeMix")
-        over.data_type = "RGBA"
-        over.inputs["A"].default_value = (albedo, albedo, albedo, 1.0)
-        links.new(texture.outputs["Alpha"], over.inputs["Factor"])
-        links.new(texture.outputs["Color"], over.inputs["B"])
+        colour = image(nodes, body["texture"])
+        over = mix(nodes, links, colour.outputs["Alpha"], grey, grey, "RGBA")
+        links.new(colour.outputs["Color"], over.inputs["B"])
         links.new(over.outputs["Result"], bsdf.inputs["Base Color"])
-    return mat
+    if channels["height"]:
+        # Grey 0-1 spans the elevation range; at true scale the span is a
+        # fraction of a percent of the radius, and the bump reads its slopes.
+        height = image(nodes, channels["height"], data=True)
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Distance"].default_value = body["relief"]
+        links.new(height.outputs["Color"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if channels["water"]:
+        # Painted = ocean: smooth enough to show the star's glint.
+        water = image(nodes, channels["water"], data=True).outputs["Alpha"]
+        rough = mix(nodes, links, water, 1.0, 0.05)
+        links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+        shine = mix(nodes, links, water, 0.1, 0.5)
+        links.new(shine.outputs["Result"], bsdf.inputs["Specular IOR Level"])
+    if channels["night"]:
+        # Painted colour, by its alpha, only where the star has set.
+        lights = image(nodes, channels["night"])
+        geometry = nodes.new("ShaderNodeNewGeometry")
+        lit = nodes.new("ShaderNodeVectorMath")
+        lit.operation = "DOT_PRODUCT"
+        lit.inputs[1].default_value = star["direction"]
+        links.new(geometry.outputs["Normal"], lit.inputs[0])
+        night = nodes.new("ShaderNodeMapRange")
+        night.inputs["From Min"].default_value = 0.05
+        night.inputs["From Max"].default_value = -0.1
+        links.new(lit.outputs["Value"], night.inputs["Value"])
+        strength = nodes.new("ShaderNodeMath")
+        strength.operation = "MULTIPLY"
+        links.new(night.outputs["Result"], strength.inputs[0])
+        links.new(lights.outputs["Alpha"], strength.inputs[1])
+        scaled = nodes.new("ShaderNodeMath")
+        scaled.operation = "MULTIPLY"
+        scaled.inputs[1].default_value = body["night_emission"]
+        links.new(strength.outputs[0], scaled.inputs[0])
+        links.new(lights.outputs["Color"], bsdf.inputs["Emission Color"])
+        links.new(scaled.outputs[0], bsdf.inputs["Emission Strength"])
+        star_readers.append(lit)
+    return mat, star_readers
+
+
+def clouds(body):
+    """A shell just above the ground holding the cloud channel: its painted
+    colour where painted, transparent elsewhere."""
+    shell = sphere(body["id"] + " clouds", body["clouds_radius"])
+    mat, nodes, links = material(body["id"] + " clouds")
+    bsdf = nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 1.0
+    cover = image(nodes, body["channels"]["clouds"])
+    links.new(cover.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(cover.outputs["Alpha"], bsdf.inputs["Alpha"])
+    # Blended, not dithered: Eevee's dithered shell left black speckle (its
+    # shadow noise) over clouds and ground alike, at any sample count. At a
+    # true-scale 10 km the shadow would fall almost under the cloud anyway.
+    mat.surface_render_method = "BLENDED"
+    mat.use_transparent_shadow = True
+    shell.data.materials.append(mat)
+    return shell
 
 
 def atmosphere(body, star):
@@ -212,8 +293,12 @@ def build(overwrite):
     day_sides = []
     for body in data["bodies"]:
         obj = sphere(body["id"], body["radius"])
-        obj.data.materials.append(surface(body))
+        ground, star_readers = surface(body, data["star"])
+        obj.data.materials.append(ground)
+        day_sides += star_readers
         key_poses(obj, animation["bodies"][body["id"]])
+        if body["channels"]["clouds"]:
+            key_poses(clouds(body), animation["bodies"][body["id"]])
         if body["atmosphere"]:
             shell, lit = atmosphere(body, data["star"])
             shell.location = body["location"]

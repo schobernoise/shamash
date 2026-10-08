@@ -168,17 +168,19 @@ class Refusals(unittest.TestCase):
             sh.services.CartographyService().crs("earth", "winkel-tripel")
 
 
-def write_png(path, width, height):
-    """A valid, blank greyscale PNG, from the standard library alone."""
+def write_png(path, width, height, depth=8, colour=0):
+    """A valid, blank PNG from the standard library alone: greyscale
+    (colour type 0) at 8 or 16 bits, or RGB (colour type 2)."""
 
     def chunk(kind, data):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
 
-    rows = b"".join(b"\x00" + bytes(width) for _ in range(height))
+    row = width * {0: 1, 2: 3}[colour] * depth // 8
+    rows = b"".join(b"\x00" + bytes(row) for _ in range(height))
     path.write_bytes(
         b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, depth, colour, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(rows))
         + chunk(b"IEND", b"")
     )
@@ -224,6 +226,33 @@ class Georeference(unittest.TestCase):
         srs = ET.parse(self.project / "earth" / "map.png.aux.xml").find("SRS").text
         self.assertTrue(pyproj.CRS.from_wkt(srs).is_projected)
         self.assertFalse((self.project / "earth_moon_1" / "map.pgw").exists())
+
+    def test_height_reads_as_metres_at_its_own_bit_depth(self):
+        write_png(self.project / "earth" / "map.png", 200, 100)
+        for depth in (16, 8):
+            with self.subTest(depth=depth):
+                write_png(self.project / "earth" / "height.png", 200, 100, depth)
+                with computed():
+                    sh.services.CartographyService().georef(self.project)
+                band = ET.parse(self.project / "earth" / "height.png.aux.xml").find(
+                    "PAMRasterBand"
+                )
+                low, high = sh.services.cartography.ELEVATION_RANGE
+                offset = float(band.find("Offset").text)
+                scale = float(band.find("Scale").text)
+                self.assertEqual(offset, low)
+                self.assertAlmostEqual(offset + scale * (2**depth - 1), high)
+                sea = (
+                    140 * (2**depth - 1) // 255
+                )  # the grey unpainted ground exports as
+                self.assertAlmostEqual(offset + scale * sea, 0.0, places=6)
+        self.assertTrue((self.project / "earth" / "height.pgw").is_file())
+        write_png(self.project / "earth" / "height.png", 200, 100, 8, colour=2)
+        with (
+            computed(),
+            self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "greyscale"),
+        ):
+            sh.services.CartographyService().georef(self.project)
 
     def test_refusals(self):
         with (
@@ -337,6 +366,7 @@ SVG = "{http://www.w3.org/2000/svg}"
 INKSCAPE = "{http://www.inkscape.org/namespaces/inkscape}"
 SODIPODI = "{http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd}"
 OWNER = "{https://shamash.fabianschober.com/ns}owner"
+CHANNEL = "{https://shamash.fabianschober.com/ns}channel"
 
 
 def layers(path):
@@ -372,9 +402,13 @@ class MapProject(unittest.TestCase):
     def test_one_template_per_body_and_a_manifest(self):
         project = self.init()
         manifest = sh.services.cartography.read_manifest(project)
-        self.assertEqual(manifest["bodies"], {"earth": 10000, "earth_moon_1": 4096})
+        self.assertEqual(
+            {body_id: body["width"] for body_id, body in manifest["bodies"].items()},
+            {"earth": 10000, "earth_moon_1": 4096},
+        )
         self.assertIsNone(manifest["world"])
-        for body_id, width in manifest["bodies"].items():
+        for body_id, body in manifest["bodies"].items():
+            width = body["width"]
             with self.subTest(body=body_id):
                 root = ET.parse(project / body_id / "map.svg").getroot()
                 self.assertEqual(root.get("width"), "{}px".format(width))
@@ -382,24 +416,67 @@ class MapProject(unittest.TestCase):
                 self.assertEqual(root.get(INKSCAPE + "export-filename"), "map.png")
 
     def test_shamash_layers_are_locked_and_owned_and_yours_are_not(self):
-        found = layers(self.init() / "earth" / "map.svg")
+        path = self.init() / "earth" / "map.svg"
+        found = layers(path)
+        channels = ["channel-" + n for n in sh.services.svg.CHANNELS]
+        grid = ["shamash-grid", "shamash-grid-minor", "shamash-grid-major"]
         self.assertEqual(
             sorted(found),
-            sorted(
-                [
-                    "surface",
-                    "shamash-grid",
-                    "shamash-grid-minor",
-                    "shamash-grid-major",
-                    "shamash-grid-tropics",
-                ]
-            ),
+            sorted(["surface", *channels, *grid, "shamash-grid-tropics"]),
         )
         for layer_id, layer in found.items():
             with self.subTest(layer=layer_id):
                 owned = layer_id.startswith("shamash-")
                 self.assertEqual(layer.get(OWNER) == "shamash", owned)
                 self.assertEqual(layer.get(SODIPODI + "insensitive") == "true", owned)
+        for name in sh.services.svg.CHANNELS:
+            with self.subTest(channel=name):
+                layer = found["channel-" + name]
+                self.assertEqual(layer.get(CHANNEL), name)
+                self.assertEqual(layer.get("style"), "display:none")
+        stack = [g.get("id") for g in ET.parse(path).getroot()]
+        self.assertEqual(stack, ["surface", *channels, "shamash-grid"])
+
+    def test_layers_adds_only_what_is_missing_and_keeps_paint(self):
+        project = self.init()
+        path = project / "earth" / "map.svg"
+        tree = sh.services.svg.read(path)
+        root = tree.getroot()
+        clouds = next(g for g in root if g.get("id") == "channel-clouds")
+        ET.SubElement(clouds, SVG + "circle", {"id": "storm", "r": "40"})
+        root.remove(next(g for g in root if g.get("id") == "channel-night"))
+        sh.services.svg.write(tree, path)
+        with computed():
+            sh.services.CartographyService().add_layers(project)
+        found = layers(path)
+        self.assertIn("channel-night", found)
+        self.assertIsNotNone(found["channel-clouds"].find(SVG + "circle"))
+        self.assertTrue((project / "earth" / "map.svg.bak").is_file())
+        stack = [g.get("id") for g in ET.parse(path).getroot()]
+        self.assertEqual(stack[-1], "shamash-grid")  # the grid stays on top
+
+    def test_export_script_hides_the_grid_and_fills_height_with_sea_level(self):
+        script = (self.init() / "export.sh").read_text()
+        self.assertTrue(script.startswith("#!/usr/bin/env bash\n"))
+        self.assertIn("set -euo pipefail", script)
+        colour = next(l for l in script.splitlines() if "earth/map.png" in l)
+        self.assertIn("select-by-id:shamash-grid,channel-height,", colour)
+        height = next(l for l in script.splitlines() if "earth/height.png" in l)
+        self.assertIn("export-png-color-mode:Gray_16", height)
+        self.assertIn("export-background:#8C8C8C", height)
+
+    def test_sea_level_falls_on_a_grey_step(self):
+        snap = sh.services.cartography.snapped_elevation
+        self.assertEqual(
+            snap("x", sh.services.cartography.ELEVATION_RANGE),
+            ((-11200.0, 9200.0), 140),
+        )
+        (low, high), grey = snap("x", [-11000, 9000])
+        self.assertAlmostEqual(low + grey / 255 * (high - low), 0.0, places=9)
+        self.assertAlmostEqual(high - low, 20000.0)
+        self.assertEqual(snap("x", [100, 5000]), ((100.0, 5000.0), 0))
+        with self.assertRaises(ValueError):
+            snap("x", [10, 10])
 
     def test_lines_sit_where_the_projection_puts_them(self):
         width, height = 10000, 5000

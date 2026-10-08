@@ -113,9 +113,9 @@ shamash map init earth earth-map --width 16000 --moon-width 4096 --major 30 --mi
 shamash map grid earth-map                      # redraw the grids, e.g. after changing axial_tilt
 ```
 
-Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
+Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. Besides the grid it has four hidden **channel** layers to paint in — *height* (grey, black −11200 m to white +9200 m by default, set per body in `map.yml`), *water*, *night* (city lights) and *clouds* — which shamash creates and never touches again (`shamash map layers DIR` adds them to older projects). shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
 
-File > Export in Inkscape writes `map.png` beside the SVG at exactly the template's size — that PNG, not the SVG, is what QGIS and Blender read.
+`./earth-map/export.sh` runs Inkscape once per file and writes, beside each SVG, `map.png` (everything you painted except the grid and the channels) and one PNG per channel — height as 16-bit grey, unpainted ground at sea level. Those PNGs, not the SVG, are what QGIS and Blender read.
 
 ```bash
 shamash map georef earth-map    # map.pgw + map.png.aux.xml beside every exported map.png
@@ -123,14 +123,14 @@ shamash map qgis earth-map      # earth-map/qgis/project.json + build_project.py
 QT_QPA_PLATFORM=offscreen python3 earth-map/qgis/build_project.py   # with QGIS's Python
 ```
 
-`georef` reads each PNG's size from its header, so an export at any resolution lands in the right place; it warns about bodies not exported yet. `qgis` writes data and a PyQGIS script — shamash never imports QGIS — and the script writes `qgis/<id>.qgz` per exported body: its map as a basemap on the body's equirectangular CRS. It also saves every projection `crs` knows for the body as a user-defined CRS in your QGIS profile, so the canvas can be switched to a polar view from the CRS picker. It refuses to overwrite an existing `.qgz` without `--overwrite`. From inside QGIS, run it from the Python console with `exec(open(path).read(), {"__file__": path})`.
+`georef` georeferences the colour map and every channel, and gives the height map the scale that turns its grey into metres, so QGIS reads it as a DEM. It reads each PNG's size from its header, so an export at any resolution lands in the right place; it warns about bodies not exported yet. `qgis` writes data and a PyQGIS script — shamash never imports QGIS — and the script writes `qgis/<id>.qgz` per exported body: its map as a basemap on the body's equirectangular CRS. It also saves every projection `crs` knows for the body as a user-defined CRS in your QGIS profile, so the canvas can be switched to a polar view from the CRS picker. It refuses to overwrite an existing `.qgz` without `--overwrite`. From inside QGIS, run it from the Python console with `exec(open(path).read(), {"__file__": path})`.
 
 ```bash
 shamash map blender earth-map   # earth-map/blender/scene.json + build_scene.py
 blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py   # writes scene.blend
 ```
 
-`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. It is animated over one orbit of the outermost moon in 240 frames at 24 fps — the Moon on its Kepler orbit, the planet spinning at its real rate, the star's direction and brightness following the planet along its own orbit — with a close camera and a wide one; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
+`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, with its channels as bump relief, glossy oceans, city lights on the night side and a cloud layer 10 km up, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. It is animated over one orbit of the outermost moon in 240 frames at 24 fps — the Moon on its Kepler orbit, the planet spinning at its real rate, the star's direction and brightness following the planet along its own orbit — with a close camera and a wide one; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
 
 
 ### As a library
@@ -181,6 +181,15 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.8.0
+
+- [x] Channel layers (height, water, night, clouds) in every template,
+  `shamash map layers`, and an emitted `export.sh` that exports the colour
+  map without the grid and one PNG per channel through Inkscape
+- [x] Height maps in metres: 16-bit grey, sea level snapped to a grey step,
+  georeferenced with Scale/Offset for GDAL/QGIS
+- [x] The Blender scene uses them: bump, ocean glint, night lights, clouds
 
 ### 2026.7.0
 

@@ -131,6 +131,36 @@ class Scene(unittest.TestCase):
             radius = sh.god.summons("earth").radius
         self.assertAlmostEqual(shell["radius"], 1 + 12 * height / radius, places=12)
 
+    def test_channels_are_used_once_exported(self):
+        body = self.bake()["bodies"][0]
+        self.assertEqual(
+            body["channels"], {name: None for name in sh.services.svg.CHANNELS}
+        )
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with computed():
+            sh.services.CartographyService().init_project("earth", self.tmp / "m")
+            for name in ("height", "clouds"):
+                (self.tmp / "m" / "earth" / (name + ".png")).write_bytes(b"")
+            sh.services.SceneService().write_blender(self.tmp / "m")
+            radius = sh.god.summons("earth").radius
+        body = json.loads((self.tmp / "m" / "blender" / "scene.json").read_text())[
+            "bodies"
+        ][0]
+        self.assertEqual(body["channels"]["height"], "../earth/height.png")
+        self.assertIsNone(body["channels"]["water"])
+        low, high = sh.services.cartography.ELEVATION_RANGE
+        self.assertAlmostEqual(body["relief"], (high - low) / radius, places=15)
+        self.assertAlmostEqual(
+            (body["clouds_radius"] - 1) * radius, scene_service.CLOUD_ALTITUDE, places=6
+        )
+
+    def test_night_lights_are_a_fraction_of_daylight(self):
+        scene = self.bake()
+        self.assertAlmostEqual(
+            scene["bodies"][0]["night_emission"],
+            scene_service.NIGHT_FRACTION * scene["star"]["irradiance"] / math.pi,
+        )
+
     def test_a_scene_is_built_around_a_planet(self):
         with computed():
             sh.services.CartographyService().init_project(

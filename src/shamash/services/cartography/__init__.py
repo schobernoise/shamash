@@ -19,10 +19,13 @@ _SERVICE = "shamash.services.cartography.service"
 _EXPORTS = {
     "APPS": _SERVICE,
     "CartographyService": _SERVICE,
+    "ELEVATION_RANGE": _SERVICE,
     "MANIFEST": _SERVICE,
     "PROJECTIONS": _SERVICE,
+    "png_header": _SERVICE,
     "png_size": _SERVICE,
     "read_manifest": _SERVICE,
+    "snapped_elevation": _SERVICE,
     "surface_types": _SERVICE,
     "world_file": _SERVICE,
 }
@@ -45,9 +48,12 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         APPS,
         MANIFEST,
         PROJECTIONS,
+        ELEVATION_RANGE,
         CartographyService,
+        png_header,
         png_size,
         read_manifest,
+        snapped_elevation,
         surface_types,
         world_file,
     )

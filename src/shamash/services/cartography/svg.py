@@ -32,6 +32,11 @@ for _prefix, _uri in (
 ):
     ET.register_namespace(_prefix, _uri)
 
+#: Layers shamash creates for you to paint in, bottom to top, each exported
+#: to a PNG of its own and read by Blender: elevation as grey, oceans,
+#: city lights and clouds by what is painted (their alpha).
+CHANNELS = ("height", "water", "night", "clouds")
+
 #: Stroke widths are given for a 10000 px map and scaled with the width,
 #: so a 4096 px moon template reads the same as its planet's.
 REFERENCE_WIDTH = 10000
@@ -90,6 +95,34 @@ def owned_layer(layer_id: str, label: str) -> ET.Element:
             _q(SHAMASH, "owner"): "shamash",
         },
     )
+
+
+def channel_layer(name: str) -> ET.Element:
+    """An unlocked, hidden layer for one channel. shamash finds it again by
+    `shamash:channel` and never touches what is painted in it."""
+    return ET.Element(
+        _q(SVG, "g"),
+        {
+            "id": "channel-" + name,
+            _q(INKSCAPE, "groupmode"): "layer",
+            _q(INKSCAPE, "label"): name,
+            _q(SHAMASH, "channel"): name,
+            "style": "display:none",
+        },
+    )
+
+
+def add_channels(tree: ET.ElementTree) -> list:
+    """Add the channel layers a document lacks, below shamash's own layers so
+    the grid stays on top. Returns the names added."""
+    root = tree.getroot()
+    present = {g.get(_q(SHAMASH, "channel")) for g in root}
+    missing = [name for name in CHANNELS if name not in present]
+    owned = [i for i, g in enumerate(root) if g.get(_q(SHAMASH, "owner")) == "shamash"]
+    index = owned[0] if owned else len(root)
+    for offset, name in enumerate(missing):
+        root.insert(index + offset, channel_layer(name))
+    return missing
 
 
 def lines(

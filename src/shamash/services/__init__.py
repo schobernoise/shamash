@@ -36,9 +36,12 @@ _EXPORTS = {
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
     # Modules rather than symbols: `sh.services.formats.render(data, fmt)`,
-    # and `sh.services.cartography.PROJECTIONS`, which drives the crs verb.
-    "cartography": ("shamash.services.cartography.service", None),
+    # `sh.services.cartography.PROJECTIONS` -- the package, see its __init__ for
+    # why -- and
+    # `sh.services.svg`, the layer mechanics of a map template.
+    "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
+    "svg": ("shamash.services.cartography.svg", None),
 }
 
 
@@ -60,12 +63,13 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.base.service import BaseService
     from shamash.services.cartography.service import CartographyService
-    from shamash.services.cartography import service as cartography
+    from shamash.services import cartography
     from shamash.services.celestial.service import CelestialService
     from shamash.services.create.service import CreateService, check_parent
     from shamash.services.interaction.service import InteractionService, refuse_to_ask
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
+    from shamash.services.cartography import svg
 
 __all__ = [
     "BaseService",
@@ -78,4 +82,5 @@ __all__ = [
     "check_parent",
     "formats",
     "refuse_to_ask",
+    "svg",
 ]

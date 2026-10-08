@@ -1,0 +1,53 @@
+"""Re-exports for the cartography service, resolved lazily (PEP 562).
+
+`sh.services.cartography` names this package, not `service.py`. It has to:
+importing `shamash.services.cartography.service` makes the import machinery
+bind this package as `shamash.services.cartography`, and a bound attribute
+means `sh.services.__getattr__` never fires again -- so an export pointing at
+`service.py` returned this package instead, without PROJECTIONS, as soon as
+anything had touched `CartographyService` first. Exporting the package and
+re-exporting from here makes both routes land on the same object.
+"""
+
+from __future__ import annotations
+
+import importlib
+from typing import TYPE_CHECKING
+
+_SERVICE = "shamash.services.cartography.service"
+
+_EXPORTS = {
+    "CartographyService": _SERVICE,
+    "MANIFEST": _SERVICE,
+    "PROJECTIONS": _SERVICE,
+    "png_size": _SERVICE,
+    "read_manifest": _SERVICE,
+    "surface_types": _SERVICE,
+    "world_file": _SERVICE,
+}
+
+
+def __getattr__(name: str):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(_EXPORTS[name]), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS))
+
+
+if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
+    from shamash.services.cartography.service import (
+        MANIFEST,
+        PROJECTIONS,
+        CartographyService,
+        png_size,
+        read_manifest,
+        surface_types,
+        world_file,
+    )
+
+__all__ = sorted(_EXPORTS)

@@ -196,6 +196,27 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     grid.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(grid, suppress=True)
+
+    georef = actions.add_parser(
+        "georef",
+        help="Georeference the exported map.png of each body for GDAL/QGIS.",
+        description="For every DIRECTORY/<id>/map.png, write map.pgw (where "
+        "it lies) and map.png.aux.xml (its CRS). The size is read from the "
+        "PNG, so export at any resolution. Rerun after the world's radius "
+        "changes.",
+    )
+    georef.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(georef, suppress=True)
+
+    qgis = actions.add_parser(
+        "qgis",
+        help="Write the data and script that build a QGIS project per body.",
+        description="Write DIRECTORY/qgis/project.json and build_project.py. "
+        "Run the script with QGIS's Python to get one .qgz per body; shamash "
+        "itself never imports QGIS.",
+    )
+    qgis.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(qgis, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -336,18 +357,34 @@ def map_init(args: argparse.Namespace) -> None:
         )
 
 
-def map_grid(args: argparse.Namespace) -> None:
-    if args.worldfile:
-        raise ValueError("map grid takes no -w: the project's map.yml names its world")
-    world = sh.services.cartography.read_manifest(args.directory)["world"]
-    with sh.god.scope():
-        sh.services.Worldloader().load(
-            world or sh.services.BaseService.default_world_path()
-        )
-        sh.services.CartographyService().update_grids(args.directory)
+def in_project_world(action):
+    """A map action on an existing project: load the world its map.yml
+    names, then act. -w is refused -- a second opinion on which world the
+    project belongs to could only disagree with the first."""
+
+    def run_action(args: argparse.Namespace) -> None:
+        if args.worldfile:
+            raise ValueError(
+                "map {} takes no -w: the project's map.yml names its world".format(
+                    args.map_action
+                )
+            )
+        world = sh.services.cartography.read_manifest(args.directory)["world"]
+        with sh.god.scope():
+            sh.services.Worldloader().load(
+                world or sh.services.BaseService.default_world_path()
+            )
+            action(sh.services.CartographyService(), args.directory)
+
+    return run_action
 
 
-MAP_ACTIONS = {"init": map_init, "grid": map_grid}
+MAP_ACTIONS = {
+    "init": map_init,
+    "grid": in_project_world(sh.services.CartographyService.update_grids),
+    "georef": in_project_world(sh.services.CartographyService.georef),
+    "qgis": in_project_world(sh.services.CartographyService.write_qgis),
+}
 
 
 def map_verb(args: argparse.Namespace) -> None:

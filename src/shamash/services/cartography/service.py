@@ -1,6 +1,6 @@
 """Mapping a body's surface: its coordinate reference system, and map
 projects -- a directory of equirectangular Inkscape templates, one per body,
-whose grid layers shamash draws and may redraw (`svg.py` holds the layer
+whose grid layers shamash draws and may redraw (`sh.services.svg` holds the layer
 mechanics).
 
 A CRS here is WKT2:2019 for a sphere the size of the body, in the shape PROJ
@@ -22,14 +22,16 @@ Two things it deliberately does not do:
 
 from __future__ import annotations
 
+import json
 import math
 import shutil
+import struct
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import yaml
 
 import shamash as sh
-from shamash.services.cartography import svg
 
 PROJECTIONS = (
     "geographic",
@@ -42,6 +44,11 @@ PROJECTIONS = (
 )
 
 MANIFEST = "map.yml"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+#: Scripts that run inside another application (QGIS, later Blender), shipped
+#: with the package and copied into a map project. shamash never imports them.
+APPS = Path(sh.__file__).resolve().parent / "apps"
 
 
 class _Bare(str):
@@ -285,9 +292,11 @@ class CartographyService:
         }
         for body_id, body_width in bodies.items():
             (directory / body_id).mkdir(parents=True)
-            document = svg.document(body_width)
-            svg.put_layer(document, self._grid(body_id, body_width, major, minor))
-            svg.write(document, directory / body_id / "map.svg")
+            document = sh.services.svg.document(body_width)
+            sh.services.svg.put_layer(
+                document, self._grid(body_id, body_width, major, minor)
+            )
+            sh.services.svg.write(document, directory / body_id / "map.svg")
             sh.logger.info("Wrote %s", directory / body_id / "map.svg")
         (directory / MANIFEST).write_text(
             yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
@@ -308,13 +317,93 @@ class CartographyService:
                 raise sh.core.exceptions.MapProjectError(
                     str(path), "missing; map.yml lists {} as a body".format(body_id)
                 )
-            document = svg.read(path)
-            svg.put_layer(
+            document = sh.services.svg.read(path)
+            sh.services.svg.put_layer(
                 document, self._grid(body_id, width, grid["major"], grid["minor"])
             )
             shutil.copy2(path, path.with_name("map.svg.bak"))
-            svg.write(document, path)
+            sh.services.svg.write(document, path)
             sh.logger.info("Redrew the grid of %s", path)
+
+    def georef(self, directory: Path) -> None:
+        """Georeference every exported map.png in a project for GDAL/QGIS: a
+        world file (map.pgw) for its placement and map.png.aux.xml for its
+        CRS, the body's equirectangular sphere.
+
+        The size is read from the PNG itself, so an export at any resolution
+        is placed correctly. Bodies not exported yet are named in a warning;
+        a project with no export at all is refused.
+        """
+        manifest = read_manifest(directory)
+        missing = []
+        for body_id in manifest["bodies"]:
+            png = directory / body_id / "map.png"
+            if not png.is_file():
+                missing.append(body_id)
+                continue
+            width, height = png_size(png)
+            if width != 2 * height:
+                raise sh.core.exceptions.MapProjectError(
+                    str(png),
+                    "{} x {} px is not 2:1, so it cannot be a whole equirectangular "
+                    "map; export the page, not the drawing".format(width, height),
+                )
+            radius = self._surface(body_id).radius
+            png.with_suffix(".pgw").write_text(
+                "\n".join(map(repr, world_file(radius, width))) + "\n", encoding="utf-8"
+            )
+            png.with_name("map.png.aux.xml").write_text(
+                '<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">{}</SRS>\n'
+                "</PAMDataset>\n".format(escape(self.crs(body_id, "equirectangular"))),
+                encoding="utf-8",
+            )
+            sh.logger.info("Georeferenced %s (%d x %d px)", png, width, height)
+        if len(missing) == len(manifest["bodies"]):
+            raise sh.core.exceptions.MapProjectError(
+                str(directory),
+                "no map.png to georeference; export one from a body's map.svg first",
+            )
+        if missing:
+            sh.logger.warning(
+                "Not exported yet, so not georeferenced: %s", ", ".join(missing)
+            )
+
+    def write_qgis(self, directory: Path) -> None:
+        """Write qgis/project.json and the PyQGIS script that turns it into one
+        .qgz per body. shamash never imports QGIS; the script runs inside it.
+        """
+        manifest = read_manifest(directory)
+        bodies = []
+        for body_id in manifest["bodies"]:
+            body = self._surface(body_id)
+            bodies.append(
+                {
+                    "id": body_id,
+                    "name": body.name or body_id,
+                    "raster": "../{}/map.png".format(body_id),
+                    "crs": {
+                        projection: self.crs(body_id, projection)
+                        for projection in PROJECTIONS
+                    },
+                }
+            )
+        qgis = directory / "qgis"
+        qgis.mkdir(exist_ok=True)
+        (qgis / "project.json").write_text(
+            json.dumps({"shamash_core": sh.__version__, "bodies": bodies}, indent=2)
+            + "\n",
+            encoding="utf-8",
+        )
+        shutil.copyfile(APPS / "qgis" / "build_project.py", qgis / "build_project.py")
+        sh.logger.info(
+            "Wrote %s. Build the projects with QGIS's Python: "
+            "QT_QPA_PLATFORM=offscreen python3 %s -- or in QGIS's Python console: "
+            "exec(open(%r).read(), {'__file__': %r})",
+            qgis / "project.json",
+            qgis / "build_project.py",
+            str((qgis / "build_project.py").resolve()),
+            str((qgis / "build_project.py").resolve()),
+        )
 
     def _surface(self, entity_id: str):
         body = sh.god.summons(entity_id)
@@ -327,31 +416,31 @@ class CartographyService:
     def _grid(self, body_id: str, width: int, major: float, minor: float):
         """The owned grid layer: minor and major graticule, and the tropics
         and polar circles for a body that has them."""
-        scale = width / svg.REFERENCE_WIDTH
-        grid = svg.owned_layer("shamash-grid", "shamash: grid")
+        scale = width / sh.services.svg.REFERENCE_WIDTH
+        grid = sh.services.svg.owned_layer("shamash-grid", "shamash: grid")
         for name, step, skip, stroke, stroke_width in (
             ("minor", minor, major, "#bbbbbb", 1.0),
             ("major", major, None, "#555555", 3.0),
         ):
-            sublayer = svg.owned_layer("shamash-grid-" + name, name)
+            sublayer = sh.services.svg.owned_layer("shamash-grid-" + name, name)
             path = " ".join(
                 (
-                    svg.meridians(_multiples(step, 180, skip), width),
-                    svg.parallels(_multiples(step, 90, skip), width),
+                    sh.services.svg.meridians(_multiples(step, 180, skip), width),
+                    sh.services.svg.parallels(_multiples(step, 90, skip), width),
                 )
             ).strip()
             if path:
-                svg.lines(sublayer, path, stroke, stroke_width * scale)
+                sh.services.svg.lines(sublayer, path, stroke, stroke_width * scale)
             grid.append(sublayer)
 
         latitudes = self._circles_of_latitude(body_id)
         if latitudes:
-            sublayer = svg.owned_layer(
+            sublayer = sh.services.svg.owned_layer(
                 "shamash-grid-tropics", "tropics & polar circles"
             )
-            svg.lines(
+            sh.services.svg.lines(
                 sublayer,
-                svg.parallels(latitudes, width),
+                sh.services.svg.parallels(latitudes, width),
                 "#c04040",
                 3.0 * scale,
                 dash=(24 * scale, 12 * scale),
@@ -376,6 +465,35 @@ class CartographyService:
             return ()
         polar = 90.0 - tropic
         return (tropic, -tropic, polar, -polar)
+
+
+def png_size(path: Path) -> tuple:
+    """(width, height) in pixels, from the IHDR chunk every PNG opens with:
+    8 signature bytes, a 4-byte length, b"IHDR", then two big-endian uint32s.
+    """
+    with open(path, "rb") as file:
+        head = file.read(24)
+    if head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
+        raise sh.core.exceptions.MapProjectError(str(path), "not a PNG")
+    return struct.unpack(">II", head[16:24])
+
+
+def world_file(radius: float, width: int) -> tuple:
+    """The six lines of an ESRI world file for a whole-globe equirectangular
+    raster `width` px wide, in the metres of the body's equirectangular CRS.
+
+    A pixel is 2*pi*R/width on a side; the world file names the *centre* of
+    the top-left pixel, half a pixel in from the corner at (-pi*R, pi*R/2).
+    """
+    pixel = 2 * math.pi * radius / width
+    return (
+        pixel,
+        0.0,
+        0.0,
+        -pixel,
+        -math.pi * radius + pixel / 2,
+        math.pi * radius / 2 - pixel / 2,
+    )
 
 
 def read_manifest(directory: Path) -> dict:

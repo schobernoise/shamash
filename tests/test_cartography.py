@@ -8,12 +8,17 @@ a string comparison.
 
 import contextlib
 import io
+import json
 import logging
 import math
 import re
+import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -161,6 +166,106 @@ class Refusals(unittest.TestCase):
             ),
         ):
             sh.services.CartographyService().crs("earth", "winkel-tripel")
+
+
+def write_png(path, width, height):
+    """A valid, blank greyscale PNG, from the standard library alone."""
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\x00" + bytes(width) for _ in range(height))
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+class Georeference(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with computed():
+            sh.services.CartographyService().init_project("earth", self.tmp / "m")
+        self.project = self.tmp / "m"
+
+    def test_the_png_header_gives_its_size(self):
+        write_png(self.tmp / "a.png", 64, 32)
+        self.assertEqual(sh.services.cartography.png_size(self.tmp / "a.png"), (64, 32))
+        (self.tmp / "b.png").write_bytes(b"GIF89a" + bytes(30))
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not a PNG"):
+            sh.services.cartography.png_size(self.tmp / "b.png")
+
+    def test_the_world_file_spans_the_globe_at_pixel_centres(self):
+        radius, width = 1000.0, 360
+        a, d, b, e, c, f = sh.services.cartography.world_file(radius, width)
+        pixel = 2 * math.pi * radius / width
+        self.assertEqual((a, d, b, e), (pixel, 0.0, 0.0, -pixel))
+        # Centres half a pixel in, so the outer edges land on -pi*R and pi*R/2.
+        self.assertAlmostEqual(c - pixel / 2, -math.pi * radius)
+        self.assertAlmostEqual(f + pixel / 2, math.pi * radius / 2)
+        self.assertAlmostEqual(c + (width - 0.5) * pixel, math.pi * radius)
+
+    def test_it_georeferences_what_is_exported_and_names_the_rest(self):
+        write_png(self.project / "earth" / "map.png", 200, 100)
+        logging.disable(logging.NOTSET)
+        with computed(), self.assertLogs(sh.logger, "WARNING") as logged:
+            sh.services.CartographyService().georef(self.project)
+            radius = sh.god.summons("earth").radius
+        self.assertIn("earth_moon_1", logged.output[-1])
+        lines = (self.project / "earth" / "map.pgw").read_text().split()
+        self.assertEqual(
+            [float(v) for v in lines],
+            list(sh.services.cartography.world_file(radius, 200)),
+        )
+        srs = ET.parse(self.project / "earth" / "map.png.aux.xml").find("SRS").text
+        self.assertTrue(pyproj.CRS.from_wkt(srs).is_projected)
+        self.assertFalse((self.project / "earth_moon_1" / "map.pgw").exists())
+
+    def test_refusals(self):
+        with (
+            computed(),
+            self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no map.png"),
+        ):
+            sh.services.CartographyService().georef(self.project)
+        write_png(self.project / "earth" / "map.png", 200, 120)
+        with (
+            computed(),
+            self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not 2:1"),
+        ):
+            sh.services.CartographyService().georef(self.project)
+
+    def test_qgis_gets_every_projection_of_every_body_and_the_script(self):
+        with computed():
+            sh.services.CartographyService().write_qgis(self.project)
+        qgis = self.project / "qgis"
+        data = json.loads((qgis / "project.json").read_text())
+        self.assertEqual([b["id"] for b in data["bodies"]], ["earth", "earth_moon_1"])
+        for body in data["bodies"]:
+            with self.subTest(body=body["id"]):
+                self.assertEqual(
+                    tuple(body["crs"]), sh.services.cartography.PROJECTIONS
+                )
+                self.assertTrue((qgis / body["raster"]).parent.is_dir())
+        self.assertIn("QgsProject", (qgis / "build_project.py").read_text())
+
+
+class ExportOrder(unittest.TestCase):
+    def test_the_module_export_survives_the_class_being_touched_first(self):
+        """Importing service.py binds the cartography *package* on
+        sh.services, after which __getattr__ never runs again. Needs a fresh
+        interpreter: this process has long since imported everything."""
+        probe = (
+            "import shamash as sh; sh.services.CartographyService; "
+            "print(sh.services.cartography.PROJECTIONS[0])"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True
+        )
+        self.assertEqual(result.stdout.strip(), "geographic", result.stderr)
 
 
 def run(*argv):
@@ -320,12 +425,8 @@ class MapProject(unittest.TestCase):
     def test_north_is_up_and_east_is_right(self):
         """The grid is symmetric about both axes, so it cannot catch a flipped
         map on its own; one line each way can."""
-        self.assertEqual(
-            sh.services.cartography.svg.parallels([60], 10000), "M0,833.333H10000"
-        )
-        self.assertEqual(
-            sh.services.cartography.svg.meridians([90], 10000), "M7500,0V5000"
-        )
+        self.assertEqual(sh.services.svg.parallels([60], 10000), "M0,833.333H10000")
+        self.assertEqual(sh.services.svg.meridians([90], 10000), "M7500,0V5000")
 
     def test_strokes_scale_with_the_width(self):
         found = layers(self.init() / "earth_moon_1" / "map.svg")

@@ -1,5 +1,11 @@
 {
     "venvPath": ".",
     "venv": "venv",
-    "include": ["src", "tests"]
+    "include": [
+        "src",
+        "tests"
+    ],
+    "exclude": [
+        "src/shamash/apps"
+    ]
 }

@@ -29,4 +29,9 @@ diff <(cd src/shamash/docs && find . -name '*.md' | sort) \
      <(cd "$work/installed/shamash/docs" && find . -name '*.md' | sort)
 echo "  $(find src/shamash/docs -name '*.md' | wc -l) pages, same as the checkout"
 
+echo "checking the QGIS/Blender scripts shipped"
+diff <(cd src/shamash/apps && find . -name '*.py' | sort) \
+     <(cd "$work/installed/shamash/apps" && find . -name '*.py' | sort)
+echo "  $(find src/shamash/apps -name '*.py' | wc -l) scripts, same as the checkout"
+
 echo "packaging OK"

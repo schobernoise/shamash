@@ -115,7 +115,16 @@ shamash map grid earth-map                      # redraw the grids, e.g. after c
 
 Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
 
-File > Export in Inkscape writes `map.png` beside the SVG at exactly the template's size — that PNG, not the SVG, is what QGIS and Blender will read.
+File > Export in Inkscape writes `map.png` beside the SVG at exactly the template's size — that PNG, not the SVG, is what QGIS and Blender read.
+
+```bash
+shamash map georef earth-map    # map.pgw + map.png.aux.xml beside every exported map.png
+shamash map qgis earth-map      # earth-map/qgis/project.json + build_project.py
+QT_QPA_PLATFORM=offscreen python3 earth-map/qgis/build_project.py   # with QGIS's Python
+```
+
+`georef` reads each PNG's size from its header, so an export at any resolution lands in the right place; it warns about bodies not exported yet. `qgis` writes data and a PyQGIS script — shamash never imports QGIS — and the script writes `qgis/<id>.qgz` per exported body: its map as a basemap on the body's equirectangular CRS. It also saves every projection `crs` knows for the body as a user-defined CRS in your QGIS profile, so the canvas can be switched to a polar view from the CRS picker. It refuses to overwrite an existing `.qgz` without `--overwrite`. From inside QGIS, run it from the Python console with `exec(open(path).read(), {"__file__": path})`.
+
 
 ### As a library
 
@@ -165,6 +174,18 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.5.0
+
+- [x] `shamash map georef`: world file + `.aux.xml` for every exported
+  `map.png`, sized from the PNG itself
+- [x] `shamash map qgis`: the data and a PyQGIS script that build one QGIS
+  project per body on its own CRS, registering every projection as a
+  user CRS
+- [x] `sh.services.cartography` always names the module's exports. It used
+  to come back as the bare subpackage once anything had touched
+  `CartographyService` first (a latent bug since 2026.3.0, when it was
+  `terrestrial`).
 
 ### 2026.4.0
 

@@ -11,7 +11,9 @@ import io
 import json
 import logging
 import math
+import os
 import re
+import shlex
 import struct
 import subprocess
 import sys
@@ -499,6 +501,33 @@ class MapProject(unittest.TestCase):
         height = next(l for l in script.splitlines() if "earth/height.png" in l)
         self.assertIn("export-png-color-mode:Gray_16", height)
         self.assertIn("export-background:#8C8C8C", height)
+
+    def test_setup_regenerates_everything_through_the_python_that_wrote_it(self):
+        project = self.init()
+        script = project / sh.services.cartography.SETUP_SCRIPT
+        self.assertTrue(os.access(script, os.X_OK))
+        text = script.read_text()
+        self.assertIn(
+            "SHAMASH=({} -m shamash)".format(shlex.quote(sys.executable)), text
+        )
+        order = [
+            "map layers",
+            "map grid",
+            "./export.sh",
+            "map georef",
+            "map qgis",
+            "build_project.py",
+            "map blender",
+            "build_scene.py",
+        ]
+        self.assertEqual(order, sorted(order, key=text.index))
+        inode = script.stat().st_ino
+        with computed():
+            sh.services.CartographyService().update_grids(project)
+        self.assertEqual(script.read_text(), text)
+        self.assertNotEqual(
+            script.stat().st_ino, inode, "replaced, not rewritten in place"
+        )
 
     def test_sea_level_falls_on_a_grey_step(self):
         snap = sh.services.cartography.snapped_elevation

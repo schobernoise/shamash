@@ -24,8 +24,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import shlex
 import shutil
 import struct
+import sys
 import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -46,6 +49,7 @@ PROJECTIONS = (
 
 MANIFEST = "map.yml"
 EXPORT_SCRIPT = "export.sh"
+SETUP_SCRIPT = "setup.sh"
 
 #: Default elevation range of a height map, metres, black to white. The span
 #: is 255 x 80 m, so each 8-bit grey is 80 m and sea level (0 m) falls
@@ -321,7 +325,7 @@ class CartographyService:
             encoding="utf-8",
         )
         sh.logger.info("Wrote %s", directory / MANIFEST)
-        self._write_export_script(directory, manifest)
+        self._write_scripts(directory, manifest)
 
     def add_layers(self, directory: Path) -> None:
         """Give every template in a project the channel layers it lacks, and
@@ -335,7 +339,7 @@ class CartographyService:
                 shutil.copy2(path, path.with_name("map.svg.bak"))
                 sh.services.svg.write(document, path)
                 sh.logger.info("Added %s to %s", ", ".join(added), path)
-        self._write_export_script(directory, manifest)
+        self._write_scripts(directory, manifest)
 
     def update_grids(self, directory: Path) -> None:
         """Redraw the grid layer of every template in a project, e.g. after
@@ -354,6 +358,7 @@ class CartographyService:
             shutil.copy2(path, path.with_name("map.svg.bak"))
             sh.services.svg.write(document, path)
             sh.logger.info("Redrew the grid of %s", path)
+        self._write_scripts(directory, manifest)
 
     def georef(self, directory: Path) -> None:
         """Georeference every exported PNG of a project -- map.png and each
@@ -446,6 +451,41 @@ class CartographyService:
             )
         return path
 
+    def _write_scripts(self, directory: Path, manifest: dict) -> None:
+        self._write_export_script(directory, manifest)
+        self._write_setup_script(directory)
+
+    def _write_setup_script(self, directory: Path) -> None:
+        """setup.sh: every derived file of the project, regenerated in order,
+        through the same Python that wrote it -- so a project started from a
+        development checkout keeps using that checkout."""
+        shamash = "{} -m shamash".format(shlex.quote(sys.executable))
+        _write_script(
+            directory / SETUP_SCRIPT,
+            [
+                "#!/usr/bin/env bash",
+                "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
+                "# Regenerates everything derived from map.yml and the SVGs: grid layers,",
+                "# export.sh, the PNGs, their georeferencing, the QGIS projects and the",
+                "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
+                "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
+                "set -euo pipefail",
+                'cd "$(dirname "$0")"',
+                "SHAMASH=({})".format(shamash),
+                'QGIS_PYTHON="${QGIS_PYTHON:-python3}"',
+                'BLENDER="${BLENDER:-blender}"',
+                "",
+                '"${SHAMASH[@]}" map layers .',
+                '"${SHAMASH[@]}" map grid .',
+                "./{}".format(EXPORT_SCRIPT),
+                '"${SHAMASH[@]}" map georef .',
+                '"${SHAMASH[@]}" map qgis .',
+                'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py --overwrite',
+                '"${SHAMASH[@]}" map blender .',
+                '"$BLENDER" -b --python-exit-code 1 -P blender/build_scene.py -- --overwrite',
+            ],
+        )
+
     def _write_export_script(self, directory: Path, manifest: dict) -> None:
         """export.sh: every PNG Blender and QGIS read, through Inkscape's own
         command line, one file per run. The colour map hides the grid and
@@ -458,7 +498,7 @@ class CartographyService:
         hide = ",".join(["shamash-grid"] + ["channel-" + n for n in channels])
         lines = [
             "#!/usr/bin/env bash",
-            "# Written by `shamash map layers`/`map init`; rerun either to regenerate.",
+            "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
             "# Exports each body's map.png (no grid, no channels) and one PNG per",
             "# channel, from Inkscape. Then: shamash map georef, map qgis, map blender.",
             "set -euo pipefail",
@@ -489,10 +529,7 @@ class CartographyService:
                         svg=svg, n=name, extra=extra, body=body_id
                     )
                 )
-        script = directory / EXPORT_SCRIPT
-        script.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        script.chmod(0o755)
-        sh.logger.info("Wrote %s", script)
+        _write_script(directory / EXPORT_SCRIPT, lines)
 
     def _surface(self, entity_id: str):
         body = sh.god.summons(entity_id)
@@ -554,6 +591,17 @@ class CartographyService:
             return ()
         polar = 90.0 - tropic
         return (tropic, -tropic, polar, -polar)
+
+
+def _write_script(path: Path, lines: list) -> None:
+    """An executable script, replaced atomically: setup.sh rewrites itself
+    (through `map layers`) while bash is still reading it, and a new inode
+    keeps the running bash on the old file."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    temporary.chmod(0o755)
+    os.replace(temporary, path)
+    sh.logger.info("Wrote %s", path)
 
 
 def png_header(path: Path) -> tuple:

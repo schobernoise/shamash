@@ -54,6 +54,7 @@ shamash map init earth earth-map -w my-world.yml
 earth-map/
   map.yml             # which world, which bodies, their sizes and elevation ranges
   export.sh           # exports everything Blender and QGIS read
+  setup.sh            # regenerates everything: grid, PNGs, georeferencing, QGIS, Blender
   earth/map.svg       # 10000 x 5000 px
   earth_moon_1/map.svg   # 4096 x 2048 px; every moon gets one
 ```
@@ -91,7 +92,7 @@ The four channel layers start hidden so they don't cover your surface while you 
 | `#8C8C8C` | **0 m (sea level)**, and what unpainted ground exports as |
 | `#FFFFFF` | +9200 m |
 
-Paint the sea floor darker than `#8C8C8C` and land lighter. **Height is also where the oceans are**: on a body with `ocean: true` in `map.yml` (by default every body with an atmosphere, so not an airless moon), everything at or below sea level is sea, and that includes everything you haven't painted. A fresh planet is an ocean world until you raise land in this layer. Flat fills give 80 m steps, while blurs and gradients use the full 16-bit export, so a Gaussian blur on mountain ranges gives smooth slopes. To change the range, edit `elevation:` for that body in `map.yml`. shamash nudges a range that straddles 0 m so sea level stays exactly on one grey step, and warns when it does. Then run `shamash map layers earth-map` to rewrite `export.sh`.
+Paint the sea floor darker than `#8C8C8C` and land lighter. **Height is also where the oceans are**: on a body with `ocean: true` in `map.yml` (by default every body with an atmosphere, so not an airless moon), everything at or below sea level is sea, and that includes everything you haven't painted. A fresh planet is an ocean world until you raise land in this layer. Inkscape renders everything at 8 bits per channel, gradients and blurs included, so heights come in 80 m steps whatever you paint with. A blur still softens a mountain range, in 80 m terraces. To change the range, edit `elevation:` for that body in `map.yml`. shamash nudges a range that straddles 0 m so sea level stays exactly on one grey step, and warns when it does. Then run `shamash map layers earth-map` to rewrite `export.sh`.
 
 Equirectangular maps stretch towards the poles. A circle painted at 60°N covers half as much ground as it looks. That is the projection, not a bug; check polar regions in QGIS's polar view (step 6).
 
@@ -210,7 +211,13 @@ blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py -- --overwri
 
 The Blender scene wires in only the channels that existed when it was built.
 
-**You changed the world** (tilt, day length, star, moon orbit):
+**You changed the world** (tilt, day length, star, moon orbit), or you want everything rebuilt:
+
+```bash
+./earth-map/setup.sh
+```
+
+It runs every step below in order, through the same shamash that created the project, and rebuilds the QGIS projects and `scene.blend` from scratch. Set `QGIS_PYTHON` or `BLENDER` if those aren't `python3` and `blender` on your `PATH`. Step by step, it is:
 
 ```bash
 shamash map grid earth-map        # redraws the grid in every SVG; copies each to map.svg.bak first

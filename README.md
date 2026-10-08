@@ -182,54 +182,39 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
-### 2026.8.0
-
-- [x] Channel layers (height, water, night, clouds) in every template,
-  `shamash map layers`, and an emitted `export.sh` that exports the colour
-  map without the grid and one PNG per channel through Inkscape
-- [x] Height maps in metres: 16-bit grey, sea level snapped to a grey step,
-  georeferenced with Scale/Offset for GDAL/QGIS
-- [x] The Blender scene uses them: bump, ocean glint, night lights, clouds
-
-### 2026.7.0
-
-- [x] The Blender scene is animated: one orbit of the outermost moon in 240
-  frames, every frame keyed from Kepler's equation
-- [x] naturedynamics: Kepler's equation (Newton's method) and the anomaly
-  conversions in `astrophysics/orbital.py`
-
-### 2026.6.0
-
-- [x] `shamash map blender`: a Blender scene of the planet system at the
-  vernal equinox, true scale, physically lit and eye-adapted
-- [x] `Orbit.raan` is an optional field (it was a `NotImplementedError`
-  stub) and `Atmosphere.scale_height` is computed
-- [x] naturedynamics: `astrophysics/orbital.py` (conic radius, position
-  from elements, orbit normal), `scale_height`, `srgb_to_linear`
-
-### 2026.5.0
-
-- [x] `shamash map georef`: world file + `.aux.xml` for every exported
-  `map.png`, sized from the PNG itself
-- [x] `shamash map qgis`: the data and a PyQGIS script that build one QGIS
-  project per body on its own CRS, registering every projection as a
-  user CRS
-- [x] `sh.services.cartography` always names the module's exports. It used
-  to come back as the bare subpackage once anything had touched
-  `CartographyService` first (a latent bug since 2026.3.0, when it was
-  `terrestrial`).
-
 ### 2026.4.0
+
+Maps: everything from a paintable template to an animated Blender scene.
 
 - [x] `services/terrestrial/` is now `services/cartography/`:
   `TerrestrialService` became `CartographyService`, `sh.services.terrestrial`
   became `sh.services.cartography`. No alias is kept; `crs` output is
   byte-identical. shamash-server needs the same rename when it moves its pin.
+- [x] `sh.services.cartography` always names the module's exports. It used
+  to come back as the bare subpackage once anything had touched
+  `CartographyService` first (a latent bug since 2026.3.0, when it was
+  `terrestrial`).
 - [x] `Planet.axial_tilt` (optional), and the `tropic_latitude` and
-  `polar_circle_latitude` it gives
+  `polar_circle_latitude` it gives; `Orbit.raan` is an optional field (it was
+  a `NotImplementedError` stub); `Atmosphere.scale_height` is computed
 - [x] `shamash map init|grid`: a map project directory with an
   equirectangular Inkscape template per body, whose locked grid layer
   shamash owns and redraws while leaving every other layer alone
+- [x] Channel layers (height, water, night, clouds), `shamash map layers`,
+  and an emitted `export.sh` that exports the colour map without the grid
+  and one PNG per channel through Inkscape; height in metres, 16-bit, sea
+  level snapped to a grey step
+- [x] `shamash map georef`: world file + `.aux.xml` for every exported PNG,
+  sized from the PNG itself, height with Scale/Offset for GDAL/QGIS
+- [x] `shamash map qgis`: the data and a PyQGIS script that build one QGIS
+  project per body on its own CRS, registering every projection as a
+  user CRS
+- [x] `shamash map blender`: the planet system at its vernal equinox, true
+  scale, physically lit and eye-adapted, with atmosphere, bump, ocean glint,
+  night lights and clouds, animated over one orbit of the outermost moon in
+  240 frames keyed from Kepler's equation
+- [x] Requires naturedynamics 1.2 (`astrophysics/orbital.py`,
+  `scale_height`, `srgb_to_linear`)
 
 ### 2026.3.1
 

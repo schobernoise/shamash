@@ -127,6 +127,43 @@ class EarthReferenceValues(unittest.TestCase):
             )
 
 
+class AxialTilt(unittest.TestCase):
+    """Tropics and polar circles, the two latitudes a map template draws."""
+
+    def latitudes(self, tilt_deg):
+        tilt = None if tilt_deg is None else {"value": tilt_deg, "unit": "deg"}
+        with computed(seed_world(Planet={"axial_tilt": tilt})):
+            earth = sh.god.summons("earth")
+            return (
+                u.from_si(earth.tropic_latitude, u.AngleUnit.DEG),
+                u.from_si(earth.polar_circle_latitude, u.AngleUnit.DEG),
+            )
+
+    def test_tilt_folds_past_ninety_degrees(self):
+        cases = {
+            "Earth": (23.44, 23.44),
+            "Uranus": (97.77, 82.23),
+            "Venus": (177.36, 2.64),
+        }
+        for body, (tilt, tropic) in cases.items():
+            with self.subTest(body=body):
+                actual_tropic, polar = self.latitudes(tilt)
+                self.assertAlmostEqual(actual_tropic, tropic, places=9)
+                self.assertAlmostEqual(polar, 90 - tropic, places=9)
+
+    def test_no_tilt_is_a_valid_world_without_tropics(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MissingModelDataError, "axial_tilt"
+        ):
+            self.latitudes(None)
+        with computed(seed_world(Planet={"axial_tilt": None})) as loader:
+            (earth,) = [
+                e for e in loader.to_dict()["world"]["entities"] if e["id"] == "earth"
+            ]
+        self.assertIsNone(earth["axial_tilt"])
+        self.assertNotIn("tropic_latitude", earth)
+
+
 class Habitability(unittest.TestCase):
     """CLAUDE.md: 'Perturbations must stay *graded* ... If a change makes the
     response binary again, the falloff or the floor is broken.'

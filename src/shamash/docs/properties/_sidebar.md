@@ -24,6 +24,7 @@
 
 - Planet
   - [albedo_bond](/properties/Planet/albedo_bond.md)
+  - [axial_tilt](/properties/Planet/axial_tilt.md)
   - [core_density](/properties/Planet/core_density.md)
   - [core_liquid_fraction](/properties/Planet/core_liquid_fraction.md)
   - [core_mass_fraction](/properties/Planet/core_mass_fraction.md)
@@ -53,12 +54,14 @@
   - [main_star_apparent_size](/properties/Planet/main_star_apparent_size.md)
   - [main_star_tidal_forces](/properties/Planet/main_star_tidal_forces.md)
   - [mantle_density](/properties/Planet/mantle_density.md)
+  - [polar_circle_latitude](/properties/Planet/polar_circle_latitude.md)
   - [max_total_tidal_forces](/properties/Planet/max_total_tidal_forces.md)
   - [radius](/properties/Planet/radius.md)
   - [surface_gravity](/properties/Planet/surface_gravity.md)
   - [surface_magnetic_field_equatorial](/properties/Planet/surface_magnetic_field_equatorial.md)
   - [surface_magnetic_field_polar](/properties/Planet/surface_magnetic_field_polar.md)
   - [surface_temperature](/properties/Planet/surface_temperature.md)
+  - [tropic_latitude](/properties/Planet/tropic_latitude.md)
 
 - Moon
   - [albedo_bond](/properties/Moon/albedo_bond.md)

@@ -81,6 +81,17 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "else on its own.",
         }
     )
+    axial_tilt: float | None = field(
+        default=None,
+        metadata={
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "Obliquity: the angle between the rotation axis "
+            "and the orbit's pole, 0-180°. Earth ≈ 23.44°; above 90° the "
+            "planet spins backwards (Venus ≈ 177°). Sets the tropics and "
+            "polar circles, and how strong the seasons are.",
+        },
+    )
 
     # Interior data, for the dynamo. Optional on purpose, unlike
     # Atmosphere.atmospheric_pressure: a planet without a modelled core is
@@ -202,6 +213,36 @@ class Planet(sh.models.Object, sh.models.Habitable):
     def surface_gravity(self) -> float:
         """Gravitational acceleration (m/s^2) at the surface (radius, m)."""
         return planetary.planetary_surface_gravity(self.mass, self.radius)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="Latitude of the tropics, north and south: the furthest "
+        "from the equator the star is ever directly overhead. Equals "
+        "axial_tilt, folded to 0-90° for a planet that spins backwards. "
+        "Earth ≈ 23.44°.",
+    )
+    def tropic_latitude(self) -> float:
+        """Tropic latitude (rad). A tilt t past 90° is a pole flipped, so the
+        tropics sit at 180° - t (Venus's 177.4° gives 2.6°)."""
+        if self.axial_tilt is None:
+            raise sh.core.exceptions.MissingModelDataError(
+                self._id, ["axial_tilt"], kind="rotation data"
+            )
+        return min(self.axial_tilt, math.pi - self.axial_tilt)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="Latitude of the polar circles, north and south: "
+        "poleward of it the star stays up for a whole day at midsummer and "
+        "down at midwinter. 90° - tropic_latitude. Earth ≈ 66.56°.",
+    )
+    def polar_circle_latitude(self) -> float:
+        """Polar circle latitude (rad), the complement of the tropics."""
+        return math.pi / 2 - self.tropic_latitude
 
     def habitability_star(self):
         """Habitable hook: a planet orbits its star directly."""

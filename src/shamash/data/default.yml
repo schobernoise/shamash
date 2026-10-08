@@ -41,6 +41,9 @@ world:
       subsolar_longitude:
         value: 0.0
         unit: deg
+      axial_tilt:
+        value: 23.44
+        unit: deg
       core_mass_fraction: 32.5
       core_density:
         value: 10900

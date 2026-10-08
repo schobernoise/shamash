@@ -217,6 +217,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     qgis.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(qgis, suppress=True)
+
+    blender = actions.add_parser(
+        "blender",
+        help="Write the data and script that build a Blender scene of the system.",
+        description="Write DIRECTORY/blender/scene.json and build_scene.py: the "
+        "planet, its moons and its star's light at the planet's vernal "
+        "equinox, at true scale. Run `blender -b --python-exit-code 1 -P "
+        "blender/build_scene.py` "
+        "to get scene.blend; shamash itself never imports bpy.",
+    )
+    blender.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(blender, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -374,16 +386,25 @@ def in_project_world(action):
             sh.services.Worldloader().load(
                 world or sh.services.BaseService.default_world_path()
             )
-            action(sh.services.CartographyService(), args.directory)
+            action(args.directory)
 
     return run_action
 
 
 MAP_ACTIONS = {
     "init": map_init,
-    "grid": in_project_world(sh.services.CartographyService.update_grids),
-    "georef": in_project_world(sh.services.CartographyService.georef),
-    "qgis": in_project_world(sh.services.CartographyService.write_qgis),
+    "grid": in_project_world(
+        lambda directory: sh.services.CartographyService().update_grids(directory)
+    ),
+    "georef": in_project_world(
+        lambda directory: sh.services.CartographyService().georef(directory)
+    ),
+    "qgis": in_project_world(
+        lambda directory: sh.services.CartographyService().write_qgis(directory)
+    ),
+    "blender": in_project_world(
+        lambda directory: sh.services.SceneService().write_blender(directory)
+    ),
 }
 
 

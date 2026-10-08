@@ -206,6 +206,24 @@ class Atmosphere(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.KM,
+        description="Height over which pressure falls by a factor of e, at "
+        "(perihelion, aphelion) surface temperature: RT/(Mg). Earth ≈ 8.5 "
+        "km. Most of the air, and the visible glow at the limb, lies within "
+        "a few of them.",
+    )
+    def scale_height(self) -> tuple[float, float]:
+        """Isothermal scale height (m) at (perihelion, aphelion)."""
+        gravity = sh.god.summons(self.parent_moon_or_planet).surface_gravity
+        perihelion, aphelion = self.temperature
+        return (
+            atmospheric.scale_height(perihelion, self.atm_molar_mass, gravity),
+            atmospheric.scale_height(aphelion, self.atm_molar_mass, gravity),
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
         description="Speed of sound at the surface, at (perihelion, "

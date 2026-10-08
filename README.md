@@ -125,6 +125,13 @@ QT_QPA_PLATFORM=offscreen python3 earth-map/qgis/build_project.py   # with QGIS'
 
 `georef` reads each PNG's size from its header, so an export at any resolution lands in the right place; it warns about bodies not exported yet. `qgis` writes data and a PyQGIS script — shamash never imports QGIS — and the script writes `qgis/<id>.qgz` per exported body: its map as a basemap on the body's equirectangular CRS. It also saves every projection `crs` knows for the body as a user-defined CRS in your QGIS profile, so the canvas can be switched to a polar view from the CRS picker. It refuses to overwrite an existing `.qgz` without `--overwrite`. From inside QGIS, run it from the Python console with `exec(open(path).read(), {"__file__": path})`.
 
+```bash
+shamash map blender earth-map   # earth-map/blender/scene.json + build_scene.py
+blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py   # writes scene.blend
+```
+
+`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. A close camera and a wide one are set up; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
+
 
 ### As a library
 
@@ -174,6 +181,15 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.6.0
+
+- [x] `shamash map blender`: a Blender scene of the planet system at the
+  vernal equinox, true scale, physically lit and eye-adapted
+- [x] `Orbit.raan` is an optional field (it was a `NotImplementedError`
+  stub) and `Atmosphere.scale_height` is computed
+- [x] naturedynamics: `astrophysics/orbital.py` (conic radius, position
+  from elements, orbit normal), `scale_height`, `srgb_to_linear`
 
 ### 2026.5.0
 

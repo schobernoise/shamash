@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 _SERVICE = "shamash.services.cartography.service"
 
 _EXPORTS = {
+    "APPS": _SERVICE,
     "CartographyService": _SERVICE,
     "MANIFEST": _SERVICE,
     "PROJECTIONS": _SERVICE,
@@ -41,6 +42,7 @@ def __dir__() -> list[str]:
 
 if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.cartography.service import (
+        APPS,
         MANIFEST,
         PROJECTIONS,
         CartographyService,

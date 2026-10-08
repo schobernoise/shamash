@@ -63,6 +63,18 @@ class Orbit(sh.models.Metaphysical):
             "on its own. Earth ≈ 283°.",
         }
     )
+    raan: float | None = field(
+        default=None,
+        metadata={
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "Longitude of the ascending node, 0-360°: where "
+            "a tilted orbit rises through the primary world's orbital "
+            "plane, measured from the vernal equinox direction. Only "
+            "matters once inclination is above 0°; a Blender scene treats "
+            "an unset one as 0°.",
+        },
+    )
 
     # No default: an empty parent id loaded silently and then failed as a
     # missing-entity summons in orbital_period/v_periapsis.
@@ -145,14 +157,6 @@ class Orbit(sh.models.Metaphysical):
         body's mass (kg, looked up via god.summons)."""
         central_mass = sh.god.summons(self.parent_celestial_object).mass
         return planetary.kepler_third_law(self.semi_major_axis, central_mass)
-
-    # @property
-    # @sh.utils.PropertyMeta(si_unit=sh.utils.units.AngleUnit.RAD, export_unit=sh.utils.units.AngleUnit.DEG)
-    # def raan(self) -> float:
-    #     """Not implemented: right ascension of the ascending node isn't
-    #     derivable from the other orbital elements stored on this model —
-    #     it's an independent input this dataclass doesn't have a field for."""
-    #     raise NotImplementedError("raan is not tracked as a field on Orbit")
 
     @property
     @sh.utils.PropertyMeta(

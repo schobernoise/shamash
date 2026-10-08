@@ -105,6 +105,18 @@ It writes WKT2 for a sphere of the body's radius, shaped like the IAU's own plan
 
 One catch that is PROJ's, not ours: PROJ decides which celestial body a CRS belongs to from its radius alone, and treats any sphere of roughly 6,330–6,423 km as Earth. A fictional world that close to Earth's size will transform to WGS 84 without complaint; anything further off is refused, as it should be.
 
+`map` starts and maintains a **map project**: a directory with an equirectangular Inkscape template for a body and one for each of its moons, ready to paint on.
+
+```bash
+shamash map init earth earth-map -w my.yml     # earth-map/earth/map.svg, earth-map/earth_moon_1/map.svg, earth-map/map.yml
+shamash map init earth earth-map --width 16000 --moon-width 4096 --major 30 --minor 10
+shamash map grid earth-map                      # redraw the grids, e.g. after changing axial_tilt
+```
+
+Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
+
+File > Export in Inkscape writes `map.png` beside the SVG at exactly the template's size — that PNG, not the SVG, is what QGIS and Blender will read.
+
 ### As a library
 
 Everything the CLI does is reachable from Python. A world loads into a registry, every value on it is computed on access, and `Worldloader` turns it back into text:
@@ -160,9 +172,11 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   `TerrestrialService` became `CartographyService`, `sh.services.terrestrial`
   became `sh.services.cartography`. No alias is kept; `crs` output is
   byte-identical. shamash-server needs the same rename when it moves its pin.
-- [ ] `Planet.axial_tilt` (optional)
-- [ ] `shamash map`: a map project directory with an Inkscape SVG template
-  per body, grid layer owned by shamash
+- [x] `Planet.axial_tilt` (optional), and the `tropic_latitude` and
+  `polar_circle_latitude` it gives
+- [x] `shamash map init|grid`: a map project directory with an
+  equirectangular Inkscape template per body, whose locked grid layer
+  shamash owns and redraws while leaving every other layer alone
 
 ### 2026.3.1
 

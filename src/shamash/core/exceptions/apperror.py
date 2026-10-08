@@ -217,3 +217,20 @@ class FilePermissionError(FileError):
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 5,
             details={"operation": operation},
         )
+
+
+class MapProjectError(FileError):
+    """Raised when a directory cannot serve as a map project.
+
+    Either `map init` was pointed at a directory that already holds
+    something, or a later `map` action at one without a readable `map.yml`
+    or with a body's SVG gone missing. The path names what to look at.
+    """
+
+    def __init__(self, file_path: str, message: str) -> None:
+        super().__init__(
+            file_path=file_path,
+            message=message,
+            error_code="MAP_PROJECT_ERROR",
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 6,
+        )

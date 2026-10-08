@@ -143,6 +143,59 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "refuse anything but 0.",
     )
     add_common_args(crs, suppress=True)
+
+    map_verb = verbs.add_parser(
+        "map",
+        help="Make and update map templates for a body and its moons.",
+        description="A map project is a directory holding an equirectangular "
+        "Inkscape template per body. shamash owns the locked layers it draws "
+        "and may redraw them; every other layer is yours.",
+    )
+    add_common_args(map_verb, suppress=True)
+    actions = map_verb.add_subparsers(
+        dest="map_action", metavar="ACTION", required=True
+    )
+
+    init = actions.add_parser(
+        "init",
+        help="Start a map project for a body and its moons.",
+        description="Write DIRECTORY/<id>/map.svg for ENTITY_ID and each of "
+        "its moons, plus DIRECTORY/map.yml naming the world they came from "
+        "(-w, or the seed world). DIRECTORY must be empty or not exist.",
+    )
+    init.add_argument("entity_id", metavar="ENTITY_ID", help="Usually a Planet.")
+    init.add_argument("directory", metavar="DIRECTORY", type=Path)
+    init.add_argument(
+        "--width",
+        type=int,
+        default=10000,
+        metavar="PX",
+        help="Long edge of the body's template, in pixels (default 10000).",
+    )
+    init.add_argument(
+        "--moon-width",
+        type=int,
+        default=4096,
+        metavar="PX",
+        help="Long edge of each moon's template, in pixels (default 4096).",
+    )
+    init.add_argument(
+        "--major", type=float, default=30.0, metavar="DEG", help="Major grid spacing."
+    )
+    init.add_argument(
+        "--minor", type=float, default=10.0, metavar="DEG", help="Minor grid spacing."
+    )
+    add_common_args(init, suppress=True)
+
+    grid = actions.add_parser(
+        "grid",
+        help="Redraw the grid layers of a map project.",
+        description="Reload the world map.yml names and redraw the grid of "
+        "every template, e.g. after setting axial_tilt. Each SVG is copied "
+        "to map.svg.bak first.",
+    )
+    grid.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(grid, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -229,14 +282,14 @@ def confirm_overwrite(destination, yes: bool, interaction) -> None:
         raise ValueError("aborted: '{}' was left alone".format(destination))
 
 
-def crs(args: argparse.Namespace) -> None:
-    """The `crs` verb: load a world and print one body's CRS. Writes no file.
+def world_output_flags(args: argparse.Namespace) -> list:
+    """The shared flags that write or reshape the world, where given.
 
-    The shared world-output flags are refused rather than ignored: they
-    arrive with every verb's parser, and `shamash crs earth -e earth.wkt`
-    quietly writing nothing would look like it had worked.
+    Every verb's parser inherits them, so a verb that has no use for them
+    must refuse them by name: `shamash crs earth -e earth.wkt` quietly
+    writing nothing would look like it had worked.
     """
-    ignored = [
+    return [
         flag
         for flag, given in (
             ("-e", args.export),
@@ -246,6 +299,14 @@ def crs(args: argparse.Namespace) -> None:
         )
         if given
     ]
+
+
+def crs(args: argparse.Namespace) -> None:
+    """The `crs` verb: load a world and print one body's CRS. Writes no file.
+
+    The shared world-output flags are refused rather than ignored.
+    """
+    ignored = world_output_flags(args)
     if ignored:
         raise ValueError(
             "crs prints WKT to stdout and takes no {}; redirect stdout to "
@@ -260,7 +321,52 @@ def crs(args: argparse.Namespace) -> None:
     sh.utils.helpers.print_highlighted(wkt + "\n", "text")
 
 
-VERBS = {"create": create, "crs": crs}
+def map_init(args: argparse.Namespace) -> None:
+    input_path = args.worldfile or sh.services.BaseService.default_world_path()
+    with sh.god.scope():
+        sh.services.Worldloader().load(input_path)
+        sh.services.CartographyService().init_project(
+            args.entity_id,
+            args.directory,
+            world_path=args.worldfile,
+            width=args.width,
+            moon_width=args.moon_width,
+            major=args.major,
+            minor=args.minor,
+        )
+
+
+def map_grid(args: argparse.Namespace) -> None:
+    if args.worldfile:
+        raise ValueError("map grid takes no -w: the project's map.yml names its world")
+    world = sh.services.cartography.read_manifest(args.directory)["world"]
+    with sh.god.scope():
+        sh.services.Worldloader().load(
+            world or sh.services.BaseService.default_world_path()
+        )
+        sh.services.CartographyService().update_grids(args.directory)
+
+
+MAP_ACTIONS = {"init": map_init, "grid": map_grid}
+
+
+def map_verb(args: argparse.Namespace) -> None:
+    """The `map` verb: one action on a map project directory.
+
+    It writes into its project and nowhere else, so the world-output flags
+    are refused like crs refuses them.
+    """
+    ignored = world_output_flags(args)
+    if ignored:
+        raise ValueError(
+            "map writes into its project directory and takes no {}".format(
+                ", ".join(ignored)
+            )
+        )
+    MAP_ACTIONS[args.map_action](args)
+
+
+VERBS = {"create": create, "crs": crs, "map": map_verb}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

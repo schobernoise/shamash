@@ -193,6 +193,93 @@ class Scene(unittest.TestCase):
                 sh.services.SceneService().write_blender(self.tmp / "moon")
 
 
+def unwrapped(longitudes):
+    """Longitudes in degrees made continuous across the antimeridian."""
+    out = [longitudes[0]]
+    for lon in longitudes[1:]:
+        out.append(out[-1] + (lon - out[-1] + 180) % 360 - 180)
+    return out
+
+
+class GroundTrack(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+
+    def track(self, world=None):
+        with computed(world):
+            planet = sh.god.summons("earth")
+            moon = sh.god.summons("earth_moon_1")
+            scene = sh.services.SceneService()
+            track = scene.ground_track(moon, planet, scene.tilt(planet))
+            orbit = sh.god.summons(moon.parent_orbit)
+            facts = {
+                "tilt": planet.axial_tilt or 0.0,
+                "inclination": orbit.inclination,
+                "turns": orbit.orbital_period / planet.rotation_period,
+            }
+        return [(math.degrees(a), math.degrees(b)) for a, b in track], facts
+
+    def test_an_equatorial_moon_of_an_upright_planet_stays_on_the_equator(self):
+        track, _ = self.track(
+            seed_world(Planet={"axial_tilt": 0.0}, Orbit={"inclination": 0.0})
+        )
+        self.assertLess(max(abs(lat) for lat, _ in track), 1e-9)
+
+    def test_it_reaches_tilt_plus_inclination_and_no_further(self):
+        # raan 0 puts the moon's node on the equinox line, the equator's own
+        # node, so the two planes meet at tilt + inclination.
+        track, facts = self.track()
+        limit = math.degrees(facts["tilt"] + facts["inclination"])
+        self.assertAlmostEqual(max(abs(lat) for lat, _ in track), limit, delta=0.05)
+        self.assertLessEqual(max(abs(lat) for lat, _ in track), limit + 1e-9)
+
+    def test_a_prograde_moon_drifts_west_by_all_but_one_turn(self):
+        track, facts = self.track()
+        lon = unwrapped([lon for _, lon in track])
+        self.assertAlmostEqual(
+            lon[-1] - lon[0], -360 * (facts["turns"] - 1), delta=1e-6
+        )
+        self.assertLessEqual(max(abs(b - a) for a, b in zip(lon, lon[1:])), 1.0)
+
+    def test_interpolating_the_moon_between_solves_costs_under_0_002_degrees(self):
+        with computed():
+            planet = sh.god.summons("earth")
+            moon = sh.god.summons("earth_moon_1")
+            scene = sh.services.SceneService()
+            tilt = scene.tilt(planet)
+            track = scene.ground_track(moon, planet, tilt)
+            period, _ = scene._loop(planet, [moon])
+            times = [period * k / (len(track) - 1) for k in range(0, len(track), 7)]
+            exact = [
+                [
+                    math.radians(a)
+                    for a in lat_lon(
+                        body_frame(
+                            scene._planet_rotation(planet, tilt, t),
+                            scene._moon_pose(moon, planet, t)[0],
+                        )
+                    )
+                ]
+                for t in times
+            ]
+        for (lat, lon), (a, b) in zip(track[::7], exact):
+            self.assertLess(math.degrees(abs(lat - a)), 0.002)
+            self.assertLess(
+                math.degrees(abs((lon - b + math.pi) % (2 * math.pi) - math.pi)), 0.002
+            )
+
+    def test_it_starts_where_the_scene_puts_the_moon(self):
+        with tempfile.TemporaryDirectory() as tmp, computed():
+            sh.services.CartographyService().init_project("earth", Path(tmp) / "m")
+            sh.services.SceneService().write_blender(Path(tmp) / "m")
+            scene = json.loads((Path(tmp) / "m" / "blender" / "scene.json").read_text())
+        earth, moon = scene["bodies"]
+        start = lat_lon(body_frame(earth["rotation"], moon["location"]))
+        track, _ = self.track()
+        self.assertAlmostEqual(track[0][0], start[0], places=9)
+        self.assertAlmostEqual(track[0][1], start[1], places=9)
+
+
 def cross(a, b):
     return [
         a[1] * b[2] - a[2] * b[1],

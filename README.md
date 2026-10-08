@@ -186,6 +186,8 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
 - [x] `setup.sh` beside `map.yml` regenerates every derived file in one go, through
   the same shamash that wrote it
+- [x] A planet's template shows each moon's ground track, the path of the
+  point directly beneath it over the Blender loop, on a locked layer
 - [x] `shamash map georef` warns about a `map.png` with nothing on it: an
   unpainted template, or a different copy of `map.svg` painted than the one
   `export.sh` reads

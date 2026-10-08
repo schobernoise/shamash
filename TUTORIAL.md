@@ -79,6 +79,7 @@ Open `earth-map/earth/map.svg`. The Layers panel (Ctrl+Shift+L) shows, bottom to
 | **night** | you, hidden | city lights, in the colour you want them to glow |
 | **clouds** | you, hidden | clouds, usually white; transparency counts |
 | **shamash: grid** | shamash, locked | minor and major graticule, tropics and polar circles |
+| **shamash: orbits** | shamash, locked | on a planet: where each moon stands overhead over the Blender loop (its ground track) |
 
 The four channel layers start hidden so they don't cover your surface while you paint. Show the one you're working on. They export separately either way, so their visibility in Inkscape doesn't matter.
 

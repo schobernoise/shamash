@@ -315,9 +315,8 @@ class CartographyService:
             (directory / body_id).mkdir(parents=True)
             document = sh.services.svg.document(body_width)
             sh.services.svg.add_channels(document)
-            sh.services.svg.put_layer(
-                document, self._grid(body_id, body_width, major, minor)
-            )
+            for layer in self._owned_layers(body_id, body_width, major, minor):
+                sh.services.svg.put_layer(document, layer)
             sh.services.svg.write(document, directory / body_id / "map.svg")
             sh.logger.info("Wrote %s", directory / body_id / "map.svg")
         (directory / MANIFEST).write_text(
@@ -351,10 +350,10 @@ class CartographyService:
         for body_id, body in manifest["bodies"].items():
             path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
-            sh.services.svg.put_layer(
-                document,
-                self._grid(body_id, body["width"], grid["major"], grid["minor"]),
-            )
+            for layer in self._owned_layers(
+                body_id, body["width"], grid["major"], grid["minor"]
+            ):
+                sh.services.svg.put_layer(document, layer)
             shutil.copy2(path, path.with_name("map.svg.bak"))
             sh.services.svg.write(document, path)
             sh.logger.info("Redrew the grid of %s", path)
@@ -495,7 +494,6 @@ class CartographyService:
         ground is 0 m rather than the white Inkscape would otherwise give it.
         """
         channels = sh.services.svg.CHANNELS
-        hide = ",".join(["shamash-grid"] + ["channel-" + n for n in channels])
         lines = [
             "#!/usr/bin/env bash",
             "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
@@ -509,6 +507,11 @@ class CartographyService:
         for body_id, body in manifest["bodies"].items():
             grey = snapped_elevation(body_id, body["elevation"])[1]
             svg = "{}/map.svg".format(body_id)
+            hide = ",".join(
+                sh.services.svg.generated_layers(
+                    sh.services.svg.read(self._template(directory, body_id))
+                )
+            )
             lines.append(
                 'inkscape {} --actions="select-by-id:{};object-set-attribute:style,'
                 "display:none;select-clear;export-area-page;"
@@ -538,6 +541,39 @@ class CartographyService:
                 entity_id, type(body).__name__, "map", surface_types()
             )
         return body
+
+    def _owned_layers(self, body_id: str, width: int, major: float, minor: float):
+        """Every layer shamash draws in a body's template: the grid, and for
+        a body with moons their ground tracks."""
+        tracks = self._ground_tracks(body_id, width)
+        return [self._grid(body_id, width, major, minor)] + ([tracks] if tracks else [])
+
+    def _ground_tracks(self, body_id: str, width: int):
+        """The owned orbits layer: one sublayer per moon, holding the path of
+        the point directly beneath it over the Blender loop. None for a body
+        without moons."""
+        body = sh.god.summons(body_id)
+        if not sh.utils.provides(type(body), "moons") or not body.moons:
+            return None
+        scene = sh.services.SceneService()
+        tilt = scene.tilt(body)
+        scale = width / sh.services.svg.REFERENCE_WIDTH
+        layer = sh.services.svg.owned_layer("shamash-orbits", "shamash: orbits")
+        for moon_id in body.moons:
+            moon = sh.god.summons(moon_id)
+            sublayer = sh.services.svg.owned_layer(
+                "shamash-orbits-" + moon_id,
+                "{} ground track".format(moon.name or moon_id),
+            )
+            points = [
+                (math.degrees(lat), math.degrees(lon))
+                for lat, lon in scene.ground_track(moon, body, tilt)
+            ]
+            sh.services.svg.lines(
+                sublayer, sh.services.svg.track(points, width), "#3060c0", 2.0 * scale
+            )
+            layer.append(sublayer)
+        return layer
 
     def _grid(self, body_id: str, width: int, major: float, minor: float):
         """The owned grid layer: minor and major graticule, and the tropics

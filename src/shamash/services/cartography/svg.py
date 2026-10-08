@@ -156,6 +156,36 @@ def parallels(latitudes, width: int) -> str:
     )
 
 
+def track(points, width: int) -> str:
+    """Path data through (lat, lon) points in degrees, to a tenth of a pixel,
+    broken where it wraps across the antimeridian rather than drawn back
+    across the whole map."""
+    height = width // 2
+    parts, previous = [], None
+    for lat, lon in points:
+        jump = previous is None or abs(lon - previous) > 180
+        parts.append(
+            "%s%.1f,%.1f"
+            % (
+                "M" if jump else "L",
+                (lon + 180) / 360 * width,
+                (90 - lat) / 180 * height,
+            )
+        )
+        previous = lon
+    return " ".join(parts)
+
+
+def generated_layers(tree: ET.ElementTree) -> list:
+    """Ids of the top-level layers that are not part of the colour map:
+    shamash's own and the channels."""
+    return [
+        g.get("id")
+        for g in tree.getroot()
+        if g.get(_q(SHAMASH, "owner")) == "shamash" or g.get(_q(SHAMASH, "channel"))
+    ]
+
+
 def read(path: Path) -> ET.ElementTree:
     """Parse an SVG keeping its comments, processing instructions and prefixes."""
     for _, (prefix, uri) in ET.iterparse(path, events=("start-ns",)):

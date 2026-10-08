@@ -457,9 +457,10 @@ class MapProject(unittest.TestCase):
         found = layers(path)
         channels = ["channel-" + n for n in sh.services.svg.CHANNELS]
         grid = ["shamash-grid", "shamash-grid-minor", "shamash-grid-major"]
+        orbits = ["shamash-orbits", "shamash-orbits-earth_moon_1"]
         self.assertEqual(
             sorted(found),
-            sorted(["surface", *channels, *grid, "shamash-grid-tropics"]),
+            sorted(["surface", *channels, *grid, "shamash-grid-tropics", *orbits]),
         )
         for layer_id, layer in found.items():
             with self.subTest(layer=layer_id):
@@ -472,7 +473,9 @@ class MapProject(unittest.TestCase):
                 self.assertEqual(layer.get(CHANNEL), name)
                 self.assertEqual(layer.get("style"), "display:none")
         stack = [g.get("id") for g in ET.parse(path).getroot()]
-        self.assertEqual(stack, ["surface", *channels, "shamash-grid"])
+        self.assertEqual(
+            stack, ["surface", *channels, "shamash-grid", "shamash-orbits"]
+        )
 
     def test_layers_adds_only_what_is_missing_and_keeps_paint(self):
         project = self.init()
@@ -490,17 +493,36 @@ class MapProject(unittest.TestCase):
         self.assertIsNotNone(found["channel-clouds"].find(SVG + "circle"))
         self.assertTrue((project / "earth" / "map.svg.bak").is_file())
         stack = [g.get("id") for g in ET.parse(path).getroot()]
-        self.assertEqual(stack[-1], "shamash-grid")  # the grid stays on top
+        self.assertEqual(stack[-2:], ["shamash-grid", "shamash-orbits"])  # on top
 
     def test_export_script_hides_the_grid_and_fills_height_with_sea_level(self):
         script = (self.init() / "export.sh").read_text()
         self.assertTrue(script.startswith("#!/usr/bin/env bash\n"))
         self.assertIn("set -euo pipefail", script)
-        colour = next(l for l in script.splitlines() if "earth/map.png" in l)
-        self.assertIn("select-by-id:shamash-grid,channel-height,", colour)
+        for body, extra in (("earth", ["shamash-orbits"]), ("earth_moon_1", [])):
+            colour = next(l for l in script.splitlines() if body + "/map.png" in l)
+            hidden = re.search(r"select-by-id:([^;]+);", colour).group(1).split(",")
+            channels = ["channel-" + n for n in sh.services.svg.CHANNELS]
+            with self.subTest(body=body):
+                self.assertEqual(
+                    sorted(hidden), sorted(channels + ["shamash-grid"] + extra)
+                )
         height = next(l for l in script.splitlines() if "earth/height.png" in l)
         self.assertIn("export-png-color-mode:Gray_16", height)
         self.assertIn("export-background:#8C8C8C", height)
+
+    def test_a_planet_map_carries_each_moons_ground_track_unbroken_by_the_seam(self):
+        project = self.init()
+        planet, moon = layers(project / "earth" / "map.svg"), layers(
+            project / "earth_moon_1" / "map.svg"
+        )
+        self.assertNotIn("shamash-orbits", moon)
+        d = planet["shamash-orbits-earth_moon_1"].find(SVG + "path").get("d")
+        segments = re.findall(r"([ML])([-\d.]+),([-\d.]+)", d)
+        self.assertGreater(len(segments), 1000)
+        for (_, x0, _), (command, x1, _) in zip(segments, segments[1:]):
+            if command == "L":
+                self.assertLess(abs(float(x1) - float(x0)), 10000 / 2)
 
     def test_setup_regenerates_everything_through_the_python_that_wrote_it(self):
         project = self.init()

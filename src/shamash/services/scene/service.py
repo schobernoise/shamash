@@ -82,6 +82,15 @@ def _cross(a, b) -> tuple:
     )
 
 
+def _lat_lon(v) -> tuple:
+    return math.asin(v[2] / math.sqrt(sum(c * c for c in v))), math.atan2(v[1], v[0])
+
+
+def _wrap(angle: float) -> float:
+    """An angle in radians brought into [-pi, pi)."""
+    return (angle + math.pi) % (2 * math.pi) - math.pi
+
+
 def _columns(x, y, z) -> list:
     """A rotation matrix, row-major, whose columns are the body's own axes."""
     return [[x[i], y[i], z[i]] for i in range(3)]
@@ -110,12 +119,7 @@ class SceneService:
                 ),
             )
         star = planet.habitability_star()
-        tilt = planet.axial_tilt
-        if tilt is None:
-            sh.logger.warning(
-                "%s has no axial_tilt; the scene draws it upright.", planet._id
-            )
-            tilt = 0.0
+        tilt = self.tilt(planet)
         moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
 
         def bodies_at(t):
@@ -211,6 +215,62 @@ class SceneService:
             blender / "scene.blend",
         )
 
+    def tilt(self, planet) -> float:
+        """The planet's axial tilt, or 0 with a warning: an untilted planet
+        is the scene's convention for one without."""
+        if planet.axial_tilt is None:
+            sh.logger.warning(
+                "%s has no axial_tilt; the scene draws it upright.", planet._id
+            )
+            return 0.0
+        return planet.axial_tilt
+
+    def ground_track(self, moon, planet, tilt: float) -> list:
+        """(lat, lon) in radians of the point directly beneath the moon over
+        the Blender loop, at most 1° of longitude apart.
+
+        R = Rx(-tilt) Rz(turn), so the moon's direction in the planet's own
+        axes is Rz(turn)^T applied to its direction in the planet's
+        non-rotating equatorial frame: the same latitude, and the longitude
+        less the turn. The planet turns under the moon at the difference of
+        the two angular rates; sampling that at 0.8° keeps the uneven speed
+        of the sub-point under 1°.
+
+        The spin is exact at every point. The moon's equatorial direction,
+        which changes over its orbit rather than over a day, is solved at
+        every degree of its orbit and interpolated linearly between: under
+        (1°)^2/8 ~ 0.002° off, and a 40th of the Kepler solves.
+        """
+        moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
+        period, _ = self._loop(planet, moons)
+        orbit = sh.god.summons(moon.parent_orbit)
+        drift = abs(1 / planet.rotation_period - 1 / orbit.orbital_period) * 360
+        samples = max(360, math.ceil(period * drift / 0.8))
+        solves = math.ceil(360 * period / orbit.orbital_period)
+        directions = [
+            self._equatorial(moon, planet, tilt, period * j / solves)
+            for j in range(solves + 1)
+        ]
+        track = []
+        for k in range(samples + 1):
+            j, fraction = divmod(k * solves / samples, 1)
+            a, b = directions[int(j)], directions[min(int(j) + 1, solves)]
+            lat, lon = _lat_lon([p + fraction * (q - p) for p, q in zip(a, b)])
+            track.append((lat, _wrap(lon - self._turn(planet, period * k / samples))))
+        return track
+
+    def _equatorial(self, moon, planet, tilt: float, t: float) -> list:
+        """The moon's direction in the planet's equatorial frame, which leans
+        with the pole but does not turn: Rx(-tilt)^T applied to its position."""
+        x, y, z = self._moon_pose(moon, planet, t)[0]
+        ct, st = math.cos(-tilt), math.sin(-tilt)
+        return [x, ct * y + st * z, -st * y + ct * z]
+
+    def _turn(self, planet, t: float) -> float:
+        """How far the planet has turned about its pole t seconds after the
+        equinox, from the turn that puts the star over subsolar_longitude."""
+        return -planet.subsolar_longitude + 2 * math.pi * t / planet.rotation_period
+
     def _loop(self, planet, moons) -> tuple:
         """(seconds, description) of the cycle the animation loops: one orbit
         of the outermost moon, or one rotation of a moonless planet."""
@@ -254,7 +314,7 @@ class SceneService:
         """The planet's pole leant towards +y by the tilt, turned so the star
         is over subsolar_longitude at the equinox and spinning eastwards once
         per rotation_period: R = Rx(-tilt) Rz(-subsolar_longitude + 2 pi t/P)."""
-        turn = -planet.subsolar_longitude + 2 * math.pi * t / planet.rotation_period
+        turn = self._turn(planet, t)
         c, s = math.cos(turn), math.sin(turn)
         ct, st = math.cos(-tilt), math.sin(-tilt)
         return [

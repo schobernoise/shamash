@@ -130,7 +130,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     crs.add_argument("entity_id", metavar="ENTITY_ID", help="A Star, Planet or Moon.")
     crs.add_argument(
         "--projection",
-        choices=sh.services.terrestrial.PROJECTIONS,
+        choices=sh.services.cartography.PROJECTIONS,
         default="geographic",
         help="geographic is latitude/longitude; the rest are projected, in metres.",
     )
@@ -254,7 +254,7 @@ def crs(args: argparse.Namespace) -> None:
     input_path = args.worldfile or sh.services.BaseService.default_world_path()
     with sh.god.scope():
         sh.services.Worldloader().load(input_path)
-        wkt = sh.services.TerrestrialService().crs(
+        wkt = sh.services.CartographyService().crs(
             args.entity_id, args.projection, args.central_meridian
         )
     sh.utils.helpers.print_highlighted(wkt + "\n", "text")

@@ -1,4 +1,4 @@
-"""Anything that happens on a body's surface. Today: its coordinate reference system.
+"""Mapping a body's surface. Today: its coordinate reference system.
 
 A CRS here is WKT2:2019 for a sphere the size of the body, in the shape PROJ
 prints for the IAU 2015 planetary catalogue (`projinfo IAU_2015:49900`,
@@ -161,8 +161,8 @@ def surface_types() -> list:
     )
 
 
-class TerrestrialService:
-    """What can be said about a body's surface. Read-only: it adds nothing to the world."""
+class CartographyService:
+    """Maps of a body's surface. Read-only: it adds nothing to the world."""
 
     def crs(
         self,

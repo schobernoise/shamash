@@ -154,6 +154,16 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.4.0
+
+- [x] `services/terrestrial/` is now `services/cartography/`:
+  `TerrestrialService` became `CartographyService`, `sh.services.terrestrial`
+  became `sh.services.cartography`. No alias is kept; `crs` output is
+  byte-identical. shamash-server needs the same rename when it moves its pin.
+- [ ] `Planet.axial_tilt` (optional)
+- [ ] `shamash map`: a map project directory with an Inkscape SVG template
+  per body, grid layer owned by shamash
+
 ### 2026.3.1
 
 - [x] `crs` argument mistakes are typed: an unknown projection, or a polar

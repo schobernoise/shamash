@@ -27,7 +27,7 @@ BODIES = ("sol", "earth", "earth_moon_1")
 def crs_of(entity_id, projection="geographic", central_meridian=0.0):
     """(pyproj CRS, body radius) for an entity of the seed world."""
     with computed():
-        wkt = sh.services.TerrestrialService().crs(
+        wkt = sh.services.CartographyService().crs(
             entity_id, projection, central_meridian
         )
         radius = sh.god.summons(entity_id).radius
@@ -48,7 +48,7 @@ class EveryBodyEveryProjection(unittest.TestCase):
 
     def test_proj_reads_a_sphere_of_the_bodys_radius(self):
         for entity_id in BODIES:
-            for projection in sh.services.terrestrial.PROJECTIONS:
+            for projection in sh.services.cartography.PROJECTIONS:
                 with self.subTest(entity=entity_id, projection=projection):
                     crs, radius = crs_of(entity_id, projection)
                     self.assertEqual(crs.is_geographic, projection == "geographic")
@@ -74,7 +74,7 @@ class Axes(unittest.TestCase):
         quiet_logging(self)
 
     def test_axes_match_iau(self):
-        for projection in sh.services.terrestrial.PROJECTIONS:
+        for projection in sh.services.cartography.PROJECTIONS:
             with self.subTest(projection=projection):
                 crs, _ = crs_of("earth", projection)
                 directions = [axis.direction for axis in crs.axis_info]
@@ -135,20 +135,20 @@ class Refusals(unittest.TestCase):
         for entity_id in ("earth_atmosphere", "solar_stable_habitable_orbit"):
             with self.subTest(entity=entity_id), computed():
                 with self.assertRaises(sh.core.exceptions.NoSurfaceError) as caught:
-                    sh.services.TerrestrialService().crs(entity_id)
+                    sh.services.CartographyService().crs(entity_id)
                 self.assertIn(
                     "Types that do: Moon, Planet, Star.", str(caught.exception)
                 )
 
     def test_an_unknown_id_is_a_missing_entity(self):
         with computed(), self.assertRaises(sh.core.exceptions.EntityDoesNotExistError):
-            sh.services.TerrestrialService().crs("vulcan")
+            sh.services.CartographyService().crs("vulcan")
 
     def test_a_polar_projection_refuses_a_central_meridian_rather_than_ignoring_it(
         self,
     ):
         with computed(), self.assertRaises(sh.core.exceptions.InvalidProjectionError):
-            sh.services.TerrestrialService().crs("earth", "north-polar", 45)
+            sh.services.CartographyService().crs("earth", "north-polar", 45)
 
     def test_an_unknown_projection_names_the_known_ones(self):
         with (
@@ -157,7 +157,7 @@ class Refusals(unittest.TestCase):
                 sh.core.exceptions.InvalidProjectionError, "mollweide"
             ),
         ):
-            sh.services.TerrestrialService().crs("earth", "winkel-tripel")
+            sh.services.CartographyService().crs("earth", "winkel-tripel")
 
 
 def run(*argv):

@@ -130,7 +130,7 @@ shamash map blender earth-map   # earth-map/blender/scene.json + build_scene.py
 blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py   # writes scene.blend
 ```
 
-`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. A close camera and a wide one are set up; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
+`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. It is animated over one orbit of the outermost moon in 240 frames at 24 fps — the Moon on its Kepler orbit, the planet spinning at its real rate, the star's direction and brightness following the planet along its own orbit — with a close camera and a wide one; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
 
 
 ### As a library
@@ -181,6 +181,13 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.7.0
+
+- [x] The Blender scene is animated: one orbit of the outermost moon in 240
+  frames, every frame keyed from Kepler's equation
+- [x] naturedynamics: Kepler's equation (Newton's method) and the anomaly
+  conversions in `astrophysics/orbital.py`
 
 ### 2026.6.0
 

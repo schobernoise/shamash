@@ -8,8 +8,9 @@ Without --python-exit-code 1 Blender exits 0 even when this script raises,
 so a refusal would look like success.
 
 Every number comes from scene.json -- positions, orientations, the star's
-irradiance and angular size, exposure. This script only turns them into
-objects, so the physics stays in shamash and naturedynamics.
+irradiance and angular size, exposure, and one pose per frame of the loop.
+This script only turns them into objects and keys, so the physics stays in
+shamash and naturedynamics.
 
 A body's surface is a flat grey of its Bond albedo, with its exported
 map.png, when there is one, laid over it by the PNG's alpha: whatever is not
@@ -100,23 +101,66 @@ def atmosphere(body, star):
     mat.surface_render_method = "BLENDED"
     shell.data.materials.append(mat)
     shell.visible_shadow = False
-    return shell
+    return shell, lit
 
 
-def place(obj, body):
-    world = Matrix(body["rotation"]).to_4x4()
-    world.translation = Vector(body["location"])
-    obj.matrix_world = world
+def keyed_rotations(rotations):
+    """Quaternions, each on the same hemisphere as the one before: q and -q
+    are the same rotation, and keying the other one sends the interpolation
+    the long way round."""
+    previous = None
+    for rotation in rotations:
+        if previous is not None:
+            rotation.make_compatible(previous)
+        previous = rotation
+        yield rotation
 
 
-def starlight(star):
+def key_poses(obj, poses):
+    obj.rotation_mode = "QUATERNION"
+    rotations = keyed_rotations(Matrix(p["rotation"]).to_quaternion() for p in poses)
+    for frame, (pose, rotation) in enumerate(zip(poses, rotations), start=1):
+        obj.location = pose["location"]
+        obj.rotation_quaternion = rotation
+        obj.keyframe_insert("location", frame=frame)
+        obj.keyframe_insert("rotation_quaternion", frame=frame)
+    linear(obj)
+
+
+def linear(animated):
+    """Linear between keys: every frame is keyed from the exact solution,
+    and Blender's default Bezier easing would bend the path between them.
+    (The new-keyframe preference does not reach keys inserted from Python.)
+    F-curves live in action layers since Blender 4.4."""
+    data = animated.animation_data
+    bag = data.action.layers[0].strips[0].channelbag(data.action_slot)
+    for curve in bag.fcurves:
+        for key in curve.keyframe_points:
+            key.interpolation = "LINEAR"
+
+
+def starlight(star, frames, day_sides):
+    """The star as a sun lamp, its direction and irradiance keyed per frame,
+    together with the star direction each atmosphere's day-side ramp reads."""
     sun = bpy.data.objects.new(star["name"], bpy.data.lights.new(star["name"], "SUN"))
     bpy.context.scene.collection.objects.link(sun)
-    sun.data.energy = star["irradiance"]
     sun.data.angle = star["angle"]
     sun.data.color = star["color"]
+    sun.rotation_mode = "QUATERNION"
     # A sun lamp shines along its local -z: point that away from the star.
-    sun.rotation_euler = (-Vector(star["direction"])).to_track_quat("-Z", "Y").to_euler()
+    rotations = keyed_rotations(
+        (-Vector(light["direction"])).to_track_quat("-Z", "Y") for light in frames
+    )
+    for frame, (light, rotation) in enumerate(zip(frames, rotations), start=1):
+        sun.rotation_quaternion = rotation
+        sun.keyframe_insert("rotation_quaternion", frame=frame)
+        sun.data.energy = light["irradiance"]
+        sun.data.keyframe_insert("energy", frame=frame)
+        for lit in day_sides:
+            lit.inputs[1].default_value = light["direction"]
+            lit.inputs[1].keyframe_insert("default_value", frame=frame)
+    for animated in [sun, sun.data] + [lit.id_data for lit in day_sides]:
+        linear(animated)
 
 
 def starfield(emission):
@@ -156,19 +200,25 @@ def build(overwrite):
         )
     data = json.loads((HERE / "scene.json").read_text(encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    animation = data["animation"]
     scene = bpy.context.scene
+    scene.render.fps = animation["fps"]
+    scene.frame_start, scene.frame_end = 1, animation["frames"]
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.exposure = data["exposure"]
 
+    day_sides = []
     for body in data["bodies"]:
         obj = sphere(body["id"], body["radius"])
         obj.data.materials.append(surface(body))
-        place(obj, body)
+        key_poses(obj, animation["bodies"][body["id"]])
         if body["atmosphere"]:
-            atmosphere(body, data["star"]).location = body["location"]
-    starlight(data["star"])
+            shell, lit = atmosphere(body, data["star"])
+            shell.location = body["location"]
+            day_sides.append(lit)
+    starlight(data["star"], animation["star"], day_sides)
     starfield(data["starfield_emission"])
     scene.camera = cameras(data["cameras"], data["clip_end"])[0]
     scene.render.filepath = "//render_"

@@ -8,6 +8,7 @@ render.
 
 import json
 import math
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -137,3 +138,81 @@ class Scene(unittest.TestCase):
             )
             with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "planet"):
                 sh.services.SceneService().write_blender(self.tmp / "moon")
+
+
+def cross(a, b):
+    return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+
+
+class Loop(unittest.TestCase):
+    """The animation, checked against laws rather than against the solver:
+    Kepler's second law for both orbits, the moon's extremes, the spin."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, tmp)
+        with computed():
+            sh.services.CartographyService().init_project("earth", tmp / "m")
+            sh.services.SceneService().write_blender(tmp / "m")
+            moon_orbit = sh.god.summons("earth_stable_orbit_1")
+            earth = sh.god.summons("earth")
+            cls.periapsis = moon_orbit.perihelion_distance / earth.radius
+            cls.apoapsis = moon_orbit.aphelion_distance / earth.radius
+            cls.rotation_period = earth.rotation_period
+            cls.loop_period = moon_orbit.orbital_period
+        cls.scene = json.loads((tmp / "m" / "blender" / "scene.json").read_text())
+        cls.animation = cls.scene["animation"]
+
+    def test_frame_zero_is_the_static_scene(self):
+        for body in self.scene["bodies"]:
+            first = self.animation["bodies"][body["id"]][0]
+            self.assertEqual(first["location"], body["location"])
+            self.assertEqual(first["rotation"], body["rotation"])
+        self.assertEqual(
+            self.animation["star"][0]["direction"], self.scene["star"]["direction"]
+        )
+        self.assertEqual(self.animation["frames"], 240)
+        self.assertEqual(self.animation["loop"], "one orbit of earth_moon_1")
+
+    def test_the_moon_sweeps_equal_areas_from_periapsis_to_apoapsis(self):
+        moon = [pose["location"] for pose in self.animation["bodies"]["earth_moon_1"]]
+        self.assertAlmostEqual(math.hypot(*moon[0]), self.periapsis, places=9)
+        self.assertAlmostEqual(math.hypot(*moon[120]), self.apoapsis, places=9)
+        areas = [
+            math.hypot(*cross(a, b)) / 2 for a, b in zip(moon, moon[1:] + moon[:1])
+        ]  # the last pair closes the loop, back to periapsis
+        self.assertLess((max(areas) - min(areas)) / min(areas), 1e-4)
+
+    def test_the_planet_sweeps_equal_areas_around_its_star(self):
+        star = self.animation["star"]
+        # r is proportional to 1/sqrt(irradiance), so this reads distance off
+        # the light and angle off the direction, independently of the solver.
+        rates = [
+            math.acos(
+                min(1.0, sum(x * y for x, y in zip(a["direction"], b["direction"])))
+            )
+            / math.sqrt(a["irradiance"] * b["irradiance"])
+            for a, b in zip(star, star[1:])
+        ]
+        self.assertLess((max(rates) - min(rates)) / min(rates), 1e-6)
+        self.assertTrue(all(abs(light["direction"][2]) < 1e-15 for light in star))
+
+    def test_the_planet_turns_eastwards_about_its_pole_once_a_day(self):
+        poses = self.animation["bodies"]["earth"]
+        step = 2 * math.pi * self.animation["seconds_per_frame"] / self.rotation_period
+        pole = [row[2] for row in poses[0]["rotation"]]
+        for before, after in zip(poses, poses[1:]):
+            # The turn between frames, seen in world space: R_after R_before^T.
+            x_before = [row[0] for row in before["rotation"]]
+            x_after = [row[0] for row in after["rotation"]]
+            turn = math.atan2(
+                sum(p * c for p, c in zip(pole, cross(x_before, x_after))),
+                sum(a * b for a, b in zip(x_before, x_after)),
+            )
+            self.assertAlmostEqual(turn, math.remainder(step, 2 * math.pi), places=9)
+            self.assertEqual([row[2] for row in after["rotation"]], pole)

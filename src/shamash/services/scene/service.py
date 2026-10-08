@@ -43,6 +43,12 @@ ATMOSPHERE_SCALE_HEIGHTS = 12
 #: E/pi. Artistic, tuned by eye on Earth in Eevee; scaled by pressure.
 RIM_FRACTION = 0.6
 
+#: The loop: one orbit of the outermost moon in FRAMES frames at FPS. At
+#: 240 frames Earth turns ~41° per frame -- under 180°, so interpolating
+#: between adjacent keys is unambiguous.
+FRAMES = 240
+FPS = 24
+
 #: Starfield radiance as a fraction of a white surface's E/pi. A guess at
 #: the order of magnitude, chosen so stars are invisible at a daylight
 #: exposure (as in real photos from orbit) and appear when exposure is
@@ -95,11 +101,32 @@ class SceneService:
                 ),
             )
         star = planet.habitability_star()
-        irradiance, star_angle = self._starlight_at_equinox(planet, star)
-        white = irradiance / math.pi
+        tilt = planet.axial_tilt
+        if tilt is None:
+            sh.logger.warning(
+                "%s has no axial_tilt; the scene draws it upright.", planet._id
+            )
+            tilt = 0.0
+        moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
 
-        moons = [self._moon(directory, moon_id, planet) for moon_id in planet.moons]
-        reach = max((m["apoapsis"] for m in moons), default=10.0)
+        def bodies_at(t):
+            return {
+                planet._id: ([0.0, 0.0, 0.0], self._planet_rotation(planet, tilt, t)),
+                **{moon._id: self._moon_pose(moon, planet, t) for moon in moons},
+            }
+
+        direction, irradiance, star_angle = self._starlight(planet, star, 0.0)
+        white = irradiance / math.pi
+        reach = max(
+            (
+                sh.god.summons(m.parent_orbit).aphelion_distance / planet.radius
+                for m in moons
+            ),
+            default=10.0,
+        )
+        period, loop = self._loop(planet, moons)
+        times = [frame * period / FRAMES for frame in range(FRAMES)]
+        start = bodies_at(0.0)
         scene = {
             "shamash_core": sh.__version__,
             "units": "1 Blender unit = the radius of {}".format(manifest["body"]),
@@ -108,105 +135,145 @@ class SceneService:
             "star": {
                 "id": star._id,
                 "name": star.name or star._id,
-                "direction": [1.0, 0.0, 0.0],
+                "direction": direction,
                 "irradiance": irradiance,
                 "angle": star_angle,
                 "color": _srgb_to_linear(star.star_color[0]),
             },
             "starfield_emission": STARFIELD_FRACTION * white,
-            "bodies": [self._planet(directory, planet, white)] + moons,
+            "bodies": [
+                {
+                    **self._surface(directory, body),
+                    "radius": body.radius / planet.radius,
+                    "location": start[body._id][0],
+                    "rotation": start[body._id][1],
+                    "atmosphere": (
+                        self._atmosphere(body, white) if body is planet else None
+                    ),
+                }
+                for body in [planet] + moons
+            ],
             "cameras": [
                 {"name": "close", "location": _towards(40, 20, 3.0), "lens": 35},
                 {
                     "name": "wide",
-                    "location": _towards(-60, 30, 3.5 * reach),
+                    "location": _towards(-60, 30, 4.5 * reach),
                     "lens": 50,
                 },
             ],
             "clip_end": 7.0 * reach,
+            "animation": {
+                "fps": FPS,
+                "frames": FRAMES,
+                "loop": loop,
+                "seconds_per_frame": period / FRAMES,
+                "star": [
+                    dict(
+                        zip(
+                            ("direction", "irradiance"),
+                            self._starlight(planet, star, t),
+                        )
+                    )
+                    for t in times
+                ],
+                "bodies": {
+                    body_id: [
+                        dict(zip(("location", "rotation"), poses[body_id]))
+                        for poses in map(bodies_at, times)
+                    ]
+                    for body_id in start
+                },
+            },
         }
         blender = directory / "blender"
         blender.mkdir(exist_ok=True)
-        (blender / "scene.json").write_text(
-            json.dumps(scene, indent=2) + "\n", encoding="utf-8"
-        )
+        (blender / "scene.json").write_text(json.dumps(scene) + "\n", encoding="utf-8")
         script = blender / "build_scene.py"
         shutil.copyfile(
             sh.services.cartography.APPS / "blender" / "build_scene.py", script
         )
         sh.logger.info(
-            "Wrote %s. Build the scene with: blender -b --python-exit-code 1 -P %s  (then open %s)",
+            "Wrote %s (%s in %d frames). Build the scene with: "
+            "blender -b --python-exit-code 1 -P %s  (then open %s)",
             blender / "scene.json",
+            loop,
+            FRAMES,
             script,
             blender / "scene.blend",
         )
 
-    def _starlight_at_equinox(self, planet, star) -> tuple:
-        """Irradiance (W/m^2) and the star's angular diameter (rad) at the
-        planet's vernal equinox, where the star lies along +x: the planet
-        is then at heliocentric longitude 180°, so its true anomaly is
-        180° minus its longitude of periapsis."""
-        orbit = sh.god.summons(planet.parent_orbit)
-        distance = orbital.conic_radius(
-            orbit.semi_major_axis,
-            orbit.eccentricity,
-            math.pi - orbit.longitude_of_periapsis,
+    def _loop(self, planet, moons) -> tuple:
+        """(seconds, description) of the cycle the animation loops: one orbit
+        of the outermost moon, or one rotation of a moonless planet."""
+        if not moons:
+            return planet.rotation_period, "one rotation of {}".format(planet._id)
+        outermost = max(
+            moons, key=lambda m: sh.god.summons(m.parent_orbit).semi_major_axis
         )
+        period = sh.god.summons(outermost.parent_orbit).orbital_period
+        return period, "one orbit of {}".format(outermost._id)
+
+    def _starlight(self, planet, star, t: float) -> tuple:
+        """Direction to the star (unit, planet frame), irradiance (W/m^2) and
+        the star's angular diameter (rad), t seconds after the vernal equinox.
+
+        At the equinox the star lies along +x, so the planet is at
+        heliocentric longitude 180° and its true anomaly is 180° minus its
+        longitude of periapsis; Kepler's equation carries it on from there.
+        """
+        orbit = sh.god.summons(planet.parent_orbit)
+        e = orbit.eccentricity
+        at_equinox = orbital.mean_from_eccentric_anomaly(
+            orbital.eccentric_from_true_anomaly(
+                math.pi - orbit.longitude_of_periapsis, e
+            ),
+            e,
+        )
+        mean = at_equinox + 2 * math.pi * t / orbit.orbital_period
+        true = orbital.true_from_eccentric_anomaly(
+            orbital.eccentric_anomaly(mean, e), e
+        )
+        distance = orbital.conic_radius(orbit.semi_major_axis, e, true)
+        longitude = orbit.longitude_of_periapsis + true
         return (
+            [-math.cos(longitude), -math.sin(longitude), 0.0],
             photometry.inverse_square_flux(star.luminosity, distance),
             photometry.angular_diameter(star.radius, distance),
         )
 
-    def _planet(self, directory: Path, planet, white: float) -> dict:
-        """The planet at the origin, its pole leant towards +y by the tilt
-        and turned so the star (+x) is over subsolar_longitude:
-        R = Rx(-tilt) Rz(-subsolar_longitude)."""
-        tilt = planet.axial_tilt
-        if tilt is None:
-            sh.logger.warning(
-                "%s has no axial_tilt; the scene draws it upright.", planet._id
-            )
-            tilt = 0.0
-        turn = -planet.subsolar_longitude
+    def _planet_rotation(self, planet, tilt: float, t: float) -> list:
+        """The planet's pole leant towards +y by the tilt, turned so the star
+        is over subsolar_longitude at the equinox and spinning eastwards once
+        per rotation_period: R = Rx(-tilt) Rz(-subsolar_longitude + 2 pi t/P)."""
+        turn = -planet.subsolar_longitude + 2 * math.pi * t / planet.rotation_period
         c, s = math.cos(turn), math.sin(turn)
         ct, st = math.cos(-tilt), math.sin(-tilt)
-        rotation = [
+        return [
             [c, -s, 0.0],
             [ct * s, ct * c, -st],
             [st * s, st * c, ct],
         ]
-        return {
-            **self._surface(directory, planet),
-            "radius": 1.0,
-            "location": [0.0, 0.0, 0.0],
-            "rotation": rotation,
-            "atmosphere": self._atmosphere(planet, white),
-        }
 
-    def _moon(self, directory: Path, moon_id: str, planet) -> dict:
-        """A moon at its periapsis, tidally locked: lon 0 faces the planet,
-        north along its orbit's normal."""
-        moon = sh.god.summons(moon_id)
+    def _moon_pose(self, moon, planet, t: float) -> tuple:
+        """(location, rotation) of a moon t seconds after the equinox, when it
+        was at periapsis. Tidally locked: lon 0 faces the planet, north along
+        its orbit's normal (so it does not show the libration of an
+        eccentric orbit)."""
         orbit = sh.god.summons(moon.parent_orbit)
+        e = orbit.eccentricity
         raan = orbit.raan or 0.0
+        eccentric = orbital.eccentric_anomaly(2 * math.pi * t / orbit.orbital_period, e)
         position = orbital.orbital_position(
             orbit.semi_major_axis / planet.radius,
-            orbit.eccentricity,
+            e,
             orbit.inclination,
             raan,
             orbit.longitude_of_periapsis - raan,
-            0.0,
+            orbital.true_from_eccentric_anomaly(eccentric, e),
         )
         north = orbital.orbit_normal(orbit.inclination, raan)
         facing = _unit(tuple(-c for c in position))
-        return {
-            **self._surface(directory, moon),
-            "radius": moon.radius / planet.radius,
-            "location": list(position),
-            "rotation": _columns(facing, _cross(north, facing), north),
-            "atmosphere": None,
-            "apoapsis": orbit.aphelion_distance / planet.radius,
-        }
+        return list(position), _columns(facing, _cross(north, facing), north)
 
     def _surface(self, directory: Path, body) -> dict:
         texture = directory / body._id / "map.png"

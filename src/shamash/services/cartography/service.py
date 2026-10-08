@@ -26,6 +26,7 @@ import json
 import math
 import shutil
 import struct
+import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -51,6 +52,8 @@ EXPORT_SCRIPT = "export.sh"
 #: exactly on grey 140 (#8C8C8C), which is what unpainted ground exports as.
 ELEVATION_RANGE = (-11200.0, 9200.0)
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+#: Samples per pixel of the PNG colour types that carry alpha.
+PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
 #: Scripts that run inside another application (QGIS, later Blender), shipped
 #: with the package and copied into a map project. shamash never imports them.
@@ -365,6 +368,14 @@ class CartographyService:
             if not (directory / body_id / "map.png").is_file():
                 missing.append(body_id)
                 continue
+            if png_is_blank(directory / body_id / "map.png"):
+                sh.logger.warning(
+                    "%s/map.png is blank: nothing is painted outside the grid and "
+                    "the channels, or it was exported from a different map.svg "
+                    "than %s/map.svg",
+                    body_id,
+                    body_id,
+                )
             radius = self._surface(body_id).radius
             wkt = self.crs(body_id, "equirectangular")
             for name in ("map",) + sh.services.svg.CHANNELS:
@@ -550,6 +561,44 @@ def png_header(path: Path) -> tuple:
     if head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
         raise sh.core.exceptions.MapProjectError(str(path), "not a PNG")
     return struct.unpack(">IIBB", head[16:26])
+
+
+def png_is_blank(path: Path) -> bool:
+    """Whether every pixel of a PNG with alpha is fully transparent, which is
+    what Inkscape exports where nothing is painted (as white at alpha 0).
+
+    It reads the filtered scanlines without unfiltering them. Every PNG
+    filter predicts a byte from the same byte of earlier pixels only (PNG
+    spec section 9, https://www.w3.org/TR/png-3/#9Filters), so alpha is
+    predicted from alpha alone: while all earlier alpha is zero, the
+    prediction is zero and the filtered byte is the alpha itself. Hence
+    every alpha is zero exactly when every filtered alpha byte is, and those
+    are a strided slice of each row. Rows are streamed, so a 10000 px map
+    never sits in memory.
+    """
+    width, _, depth, colour = png_header(path)
+    if colour not in PNG_ALPHA_CHANNELS:
+        return False
+    sample = depth // 8
+    pixel = PNG_ALPHA_CHANNELS[colour] * sample
+    stride = 1 + width * pixel
+    alpha = range(1 + pixel - sample, 1 + pixel)
+    inflate, rows = zlib.decompressobj(), bytearray()
+    with open(path, "rb") as file:
+        file.seek(len(PNG_SIGNATURE))
+        while header := file.read(8):
+            length, kind = struct.unpack(">I4s", header)
+            data = file.read(length + 4)[:length]
+            if kind == b"IHDR" and data[12]:
+                return False  # Adam7: rows of seven passes, not `stride` long
+            if kind != b"IDAT":
+                continue
+            rows += inflate.decompress(data)
+            while len(rows) >= stride:
+                if any(rows[i:stride:pixel].count(0) != width for i in alpha):
+                    return False
+                del rows[:stride]
+    return True
 
 
 def png_size(path: Path) -> tuple:

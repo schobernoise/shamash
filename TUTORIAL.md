@@ -126,7 +126,7 @@ PNGs carry no coordinates, so this writes two small files beside each exported P
 - `map.pgw`, a world file: where the image lies, in metres on the body's sphere.
 - `map.png.aux.xml`: the body's coordinate reference system (the same WKT `shamash crs earth --projection equirectangular` prints). For `height.png` it also holds the scale that turns its grey into metres.
 
-It reads each PNG's size from the file itself, so an export at any resolution is placed correctly. A body you haven't exported yet gets a warning, not an error. To check:
+It reads each PNG's size from the file itself, so an export at any resolution is placed correctly. A body you haven't exported yet gets a warning, not an error, and so does a `map.png` with nothing on it. To check:
 
 ```bash
 gdalinfo earth-map/earth/map.png          # corners at 180°W/90°N and 180°E/90°S
@@ -233,5 +233,6 @@ Rebuilding `scene.blend` starts it from scratch. Keep your own Blender work (cus
 | A moon is plain grey in Blender | its `map.png` doesn't exist yet; export, then rebuild |
 | QGIS puts the map in the wrong place or on the wrong CRS | `shamash map georef` hasn't run since the export (`gdalinfo` shows it) |
 | Blender build "succeeded" but nothing changed | the script refused to overwrite and `--python-exit-code 1` was missing |
+| `map georef` says a `map.png` is blank | nothing is painted in that body's `map.svg` outside the grid and channels, or you painted a different copy of it |
 | `map georef` says a PNG is "not 2:1" | the drawing was exported instead of the page |
 | QGIS treats a near-Earth-sized world as Earth | PROJ guesses the body from the radius; spheres between roughly 6,330 and 6,423 km look like Earth to it |

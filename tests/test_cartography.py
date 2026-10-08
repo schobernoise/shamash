@@ -168,16 +168,18 @@ class Refusals(unittest.TestCase):
             sh.services.CartographyService().crs("earth", "winkel-tripel")
 
 
-def write_png(path, width, height, depth=8, colour=0):
+def write_png(path, width, height, depth=8, colour=0, last_pixel=b""):
     """A valid, blank PNG from the standard library alone: greyscale
-    (colour type 0) at 8 or 16 bits, or RGB (colour type 2)."""
+    (colour type 0) at 8 or 16 bits, RGB (2) or RGBA (6), with `last_pixel`
+    as the bottom-right pixel's bytes when given."""
 
     def chunk(kind, data):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
 
-    row = width * {0: 1, 2: 3}[colour] * depth // 8
+    row = width * {0: 1, 2: 3, 6: 4}[colour] * depth // 8
     rows = b"".join(b"\x00" + bytes(row) for _ in range(height))
+    rows = rows[: len(rows) - len(last_pixel)] + last_pixel
     path.write_bytes(
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, depth, colour, 0, 0, 0))
@@ -200,6 +202,23 @@ class Georeference(unittest.TestCase):
         (self.tmp / "b.png").write_bytes(b"GIF89a" + bytes(30))
         with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not a PNG"):
             sh.services.cartography.png_size(self.tmp / "b.png")
+
+    def test_blank_means_every_pixel_transparent(self):
+        blank = sh.services.cartography.png_is_blank
+        write_png(self.tmp / "empty.png", 64, 32, colour=6, last_pixel=b"\xff\xff\xff\0")
+        write_png(self.tmp / "dot.png", 64, 32, colour=6, last_pixel=b"\0\0\0\1")
+        write_png(self.tmp / "black.png", 64, 32, colour=2)
+        self.assertTrue(blank(self.tmp / "empty.png"))
+        self.assertFalse(blank(self.tmp / "dot.png"))
+        self.assertFalse(blank(self.tmp / "black.png"), "no alpha: black, not empty")
+
+    def test_a_blank_map_is_georeferenced_with_a_warning(self):
+        write_png(self.project / "earth" / "map.png", 200, 100, colour=6)
+        logging.disable(logging.NOTSET)
+        with computed(), self.assertLogs(sh.logger, "WARNING") as logged:
+            sh.services.CartographyService().georef(self.project)
+        self.assertIn("earth/map.png is blank", logged.output[0])
+        self.assertTrue((self.project / "earth" / "map.pgw").exists())
 
     def test_the_world_file_spans_the_globe_at_pixel_centres(self):
         radius, width = 1000.0, 360

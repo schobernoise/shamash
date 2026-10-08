@@ -105,7 +105,7 @@ It writes WKT2 for a sphere of the body's radius, shaped like the IAU's own plan
 
 One catch that is PROJ's, not ours: PROJ decides which celestial body a CRS belongs to from its radius alone, and treats any sphere of roughly 6,330–6,423 km as Earth. A fictional world that close to Earth's size will transform to WGS 84 without complaint; anything further off is refused, as it should be.
 
-`map` starts and maintains a **map project**: a directory with an equirectangular Inkscape template for a body and one for each of its moons, ready to paint on.
+`map` starts and maintains a **map project**: a directory with an equirectangular Inkscape template for a body and one for each of its moons, ready to paint on. [TUTORIAL.md](TUTORIAL.md) walks through the whole setup, from a world file to a painted map in QGIS and an animated globe in Blender.
 
 ```bash
 shamash map init earth earth-map -w my.yml     # earth-map/earth/map.svg, earth-map/earth_moon_1/map.svg, earth-map/map.yml

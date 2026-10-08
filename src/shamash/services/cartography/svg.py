@@ -23,18 +23,20 @@ SVG = "http://www.w3.org/2000/svg"
 INKSCAPE = "http://www.inkscape.org/namespaces/inkscape"
 SODIPODI = "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
 SHAMASH = "https://shamash.fabianschober.com/ns"
+XLINK = "http://www.w3.org/1999/xlink"
 
 for _prefix, _uri in (
     ("", SVG),
     ("inkscape", INKSCAPE),
     ("sodipodi", SODIPODI),
     ("shamash", SHAMASH),
+    ("xlink", XLINK),
 ):
     ET.register_namespace(_prefix, _uri)
 
 #: Layers shamash creates for you to paint in, bottom to top, each exported
-#: to a PNG of its own and read by Blender: elevation as grey, oceans,
-#: city lights and clouds by what is painted (their alpha).
+#: to a PNG of its own and read by Blender: elevation as grey, lakes, city
+#: lights and clouds by what is painted (their alpha).
 CHANNELS = ("height", "water", "night", "clouds")
 
 #: Stroke widths are given for a 10000 px map and scaled with the width,
@@ -123,6 +125,48 @@ def add_channels(tree: ET.ElementTree) -> list:
     for offset, name in enumerate(missing):
         root.insert(index + offset, channel_layer(name))
     return missing
+
+
+def user_layer(layer_id: str, label: str, hidden: bool = False) -> ET.Element:
+    """An unlocked layer that is yours: shamash never replaces it."""
+    layer = ET.Element(
+        _q(SVG, "g"),
+        {
+            "id": layer_id,
+            _q(INKSCAPE, "groupmode"): "layer",
+            _q(INKSCAPE, "label"): label,
+        },
+    )
+    if hidden:
+        layer.set("style", "display:none")
+    return layer
+
+
+def image(layer: ET.Element, image_id: str, href: str, width: int) -> None:
+    """A raster linked, not embedded, covering the whole page: the SVG
+    stays small and Inkscape reads the file where it lies."""
+    ET.SubElement(
+        layer,
+        _q(SVG, "image"),
+        {
+            "id": image_id,
+            _q(XLINK, "href"): href,
+            "x": "0",
+            "y": "0",
+            "width": str(width),
+            "height": str(width // 2),
+            "preserveAspectRatio": "none",
+        },
+    )
+
+
+def degree_path(layer: ET.Element, path_id: str, d: str, width: int, style: str):
+    """Path data drawn in degrees (x = lon + 180, y = 90 - lat), scaled to
+    the page, so one drawing serves a template of any width."""
+    scaled = ET.SubElement(
+        layer, _q(SVG, "g"), {"transform": "scale({})".format(_num(width / 360))}
+    )
+    ET.SubElement(scaled, _q(SVG, "path"), {"id": path_id, "d": d, "style": style})
 
 
 def lines(

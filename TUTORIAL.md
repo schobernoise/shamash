@@ -32,6 +32,18 @@ shamash never runs Inkscape, QGIS or Blender itself. It writes data plus a small
 | Blender | 5.2 | **5.0 or newer**: the script uses Blender 5's engine and animation APIs |
 | GDAL | 3.13 | optional, for checking georeferencing with `gdalinfo` |
 
+## 0. See it working first
+
+Without `-w`, `map init` uses the seed world, Earth and the Moon, and starts both templates from real data: NASA's Blue Marble for March, NOAA's ETOPO elevations, NASA's night lights and clouds, Natural Earth's lakes, and NASA's Moon kit. One script then builds everything:
+
+```bash
+shamash map init earth earth-sample
+./earth-sample/setup.sh
+blender earth-sample/blender/scene.blend
+```
+
+`earth-sample/ATTRIBUTION.md` credits each source. The rasters are linked into the SVGs from `earth/assets/`, so you can paint over them, and Natural Earth's coastlines sit in a hidden **land** layer to redraw from. Everything below works the same on this project; for your own world, start at step 1.
+
 ## 1. A world to map
 
 A map project is built from a world file. Start from a copy of the seed world, which is Sol, Earth and the Moon:

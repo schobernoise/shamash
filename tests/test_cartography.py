@@ -452,6 +452,45 @@ class MapProject(unittest.TestCase):
         ):
             sh.services.cartography.read_manifest(project)
 
+    def test_the_seed_world_starts_from_the_sample_earth_and_moon(self):
+        project = self.init()
+        self.assertTrue((project / "ATTRIBUTION.md").is_file())
+        manifest = sh.services.cartography.read_manifest(project)
+        self.assertEqual(
+            manifest["bodies"]["earth_moon_1"]["elevation"], [-9200.0, 11200.0]
+        )
+        linked = {}
+        for body in ("earth", "earth_moon_1"):
+            root = ET.parse(project / body / "map.svg").getroot()
+            for image in root.iter(SVG + "image"):
+                href = image.get("{http://www.w3.org/1999/xlink}href")
+                self.assertTrue((project / body / href).is_file(), href)
+                linked.setdefault(body, []).append(href)
+        self.assertEqual(
+            sorted(linked["earth"]),
+            [
+                "assets/clouds.png",
+                "assets/height.png",
+                "assets/night.png",
+                "assets/surface.jpg",
+            ],
+        )
+        self.assertEqual(
+            sorted(linked["earth_moon_1"]), ["assets/height.png", "assets/surface.jpg"]
+        )
+        land = layers(project / "earth" / "map.svg")["land"]
+        self.assertEqual(land.get("style"), "display:none")
+        self.assertIsNone(land.get(SODIPODI + "insensitive"))
+
+    def test_any_other_world_starts_blank(self):
+        world = self.tmp / "world.yml"
+        world.write_text(yaml.safe_dump(seed_world()))
+        project = self.init(world_path=world)
+        self.assertFalse((project / "ATTRIBUTION.md").exists())
+        self.assertFalse((project / "earth" / "assets").exists())
+        root = ET.parse(project / "earth" / "map.svg").getroot()
+        self.assertEqual(list(root.iter(SVG + "image")), [])
+
     def test_cameras_default_to_three_radii_above_zero_zero_and_refuse_nonsense(self):
         project = self.init()
         manifest = sh.services.cartography.read_manifest(project)
@@ -482,7 +521,9 @@ class MapProject(unittest.TestCase):
         orbits = ["shamash-orbits", "shamash-orbits-earth_moon_1"]
         self.assertEqual(
             sorted(found),
-            sorted(["surface", *channels, *grid, "shamash-grid-tropics", *orbits]),
+            sorted(
+                ["surface", "land", *channels, *grid, "shamash-grid-tropics", *orbits]
+            ),
         )
         for layer_id, layer in found.items():
             with self.subTest(layer=layer_id):
@@ -496,7 +537,7 @@ class MapProject(unittest.TestCase):
                 self.assertEqual(layer.get("style"), "display:none")
         stack = [g.get("id") for g in ET.parse(path).getroot()]
         self.assertEqual(
-            stack, ["surface", *channels, "shamash-grid", "shamash-orbits"]
+            stack, ["surface", "land", *channels, "shamash-grid", "shamash-orbits"]
         )
 
     def test_layers_adds_only_what_is_missing_and_keeps_paint(self):

@@ -67,6 +67,11 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
+#: The sample Earth and Moon a seed-world project starts from, one directory
+#: per body id, built by scripts/build_sample_data.sh; ATTRIBUTION.md there
+#: credits every source.
+SAMPLE = Path(sh.__file__).resolve().parent / "data" / "sample"
+
 #: Scripts that run inside another application (QGIS, later Blender), shipped
 #: with the package and copied into a map project. shamash never imports them.
 APPS = Path(sh.__file__).resolve().parent / "apps"
@@ -303,10 +308,21 @@ class CartographyService:
             widths.update({moon: moon_width for moon in body.moons})
         for body_id, body_width in widths.items():
             _check_template(body_id, body_width, major, minor)
+        samples = {
+            body_id: SAMPLE / body_id
+            for body_id in widths
+            if world_path is None and (SAMPLE / body_id).is_dir()
+        }
         bodies = {
             body_id: {
                 "width": body_width,
-                "elevation": list(ELEVATION_RANGE),
+                "elevation": (
+                    yaml.safe_load((samples[body_id] / "sample.yml").read_text())[
+                        "elevation"
+                    ]
+                    if body_id in samples
+                    else list(ELEVATION_RANGE)
+                ),
                 "ocean": has_ocean(body_id, {}),
                 "camera": dict(CAMERA),
                 "observer": dict(OBSERVER),
@@ -327,8 +343,14 @@ class CartographyService:
             sh.services.svg.add_channels(document)
             for layer in self._owned_layers(body_id, body_width, major, minor):
                 sh.services.svg.put_layer(document, layer)
+            if body_id in samples:
+                _fill_from_sample(
+                    document, samples[body_id], directory / body_id, body_width
+                )
             sh.services.svg.write(document, directory / body_id / "map.svg")
             sh.logger.info("Wrote %s", directory / body_id / "map.svg")
+        if samples:
+            shutil.copy2(SAMPLE / "ATTRIBUTION.md", directory / "ATTRIBUTION.md")
         (directory / MANIFEST).write_text(
             yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
@@ -637,6 +659,50 @@ class CartographyService:
             return ()
         polar = 90.0 - tropic
         return (tropic, -tropic, polar, -polar)
+
+
+def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> None:
+    """Paint a template with a body's shipped sample, linked rather than
+    embedded from <body>/assets/: colour in the surface layer, each raster
+    channel in its channel, lakes in the water channel, and the coastline
+    as a hidden layer of its own -- a vector reference to redraw from, not
+    part of the exported map."""
+    assets = body_dir / "assets"
+    assets.mkdir()
+    layers = {g.get("id"): g for g in document.getroot()}
+    for layer_id, name in (
+        ("surface", "surface.jpg"),
+        ("channel-height", "height.png"),
+        ("channel-night", "night.png"),
+        ("channel-clouds", "clouds.png"),
+    ):
+        if (source / name).is_file():
+            shutil.copy2(source / name, assets / name)
+            sh.services.svg.image(
+                layers[layer_id],
+                "sample-" + name.split(".")[0],
+                "assets/" + name,
+                width,
+            )
+    if (source / "lakes.path").is_file():
+        sh.services.svg.degree_path(
+            layers["channel-water"],
+            "sample-lakes",
+            (source / "lakes.path").read_text().strip(),
+            width,
+            "fill:#2a5c8a;stroke:none",
+        )
+    if (source / "land.path").is_file():
+        land = sh.services.svg.user_layer("land", "land (Natural Earth)", hidden=True)
+        sh.services.svg.degree_path(
+            land,
+            "sample-land",
+            (source / "land.path").read_text().strip(),
+            width,
+            "fill:#7a8a5a;stroke:#3a4a2a;stroke-width:0.05",
+        )
+        root = document.getroot()
+        root.insert(list(root).index(layers["surface"]) + 1, land)
 
 
 def _write_script(path: Path, lines: list) -> None:

@@ -34,4 +34,8 @@ diff <(cd src/shamash/apps && find . -name '*.py' | sort) \
      <(cd "$work/installed/shamash/apps" && find . -name '*.py' | sort)
 echo "  $(find src/shamash/apps -name '*.py' | wc -l) scripts, same as the checkout"
 
+echo "checking the sample Earth and Moon shipped"
+diff -r src/shamash/data/sample "$work/installed/shamash/data/sample"
+echo "  $(find src/shamash/data/sample -type f | wc -l) files, identical to the checkout"
+
 echo "packaging OK"

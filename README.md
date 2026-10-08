@@ -113,6 +113,8 @@ shamash map init earth earth-map --width 16000 --moon-width 4096 --major 30 --mi
 shamash map grid earth-map                      # redraw the grids, e.g. after changing axial_tilt
 ```
 
+With the seed world (no `-w`), `map init earth DIR` starts from a **sample Earth and Moon** built from public data: Blue Marble (March), ETOPO 2022 elevations, Black Marble night lights, NASA clouds and Natural Earth lakes and coastlines for Earth, LROC colour and the LOLA DEM for the Moon. `scripts/build_sample_data.sh` builds them and `ATTRIBUTION.md` (copied into the project) credits NASA, NOAA NCEI and Natural Earth; they add about 18 MB to the package.
+
 Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. Besides the grid it has four hidden **channel** layers to paint in — *height* (grey, black −11200 m to white +9200 m by default, set per body in `map.yml`), *water* (lakes: a body with `ocean: true` in `map.yml`, by default one with an atmosphere, is sea wherever its height is at or below sea level, unpainted ground included), *night* (city lights) and *clouds* — which shamash creates and never touches again (`shamash map layers DIR` adds them to older projects). shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
 
 `./earth-map/export.sh` runs Inkscape once per file and writes, beside each SVG, `map.png` (everything you painted except the grid and the channels) and one PNG per channel — height as 16-bit grey, unpainted ground at sea level. Those PNGs, not the SVG, are what QGIS and Blender read. `./earth-map/setup.sh` runs the whole chain — grid, export, georeferencing, QGIS and Blender — in one go.
@@ -184,6 +186,9 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
 ### 2026.4.1
 
+- [x] The seed world's map project starts from a sample Earth and Moon (NASA,
+  NOAA, Natural Earth), linked into the templates and credited in
+  `ATTRIBUTION.md`; `scripts/build_sample_data.sh` rebuilds it
 - [x] `setup.sh` beside `map.yml` regenerates every derived file in one go, through
   the same shamash that wrote it
 - [x] A planet's template shows each moon's ground track, the path of the

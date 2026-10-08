@@ -49,6 +49,16 @@ class Moon(sh.models.Object, sh.models.Habitable):
             "currently read by any calculation on this model.",
         }
     )
+    height_observer: float | None = field(
+        default=None,
+        metadata={
+            "si_unit": sh.utils.units.LengthUnit.M,
+            "export_unit": sh.utils.units.LengthUnit.M,
+            "description": "Eye height of an observer standing on this moon, "
+            "for the view from its surface in a Blender scene. Optional: "
+            "without one the observer stands as tall as on the parent planet.",
+        },
+    )
 
     parent_orbit: str = field(
         metadata={

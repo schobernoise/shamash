@@ -28,7 +28,7 @@ from pathlib import Path
 
 import shamash as sh
 from naturedynamics import constants
-from naturedynamics.astrophysics import orbital, photometry
+from naturedynamics.astrophysics import atmospheric, orbital, photometry, planetary
 
 #: The display value a white, sunlit surface facing the star should reach.
 #: Exposure follows from it and the irradiance, so every world reads as
@@ -57,6 +57,43 @@ CLOUD_ALTITUDE = 10_000.0
 #: surface's E/pi. Artistic: real city lights are ~1e-4 of daylight and
 #: would vanish at a daylight exposure, like the stars.
 NIGHT_FRACTION = 0.05
+
+#: The observer's day: one rotation of the body they stand on, in
+#: OBSERVER_FRAMES frames at FPS, keyed every OBSERVER_KEY_EVERY (Earth turns
+#: 0.5° between keys, and linear interpolation is (0.5°)^2/8 ~ 0.0005° off,
+#: a twentieth of the sun's disc). Earth's star takes about ten frames to
+#: clear the horizon.
+OBSERVER_FRAMES = 7200
+OBSERVER_KEY_EVERY = 10
+OBSERVER_LENS = 18
+
+#: The ground under an observer is a flat disc this many horizon distances
+#: across, standing in for the body: its edge sits within a hundredth of a
+#: degree of eye level, where the true horizon dips by 0.03° on Earth.
+GROUND_REACH = 4.0
+
+#: Observer scenes are in metres. The farthest body in their sky is scaled
+#: to sit this far away, the star twice as far; nearer than OBSERVER_NEAR
+#: is not drawn, which leaves the ground under a 1.8 m observer in view
+#: from 3 m away, at the bottom of an 18 mm frame.
+SKY_DISTANCE = 10_000.0
+OBSERVER_NEAR = 0.1
+
+#: The dominant wavelengths (nm) of the sRGB primaries, at which the air's
+#: extinction is taken for each colour channel: a three-sample stand-in for
+#: integrating Beer-Lambert over the spectrum.
+RGB_WAVELENGTHS = (612.0, 549.0, 465.0)
+
+#: Altitudes (degrees) at which the transmission towards the sky is
+#: tabulated for the script's lookup, densest near the horizon where it
+#: changes fastest; the script interpolates linearly in sin(altitude).
+VIEW_ALTITUDES = (0, 0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90)
+
+#: The irradiance of the sun built into Blender's sky texture, above its
+#: atmosphere -- the sky's own scale, so the world is multiplied by E over
+#: it. Measured in Cycles on Blender 5.2 by integrating the sun disc at 60°
+#: and 30° elevation (137 and 120) and extrapolating through Beer-Lambert.
+SKY_SUN_IRRADIANCE = 164.0
 
 #: Starfield radiance as a fraction of a white surface's E/pi. A guess at
 #: the order of magnitude, chosen so stars are invisible at a daylight
@@ -89,6 +126,25 @@ def _lat_lon(v) -> tuple:
 def _wrap(angle: float) -> float:
     """An angle in radians brought into [-pi, pi)."""
     return (angle + math.pi) % (2 * math.pi) - math.pi
+
+
+def _transmission(depths, altitude: float) -> list:
+    """The fraction of a beam towards `altitude` (rad) that crosses the air,
+    per colour channel. At or below the horizon it is the horizon's: nothing
+    there is seen through more air than that, and the ground is not lit from
+    below."""
+    mass = atmospheric.air_mass(max(altitude, 0.0))
+    return [atmospheric.beer_lambert_transmission(depth, mass) for depth in depths]
+
+
+def _apply(rotation, v) -> list:
+    """A row-major rotation applied to a vector."""
+    return [sum(r * c for r, c in zip(row, v)) for row in rotation]
+
+
+def _project(axes, v) -> list:
+    """v in the frame whose axes (unit, orthogonal) are given."""
+    return [sum(a * c for a, c in zip(axis, v)) for axis in axes]
 
 
 def _away_from(normal, v) -> tuple:
@@ -129,10 +185,7 @@ class SceneService:
         moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
 
         def bodies_at(t):
-            return {
-                planet._id: ([0.0, 0.0, 0.0], self._planet_rotation(planet, tilt, t)),
-                **{moon._id: self._moon_pose(moon, planet, t) for moon in moons},
-            }
+            return self._poses(planet, tilt, moons, t)
 
         direction, irradiance, star_angle = self._starlight(planet, star, 0.0)
         white = irradiance / math.pi
@@ -185,6 +238,12 @@ class SceneService:
                 for body in [planet] + moons
             ],
             "clip_end": 7.0 * reach,
+            "observers": [
+                self._observer(
+                    body, planet, tilt, moons, star, manifest["bodies"][body._id]
+                )
+                for body in [planet] + moons
+            ],
             "animation": {
                 "fps": FPS,
                 "frames": FRAMES,
@@ -280,6 +339,193 @@ class SceneService:
         """How far the planet has turned about its pole t seconds after the
         equinox, from the turn that puts the star over subsolar_longitude."""
         return -planet.subsolar_longitude + 2 * math.pi * t / planet.rotation_period
+
+    def _poses(self, planet, tilt: float, moons, t: float) -> dict:
+        """{id: (location, rotation)} of every body t seconds after the
+        equinox, in the planet's frame."""
+        return {
+            planet._id: ([0.0, 0.0, 0.0], self._planet_rotation(planet, tilt, t)),
+            **{moon._id: self._moon_pose(moon, planet, t) for moon in moons},
+        }
+
+    def _observer(self, body, planet, tilt: float, moons, star, entry: dict) -> dict:
+        """The view from someone standing on the body, over one of its days.
+
+        Baked topocentric, in metres: the observer is the origin, with x
+        east, y north and z up, all fixed to the body. Their own body is a
+        flat ground disc at z = -height, and everything else -- the other
+        bodies, the star -- moves around them. In the planet's frame they
+        would sit at ~1 + 3e-7 Blender units, finer than float32 resolves
+        (the camera landed at 1.52 m instead of 1.80), on a mesh whose facets
+        sag ~480 m between vertices.
+
+        The sky is scaled about the observer: every body's distance and size
+        shrink by one factor, `scale` (scene units per planet radius), so the
+        farthest sits SKY_DISTANCE away. Directions, angular sizes and which
+        body covers which are unchanged, and the lamp is directional, so
+        nothing the eye sees moves; but the depth range stays near 1e5. At
+        true distance it was ~1e9, and Eevee drew the sky as one flat colour.
+
+        A moon's day is its orbit, since it is tidally locked. The sky, when
+        the body has air, is Blender's own scaled to this star: see `_sky`.
+        """
+        spot = sh.services.cartography.placement(
+            entry, "observer", sh.services.cartography.OBSERVER
+        )
+        lat, lon, azimuth = (math.radians(spot[k]) for k in ("lat", "lon", "azimuth"))
+        up = (
+            math.cos(lat) * math.cos(lon),
+            math.cos(lat) * math.sin(lon),
+            math.sin(lat),
+        )
+        east = (-math.sin(lon), math.cos(lon), 0.0)
+        north = _cross(up, east)
+        height = self._observer_height(body, planet)
+        stand = (body.radius + height) / planet.radius
+        day = (
+            planet.rotation_period
+            if body is planet
+            else sh.god.summons(body.parent_orbit).orbital_period
+        )
+        keys = OBSERVER_FRAMES // OBSERVER_KEY_EVERY
+        others = [other for other in [planet] + moons if other is not body]
+        atmosphere = sh.god.summons_companion(body._id, sh.models.Atmosphere)
+        depths = (
+            atmosphere.rayleigh_optical_depths(RGB_WAVELENGTHS)
+            if atmosphere
+            else [0.0, 0.0, 0.0]
+        )
+        frames = []
+        for k in range(keys + 1):
+            t = day * k / keys
+            poses = self._poses(planet, tilt, moons, t)
+            location, rotation = poses[body._id]
+            axes = [_apply(rotation, v) for v in (east, north, up)]
+            eye = [c + stand * u for c, u in zip(location, axes[2])]
+            direction, irradiance, _ = self._starlight(planet, star, t)
+            sun = _project(axes, direction)
+            frames.append(
+                {
+                    "star": {"direction": sun, "irradiance": irradiance},
+                    "ground_light": _transmission(depths, math.asin(sun[2])),
+                    "sky": [math.asin(sun[2]), math.atan2(sun[0], sun[1])],
+                    "bodies": {
+                        other._id: {
+                            "location": _project(
+                                axes, [p - e for p, e in zip(poses[other._id][0], eye)]
+                            ),
+                            "rotation": [
+                                [
+                                    sum(
+                                        a * row[j]
+                                        for a, row in zip(axis, poses[other._id][1])
+                                    )
+                                    for j in range(3)
+                                ]
+                                for axis in axes
+                            ],
+                        }
+                        for other in others
+                    },
+                }
+            )
+        _, irradiance, angle = self._starlight(planet, star, 0.0)
+        farthest = max(
+            (
+                math.hypot(*f["bodies"][o._id]["location"])
+                for f in frames
+                for o in others
+            ),
+            default=1.0,
+        )
+        scale = SKY_DISTANCE / farthest
+        for frame in frames:
+            for pose in frame["bodies"].values():
+                pose["location"] = [scale * c for c in pose["location"]]
+        far = 2 * SKY_DISTANCE
+        view = (math.sin(azimuth), math.cos(azimuth), 0.0)
+        return {
+            "body": body._id,
+            "name": "observer on {}".format(body.name or body._id),
+            "loop": "one day on {}".format(body._id),
+            "frames": OBSERVER_FRAMES,
+            "key_every": OBSERVER_KEY_EVERY,
+            "seconds_per_frame": day / OBSERVER_FRAMES,
+            "scale": scale,
+            "camera": {
+                "rotation": _columns(
+                    _cross((0.0, 0.0, 1.0), [-c for c in view]),
+                    (0.0, 0.0, 1.0),
+                    [-c for c in view],
+                ),
+                "lens": OBSERVER_LENS,
+                "clip_start": OBSERVER_NEAR,
+                "clip_end": 2 * far,
+            },
+            "ground": {
+                "level": -height,
+                "radius": GROUND_REACH
+                * planetary.distance_to_horizon(height, body.radius),
+                "uv": [(spot["lon"] + 180) / 360, (spot["lat"] + 90) / 180],
+            },
+            "star_disc": {
+                "distance": far,
+                "radius": far * math.tan(angle / 2),
+                "radiance": irradiance / (2 * math.pi * (1 - math.cos(angle / 2))),
+            },
+            "air": atmosphere
+            and {
+                "sky": self._sky(atmosphere, star, irradiance),
+                "view": [
+                    [math.sin(math.radians(a)), _transmission(depths, math.radians(a))]
+                    for a in VIEW_ALTITUDES
+                ],
+            },
+            "keys": frames,
+        }
+
+    def _observer_height(self, body, planet) -> float:
+        """Eye height in metres: the body's own, or a moon without one stands
+        as tall as on its planet."""
+        own = getattr(body, "height_observer", None)
+        return planet.height_observer if own is None else own
+
+    def _sky(self, atmosphere, star, irradiance: float) -> dict:
+        """Blender's multiple-scattering sky for a body with air: Earth's air
+        under a Sun-like spectrum, made this world's by scaling.
+
+        Its air density is the ratio of this column's Rayleigh optical depth
+        to dry air's at 550 nm, both through the same naturedynamics chain so
+        the model's own bias cancels; Blender's 1.0 is Earth's air. Its
+        brightness is E over the sky's built-in sun, and it is tinted by the
+        star's colour. An approximation for any other world, and documented
+        as one.
+
+        What the sky texture does not do, the observer's `air` adds: the
+        transmission towards each altitude (`view`), which the script lays
+        over everything beyond the air -- the other bodies, the star, the
+        stars -- before adding the sky in front of them; and the
+        transmission towards the star (`ground_light`), the only light that
+        reaches the ground through the air. Both are Beer-Lambert over the
+        air's own Rayleigh depth at RGB_WAVELENGTHS, along Kasten & Young's
+        air mass. Rayleigh only: no aerosols and no ozone, like sky_color.
+        """
+        air = constants.DRY_AIR_COMPOSITION
+        dry = atmospheric.rayleigh_optical_depth(
+            550,
+            atmospheric.mixture_refractivity(air, constants.REFRACTIVITY_STP),
+            atmospheric.mixture_refractivity(air, constants.KING_FACTOR),
+            atmospheric.column_number_density(
+                constants.STANDARD_PRESSURE,
+                constants.EARTH_GRAVITY,
+                atmospheric.mixture_refractivity(air, constants.MOLAR_MASSES),
+            ),
+        )
+        return {
+            "air_density": atmosphere.rayleigh_optical_depths([550])[0] / dry,
+            "strength": irradiance / SKY_SUN_IRRADIANCE,
+            "tint": _srgb_to_linear(star.star_color[0]),
+        }
 
     def _loop(self, planet, moons) -> tuple:
         """(seconds, description) of the cycle the animation loops: one orbit

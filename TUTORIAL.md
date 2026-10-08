@@ -190,6 +190,14 @@ What you get:
 - **Motion:** 240 frames at 24 fps cover one orbit of the outermost moon. The moon follows its real elliptical orbit, the planet spins at its real day length, and the star drifts as the planet moves along its own orbit. The loop point is seamless for the moon; the spin and the star jump there, because a month is not a whole number of days.
 - **Cameras:** *close* (Google-Earth-like) and *wide*, which keeps the moon in frame for the whole loop, plus one *locked* camera per body that turns with it, like a geostationary satellite. Place each in `map.yml` under that body's `camera: {lat, lon, distance}` (distance in body radii from its centre; default 0°, 0°, 3). Switch with *Scene Properties → Camera*. Eevee renders all of them.
 
+**Standing on a body.** Every body also gets a scene of its own, *observer on Earth*, *observer on earth_moon_1*: someone standing on it, eye height from the world file's `height_observer`, watching one of its days (for a tidally locked moon, a month) in 7200 frames. Choose where they stand and which way they look in `map.yml` under that body's `observer: {lat, lon, azimuth}` (azimuth clockwise from north; the default 0°, 0°, 90° faces sunrise on the equator). The sky is physical: a blue day, red twilight, the setting sun dimmed and reddened, a pale daytime moon, and on an airless moon a black sky with the planet hanging still. Render a moment with:
+
+```bash
+blender -b earth-map/blender/scene.blend -S "observer on Earth" -f 5431
+```
+
+`-S` matters: it picks the scene. Frame numbers are 12 seconds of Earth's day each; the frame of a sunrise is wherever the star crosses the horizon, which depends on where you stand.
+
 The relief at true scale is subtle from orbit. Everest is 0.14% of Earth's radius, so expect shading, not visible mountains.
 
 ## 8. The loop: change something, see it everywhere

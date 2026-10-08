@@ -22,6 +22,7 @@ _EXPORTS = {
     "CartographyService": _SERVICE,
     "ELEVATION_RANGE": _SERVICE,
     "MANIFEST": _SERVICE,
+    "OBSERVER": _SERVICE,
     "PROJECTIONS": _SERVICE,
     "SETUP_SCRIPT": _SERVICE,
     "has_ocean": _SERVICE,
@@ -52,6 +53,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.cartography.service import (
         APPS,
         MANIFEST,
+        OBSERVER,
         PROJECTIONS,
         SETUP_SCRIPT,
         ELEVATION_RANGE,

@@ -6,6 +6,9 @@ matrix or a flipped sign fails on the quantity that would look wrong in the
 render.
 """
 
+import contextlib
+import copy
+import io
 import json
 import math
 import shutil
@@ -38,9 +41,23 @@ def lat_lon(v):
 
 
 class Scene(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        """The seed world's scene, baked once: most tests only read it, and a
+        bake with its two observers costs a fifth of a second."""
+        cls.enterClassContext(contextlib.redirect_stderr(io.StringIO()))
+        tmp = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        with computed():
+            sh.services.CartographyService().init_project("earth", tmp / "m")
+            sh.services.SceneService().write_blender(tmp / "m")
+        cls.seed_scene = json.loads((tmp / "m" / "blender" / "scene.json").read_text())
+
     def setUp(self):
         quiet_logging(self)
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def seed(self):
+        return copy.deepcopy(self.seed_scene)
 
     def bake(self, world=None, png=False):
         with computed(world):
@@ -64,13 +81,13 @@ class Scene(unittest.TestCase):
         self.assertAlmostEqual(lon, 75.0, places=9)
 
     def test_the_pole_leans_towards_plus_y_by_the_tilt(self):
-        planet = self.bake()["bodies"][0]
+        planet = self.seed()["bodies"][0]
         pole = [row[2] for row in planet["rotation"]]
         for got, wanted in zip(pole, (0.0, math.sin(DEG(23.44)), math.cos(DEG(23.44)))):
             self.assertAlmostEqual(got, wanted, places=12)
 
     def test_rotations_are_rotations(self):
-        for body in self.bake()["bodies"]:
+        for body in self.seed()["bodies"]:
             with self.subTest(body=body["id"]):
                 m = body["rotation"]
                 for i in range(3):
@@ -79,7 +96,7 @@ class Scene(unittest.TestCase):
                         self.assertAlmostEqual(dot, float(i == j), places=12)
 
     def test_starlight_is_the_inverse_square_at_the_equinox_distance(self):
-        scene = self.bake()
+        scene = self.seed()
         with computed():
             earth = sh.god.summons("earth")
             orbit = sh.god.summons(earth.parent_orbit)
@@ -119,21 +136,21 @@ class Scene(unittest.TestCase):
             self.assertAlmostEqual(got, wanted, places=12)
 
     def test_textures_are_used_when_exported(self):
-        self.assertIsNone(self.bake()["bodies"][0]["texture"])
+        self.assertIsNone(self.seed()["bodies"][0]["texture"])
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.assertEqual(
             self.bake(png=True)["bodies"][0]["texture"], "../earth/map.png"
         )
 
     def test_the_atmosphere_is_twelve_scale_heights_deep(self):
-        shell = self.bake()["bodies"][0]["atmosphere"]
+        shell = self.seed()["bodies"][0]["atmosphere"]
         with computed():
             height = sum(sh.god.summons("earth_atmosphere").scale_height) / 2
             radius = sh.god.summons("earth").radius
         self.assertAlmostEqual(shell["radius"], 1 + 12 * height / radius, places=12)
 
     def test_channels_are_used_once_exported(self):
-        body = self.bake()["bodies"][0]
+        body = self.seed()["bodies"][0]
         self.assertEqual(
             body["channels"], {name: None for name in sh.services.svg.CHANNELS}
         )
@@ -156,7 +173,7 @@ class Scene(unittest.TestCase):
         )
 
     def test_unpainted_ground_is_sea_where_there_is_an_ocean(self):
-        earth, moon = self.bake()["bodies"]
+        earth, moon = self.seed()["bodies"]
         # Sea level is grey 140 of the default range; 141 is the first land.
         self.assertLess(140 / 255, earth["ocean_below"])
         self.assertLess(earth["ocean_below"], 141 / 255)
@@ -191,7 +208,7 @@ class Scene(unittest.TestCase):
         self.assertGreaterEqual(columns[1][2], -1e-12, "north up, level at a pole")
 
     def test_every_body_gets_a_camera_turning_with_it(self):
-        scene = self.bake()
+        scene = self.seed()
         radius = {body["id"]: body["radius"] for body in scene["bodies"]}
         locked = [c for c in scene["cameras"] if c.get("parent")]
         self.assertEqual([c["parent"] for c in locked], list(radius))
@@ -221,7 +238,7 @@ class Scene(unittest.TestCase):
         self.assertLooksAtCentreNorthUp(moon, 3 * moon_radius)  # at the pole too
 
     def test_night_lights_are_a_fraction_of_daylight(self):
-        scene = self.bake()
+        scene = self.seed()
         self.assertAlmostEqual(
             scene["bodies"][0]["night_emission"],
             scene_service.NIGHT_FRACTION * scene["star"]["irradiance"] / math.pi,
@@ -329,6 +346,179 @@ def cross(a, b):
         a[2] * b[0] - a[0] * b[2],
         a[0] * b[1] - a[1] * b[0],
     ]
+
+
+class Observer(unittest.TestCase):
+    """The view from the ground, baked topocentric: x east, y north, z up."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enterClassContext(contextlib.redirect_stderr(io.StringIO()))
+        tmp = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        with computed():
+            sh.services.CartographyService().init_project("earth", tmp / "m")
+            sh.services.SceneService().write_blender(tmp / "m")
+            earth, moon = sh.god.summons("earth"), sh.god.summons("earth_moon_1")
+            cls.facts = {
+                "R": earth.radius,
+                "moon_radius": moon.radius,
+                "day": earth.rotation_period,
+                "month": sh.god.summons(moon.parent_orbit).orbital_period,
+                "height": earth.height_observer,
+                "moon_height": moon.height_observer,
+            }
+            scene = sh.services.SceneService()
+            cls.altitudes = [
+                math.degrees(
+                    math.asin(
+                        sum(
+                            a * b
+                            for a, b in zip(
+                                [
+                                    row[0]
+                                    for row in scene._planet_rotation(
+                                        earth, earth.axial_tilt, t
+                                    )
+                                ],
+                                scene._starlight(earth, earth.habitability_star(), t)[
+                                    0
+                                ],
+                            )
+                        )
+                    )
+                )
+                for t in [cls.facts["day"] * k / 720 for k in range(0, 721, 30)]
+            ]
+        cls.scene = json.loads((tmp / "m" / "blender" / "scene.json").read_text())
+        cls.earth, cls.moon = cls.scene["observers"]
+
+    def test_the_camera_looks_level_at_its_azimuth(self):
+        rotation = self.earth["camera"]["rotation"]
+        view = [-rotation[i][2] for i in range(3)]
+        up = [rotation[i][1] for i in range(3)]
+        for got, want in zip(view, (1.0, 0.0, 0.0)):  # azimuth 90: east
+            self.assertAlmostEqual(got, want, places=12)
+        self.assertEqual(up, [0.0, 0.0, 1.0])
+
+    def test_the_sun_stands_where_the_turning_planet_puts_it(self):
+        keyed = [
+            math.degrees(math.asin(self.earth["keys"][k]["star"]["direction"][2]))
+            for k in range(0, 721, 30)
+        ]
+        for got, want in zip(keyed, self.altitudes):
+            self.assertAlmostEqual(got, want, places=9)
+
+    def test_the_sun_rises_a_quarter_turn_before_it_is_overhead(self):
+        # Overhead at 0°/0° at the equinox (subsolar_longitude 0, declination
+        # 0), so the next sunrise comes three quarters of a day later, give
+        # or take the star's ~1° a day along the orbit.
+        z = [key["star"]["direction"][2] for key in self.earth["keys"]]
+        self.assertAlmostEqual(z[0], 1.0, places=6)
+        rise = next(k for k in range(1, len(z)) if z[k - 1] < 0 <= z[k])
+        self.assertAlmostEqual(rise / (len(z) - 1), 0.75, delta=0.01)
+        # Due east, at declination 0; the sky texture's azimuth is a compass's.
+        self.assertAlmostEqual(
+            self.earth["keys"][rise]["sky"][1], math.pi / 2, delta=0.02
+        )
+
+    def test_frame_zero_shows_the_moon_where_the_orbit_scene_has_it(self):
+        earth, moon = self.scene["bodies"]
+        rotation = earth["rotation"]
+        axes = [
+            [rotation[i][c] for i in range(3)] for c in (1, 2, 0)
+        ]  # east, north, up at 0°/0°
+        stand = 1 + self.facts["height"] / self.facts["R"]
+        relative = [m - stand * u for m, u in zip(moon["location"], axes[2])]
+        want = [
+            self.earth["scale"] * sum(a * b for a, b in zip(axis, relative))
+            for axis in axes
+        ]
+        got = self.earth["keys"][0]["bodies"]["earth_moon_1"]["location"]
+        for g, w in zip(got, want):
+            self.assertAlmostEqual(g, w, places=9)
+
+    def test_a_moons_day_is_its_month_and_it_stands_on_its_own_ground(self):
+        self.assertAlmostEqual(
+            self.moon["seconds_per_frame"] * self.moon["frames"], self.facts["month"]
+        )
+        self.assertAlmostEqual(self.moon["ground"]["level"], -self.facts["moon_height"])
+        self.assertEqual(list(self.moon["keys"][0]["bodies"]), ["earth"])
+
+    def test_the_sky_shrinks_so_its_farthest_body_sits_at_the_sky_distance(self):
+        for observer in (self.earth, self.moon):
+            reach = max(
+                math.hypot(*pose["location"])
+                for key in observer["keys"]
+                for pose in key["bodies"].values()
+            )
+            self.assertAlmostEqual(reach, scene_service.SKY_DISTANCE, places=6)
+            self.assertGreater(observer["star_disc"]["distance"], reach)
+
+    def test_the_ground_reaches_past_the_horizon(self):
+        R, h = self.facts["R"], self.facts["height"]
+        horizon = math.sqrt(2 * R * h + h * h)
+        self.assertAlmostEqual(
+            self.earth["ground"]["radius"], scene_service.GROUND_REACH * horizon
+        )
+        self.assertEqual(self.earth["ground"]["uv"], [0.5, 0.5])
+
+    def test_the_star_disc_delivers_the_stars_irradiance(self):
+        disc = self.earth["star_disc"]
+        half = math.atan(disc["radius"] / disc["distance"])
+        self.assertAlmostEqual(2 * half, self.scene["star"]["angle"], places=12)
+        solid = 2 * math.pi * (1 - math.cos(half))
+        self.assertAlmostEqual(
+            disc["radiance"] * solid / self.scene["star"]["irradiance"], 1.0, places=9
+        )
+
+    def test_earth_has_earths_air_and_the_moon_none(self):
+        sky = self.earth["air"]["sky"]
+        self.assertAlmostEqual(sky["air_density"], 1.0, delta=0.02)
+        self.assertAlmostEqual(
+            sky["strength"],
+            self.scene["star"]["irradiance"] / scene_service.SKY_SUN_IRRADIANCE,
+        )
+        self.assertIsNone(self.moon["air"])
+        self.assertEqual(self.moon["keys"][500]["ground_light"], [1.0, 1.0, 1.0])
+
+    def test_the_horizon_is_seen_through_kasten_and_youngs_38_airs(self):
+        view = self.earth["air"]["view"]
+        (horizon_sin, horizon), (zenith_sin, zenith) = view[0], view[-1]
+        self.assertEqual((horizon_sin, zenith_sin), (0.0, 1.0))
+        # Kasten & Young at h = 0 and h = 90 (where X is 0.99971, not 1).
+        ratio = (1 + 0.50572 * 96.07995**-1.6364) / (0.50572 * 6.07995**-1.6364)
+        for h, z in zip(horizon, zenith):
+            self.assertAlmostEqual(math.log(h) / math.log(z), ratio, places=9)
+        self.assertTrue(zenith[0] > zenith[1] > zenith[2], "blue is lost first")
+
+    def test_the_ground_is_lit_through_the_air_towards_the_sun(self):
+        zenith = self.earth["air"]["view"][-1][1]
+        for got, want in zip(self.earth["keys"][0]["ground_light"], zenith):
+            self.assertAlmostEqual(got, want, places=6)  # noon: sun overhead
+        z = [key["star"]["direction"][2] for key in self.earth["keys"]]
+        rise = next(k for k in range(1, len(z)) if z[k - 1] < 0 <= z[k])
+        red, green, blue = self.earth["keys"][rise]["ground_light"]
+        self.assertTrue(red > green > blue, "a reddened sunrise")
+        self.assertLess(blue, 0.01)
+
+
+class ObserverHeight(unittest.TestCase):
+    def test_a_moon_without_its_own_stands_as_tall_as_on_its_planet(self):
+        quiet_logging(self)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            computed(seed_world(Moon={"height_observer": None})),
+        ):
+            sh.services.CartographyService().init_project("earth", Path(tmp) / "m")
+            sh.services.SceneService().write_blender(Path(tmp) / "m")
+            R, h = (
+                sh.god.summons("earth").radius,
+                sh.god.summons("earth").height_observer,
+            )
+            moon = json.loads((Path(tmp) / "m" / "blender" / "scene.json").read_text())[
+                "observers"
+            ][1]
+        self.assertAlmostEqual(moon["ground"]["level"], -h)
 
 
 class Loop(unittest.TestCase):

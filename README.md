@@ -190,6 +190,12 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   point directly beneath it over the Blender loop, on a locked layer
 - [x] Every body gets a Blender camera that turns with it, placed per body in
   `map.yml` (`camera: {lat, lon, distance}`)
+- [x] An observer scene per body: someone standing on it (`map.yml`
+  `observer: {lat, lon, azimuth}`, eye height from `height_observer`, new
+  and optional on `Moon`) watching one of its days, under a physical sky,
+  sunlight reddened through the air and a pale daytime moon
+- [x] Requires naturedynamics 1.3 (`air_mass`, `DRY_AIR_COMPOSITION`, and
+  `beer_lambert_transmission` fixed for air masses other than 1)
 - [x] `shamash map georef` warns about a `map.png` with nothing on it: an
   unpainted template, or a different copy of `map.svg` painted than the one
   `export.sh` reads

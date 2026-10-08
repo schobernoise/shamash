@@ -68,6 +68,7 @@
   - [albedo_gemoetric](/properties/Moon/albedo_gemoetric.md)
   - [density](/properties/Moon/density.md)
   - [description](/properties/Moon/description.md)
+  - [height_observer](/properties/Moon/height_observer.md)
   - [mass](/properties/Moon/mass.md)
   - [name](/properties/Moon/name.md)
   - [parent_orbit](/properties/Moon/parent_orbit.md)

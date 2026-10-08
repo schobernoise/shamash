@@ -457,13 +457,17 @@ class MapProject(unittest.TestCase):
         manifest = sh.services.cartography.read_manifest(project)
         for body in manifest["bodies"].values():
             self.assertEqual(body["camera"], {"lat": 0.0, "lon": 0.0, "distance": 3.0})
+            self.assertEqual(
+                body["observer"], {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
+            )
         path = project / sh.services.cartography.MANIFEST
         original = path.read_text()
-        for bad, message in (
-            ("distance: 1.0", "must be more than 1"),
-            ("distance: far", "takes numbers for lat, lon, distance"),
+        for good, bad, message in (
+            ("distance: 3.0", "distance: 1.0", "must be more than 1"),
+            ("distance: 3.0", "distance: far", "takes numbers for lat, lon, distance"),
+            ("azimuth: 90.0", "azimuth: east", "takes numbers for lat, lon, azimuth"),
         ):
-            path.write_text(original.replace("distance: 3.0", bad, 1))
+            path.write_text(original.replace(good, bad, 1))
             with (
                 self.subTest(bad=bad),
                 self.assertRaisesRegex(sh.core.exceptions.MapProjectError, message),

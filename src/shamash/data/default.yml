@@ -78,6 +78,9 @@ world:
         unit: kg/m³
       albedo_bond: 0.11
       albedo_gemoetric: 0.12
+      height_observer:
+        value: 1.80
+        unit: m
       parent_orbit: earth_stable_orbit_1
       parent_planet: earth
     - type: Orbit

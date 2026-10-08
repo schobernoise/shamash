@@ -59,6 +59,10 @@ ELEVATION_RANGE = (-11200.0, 9200.0)
 #: Where each body's rotation-locked Blender camera sits unless map.yml says
 #: otherwise: above lat/lon in degrees, `distance` body radii from its centre.
 CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
+
+#: Where the observer on each body stands (degrees) and which way they look
+#: (azimuth, degrees clockwise from north: 90 faces east, towards sunrise).
+OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -305,6 +309,7 @@ class CartographyService:
                 "elevation": list(ELEVATION_RANGE),
                 "ocean": has_ocean(body_id, {}),
                 "camera": dict(CAMERA),
+                "observer": dict(OBSERVER),
             }
             for body_id, body_width in widths.items()
         }
@@ -812,6 +817,7 @@ def read_manifest(directory: Path) -> dict:
                 str(path), "bodies.{}.ocean must be true or false".format(body_id)
             )
         _check_placement(path, body_id, body, "camera", CAMERA)
+        _check_placement(path, body_id, body, "observer", OBSERVER)
         if placement(body, "camera", CAMERA)["distance"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),

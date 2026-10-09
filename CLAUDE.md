@@ -62,6 +62,8 @@ docker compose up --build    # needs shamash-core's pinned version on PyPI
 
 **`schemas.py` models the envelope strictly and the entities loosely.** `Entity` is `type` + `id` + `extra="allow"`. Typing the fields would restate the dataclass metadata — name, unit, required — in a second place and drift, which is precisely the failure `EXPORT_UNITS` already demonstrated. The real per-type schema is derived from the models at runtime by `GET /v1/schema/entities`.
 
+**Route handler and pydantic model docstrings are OpenAPI text, not comments.** FastAPI publishes them as the endpoint and schema descriptions in `/openapi.json`, so they stay, one sentence each; parameter text lives in `Query(description=...)`. Nothing else in the package carries a comment or docstring (one `# noqa: BLE001` pragma aside); reasoning lives in this file.
+
 **Every failure renders through one body shape**, registered as exception handlers in `create_app` rather than caught in routes: `AppError` (the whole hierarchy at once), `RequestValidationError` (FastAPI's `{"detail": [...]}` would otherwise be the one response a client parses differently — the original report survives under `details.fields`), Starlette's `HTTPException` (so a 404 is not the odd one out), and a catch-all that logs in full and says nothing. Error bodies honour `Accept` too, so a YAML client gets a YAML error.
 
 `UnsupportedMediaTypeError` (415) is the one error class outside `core/exceptions/` — a media type is meaningless below the HTTP layer — and the one status that is neither 422 nor 500, because the body never got as far as being a world.
@@ -74,7 +76,7 @@ docker compose up --build    # needs shamash-core's pinned version on PyPI
 
 Importing `shamash_server.app` runs `create_app()` as a side effect — the module-level `app` is what `uvicorn shamash_server.app:app` needs. That is the one module in the package whose import configures logging.
 
-**`AppError.status_code` is not an HTTP status** — it holds an `ErrorCategory` value (1000 application / 2000 calculation / 3000 space-time) that the log formatter correlates on, despite the name and despite the class docstring, which claimed otherwise until the API needed the truth. Repurposing it would break log formatting and force every raise site to think about HTTP, so `errors.py` here keeps a separate table.
+**`AppError.status_code` is not an HTTP status** — it holds an `ErrorCategory` value (1000 application / 2000 calculation / 3000 space-time) that the log formatter correlates on, despite the name. Repurposing it would break log formatting and force every raise site to think about HTTP, so `errors.py` here keeps a separate table.
 
 - **The table is keyed by exception class and read down the MRO**, so a new subclass inherits its parent's status with no edit here: `MalformedWorldError`, `UnknownEntityTypeError` and `InvalidUnitError` are all 422 purely by descending from `InvalidWorldDataError`. Add an entry only for a subclass that deserves a *different* status from its base.
 - The dividing line is whose mistake it is. **422 for everything about the submitted world** — `InvalidWorldDataError`, `MissingRequiredFieldError`, `UnknownSpeciesError`, `MissingModelDataError`, `EntityDoesNotExistError`, `NoOrbitRelationError`, `NoSurfaceError`, `InvalidProjectionError` — rather than 400, because the payload itself parsed and is well-formed; the complaint is about what it *says*, and `code` carries the specifics. **500 for everything about us**, including the whole `FileError` branch: the API takes no filesystem path from anybody, so a file error means the deployment cannot read its own seed world, and a 404 there would blame the caller for a broken install. `EntityDoesNotExistError` is 422 for the mirror-image reason — a dangling `parent_star` is a bad reference *inside the world*, not a URL that failed to resolve.
@@ -85,3 +87,28 @@ Importing `shamash_server.app` runs `create_app()` as a side effect — the modu
 `Dockerfile` is a two-stage build: `pip install .` into `/venv`, which resolves `shamash-core` from **PyPI** at the pinned version — so a server change that needs an unreleased core change cannot be container-built until core is released. `docker-compose.yml` runs the server alone on :8000 with a named volume over `/app` (the cwd), where `config.yml` (the saved simulation settings, written by `PUT /v1/settings`) and `shamash.log` live. `SHAMASH_API_HOST=0.0.0.0` is set in the image; the code's default is loopback.
 
 Known gap: CORS `allow_methods` is `GET, POST, OPTIONS`, so a browser on a *different* origin cannot `PUT /v1/settings`. shamash-web never hits this because its nginx proxies same-origin; a frontend served elsewhere would.
+
+## Details by module
+
+Recovered from the comments and docstrings stripped on 2026-10-09: what the sections above did not already say. Add a new note under the module it is about.
+
+- **`config.py`**: `host` defaults to loopback; a deployment that wants to be reachable says so (the Dockerfile does). `cors_origins` defaults to the Vite dev server (`_DEV_ORIGINS`), but development goes through Vite's proxy and never exercises CORS, so the setting is for a deployed frontend on another origin. `_installed_version()` reads `importlib.metadata`, so an editable install reports the version it was installed at until reinstalled. That is acceptable for a value that is only displayed.
+- **`app.py`**: CORS keeps `allow_credentials=False`. The API is stateless with no session to protect, and credentials with a broad origin list is how CORS usually goes wrong. `_handle_app_error` logs nothing, because an `AppError` already logged itself on construction, at DEBUG when it is control flow. The docs mount sits under `/v1/` so the frontend's existing proxy rules cover it with no new entry.
+- **`errors.py`**, the 422s the table lists beyond the paragraph above:
+  - `AdditionalInputRequiredError`: the world already has orbits for this parent and the caller didn't say how to reconcile them. `OrbitCollisionError` gets 422 through the MRO walk; the entry covers every other question a service learns to ask.
+  - `InvalidParentError`: a parent that cannot host this child.
+  - `InvalidAnswerError`: an answer that was not on the menu.
+  - `UnknownFieldError`: a field name the type does not have.
+  - `EntityAlreadyExistsError`: an id the caller picked that is already taken.
+  - `InvalidConfigError`: a `PUT /v1/settings` field out of range. It is the caller's mistake, unlike `ConfigurationError`'s "our deployment is broken".
+- **`payload.py`**:
+  - `_YAML_TYPES` accepts every YAML media type seen in the wild: the one registered type (`application/yaml`, RFC 9512, 2023) and the pre-registration spellings tools still emit.
+  - A missing `Content-Type` means JSON, the assumption every HTTP client makes when it serializes a dict for you.
+  - `parse` raises `MalformedWorldError`, the class `Worldloader.loads` uses, so a broken body is classified by the error table instead of escaping as a bare `JSONDecodeError` 500.
+- **`routes.py`**:
+  - `_WORLD_CONTENT` declares both notations explicitly because the handlers return a raw `Response`, which FastAPI would otherwise document as JSON only.
+  - `entity_schema`/`config_schema` are sync `def`: they read class metadata and construct nothing, so there is no body to negotiate and no work to move off the event loop.
+  - `put_settings` merges rather than replaces: unknown keys are ignored and omitted ones keep their value, the same tolerance `_build_entity` extends to a world. `_validate_config` collects every bad field before raising.
+- **`schemas.py`**: `Entity.__pydantic_extra__` is typed rather than left `Any` because that is what puts `Quantity` into the OpenAPI components at all. Nothing else references it, and a generated client with no name for `{value, unit}` would miss the shape that appears on nearly every field. The union is wide on purpose, since it documents and does not validate: the loader never sees a pydantic object, because handlers parse the raw body themselves.
+- **Tests**: `tests/worlds.py` deep-copies the parsed seed world in `seed_world()`, so an edit cannot poison the next test. `seed_world` is keyed by entity type and treats an unknown type name as a typo, not a no-op. `quiet_logging` silences app logging per test (the error-path tests would otherwise drown in construction-time tracebacks) and registers its own cleanup, so it can never be left disabled.
+- **Docker**: the build stage copies only what `pip install .` needs, so that layer stays cached across ordinary edits. `WORKDIR /app` exists because `config.yml` and `shamash.log` are cwd-relative, and `/` works but is no place to mount a volume. The image runs without `--reload`: it would re-import on every filesystem event in a container that is never edited in place.

@@ -1,25 +1,8 @@
-"""shamash-server: the shamash-core engine over HTTP.
-
-    import shamash as sh            # the engine
-    import shamash_server as srv    # this package
-
-    status, body = srv.error_response(exc)
-
-The API is stateless — a world arrives, is computed, and is rendered back.
-Nothing is stored, so there is no session, no database and no identity here;
-the only per-request state is the `god.scope()` the handler opens around the
-load *and* the dump (both phases reach the registry — see `models/god.py`).
-
-Resolution is lazy (PEP 562 `__getattr__`), the same convention as
-shamash-core's `shamash/__init__.py`. Add new exports to both `_EXPORTS` and the TYPE_CHECKING block.
-"""
-
 from __future__ import annotations
 
 import importlib
 from typing import TYPE_CHECKING
 
-# name -> (module path, attribute); a None attribute means the module itself.
 _EXPORTS = {
     "app": ("shamash_server.app", None),
     "errors": ("shamash_server.errors", None),
@@ -37,7 +20,6 @@ _EXPORTS = {
 
 
 def __getattr__(name: str):
-    """Import an API submodule or symbol on first access."""
     if name not in _EXPORTS:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module_path, attribute = _EXPORTS[name]
@@ -51,7 +33,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
+if TYPE_CHECKING:
     from shamash_server import app, config, errors, payload, routes, schemas
     from shamash_server.config import settings
     from shamash_server.app import create_app, serve

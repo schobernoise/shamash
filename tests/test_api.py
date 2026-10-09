@@ -1,10 +1,3 @@
-"""The HTTP contracts, against the real app through fastapi's TestClient.
-
-The API's whole promise is that it is the CLI over HTTP: the same loader,
-the same serializer, the same bytes. These tests are that promise, plus the
-status mapping, which is the part a caller has to be able to branch on.
-"""
-
 import unittest
 from unittest import mock
 
@@ -19,17 +12,11 @@ SEED_YAML = sh.services.BaseService.default_world_path().read_bytes()
 
 
 def cli_output(fmt: str) -> str:
-    """What `shamash -f <fmt> -p` writes, without going through the CLI."""
     with computed() as loader:
         return loader.dumps(fmt=fmt)
 
 
 class ByteIdentityWithTheCli(unittest.TestCase):
-    """CLAUDE.md: 'The contract is byte-identity with the CLI, and it is
-    checked.' It holds by construction now -- both sides call
-    `services.formats.render` -- and this is what keeps it that way.
-    """
-
     def setUp(self):
         quiet_logging(self)
         self.client = TestClient(srv.create_app())
@@ -62,9 +49,6 @@ class ByteIdentityWithTheCli(unittest.TestCase):
         self.assertEqual(again.text, first)
 
     def test_an_unmatchable_accept_falls_back_to_json(self):
-        """Deliberately asymmetric with the request side: a client that never
-        thought about Accept gets a body it can read, not a 406.
-        """
         response = self.client.get(
             "/v1/world/default", headers={"Accept": "text/plain"}
         )
@@ -73,11 +57,6 @@ class ByteIdentityWithTheCli(unittest.TestCase):
 
 
 class StatusMapping(unittest.TestCase):
-    """Whose mistake it is: 415 when the body never got as far as being a
-    world, 422 for everything about the world that was submitted, 500 for
-    everything about us.
-    """
-
     def setUp(self):
         quiet_logging(self)
         self.client = TestClient(srv.create_app())
@@ -111,10 +90,6 @@ class StatusMapping(unittest.TestCase):
                 self.assertEqual(response.json()["error"]["code"], code)
 
     def test_a_dangling_orbit_parent_is_422_not_500(self):
-        """It fails in the *dump* phase, outside the per-property guard, so
-        without the mapping it would surface as a 500 -- our fault, when it
-        is a bad reference inside the caller's world.
-        """
         body = (
             "world:\n  entities:\n  - {type: Orbit, id: o, semi_major_axis: 1.0, "
             "eccentricity: 0.0, inclination: 0.0, longitude_of_periapsis: 0.0, "
@@ -125,24 +100,13 @@ class StatusMapping(unittest.TestCase):
         self.assertEqual(response.json()["error"]["code"], "ENTITY_DOES_NOT_EXIST")
 
     def test_the_error_body_reports_category_and_status_separately(self):
-        """`AppError.status_code` holds an ErrorCategory, not an HTTP status.
-        A key literally called status_code in an HTTP response would be read
-        as the HTTP status by everyone who saw it.
-        """
         error = self.post("world: {}\n").json()["error"]
         self.assertEqual(error["status"], 422)
-        # The category is the band plus the error's own offset within it
-        # (2000 calculation / 3000 space-time), which is what the log
-        # formatter correlates on -- never an HTTP status.
         self.assertEqual(error["category"] // 1000, 2)
         self.assertNotIn("status_code", error)
 
 
 class OrbitCollision(unittest.TestCase):
-    """The frontend branches on `code` and reads `details.existing_orbit_ids`
-    (CreateOrbitDialog.tsx), so this body shape is a published contract.
-    """
-
     def setUp(self):
         quiet_logging(self)
         self.client = TestClient(srv.create_app())
@@ -170,10 +134,6 @@ class OrbitCollision(unittest.TestCase):
         )
 
     def test_the_menu_depends_on_how_many_orbits_exist(self):
-        """One existing orbit offers reuse_first, several offer regenerate --
-        derived on the server so both clients read it off the error instead
-        of each hardcoding it.
-        """
         options = self.create_orbit().json()["error"]["details"]["questions"][0][
             "options"
         ]
@@ -190,12 +150,6 @@ class Failures(unittest.TestCase):
         quiet_logging(self)
 
     def test_a_500_still_carries_its_cors_header(self):
-        """The catch-all must be registered *before* CORSMiddleware so CORS
-        wraps it. Getting the order wrong is silent: every other status
-        keeps its header while 500s lose it, and the browser frontend this
-        layer formats errors for cannot read the body of precisely the
-        failures it most needs.
-        """
         client = TestClient(srv.create_app(), raise_server_exceptions=False)
         with mock.patch.object(
             sh.services.Worldloader, "to_dict", side_effect=RuntimeError("boom")
@@ -210,7 +164,6 @@ class Failures(unittest.TestCase):
         )
 
     def test_an_unexpected_error_says_nothing_about_itself(self):
-        """Its message may name a path, a query or somebody else's world."""
         client = TestClient(srv.create_app(), raise_server_exceptions=False)
         with mock.patch.object(
             sh.services.Worldloader, "to_dict", side_effect=RuntimeError("secret path")
@@ -226,9 +179,6 @@ class Schema(unittest.TestCase):
         self.client = TestClient(srv.create_app())
 
     def test_healthz_does_no_work(self):
-        """A liveness probe that computed a world would report a slow
-        dependency as a dead process.
-        """
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
@@ -238,10 +188,6 @@ class Schema(unittest.TestCase):
         self.assertEqual(sorted(entities), sorted(sh.models.ENTITY_TYPES))
 
     def test_every_described_property_is_served(self):
-        """The frontend's popover links to a page per described property
-        unconditionally. Coverage itself is shamash-core's test; this is
-        that the pages it ships are the ones this server hands out.
-        """
         entities = self.client.get("/v1/schema/entities").json()["entities"]
         unserved = [
             path
@@ -262,17 +208,11 @@ class Schema(unittest.TestCase):
 
 
 def core_crs(entity_id: str, projection: str = "geographic") -> str:
-    """What core generates for the seed world -- the WKT `shamash crs` prints."""
     with computed():
         return sh.services.TerrestrialService().crs(entity_id, projection)
 
 
 class Crs(unittest.TestCase):
-    """POST /v1/world:crs: one generator behind the CLI and the server, an
-    envelope by default, the bare WKT on request, and a caller's mistake
-    answered as a 422 in the usual error shape -- never a 500.
-    """
-
     def setUp(self):
         quiet_logging(self)
         self.client = TestClient(srv.create_app())

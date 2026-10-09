@@ -1,26 +1,3 @@
-"""The endpoints.
-
-Every handler that computes a world is `async def` and hands the work to
-`run_in_threadpool`, which is not the usual FastAPI advice and is not an
-accident:
-
-* A **sync** handler cannot own its request body. Declaring `body: bytes`
-  works for YAML and fails for JSON — FastAPI decodes the JSON first, then
-  rejects the resulting dict as "not valid bytes" — so the primary content
-  type would 422 in FastAPI's own error shape. Reading
-  `await request.body()` is the only way to negotiate the notation
-  ourselves.
-* The compute is ~18 ms of CPU. Running it in the coroutine would block
-  the event loop for every other request; `run_in_threadpool` puts it on a
-  worker with a *copy* of the context, so the `god.scope()` opened inside
-  it is invisible to the loop and to every other request.
-
-The registry scope wraps the load **and** the serialization. Dumping
-reaches back into the registry — `orbit.orbital_distance_unit` calls
-`god.summons()` to choose between ASol and km — so a `to_dict()` outside
-its scope resolves against the wrong world.
-"""
-
 from __future__ import annotations
 
 import dataclasses
@@ -37,9 +14,6 @@ from fastapi.responses import Response
 router = APIRouter()
 v1 = APIRouter(prefix="/v1", tags=["world"])
 
-#: Both notations, for every world response. Declared explicitly because
-#: the handlers return a raw Response, which FastAPI would otherwise
-#: document as JSON only.
 _WORLD_CONTENT = {"application/json": {}, "application/yaml": {}}
 
 _ERRORS: Dict[int | str, Dict[str, Any]] = {
@@ -67,17 +41,10 @@ _DIAGNOSTICS = Query(
 
 
 def _serialize(loader, media_type: str) -> str:
-    """Serialize the loaded world, still inside the caller's scope."""
     return srv.payload.render(loader.to_dict(), media_type)
 
 
 def _compute(data: Dict[str, Any], media_type: str, diagnostics: bool) -> str:
-    """Load a world payload and render the computed result.
-
-    Runs whole in one `god.scope()`, on a worker thread. Returns rendered
-    text rather than a dict so the registry is never touched after the
-    scope closes.
-    """
     with sh.god.scope():
         loader = sh.services.Worldloader(diagnostics=diagnostics)
         loader.load_data(data)
@@ -85,7 +52,6 @@ def _compute(data: Dict[str, Any], media_type: str, diagnostics: bool) -> str:
 
 
 def _compute_default(media_type: str, diagnostics: bool) -> str:
-    """The same, for the seed world shipped in the package."""
     with sh.god.scope():
         loader = sh.services.Worldloader(diagnostics=diagnostics)
         loader.load(sh.services.BaseService.default_world_path())
@@ -121,16 +87,7 @@ def _compute_default(media_type: str, diagnostics: bool) -> str:
     },
 )
 async def compute_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> Response:
-    """Send a world, get it back computed. The `-w` flag over HTTP.
-
-    Nothing is stored: the world exists for the length of the request and
-    the response is the whole result. A request may carry only the fields
-    an entity cannot be derived without (`GET /v1/schema/entities` says
-    which); everything else is computed. Send YAML with
-    `Content-Type: application/yaml` — a world file works as-is — and ask
-    for it back with `Accept: application/yaml`, which returns exactly
-    what `shamash -p` writes.
-    """
+    """Send a world, get it back computed."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
@@ -152,12 +109,7 @@ async def compute_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> R
     },
 )
 async def default_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> Response:
-    """The example world that ships with the package, computed.
-
-    Sol, Earth, its moon, atmosphere, biosphere and magnetosphere — enough
-    for a frontend to render something real before anyone has typed a
-    number, and a worked example of the payload `world:compute` expects.
-    """
+    """The example world that ships with the package, computed."""
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     text = await run_in_threadpool(_compute_default, media_out, diagnostics)
     return Response(content=text, media_type=media_out)
@@ -176,13 +128,6 @@ def _create_orbit(
     strategy: str | None,
     orbit_resonance: float | None,
 ) -> str:
-    """Load a world, create one orbit in it, render the result.
-
-    Same shape as `_compute`: the load, the action and the dump all run in
-    one `god.scope()`, because `create_single_orbit` needs to see the
-    parent's existing orbits (loaded into that scope) and the dump needs
-    the same scope `to_dict()` always needs.
-    """
     with sh.god.scope():
         loader = sh.services.Worldloader(diagnostics=diagnostics)
         loader.load_data(data)
@@ -249,14 +194,7 @@ async def create_orbit(
     ),
     diagnostics: bool = _DIAGNOSTICS,
 ) -> Response:
-    """Send a world, get it back with one orbit created around `parent_id`.
-
-    World in, world out -- like `world:compute`, nothing is stored. This
-    exists as its own action rather than something the client assembles
-    itself because deciding what to do about a parent that already has
-    orbit(s) is real business logic (see `CelestialService.create_single_orbit`),
-    not just picking field defaults.
-    """
+    """Send a world, get it back with one orbit created around `parent_id`."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
@@ -280,12 +218,6 @@ async def create_orbit(
 def _crs(
     data: Dict[str, Any], entity_id: str, projection: str, central_meridian: float
 ) -> str:
-    """Load a world and return one body's CRS as WKT.
-
-    The load and `crs()` share one `god.scope()`: the body is resolved from
-    the world just loaded. Returns the WKT string, so nothing touches the
-    registry after the scope closes.
-    """
     with sh.god.scope():
         sh.services.Worldloader().load_data(data)
         return sh.services.TerrestrialService().crs(
@@ -326,9 +258,6 @@ async def world_crs(
     entity_id: str = Query(
         ..., description="A Star, Planet or Moon in the submitted world."
     ),
-    # A plain str on purpose: core's InvalidProjectionError is the one
-    # validator, so the rule and its error code live in one place. The enum
-    # is documentation only, read from the same tuple core checks against.
     projection: str = Query(
         "geographic",
         description="geographic is latitude/longitude; the rest are projected, in metres.",
@@ -339,13 +268,7 @@ async def world_crs(
         description="Degrees. The polar projections refuse anything but 0.",
     ),
 ) -> Response:
-    """Send a world, get back the CRS of one body in it.
-
-    Read-only -- like `world:compute`, nothing is stored, and the world is
-    not echoed back. PROJ guesses the celestial body from the radius and
-    takes a sphere of roughly 6,330-6,423 km for Earth, so a world that
-    size will transform to WGS 84 without complaint.
-    """
+    """Send a world, get back the CRS of one body in it."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(
         request.headers.get("accept"), plain_text=True
@@ -377,19 +300,7 @@ async def world_crs(
     },
 )
 def entity_schema(request: Request) -> Response:
-    """The per-type schema, derived from the models themselves.
-
-    Not written down anywhere: generated from the dataclass fields and
-    `@PropertyMeta` annotations at request time, so it cannot drift from
-    what the loader accepts. `fields` are what a request may set,
-    `required` marks the ones an entity cannot be derived without, and
-    `computed` are the properties that come back and cannot be set. Enough
-    to build a form from.
-
-    Sync, unlike the world endpoints: this reads class metadata and
-    constructs nothing, so there is no body to negotiate and no work to
-    move off the event loop.
-    """
+    """The per-type schema, derived from the models themselves."""
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     return Response(
         content=srv.payload.render(sh.utils.describe_entities(), media_out),
@@ -411,10 +322,7 @@ def entity_schema(request: Request) -> Response:
     },
 )
 def config_schema(request: Request) -> Response:
-    """The Settings.Config schema, derived from the dataclass itself --
-    same reasoning as `entity_schema`: a form renders straight from this,
-    so a new setting needs nothing added here.
-    """
+    """The Settings.Config schema, derived from the dataclass itself."""
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     return Response(
         content=srv.payload.render(sh.utils.describe_config(), media_out),
@@ -453,10 +361,6 @@ _INT_FIELDS = {"default_moon_orbit_slots"}
 
 
 def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
-    """Every field present in `payload`, checked against the constraint its
-    role implies -- collected as a list so `InvalidConfigError` can name
-    everything wrong at once, rather than stopping at the first bad field.
-    """
     known = {f.name for f in dataclasses.fields(sh.settings.Config)}
     problems = []
     clean: Dict[str, float] = {}
@@ -505,14 +409,7 @@ def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
     },
 )
 async def put_settings(request: Request) -> Response:
-    """Merge `{config: {...}}` into the live settings and persist them.
-
-    A merge, not a strict replace: unknown keys are ignored and omitted
-    ones keep their current value, the same tolerance `_build_entity`
-    already extends to a world payload. Trivial file I/O (a few bytes), so
-    this stays on the event loop -- unlike the ~18ms world compute, there
-    is nothing here worth a `run_in_threadpool` trip for.
-    """
+    """Merge `{config: {...}}` into the live settings and persist them."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
@@ -532,13 +429,7 @@ async def put_settings(request: Request) -> Response:
 
 @router.get("/healthz", tags=["meta"], summary="Liveness", response_model=dict)
 def healthz() -> dict:
-    """Confirm the process is up and can answer.
-
-    Deliberately does no work: it does not load the seed world or touch
-    the registry, because a liveness probe that computes a world would
-    report a slow dependency as a dead process and get the container
-    restarted.
-    """
+    """Confirm the process is up and can answer."""
     return {"status": "ok", "version": srv.settings.version, "core": sh.__version__}
 
 

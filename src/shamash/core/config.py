@@ -6,22 +6,10 @@ import yaml
 
 import shamash as sh
 
-# The one first-party import not spelled through `import shamash as sh`, and
-# it has to be: `sh.__version__` is the version *string* that
-# `shamash/__init__.py` binds, so the module of the same name is unreachable
-# by attribute. Everything else in this file follows the usual convention.
 from shamash.__version__ import project_metadata
 
 
 def _load_config(path: str) -> "Settings.Config":
-    """`Settings.Config` from `path`, or the dataclass defaults.
-
-    Runs from `Settings.__post_init__`, i.e. at import of `shamash`, so
-    nothing here may raise: a missing file (the common case -- nothing has
-    ever been saved yet) or one that fails to parse both fall back to
-    defaults rather than killing the process that was only trying to read
-    its own settings.
-    """
     try:
         with open(path, "r", encoding="utf-8") as handle:
             data = yaml.safe_load(handle) or {}
@@ -45,8 +33,6 @@ def _load_config(path: str) -> "Settings.Config":
 
 @dataclass
 class Settings:
-    """This class contains development relevant settings"""
-
     debug: bool = False
     log_level: str = "DEBUG"
     log_file: str = "shamash.log"
@@ -55,16 +41,9 @@ class Settings:
     app_description: str = field(init=False)
     error_trace_level = 10
 
-    #: Where the live-editable simulation settings persist. Same
-    #: relative-to-cwd convention as `log_file` -- a container sets this
-    #: explicitly, a developer doesn't have to. Absent by default: nothing
-    #: is written here until a caller saves the config for the first time.
     config_path: str = field(
         default_factory=lambda: os.getenv("SHAMASH_CONFIG_PATH", "config.yml")
     )
-    #: The live `Config` instance -- set in `__post_init__`, not a dataclass
-    #: field, because it's derived from `config_path` rather than something
-    #: a caller passes in.
     config: "Settings.Config" = field(init=False)
 
     def __post_init__(self):
@@ -78,15 +57,6 @@ class Settings:
 
     @dataclass
     class Config:
-        """Simulation defaults, editable at runtime and persisted to `config_path`.
-
-        An instance now, not just a namespace of class attributes -- see
-        `sh.settings.config`. Read these at the point of use, never as a
-        function's default parameter value: a default is evaluated once at
-        import time, so it would freeze whatever the value was then and
-        silently ignore every later edit.
-        """
-
         default_moon_orbit_slots: int = field(
             default=4,
             metadata={

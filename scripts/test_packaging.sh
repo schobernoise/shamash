@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# The app must run from an installed wheel with no source tree around it.
-# That was impossible until the version resolution stopped opening
-# pyproject.toml at import, and it is the kind of thing that breaks without
-# anyone noticing until a container will not start.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -12,8 +8,6 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "building the wheel"
-# --no-cache-dir because pip's wheel cache is keyed loosely enough to hand
-# back the previous build, which makes a packaging change look like a no-op.
 "$PYTHON" -m pip wheel --no-deps --no-cache-dir -w "$work/wheel" . >/dev/null
 "$PYTHON" -c "import zipfile, glob, sys; zipfile.ZipFile(glob.glob(sys.argv[1])[0]).extractall(sys.argv[2])" \
     "$work/wheel/shamash_core-*.whl" "$work/installed"

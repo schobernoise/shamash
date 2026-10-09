@@ -1,24 +1,3 @@
-"""Build one QGIS project per body of a shamash map project.
-
-Written by `shamash map qgis` next to the project.json it reads; runs inside
-QGIS's own Python, never shamash's. From a shell:
-
-    QT_QPA_PLATFORM=offscreen python3 qgis/build_project.py [--overwrite]
-
-or from the QGIS Python console:
-
-    exec(open("/abs/path/qgis/build_project.py").read(), {"__file__": "/abs/path/qgis/build_project.py"})
-
-For each body whose map.png is exported and georeferenced (`shamash map
-georef`), it writes qgis/<id>.qgz: the map as a basemap, on the body's
-equirectangular CRS. Every projection shamash knows for the body is also
-saved as a user-defined CRS in your QGIS profile, by name, so the canvas can
-be switched to a polar view from the CRS picker; re-running updates those
-entries instead of duplicating them.
-
-Plain Python 3.9 and the QGIS API only: QGIS 3 still ships older Pythons.
-"""
-
 import json
 import sys
 from pathlib import Path
@@ -36,7 +15,6 @@ HERE = Path(__file__).resolve().parent
 
 
 def register_user_crs(crs):
-    """Add the CRS to the profile's user CRSs, or update the one of that name."""
     registry = QgsApplication.coordinateReferenceSystemRegistry()
     name = crs.description()
     for existing in registry.userCrsList():
@@ -47,7 +25,6 @@ def register_user_crs(crs):
 
 
 def basemap(body, crs):
-    """The body's map.png as a raster layer, refusing one GDAL cannot place."""
     raster = (HERE / body["raster"]).resolve()
     layer = QgsRasterLayer(str(raster), "{} basemap".format(body["name"]))
     if not layer.isValid():

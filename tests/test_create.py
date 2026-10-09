@@ -1,11 +1,3 @@
-"""The `create` verb's domain logic: what may host what, and what it refuses.
-
-The legality rule is the part worth pinning hardest. It names no entity
-type -- each parent-pointing field declares what the child reads off its
-parent -- so these tests assert the *consequences* of the declarations, and
-one of them asserts that the consequences move when the models do.
-"""
-
 import unittest
 from unittest import mock
 
@@ -35,10 +27,6 @@ class ParentRules(unittest.TestCase):
                 self.assertIn(missing, caught.exception.details["missing"])
 
     def test_a_legal_parent_is_accepted(self):
-        """Earth already has an atmosphere, so this also shows the order:
-        the parent rule is decided first, and only then is the conflict
-        worth asking about.
-        """
         with computed():
             entity = sh.services.CreateService(ask=scripted(conflict="replace")).create(
                 "Atmosphere", "earth", values=ATMOSPHERE
@@ -46,11 +34,6 @@ class ParentRules(unittest.TestCase):
             self.assertEqual(entity.parent_moon_or_planet, "earth")
 
     def test_the_rule_follows_the_models(self):
-        """The whole point of declaring a capability rather than a type list:
-        the day a Moon can compute a surface_temperature, moon atmospheres
-        become legal and the refusal stops being produced, with nothing here
-        or in the rule to update.
-        """
         field = sh.utils.parent_fields(sh.models.Atmosphere)[0]
         self.assertEqual(legal_parent_types(field), ["Planet"])
         with mock.patch.object(
@@ -74,10 +57,6 @@ class Backrefs(unittest.TestCase):
         quiet_logging(self)
 
     def test_a_new_moon_reaches_its_planets_tidal_total(self):
-        """`Planet.moons` is the one back-reference that is not cosmetic:
-        max_total_tidal_forces sums over it, so a moon missing from the list
-        is a planet reporting a tidal force quietly too low.
-        """
         with computed():
             earth = sh.god.summons("earth")
             before = earth.max_total_tidal_forces
@@ -113,10 +92,6 @@ class Conflicts(unittest.TestCase):
         quiet_logging(self)
 
     def test_replacing_a_companion_reuses_its_id(self):
-        """So the body ends up with exactly one, not an orphan plus a new
-        one -- god.summons_companion returns the first match, and two would
-        be a world quietly disagreeing with itself.
-        """
         with computed():
             entity = sh.services.CreateService(ask=scripted(conflict="replace")).create(
                 "Atmosphere", "earth", values=ATMOSPHERE
@@ -143,7 +118,6 @@ class Conflicts(unittest.TestCase):
             self.assertEqual(len(sh.god.summons_all_of_type(sh.models.Orbit)), 3)
 
     def test_a_free_orbit_is_offered_before_making_another(self):
-        """Otherwise a world fills up with orbits no body ever occupies."""
         with computed():
             service = sh.services.CreateService(
                 ask=scripted(strategy="add", semi_major_axis="1.5:ASol")
@@ -164,9 +138,6 @@ class Refusals(unittest.TestCase):
         quiet_logging(self)
 
     def test_a_taken_id_is_refused_rather_than_overwritten(self):
-        """god.creates writes straight into the registry, so a typo would
-        delete an entity instead of reporting a collision.
-        """
         with computed():
             with self.assertRaises(sh.core.exceptions.EntityAlreadyExistsError):
                 sh.services.CreateService(ask=scripted()).create(
@@ -174,11 +145,6 @@ class Refusals(unittest.TestCase):
                 )
 
     def test_a_field_the_type_lacks_is_refused(self):
-        """The loader ignores unrecognised keys on purpose -- that is what
-        lets a full export re-load. A value typed at a CLI is the opposite
-        case: it is a typo, and dropping it would create the entity with a
-        default nobody chose.
-        """
         with computed():
             with self.assertRaises(sh.core.exceptions.UnknownFieldError):
                 sh.services.CreateService(ask=scripted()).create(
@@ -186,7 +152,6 @@ class Refusals(unittest.TestCase):
                 )
 
     def test_refuse_to_ask_reports_what_it_needed(self):
-        """The default asker, and what an HTTP caller or a pipeline gets."""
         with self.assertRaises(
             sh.core.exceptions.AdditionalInputRequiredError
         ) as caught:
@@ -197,10 +162,6 @@ class Refusals(unittest.TestCase):
         self.assertIn("which one?", str(caught.exception))
 
     def test_an_answer_that_was_never_offered_is_refused(self):
-        """A pre-seeded answer skips the menu that would have validated it,
-        so --answer strategy=bogus would otherwise reach create_single_orbit
-        and die as a bare ValueError, i.e. a 500.
-        """
         service = sh.services.InteractionService(answers={"strategy": "bogus"})
         with self.assertRaises(sh.core.exceptions.InvalidAnswerError):
             service.ask(
@@ -208,7 +169,6 @@ class Refusals(unittest.TestCase):
             )
 
     def test_a_pre_answered_run_needs_no_terminal(self):
-        """The terminal check is per *unanswered* question, not up front."""
         with mock.patch("sys.stdin.isatty", return_value=False):
             answered = sh.services.InteractionService(answers={"strategy": "add"}).ask(
                 [{"name": "strategy", "question": "?", "options": {"add": "add"}}]

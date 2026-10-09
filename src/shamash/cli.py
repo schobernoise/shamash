@@ -8,15 +8,6 @@ import shamash as sh
 
 
 def add_common_args(parser, suppress: bool = False) -> None:
-    """The flags that mean the same thing with or without a verb.
-
-    They are added to the top-level parser *and* to each verb's parser, so
-    `shamash -w w.yml create Orbit sol` and `shamash create Orbit sol -w
-    w.yml` both work. The verb's copy uses SUPPRESS defaults: a subparser
-    writes its defaults over whatever the top-level parser already put in
-    the namespace, so a real default there would silently discard a flag
-    given before the verb -- the classic argparse trap.
-    """
     default = (lambda value: argparse.SUPPRESS) if suppress else (lambda value: value)
     parser.add_argument(
         "-e",
@@ -66,7 +57,6 @@ def add_common_args(parser, suppress: bool = False) -> None:
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Parse CLI args: the flags, and optionally one verb."""
     parser = argparse.ArgumentParser(prog="shamash")
     add_common_args(parser)
     verbs = parser.add_subparsers(dest="verb")
@@ -244,12 +234,6 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 def parse_values(pairs: Sequence[str]) -> dict:
-    """`--set mass=1.0:MSol` into {"mass": "1.0:MSol"}.
-
-    The value stays text; `CreateService._coerce` reads the field's own
-    metadata to interpret it, so --set and a prompted answer go through
-    exactly the same conversion.
-    """
     values = {}
     for pair in pairs:
         key, sep, value = pair.partition("=")
@@ -260,7 +244,6 @@ def parse_values(pairs: Sequence[str]) -> dict:
 
 
 def run(args: argparse.Namespace) -> None:
-    """No verb: load, and optionally initialize/export/print."""
     sh.services.BaseService().run(
         export_path=args.export,
         input_path=args.worldfile,
@@ -271,13 +254,6 @@ def run(args: argparse.Namespace) -> None:
 
 
 def create(args: argparse.Namespace) -> None:
-    """The `create` verb: load a world, add one entity, write it back.
-
-    Unlike a plain run this *modifies a file*, so it refuses to guess which
-    one. Without -w the input is the seed world inside the installed
-    package, and writing there would edit the world every future run starts
-    from.
-    """
     destination = args.export or args.worldfile
     if destination is None:
         raise ValueError("create needs -w (the file to modify) or -e (where to write)")
@@ -305,12 +281,6 @@ def create(args: argparse.Namespace) -> None:
 
 
 def confirm_overwrite(destination, yes: bool, interaction) -> None:
-    """Ask before replacing a file that already exists.
-
-    Routed through the interaction service rather than a bare input(), so a
-    piped or scripted run refuses instead of silently rewriting a world --
-    `ask` is the one place that knows there is no terminal to ask at.
-    """
     if yes or not Path(destination).exists():
         return
     answer = interaction.ask(
@@ -327,12 +297,6 @@ def confirm_overwrite(destination, yes: bool, interaction) -> None:
 
 
 def world_output_flags(args: argparse.Namespace) -> list:
-    """The shared flags that write or reshape the world, where given.
-
-    Every verb's parser inherits them, so a verb that has no use for them
-    must refuse them by name: `shamash crs earth -e earth.wkt` quietly
-    writing nothing would look like it had worked.
-    """
     return [
         flag
         for flag, given in (
@@ -346,10 +310,6 @@ def world_output_flags(args: argparse.Namespace) -> list:
 
 
 def crs(args: argparse.Namespace) -> None:
-    """The `crs` verb: load a world and print one body's CRS. Writes no file.
-
-    The shared world-output flags are refused rather than ignored.
-    """
     ignored = world_output_flags(args)
     if ignored:
         raise ValueError(
@@ -381,10 +341,6 @@ def map_init(args: argparse.Namespace) -> None:
 
 
 def in_project_world(action):
-    """A map action on an existing project: load the world its map.yml
-    names, then act. -w is refused -- a second opinion on which world the
-    project belongs to could only disagree with the first."""
-
     def run_action(args: argparse.Namespace) -> None:
         if args.worldfile:
             raise ValueError(
@@ -423,11 +379,6 @@ MAP_ACTIONS = {
 
 
 def map_verb(args: argparse.Namespace) -> None:
-    """The `map` verb: one action on a map project directory.
-
-    It writes into its project and nowhere else, so the world-output flags
-    are refused like crs refuses them.
-    """
     ignored = world_output_flags(args)
     if ignored:
         raise ValueError(
@@ -456,8 +407,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         sh.logger.info("EXIT SUCCESSFUL")
         return 0
     except Exception:
-        # Without this the CLI exits 1 with no output at all — no stdout, no
-        # log line, no traceback — and every failure inside run() looks
-        # identical. Goes to stderr, so `shamash -p > world.yml` stays clean.
         sh.logger.exception("EXIT FAILED")
         return 1

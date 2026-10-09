@@ -70,9 +70,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
     parent_planet: str = field(
         metadata={
             "required": True,
-            # radius and parent_star are what main_planet_tidal_forces and
-            # habitability_star read off the host; a Star has the first but
-            # not the second, which is what makes it an illegal parent.
             "parent_needs": ("parent_star", "radius"),
             "backref": "moons",
             "description": "Id of the Planet this moon orbits.",
@@ -80,15 +77,9 @@ class Moon(sh.models.Object, sh.models.Habitable):
     )
 
     def habitability_star(self):
-        """Habitable hook: a moon reaches its star through its planet."""
         return sh.god.summons(sh.god.summons(self.parent_planet).parent_star)
 
     def habitability_stellar_orbit(self):
-        """Habitable hook: a moon shares its planet's orbit around the star.
-
-        `self.parent_orbit` is the orbit around the *planet*, which is not
-        what the habitable-zone factor wants.
-        """
         planet = sh.god.summons(self.parent_planet)
         return sh.god.summons(planet.parent_orbit)
 
@@ -101,7 +92,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "our Moon defines that scale at 1 R☾.",
     )
     def radius(self) -> float:
-        """Radius (m) from mass (kg) and density (kg/m^3), sphere volume."""
         return planetary.sphere_radius_from_mass_density(self.mass, self.density)
 
     @property
@@ -114,12 +104,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "gravity wins. What stable checks the orbit's aphelion against.",
     )
     def outer_moon_zone(self) -> float:
-        """Farthest stable distance (m) from the parent planet: half the Hill
-        radius of the *planet* with respect to its star — the region where the
-        planet's gravity dominates the star's tidal pull. Uses the planet's
-        perihelion (worst case, sphere at its smallest) and the 0.5 prograde
-        stability factor. The same threshold `stable` checks against.
-        """
         planet = sh.god.summons(self.parent_planet)
         star = sh.god.summons(planet.parent_star)
         planet_orbit = sh.god.summons(planet.parent_orbit)
@@ -137,12 +121,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "the planet's tides tear it apart.",
     )
     def inner_moon_zone(self) -> float:
-        """Roche limit (m): closest stable distance from the parent planet.
-
-        From the parent planet's mass (kg) and radius (m), and this
-        moon's density (kg/m^3), via naturedynamics.astrophysics.planetary
-        .roche_limit.
-        """
         planet = sh.god.summons(self.parent_planet)
         return planetary.roche_limit(planet.mass, planet.radius, self.density)
 
@@ -155,7 +133,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "habitability factor is built on.",
     )
     def stable(self) -> bool:
-        """Whether the orbit's aphelion distance (m) stays inside outer_moon_zone."""
         orbit = sh.god.summons(self.parent_orbit)
         return orbit.aphelion_distance < self.outer_moon_zone
 
@@ -167,7 +144,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "surface. Our Moon ≈ 2.38 km/s, against Earth's 11.2 km/s.",
     )
     def escape_velocity(self) -> float:
-        """Escape velocity (m/s) from mass (kg) and radius (m)."""
         return planetary.escape_velocity(self.mass, self.radius)
 
     @property
@@ -180,13 +156,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "exact orbital point).",
     )
     def tidal_force(self) -> float:
-        """Tidal acceleration gradient (m/s^2/m) from the parent planet.
-
-        Evaluated at the orbit's semi_major_axis (m) as a representative
-        distance — orbital distance actually varies between perihelion
-        and aphelion, but there's no current-time/epoch model to pick an
-        exact point (same limitation as Orbit.true_anomaly).
-        """
         planet = sh.god.summons(self.parent_planet)
         orbit = sh.god.summons(self.parent_orbit)
         return tidal.tidal_force(
@@ -198,12 +167,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         si_unit=sh.utils.units.PowerUnit.W, export_unit=sh.utils.units.PowerUnit.W
     )
     def _reflected_luminosity(self) -> float:
-        """Luminosity-equivalent (W) of starlight this moon reflects.
-
-        Approximated as albedo_bond times the stellar flux incident at
-        the parent planet's orbital distance (m) from its star, times
-        this moon's cross-sectional area (pi * radius^2, m^2).
-        """
         planet = sh.god.summons(self.parent_planet)
         star = sh.god.summons(planet.parent_star)
         planet_orbit = sh.god.summons(planet.parent_orbit)
@@ -226,7 +189,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "computing a real value.",
     )
     def brightness(self) -> float:
-        """Apparent brightness (W/m^2) of reflected light, seen from parent_planet."""
         distance = math.dist(self.position, sh.god.summons(self.parent_planet).position)
         return photometry.inverse_square_flux(self._reflected_luminosity, distance)
 
@@ -240,21 +202,12 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "use.",
     )
     def absolute_magnitude(self) -> float:
-        """Magnitude-scale brightness of reflected light vs solar luminosity.
-
-        Reuses the same solar-calibrated magnitude scale as Star.magnitude
-        (naturedynamics.constants.SOLAR_ABSOLUTE_MAGNITUDE/SOLAR_LUMINOSITY),
-        treating _reflected_luminosity as this moon's effective luminosity
-        — an approximation, not the IAU H-G system used for real
-        solar-system bodies.
-        """
         return photometry.absolute_magnitude(
             self._reflected_luminosity,
             nd_constants.SOLAR_LUMINOSITY,
             nd_constants.SOLAR_ABSOLUTE_MAGNITUDE,
         )
 
-    # TODO Unify this with the planet-star tidal forces
     @property
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
@@ -265,12 +218,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "across every moon.",
     )
     def main_planet_tidal_forces(self) -> tuple[float, float]:
-        """Min/max tidal acceleration gradient (m/s^2/m) from the parent planet.
-
-        Uses tidal.tidal_force(primary_mass, secondary_mass, distance,
-        radius) at aphelion (min) and perihelion (max) distance (m), with
-        this moon's own radius (m) as the body receiving tides.
-        """
         _planet = sh.god.summons(self.parent_planet)
         _orbit = sh.god.summons(self.parent_orbit)
         min_tidal_force = tidal.tidal_force(
@@ -291,12 +238,6 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "resulting bulge height.",
     )
     def main_planet_tidal_range(self) -> tuple[float, float]:
-        """Min/max tidal range (m) raised on this moon by the parent planet.
-
-        Uses tidal.tidal_range(inducing_mass, receiving_mass,
-        receiving_radius, distance) at aphelion (min) and perihelion
-        (max) distance (m), with this moon's own radius (m).
-        """
         _planet = sh.god.summons(self.parent_planet)
         _orbit = sh.god.summons(self.parent_orbit)
         min_tidal_range = tidal.tidal_range(
@@ -317,29 +258,13 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "it spins relative to the moon.",
     )
     def main_planet_tidal_period(self) -> float:
-        """Tidal period (s) from the parent planet's rotation_period (s)
-        and this moon's orbital_period (s)."""
         _planet = sh.god.summons(self.parent_planet)
         _orbit = sh.god.summons(self.parent_orbit)
         return tidal.tidal_period(_planet.rotation_period, _orbit.orbital_period)
 
-    # @property
-    # def main_planet_tidal_water_levels(self) -> float:
-    #     return(tidal.tidal_water_level(0,self.tidal_range
-
-    # Relative properties, default is from Home planet
-
     def eclipses_possible(
         self, observer: str | None = None
     ) -> sh.utils.enums.EclipsesPossible:
-        """Whether angular sizes make eclipses geometrically possible.
-
-        observer: id of the observing body (defaults to parent_planet).
-        Compares this moon's and the parent star's apparent_size(observer)
-        (radians) — necessary but not sufficient: real eclipses also need
-        orbital-plane alignment, which isn't modeled (no current-time/
-        epoch concept exists yet, same limitation as Orbit.true_anomaly).
-        """
         observer = observer or self.parent_planet
         star = sh.god.summons(sh.god.summons(self.parent_planet).parent_star)
         ratio = self.apparent_size(observer) / star.apparent_size(observer)
@@ -350,13 +275,11 @@ class Moon(sh.models.Object, sh.models.Habitable):
         return sh.utils.enums.EclipsesPossible.NO
 
     def apparent_size(self, observer: str | None = None) -> float:
-        """Angular diameter (radians) as seen from observer (defaults to parent_planet)."""
         observer = observer or self.parent_planet
         distance = math.dist(self.position, sh.god.summons(observer).position)
         return photometry.angular_diameter(self.radius, distance)
 
     def apparent_magnitude(self, observer: str | None = None) -> float:
-        """Apparent magnitude as seen from observer (defaults to parent_planet)."""
         observer = observer or self.parent_planet
         distance_pc = (
             math.dist(self.position, sh.god.summons(observer).position)

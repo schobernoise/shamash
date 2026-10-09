@@ -1,11 +1,3 @@
-"""The Blender scene's numbers, checked as geometry rather than as text.
-
-Every orientation is tested by what it does to a direction -- where the star
-lands on the planet's own map, which way a moon looks -- so a transposed
-matrix or a flipped sign fails on the quantity that would look wrong in the
-render.
-"""
-
 import contextlib
 import copy
 import io
@@ -27,7 +19,6 @@ DEG = math.radians
 
 
 def body_frame(rotation, vector):
-    """A world direction in a body's own axes: the transpose undoes it."""
     return [
         sum(rotation[row][col] * vector[row] for row in range(3)) for col in range(3)
     ]
@@ -43,8 +34,6 @@ def lat_lon(v):
 class Scene(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """The seed world's scene, baked once: most tests only read it, and a
-        bake with its two observers costs a fifth of a second."""
         cls.enterClassContext(contextlib.redirect_stderr(io.StringIO()))
         tmp = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
         with computed():
@@ -77,7 +66,7 @@ class Scene(unittest.TestCase):
         scene = self.bake(world)
         planet = scene["bodies"][0]
         lat, lon = lat_lon(body_frame(planet["rotation"], scene["star"]["direction"]))
-        self.assertAlmostEqual(lat, 0.0, places=9)  # an equinox
+        self.assertAlmostEqual(lat, 0.0, places=9)
         self.assertAlmostEqual(lon, 75.0, places=9)
 
     def test_the_pole_leans_towards_plus_y_by_the_tilt(self):
@@ -174,7 +163,6 @@ class Scene(unittest.TestCase):
 
     def test_unpainted_ground_is_sea_where_there_is_an_ocean(self):
         earth, moon = self.seed()["bodies"]
-        # Sea level is grey 140 of the default range; 141 is the first land.
         self.assertLess(140 / 255, earth["ocean_below"])
         self.assertLess(earth["ocean_below"], 141 / 255)
         self.assertIsNone(moon["ocean_below"], "no atmosphere, no ocean")
@@ -203,7 +191,7 @@ class Scene(unittest.TestCase):
                 self.assertAlmostEqual(dot, 1.0 if a == b else 0.0, places=12)
         self.assertAlmostEqual(math.hypot(*location), distance, places=12)
         inward = [-c / distance for c in location]
-        view = [-c for c in columns[2]]  # a camera looks along its -z
+        view = [-c for c in columns[2]]
         self.assertAlmostEqual(sum(a * b for a, b in zip(view, inward)), 1.0, places=12)
         self.assertGreaterEqual(columns[1][2], -1e-12, "north up, level at a pole")
 
@@ -235,7 +223,7 @@ class Scene(unittest.TestCase):
         self.assertLooksAtCentreNorthUp(earth, 2)
         moon_radius = scene["bodies"][1]["radius"]
         self.assertAlmostEqual(moon["location"][2], 3 * moon_radius, places=12)
-        self.assertLooksAtCentreNorthUp(moon, 3 * moon_radius)  # at the pole too
+        self.assertLooksAtCentreNorthUp(moon, 3 * moon_radius)
 
     def test_night_lights_are_a_fraction_of_daylight(self):
         scene = self.seed()
@@ -254,7 +242,6 @@ class Scene(unittest.TestCase):
 
 
 def unwrapped(longitudes):
-    """Longitudes in degrees made continuous across the antimeridian."""
     out = [longitudes[0]]
     for lon in longitudes[1:]:
         out.append(out[-1] + (lon - out[-1] + 180) % 360 - 180)
@@ -286,8 +273,6 @@ class GroundTrack(unittest.TestCase):
         self.assertLess(max(abs(lat) for lat, _ in track), 1e-9)
 
     def test_it_reaches_tilt_plus_inclination_and_no_further(self):
-        # raan 0 puts the moon's node on the equinox line, the equator's own
-        # node, so the two planes meet at tilt + inclination.
         track, facts = self.track()
         limit = math.degrees(facts["tilt"] + facts["inclination"])
         self.assertAlmostEqual(max(abs(lat) for lat, _ in track), limit, delta=0.05)
@@ -349,8 +334,6 @@ def cross(a, b):
 
 
 class Observer(unittest.TestCase):
-    """The view from the ground, baked topocentric: x east, y north, z up."""
-
     @classmethod
     def setUpClass(cls):
         cls.enterClassContext(contextlib.redirect_stderr(io.StringIO()))
@@ -396,7 +379,7 @@ class Observer(unittest.TestCase):
         rotation = self.earth["camera"]["rotation"]
         view = [-rotation[i][2] for i in range(3)]
         up = [rotation[i][1] for i in range(3)]
-        for got, want in zip(view, (1.0, 0.0, 0.0)):  # azimuth 90: east
+        for got, want in zip(view, (1.0, 0.0, 0.0)):
             self.assertAlmostEqual(got, want, places=12)
         self.assertEqual(up, [0.0, 0.0, 1.0])
 
@@ -409,14 +392,10 @@ class Observer(unittest.TestCase):
             self.assertAlmostEqual(got, want, places=9)
 
     def test_the_sun_rises_a_quarter_turn_before_it_is_overhead(self):
-        # Overhead at 0°/0° at the equinox (subsolar_longitude 0, declination
-        # 0), so the next sunrise comes three quarters of a day later, give
-        # or take the star's ~1° a day along the orbit.
         z = [key["star"]["direction"][2] for key in self.earth["keys"]]
         self.assertAlmostEqual(z[0], 1.0, places=6)
         rise = next(k for k in range(1, len(z)) if z[k - 1] < 0 <= z[k])
         self.assertAlmostEqual(rise / (len(z) - 1), 0.75, delta=0.01)
-        # Due east, at declination 0; the sky texture's azimuth is a compass's.
         self.assertAlmostEqual(
             self.earth["keys"][rise]["sky"][1], math.pi / 2, delta=0.02
         )
@@ -424,9 +403,7 @@ class Observer(unittest.TestCase):
     def test_frame_zero_shows_the_moon_where_the_orbit_scene_has_it(self):
         earth, moon = self.scene["bodies"]
         rotation = earth["rotation"]
-        axes = [
-            [rotation[i][c] for i in range(3)] for c in (1, 2, 0)
-        ]  # east, north, up at 0°/0°
+        axes = [[rotation[i][c] for i in range(3)] for c in (1, 2, 0)]
         stand = 1 + self.facts["height"] / self.facts["R"]
         relative = [m - stand * u for m, u in zip(moon["location"], axes[2])]
         want = [
@@ -494,7 +471,7 @@ class Observer(unittest.TestCase):
     def test_the_ground_is_lit_through_the_air_towards_the_sun(self):
         zenith = self.earth["air"]["view"][-1][1]
         for got, want in zip(self.earth["keys"][0]["ground_light"], zenith):
-            self.assertAlmostEqual(got, want, places=6)  # noon: sun overhead
+            self.assertAlmostEqual(got, want, places=6)
         z = [key["star"]["direction"][2] for key in self.earth["keys"]]
         rise = next(k for k in range(1, len(z)) if z[k - 1] < 0 <= z[k])
         red, green, blue = self.earth["keys"][rise]["ground_light"]
@@ -522,9 +499,6 @@ class ObserverHeight(unittest.TestCase):
 
 
 class Loop(unittest.TestCase):
-    """The animation, checked against laws rather than against the solver:
-    Kepler's second law for both orbits, the moon's extremes, the spin."""
-
     @classmethod
     def setUpClass(cls):
         tmp = Path(tempfile.mkdtemp())
@@ -558,13 +532,11 @@ class Loop(unittest.TestCase):
         self.assertAlmostEqual(math.hypot(*moon[120]), self.apoapsis, places=9)
         areas = [
             math.hypot(*cross(a, b)) / 2 for a, b in zip(moon, moon[1:] + moon[:1])
-        ]  # the last pair closes the loop, back to periapsis
+        ]
         self.assertLess((max(areas) - min(areas)) / min(areas), 1e-4)
 
     def test_the_planet_sweeps_equal_areas_around_its_star(self):
         star = self.animation["star"]
-        # r is proportional to 1/sqrt(irradiance), so this reads distance off
-        # the light and angle off the direction, independently of the solver.
         rates = [
             math.acos(
                 min(1.0, sum(x * y for x, y in zip(a["direction"], b["direction"])))
@@ -580,7 +552,6 @@ class Loop(unittest.TestCase):
         step = 2 * math.pi * self.animation["seconds_per_frame"] / self.rotation_period
         pole = [row[2] for row in poses[0]["rotation"]]
         for before, after in zip(poses, poses[1:]):
-            # The turn between frames, seen in world space: R_after R_before^T.
             x_before = [row[0] for row in before["rotation"]]
             x_after = [row[0] for row in after["rotation"]]
             turn = math.atan2(

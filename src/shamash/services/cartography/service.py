@@ -1,25 +1,3 @@
-"""Mapping a body's surface: its coordinate reference system, and map
-projects -- a directory of equirectangular Inkscape templates, one per body,
-whose grid layers shamash draws and may redraw (`sh.services.svg` holds the layer
-mechanics).
-
-A CRS here is WKT2:2019 for a sphere the size of the body, in the shape PROJ
-prints for the IAU 2015 planetary catalogue (`projinfo IAU_2015:49900`,
-`:49910`, ...): "<Body> - Sphere / Ocentric", a "Reference Meridian" at 0,
-planetocentric latitude, east-positive longitude, and the same METHOD and
-PARAMETER names and ids for each projection. Copying that shape is what makes
-the output read as any other planetary CRS to QGIS, GDAL and pyproj.
-
-Two things it deliberately does not do:
-
-- Carry an authority ID. An `ID["IAU",...]` would claim a code the IAU never
-  issued; the REMARK says where the CRS came from instead.
-- Tell PROJ which body this is. Neither WKT2 nor PROJJSON can, so PROJ guesses
-  from the radius, and treats a sphere of roughly 6,330-6,423 km as Earth
-  (PROJ 9.8.1): it will build a "ballpark" transform to WGS 84 for a fictional
-  world that size. A world further from Earth's size is refused, as it should be.
-"""
-
 from __future__ import annotations
 
 import json
@@ -51,34 +29,21 @@ MANIFEST = "map.yml"
 EXPORT_SCRIPT = "export.sh"
 SETUP_SCRIPT = "setup.sh"
 
-#: Default elevation range of a height map, metres, black to white. The span
-#: is 255 x 80 m, so each 8-bit grey is 80 m and sea level (0 m) falls
-#: exactly on grey 140 (#8C8C8C), which is what unpainted ground exports as.
 ELEVATION_RANGE = (-11200.0, 9200.0)
 
-#: Where each body's rotation-locked Blender camera sits unless map.yml says
-#: otherwise: above lat/lon in degrees, `distance` body radii from its centre.
 CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
 
-#: Where the observer on each body stands (degrees) and which way they look
-#: (azimuth, degrees clockwise from north: 90 faces east, towards sunrise).
 OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-#: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
-#: The sample Earth and Moon a seed-world project starts from, one directory
-#: per body id, built by scripts/build_sample_data.sh; ATTRIBUTION.md there
-#: credits every source.
 SAMPLE = Path(sh.__file__).resolve().parent / "data" / "sample"
 
-#: Scripts that run inside another application (QGIS, later Blender), shipped
-#: with the package and copied into a map project. shamash never imports them.
 APPS = Path(sh.__file__).resolve().parent / "apps"
 
 
 class _Bare(str):
-    """A WKT enumeration value -- north, ellipsoidal -- written unquoted."""
+    pass
 
 
 _DEGREE = ("ANGLEUNIT", "degree", 0.0174532925199433)
@@ -91,7 +56,6 @@ def _parameter(name, value, unit, epsg_code):
 
 
 def _conversion(projection: str, central_meridian: float):
-    """CONVERSION for a projection, parameters as IAU 2015 has them in PROJ."""
     clon = _parameter("Longitude of natural origin", central_meridian, _DEGREE, 8802)
     false_origin = (
         _parameter("False easting", 0, _METRE, 8806),
@@ -158,10 +122,6 @@ def _axis(name, direction, order, unit, meridian=None):
 
 
 def _projected_axes(projection: str):
-    """Plain east/north, except at the poles, where IAU (like EPSG) points
-    both axes along a meridian: south from the north pole, north from the
-    south pole.
-    """
     if projection == "north-polar":
         return (
             _axis("easting (X)", "south", 1, _METRE, meridian=90),
@@ -176,12 +136,6 @@ def _projected_axes(projection: str):
 
 
 def _wkt(node, indent: int = 0) -> str:
-    """Render a (KEYWORD, *args) tuple as WKT, laid out the way PROJ prints it.
-
-    Scalars stay on the keyword's line; every nested node goes on a line of
-    its own, one level deeper. Strings are quoted with WKT's doubled-quote
-    escape; numbers go through repr(), so a radius keeps every digit.
-    """
     keyword, *args = node
     pad = "\n" + " " * (indent + 4)
     parts = []
@@ -198,7 +152,6 @@ def _wkt(node, indent: int = 0) -> str:
 
 
 def surface_types() -> list:
-    """Entity types with a surface to map, i.e. that provide radius."""
     return sorted(
         name
         for name, cls in sh.models.ENTITY_TYPES.items()
@@ -207,21 +160,12 @@ def surface_types() -> list:
 
 
 class CartographyService:
-    """Maps of a body's surface. Read-only: it adds nothing to the world."""
-
     def crs(
         self,
         entity_id: str,
         projection: str = "geographic",
         central_meridian: float = 0.0,
     ) -> str:
-        """WKT2:2019 for a sphere of the entity's radius.
-
-        projection: one of PROJECTIONS; "geographic" is latitude/longitude.
-        central_meridian: degrees, the projection's longitude of origin. The
-            polar projections are centred on the pole and refuse anything
-            but 0, rather than ignoring it.
-        """
         if projection not in PROJECTIONS:
             raise sh.core.exceptions.InvalidProjectionError(
                 "unknown projection {!r}, expected one of {}".format(
@@ -292,12 +236,6 @@ class CartographyService:
         major: float = 30.0,
         minor: float = 10.0,
     ) -> None:
-        """Start a map project: a template for the body and for each of its
-        moons, and a manifest naming the world they were drawn from.
-
-        world_path: recorded so later actions reload the same world; None
-            means the seed world shipped with shamash-core.
-        """
         if directory.exists() and any(directory.iterdir()):
             raise sh.core.exceptions.MapProjectError(
                 str(directory), "not empty; map init only starts a new project"
@@ -359,8 +297,6 @@ class CartographyService:
         self._write_scripts(directory, manifest)
 
     def add_layers(self, directory: Path) -> None:
-        """Give every template in a project the channel layers it lacks, and
-        rewrite export.sh. Painted channels are left exactly as they are."""
         manifest = read_manifest(directory)
         for body_id in manifest["bodies"]:
             path = self._template(directory, body_id)
@@ -373,10 +309,6 @@ class CartographyService:
         self._write_scripts(directory, manifest)
 
     def update_grids(self, directory: Path) -> None:
-        """Redraw the grid layer of every template in a project, e.g. after
-        the world's axial_tilt changed. Each SVG is copied to map.svg.bak
-        first; every layer that is not shamash's is left as it is.
-        """
         manifest = read_manifest(directory)
         grid = manifest["grid"]
         for body_id, body in manifest["bodies"].items():
@@ -392,16 +324,6 @@ class CartographyService:
         self._write_scripts(directory, manifest)
 
     def georef(self, directory: Path) -> None:
-        """Georeference every exported PNG of a project -- map.png and each
-        channel -- for GDAL/QGIS: a world file (.pgw) for its placement and
-        .png.aux.xml for its CRS, the body's equirectangular sphere. The
-        height channel also gets the Scale/Offset that turn its grey into
-        metres, so QGIS reads it as a DEM.
-
-        Sizes are read from each PNG, so an export at any resolution is
-        placed correctly. Bodies with no map.png yet are named in a warning;
-        a project with no export at all is refused.
-        """
         manifest = read_manifest(directory)
         missing = []
         for body_id, body in manifest["bodies"].items():
@@ -438,9 +360,6 @@ class CartographyService:
             )
 
     def write_qgis(self, directory: Path) -> None:
-        """Write qgis/project.json and the PyQGIS script that turns it into one
-        .qgz per body. shamash never imports QGIS; the script runs inside it.
-        """
         manifest = read_manifest(directory)
         bodies = []
         for body_id in manifest["bodies"]:
@@ -487,9 +406,6 @@ class CartographyService:
         self._write_setup_script(directory)
 
     def _write_setup_script(self, directory: Path) -> None:
-        """setup.sh: every derived file of the project, regenerated in order,
-        through the same Python that wrote it -- so a project started from a
-        development checkout keeps using that checkout."""
         shamash = "{} -m shamash".format(shlex.quote(sys.executable))
         _write_script(
             directory / SETUP_SCRIPT,
@@ -518,13 +434,6 @@ class CartographyService:
         )
 
     def _write_export_script(self, directory: Path, manifest: dict) -> None:
-        """export.sh: every PNG Blender and QGIS read, through Inkscape's own
-        command line, one file per run. The colour map hides the grid and
-        the channels; each channel is exported alone at page size (hidden
-        layers are shown in memory first; the SVG on disk is not touched),
-        height as 16-bit grey filled with the sea-level grey, so unpainted
-        ground is 0 m rather than the white Inkscape would otherwise give it.
-        """
         channels = sh.services.svg.CHANNELS
         lines = [
             "#!/usr/bin/env bash",
@@ -575,15 +484,10 @@ class CartographyService:
         return body
 
     def _owned_layers(self, body_id: str, width: int, major: float, minor: float):
-        """Every layer shamash draws in a body's template: the grid, and for
-        a body with moons their ground tracks."""
         tracks = self._ground_tracks(body_id, width)
         return [self._grid(body_id, width, major, minor)] + ([tracks] if tracks else [])
 
     def _ground_tracks(self, body_id: str, width: int):
-        """The owned orbits layer: one sublayer per moon, holding the path of
-        the point directly beneath it over the Blender loop. None for a body
-        without moons."""
         body = sh.god.summons(body_id)
         if not sh.utils.provides(type(body), "moons") or not body.moons:
             return None
@@ -608,8 +512,6 @@ class CartographyService:
         return layer
 
     def _grid(self, body_id: str, width: int, major: float, minor: float):
-        """The owned grid layer: minor and major graticule, and the tropics
-        and polar circles for a body that has them."""
         scale = width / sh.services.svg.REFERENCE_WIDTH
         grid = sh.services.svg.owned_layer("shamash-grid", "shamash: grid")
         for name, step, skip, stroke, stroke_width in (
@@ -643,8 +545,6 @@ class CartographyService:
         return grid
 
     def _circles_of_latitude(self, body_id: str) -> tuple:
-        """Tropics and polar circles in degrees, both hemispheres; empty for a
-        body without them, with a warning when only the tilt is missing."""
         body = sh.god.summons(body_id)
         if not sh.utils.provides(type(body), "tropic_latitude"):
             return ()
@@ -662,11 +562,6 @@ class CartographyService:
 
 
 def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> None:
-    """Paint a template with a body's shipped sample, linked rather than
-    embedded from <body>/assets/: colour in the surface layer, each raster
-    channel in its channel, lakes in the water channel, and the coastline
-    as a hidden layer of its own -- a vector reference to redraw from, not
-    part of the exported map."""
     assets = body_dir / "assets"
     assets.mkdir()
     layers = {g.get("id"): g for g in document.getroot()}
@@ -706,9 +601,6 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
 
 
 def _write_script(path: Path, lines: list) -> None:
-    """An executable script, replaced atomically: setup.sh rewrites itself
-    (through `map layers`) while bash is still reading it, and a new inode
-    keeps the running bash on the old file."""
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
     temporary.chmod(0o755)
@@ -717,9 +609,6 @@ def _write_script(path: Path, lines: list) -> None:
 
 
 def png_header(path: Path) -> tuple:
-    """(width, height, bit depth, colour type) from the IHDR chunk every PNG
-    opens with: 8 signature bytes, a 4-byte length, b"IHDR", two big-endian
-    uint32s, then one byte each. Colour type 0 is greyscale."""
     with open(path, "rb") as file:
         head = file.read(26)
     if head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
@@ -728,18 +617,9 @@ def png_header(path: Path) -> tuple:
 
 
 def png_is_blank(path: Path) -> bool:
-    """Whether every pixel of a PNG with alpha is fully transparent, which is
-    what Inkscape exports where nothing is painted (as white at alpha 0).
-
-    It reads the filtered scanlines without unfiltering them. Every PNG
-    filter predicts a byte from the same byte of earlier pixels only (PNG
-    spec section 9, https://www.w3.org/TR/png-3/#9Filters), so alpha is
-    predicted from alpha alone: while all earlier alpha is zero, the
-    prediction is zero and the filtered byte is the alpha itself. Hence
-    every alpha is zero exactly when every filtered alpha byte is, and those
-    are a strided slice of each row. Rows are streamed, so a 10000 px map
-    never sits in memory.
-    """
+    # PNG filters predict a byte only from the same byte of earlier pixels
+    # (https://www.w3.org/TR/png-3/#9Filters), so alpha is all zero iff its
+    # filtered bytes are.
     width, _, depth, colour = png_header(path)
     if colour not in PNG_ALPHA_CHANNELS:
         return False
@@ -754,7 +634,7 @@ def png_is_blank(path: Path) -> bool:
             length, kind = struct.unpack(">I4s", header)
             data = file.read(length + 4)[:length]
             if kind == b"IHDR" and data[12]:
-                return False  # Adam7: rows of seven passes, not `stride` long
+                return False
             if kind != b"IDAT":
                 continue
             rows += inflate.decompress(data)
@@ -766,18 +646,10 @@ def png_is_blank(path: Path) -> bool:
 
 
 def png_size(path: Path) -> tuple:
-    """(width, height) in pixels."""
     return png_header(path)[:2]
 
 
 def snapped_elevation(body_id: str, elevation) -> tuple:
-    """((low, high) metres, sea-level grey 0-255) for a height map's range.
-
-    Unpainted ground exports as one 8-bit grey, so sea level is only exact if
-    0 m falls on one. A range straddling 0 is shifted (span kept) until it
-    does, with a warning when that moved it; a range not straddling 0 is
-    kept, and unpainted ground is its nearer end.
-    """
     low, high = (float(v) for v in elevation)
     span = high - low
     if span <= 0:
@@ -802,8 +674,6 @@ def snapped_elevation(body_id: str, elevation) -> tuple:
 
 
 def _georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
-    """World file and .aux.xml for one whole-globe PNG; with an elevation
-    range, also the band Scale/Offset from its grey to metres."""
     width, height, depth, colour = png_header(png)
     if width != 2 * height:
         raise sh.core.exceptions.MapProjectError(
@@ -837,12 +707,6 @@ def _georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
 
 
 def world_file(radius: float, width: int) -> tuple:
-    """The six lines of an ESRI world file for a whole-globe equirectangular
-    raster `width` px wide, in the metres of the body's equirectangular CRS.
-
-    A pixel is 2*pi*R/width on a side; the world file names the *centre* of
-    the top-left pixel, half a pixel in from the corner at (-pi*R, pi*R/2).
-    """
     pixel = 2 * math.pi * radius / width
     return (
         pixel,
@@ -855,7 +719,6 @@ def world_file(radius: float, width: int) -> tuple:
 
 
 def read_manifest(directory: Path) -> dict:
-    """A project's map.yml, refusing anything that is not one."""
     path = directory / MANIFEST
     if not path.is_file():
         raise sh.core.exceptions.MapProjectError(
@@ -894,9 +757,6 @@ def read_manifest(directory: Path) -> dict:
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:
-    """A body's map.yml mapping under `key`, over its defaults: a project
-    from before the key existed, or one that sets only some of it, gets the
-    rest from the defaults."""
     return {**defaults, **entry.get(key, {})}
 
 
@@ -919,10 +779,6 @@ def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: d
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:
-    """Whether a project's body has an ocean wherever its ground lies at or
-    below sea level: its map.yml `ocean` when set, otherwise whether it has
-    an atmosphere, since liquid water needs surface pressure. Projects from
-    before the key existed get that default too."""
     if "ocean" in entry:
         return entry["ocean"]
     return sh.god.summons_companion(body_id, sh.models.Atmosphere) is not None
@@ -947,8 +803,6 @@ def _check_template(body_id: str, width: int, major: float, minor: float) -> Non
 
 
 def _multiples(step: float, limit: float, skip: float | None = None) -> list:
-    """Every multiple of step within -limit..limit, so 0 is always a line;
-    those that are also multiples of skip are left to the coarser grid."""
     count = math.floor(limit / step + 1e-9)
     values = [k * step for k in range(-count, count + 1)]
     if skip is None:

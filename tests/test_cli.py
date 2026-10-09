@@ -1,11 +1,3 @@
-"""The CLI as a caller experiences it: exit codes, what lands on stdout,
-and what `create` writes to disk.
-
-Everything goes through `cli.main(argv)` -- the real entry point, the same
-function `[project.scripts]` binds -- rather than a subprocess, so a failure
-points at a line instead of at a shell.
-"""
-
 import contextlib
 import io
 import tempfile
@@ -21,7 +13,6 @@ SEED = sh.services.BaseService.default_world_path()
 
 
 def run(*argv):
-    """cli.main with stdout captured. Returns (exit code, stdout)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = cli.main(list(argv))
@@ -29,12 +20,6 @@ def run(*argv):
 
 
 class FlagPlacement(unittest.TestCase):
-    """A subparser writes its defaults over what the top-level parser already
-    put in the namespace, so the verb's copy of the shared flags uses
-    argparse.SUPPRESS. Without it, `-w` given *before* the verb is silently
-    discarded -- and nothing else would notice.
-    """
-
     def test_a_flag_means_the_same_on_either_side_of_the_verb(self):
         before = cli.parse_args(["-w", "w.yml", "-f", "json", "create", "Orbit", "sol"])
         after = cli.parse_args(["create", "Orbit", "sol", "-w", "w.yml", "-f", "json"])
@@ -54,9 +39,6 @@ class Output(unittest.TestCase):
         clean_process_world(self)
 
     def test_a_plain_run_prints_nothing(self):
-        """What makes it safe to script. BaseService.run defaults to printing
-        as a library; cli.main always passes the flag explicitly.
-        """
         self.assertEqual(run(), (0, ""))
 
     def test_print_matches_export_in_every_format(self):
@@ -69,7 +51,6 @@ class Output(unittest.TestCase):
                     self.assertEqual(printed, path.read_text(encoding="utf-8"))
 
     def test_printed_yaml_reloads(self):
-        """`shamash -p > world.yml` must yield a file that loads with -w."""
         _, printed = run("-p")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "round.yml"
@@ -88,14 +69,9 @@ class Output(unittest.TestCase):
 
 
 class CreateVerb(unittest.TestCase):
-    """`create` is the only thing in the CLI that modifies a file, so most of
-    what is worth testing here is what it refuses to do.
-    """
-
     def setUp(self):
         quiet_logging(self)
         clean_process_world(self)
-        # No terminal: a question with no answer must fail, never block.
         self.enterContext(mock.patch("sys.stdin.isatty", return_value=False))
         self.tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.world = Path(self.tmp) / "world.yml"
@@ -123,16 +99,9 @@ class CreateVerb(unittest.TestCase):
             )
 
     def test_it_refuses_without_somewhere_to_write(self):
-        """Without -w the input is the seed world inside the installed
-        package, and writing there would edit what every future run starts
-        from.
-        """
         self.assertEqual(run("create", "Biosphere", "earth", "-y")[0], 1)
 
     def test_it_refuses_to_write_csv(self):
-        """csv does not reload, so writing it back over a world file would
-        destroy it.
-        """
         code, _ = run(
             "create", "Biosphere", "earth", "-w", str(self.world), "-f", "csv", "-y"
         )
@@ -164,9 +133,6 @@ class CreateVerb(unittest.TestCase):
         self.assertTrue(elsewhere.read_text(encoding="utf-8"))
 
     def test_it_will_not_overwrite_without_being_told(self):
-        """The confirmation goes through InteractionService, which is what
-        makes a piped run refuse rather than silently rewrite a world.
-        """
         before = self.world.read_text(encoding="utf-8")
         code, _ = run(
             "create",

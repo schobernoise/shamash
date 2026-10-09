@@ -13,9 +13,6 @@ license-files = ["LICENSE"]
 dependencies = [
     "pyyaml",
     "rich",
-    # The physics backend, published on PyPI. For local development install
-    # the sibling checkout editable instead:
-    #     uv pip install -e ../naturedynamics
     "naturedynamics>=1.2",
 ]
 
@@ -26,9 +23,6 @@ Source = "https://codeberg.org/schobernoise/shamash-core"
 shamash = "shamash.cli:main"
 
 [project.optional-dependencies]
-# What `make install` asks for: `make format` runs black from the venv, and
-# the tests check every generated CRS against PROJ through pyproj. Test-only:
-# the CRS generator itself only writes text.
 dev = [
     "black",
     "pyproj",
@@ -42,11 +36,6 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# The seed world, the property docs a server hands to its frontend, and the
-# scripts `shamash map` copies into a project for QGIS/Blender to run.
-# BaseService.run() resolves the world relative to the installed package, so
-# a wheel that ships without it leaves a plain `shamash` run with nothing to
-# load.
 [tool.setuptools.package-data]
 shamash = [
     "data/*.yml",

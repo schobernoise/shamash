@@ -12,9 +12,9 @@ shamash is a toolbox for building a physically-modelled world (stars, planets, m
 - `shamash-web` — the React frontend that used to be `frontend/`, dockerized, talking to a shamash-server.
 - `worldbuilding-experiments` — the marimo notebooks, private.
 
-Nothing here may import from or know about those. Where a comment names one, it explains *why* core is shaped the way it is (a server worker must never block on stdin), not a dependency. History from before the split, including those paths, is in this repo's git log.
+Nothing here may import from or know about those, though their needs still shape core (a server worker must never block on stdin). History from before the split, including those paths, is in this repo's git log.
 
-The project is early-stage and under active restructuring — expect stub methods (some deliberately raising `NotImplementedError` with a docstring explaining what's missing) and half-ported modules. Don't assume a stub or gap is something you introduced; check git history/blame before "fixing" what may be intentionally unfinished. A `NotImplementedError` carrying a docstring is scaffolding, not a bug.
+The project is early-stage and under active restructuring — expect stub methods (some deliberately raising `NotImplementedError` with a message saying what's missing) and half-ported modules. Don't assume a stub or gap is something you introduced; check git history/blame before "fixing" what may be intentionally unfinished. A `NotImplementedError` carrying such a message is scaffolding, not a bug.
 
 **Two remotes, and they mean different things.** `origin` (`ssh://git@dev.fs.or.at:2222/schobernoise/shamash-core.git`) is development and takes every commit; `codeberg` (`ssh://git@codeberg.org/schobernoise/shamash-core.git`) is publishing and should only ever receive tagged releases. A release is an annotated tag on `main` (`v2026.1.1`) pushed to codeberg together with `main`, so `git tag` is the list of releases. **Tags go to both remotes** (`git push origin --tags`) even though commits only reach codeberg at a release — the release history should survive on the remote that has everything, not only on the one it is published to. Bump `version` in `pyproject.toml` in the commit the tag points at — that is the single source, and `__version__.py` reads it from the checkout in preference to `importlib.metadata` precisely so it is right the moment it is bumped. Don't push development work to codeberg. The tagged commit is also what goes to PyPI (`make publish-test`, check it installs, then `make publish`; tokens are `PYPI_TEST_TOKEN`/`PYPI_TOKEN` from `~/.local_bashrc`, and a test.pypi.org token is not a pypi.org one — mixing them is a 403); shamash-server pins that exact version, so a release here is what unblocks a server change that needs it. `naturedynamics` is a separate repo with its own remote; push it when a change there ships with one here.
 
@@ -84,6 +84,10 @@ No linter/type-checker is wired into `make`; `pyrightconfig.json` points pyright
 `pyproject.toml`'s `dependencies` are exactly what `src/` imports: `pyyaml`, `rich`, `naturedynamics`. That is deliberate for a PyPI package — `numpy`/`scipy`/`matplotlib` used to be listed here and nothing in `src/` imports them; `naturedynamics` declares all three itself. `tomli` went too (`requires-python >=3.12` always has `tomllib`). The `dev` extra (`black`, `pyproj`) is what `make install` asks for: `make format` runs black from the venv, and `tests/test_cartography.py` checks every generated CRS against PROJ through pyproj. **pyproj is test-only** — the generator writes text and must never import it. `requirements.txt` (used by `make venv`) mirrors `dependencies` — keep the two in sync by hand when adding one.
 
 `rich` is used only for `-p`'s syntax highlighting (`rich.console`/`rich.syntax`). Depend on `rich`, not `rich-cli` — the latter is the standalone `rich` command-line tool, which drags in `requests`, `textual`, `docutils`, `rich-rst` and their transitive deps, and pins `rich` to an old release, for a binary this project never calls.
+
+### Comments
+
+**The code carries no comments and no docstrings; the reasoning lives in this file and in git history.** Stripped on 2026-10-09 to match the global code-style guidelines. What survives is deliberate: tool pragmas (`# noqa: E402` on the eager `god`/`logger` bindings) and source citations at the point of use: Artifexian's radius relation in `Star.radius`, Kiang et al. 2007 above `Biosphere`, the PNG filter spec in `png_is_blank`, Kasten & Young in `tests/test_scene.py`. Non-obvious reasoning goes here, not into a comment. Help text is not a comment: argparse `description=`, `PropertyMeta`/field `description` metadata and the `NotImplementedError` messages are user-facing and stay.
 
 ### Known issues
 
@@ -260,7 +264,7 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 
 `exceptions/` defines a broad `AppError` hierarchy (config/DB/validation/auth/resource/business-logic/file/rate-limit) that logs on construction, plus an `ExceptionRegistry` and response-mapping helpers — mostly general-purpose scaffolding; prefer raising the most specific existing subclass over adding a new hierarchy. Four things about it are load-bearing rather than scaffolding:
 
-- **`AppError.__init__` takes a `log_level`, and `_log` honours it.** It used to hardcode `logger.error`, ignoring the argument entirely. `MissingModelDataError` and `NoOrbitRelationError` both pass `logging.DEBUG`, because `iter_computed_properties` provokes them as *control flow* — a world that declines to model a planetary core raised 14 ERROR lines per dump for a condition its own docstring calls normal. If you add an exception that a normal export can trigger, pass `log_level` too.
+- **`AppError.__init__` takes a `log_level`, and `_log` honours it.** It used to hardcode `logger.error`, ignoring the argument entirely. `MissingModelDataError` and `NoOrbitRelationError` both pass `logging.DEBUG`, because `iter_computed_properties` provokes them as *control flow* — a world that declines to model a planetary core raised 14 ERROR lines per dump for a condition the model treats as normal. If you add an exception that a normal export can trigger, pass `log_level` too.
 - **`calculationerror.py` holds errors about the world *data*** (`ErrorCategory.CALCULATION`, 2000-series): `InvalidWorldDataError` and its `InvalidUnitError`. Distinct from `spacetimeerror.py`'s `MissingRequiredFieldError`, which is about a field being *absent*; these are about a field being present but unreadable.
 - **`WorldFileNotFoundError`, not `FileNotFoundError`.** The old name shadowed the builtin, so an `except FileNotFoundError` inside the package would catch the app error and miss the `OSError` it meant.
 
@@ -334,7 +338,7 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 - **The loop is one orbit of the outermost moon in `FRAMES` (240) frames at `FPS` (24)**, or one rotation of a moonless planet. Everything is a function of t seconds after the equinox — `_starlight(t)`, `_planet_rotation(t)`, `_moon_pose(t)` — and the static fields are simply t = 0, so the still scene and frame 1 cannot disagree. The planet's mean anomaly at the equinox comes from its true anomaly there (180° − ϖ) through `eccentric_from_true_anomaly`/`mean_from_eccentric_anomaly`; Kepler's equation (`orbital.eccentric_anomaly`, Newton's method) carries both orbits on. The planet spins eastwards about its fixed pole once per `rotation_period` (≈41° per frame for Earth — under 180°, so keys interpolate unambiguously). The seam is honest: the Moon closes its orbit exactly (360.0000° over the loop), the spin and the star's ~27° drift do not.
 - **Every frame is keyed, linearly.** The script converts each pose to a quaternion kept on the previous one's hemisphere (`make_compatible` — q and −q are the same rotation, and keying the other sends interpolation the long way round), keys location/rotation, the sun's rotation and `energy`, and the star direction each atmosphere's day-side ramp reads (a node socket's `default_value` is animatable). **The new-keyframe interpolation preference does not reach keys inserted from Python**; they came out Bézier and bent the Moon's path 5e-3 units between frames. `linear()` sets them afterwards through `action.layers[0].strips[0].channelbag(action_slot).fcurves` — Blender 4.4+'s layered actions; the old `Action.fcurves` is gone in 5.x. Read back from the `.blend`, every key matches `scene.json` (locations exactly, rotations to float32) and a half-frame lands on the linear midpoint.
 - **Channels wire into the ground material when exported**, each optional (`body["channels"][name]` is a path or `null`): height as a Bump node whose distance is the elevation span in planet radii — true scale, so relief is subtle from orbit, by choice; water as roughness 1.0 → 0.05 and specular 0.1 → 0.5, which gives oceans the star's glint, by a mask that is the union of the water channel's alpha (lakes) and, for a body with an ocean, height below `ocean_below` — the height-map value half an 8-bit grey above sea level, so unpainted ground (exactly sea level) is sea and the first grey up is land; with no height exported, an ocean body is sea everywhere. `ocean_below` is `null` for a body without an ocean; night lights as emission of their painted colour × alpha × a night-side ramp over dot(normal, star), at `NIGHT_FRACTION` (0.05, artistic — real city lights are ~1e-4 of daylight and would vanish like the stars) of E/π, with that star direction keyed per frame like the atmosphere's; clouds as a shell `CLOUD_ALTITUDE` (10 km, true scale) above the ground, keyed with the body so they turn with it. Height and masks load as Non-Color. **Clouds are BLENDED, not DITHERED**: the dithered shell left black speckle over clouds and ground at any sample count (64 and 128 compared). Faint specks remain on land under blended clouds — a known, minor Eevee artefact.
-- **Conventions for data the model lacks**, documented in the module docstring: a moon is at its periapsis at the moment shown (no epoch), an unset `raan` is 0, moons are tidally locked (lon 0 along −position, north along `orbit_normal`), and an unset `axial_tilt` draws the planet upright with a WARNING.
+- **Conventions for data the model lacks**, recorded only here: a moon is at its periapsis at the moment shown (no epoch), an unset `raan` is 0, moons are tidally locked (lon 0 along −position, north along `orbit_normal`), and an unset `axial_tilt` draws the planet upright with a WARNING.
 - **Light is physical and exposure eye-adapted.** Eevee's sun strength is irradiance in W/m², and a white Lambertian surface reads exactly E/π (measured: 433.0 under 1361), so `exposure = log2(EXPOSURE_TARGET·π/E)` makes every world as bright as Earth looks to us; only the star's colour (`star_color`, through `srgb_to_linear` — Blender colours are linear) differs. The sun lamp's `angle` is the star's angular diameter. The starfield is at `STARFIELD_FRACTION` (1e-6, an order-of-magnitude guess) of E/π: invisible at a daylight exposure, as in real photos from orbit.
 - **The atmosphere is a shell 12 scale heights deep** (`Atmosphere.scale_height`, RT/Mg, mean of its (perihelion, aphelion) pair; Earth 8.4 km → +1.6% of the radius), glowing at the limb on the day side, tinted by `sky_color`, its emission `RIM_FRACTION`·E/π scaled by surface pressure in atmospheres. `RIM_FRACTION` is tuned by eye. The shell must set `visible_shadow = False`, or it shadows the planet.
 - **Textures sit on albedo.** A body's base colour is a grey of its `albedo_bond`, with its exported `map.png` mixed over it by the PNG's alpha: Inkscape exports an unpainted template as transparent, and Blender reads transparent pixels as black. Blender's default UV sphere already maps an equirectangular image the shamash way (lon 0 on +x, 90°E on +y, north on +z, seam at 180°), verified with a test texture, so no correction is applied.
@@ -404,3 +408,81 @@ for m in $(find src/shamash -name '*.py' -not -name '__main__.py' -not -path '*/
   venv/bin/python -c "import $m" >/dev/null 2>&1 || echo "FAIL $m"
 done
 ```
+
+## Details by module
+
+Recovered from the comments and docstrings stripped on 2026-10-09: what the sections above did not already say. Add a new note under the module it is about.
+
+### Build and release
+
+- `make dist` empties `dist/` first: `uv build` adds to it and `uv publish` uploads all of it, so a wheel left from the last release would go up again.
+- `make publish`/`publish-test` hand the token to uv through its environment rather than `--token`, so it appears in neither make's echo nor the process list.
+- `make test-packaging` stays out of `make test` because the wheel build takes ~15 s and the suite belongs in the edit loop. Run it before cutting a release.
+- `scripts/build_sample_data.sh` sources: Blue Marble for **March** (the scene shows the vernal equinox), ETOPO 2022 averaged down, Black Marble and the cloud mosaic as colour + alpha for Earth; LROC colour and LOLA heights for the Moon, where metres are `(value - 20000) / 2`; Natural Earth land and lakes as SVG path data in degrees. Its `grey` helper maps metres to the 8-bit grey of a range starting at LOW in 80 m steps.
+
+### Models
+
+- **`Star.radius`** uses Artifexian's relation to stay light on dependencies. The heavier alternative is [isochrones](https://isochrones.readthedocs.io/en/latest/starmodel.html), which fits stellar evolution grid models.
+- `Star.star_supports_earthlike_life`: 0.5-1.4 M☉ and at least 3.5 Gyr old. `Star.habitable_zone` is the conservative zone, computed in L☉ and AU and returned in metres.
+- **`Moon.outer_moon_zone`** is half the *planet's* Hill radius around its star, taken at the planet's perihelion (the worst case), with the 0.5 prograde stability factor. `Moon.stable` checks the moon's aphelion against it.
+- `Moon`'s tidal force from its planet is evaluated at `semi_major_axis` as a representative distance, since there is no epoch to pick a point on the orbit.
+- `Moon`'s brightness is `albedo_bond` × the stellar flux at the planet's distance × its cross-section, put on the solar-calibrated magnitude scale `Star.magnitude` uses. It is **not** the IAU H-G system real small bodies use.
+- `Moon.eclipses_possible` compares angular sizes only. That is necessary, not sufficient: orbital-plane alignment needs the missing epoch model.
+- `Atmosphere.sky_color` is computed at the zenith (air mass 1.0), the least arbitrary place to look and where the classic Rayleigh blue comes from; towards the horizon the sky would pale. An airless body's sky is black. `atm_molar_mass` gives Earth 0.02893 kg/mol against a real dry-air 0.02896.
+- **`Biosphere.surface_irradiance` and `Magnetosphere`'s wind density use the orbital *mean* distance**, not the (perihelion, aphelion) pair: plants integrate over a season, and a body has one magnetosphere. The solar wind lands at 6.7 particles/cm³ at 1 AU against a real ~7. Pigment decisions are made on photon flux, since photosynthesis is quantum-driven. `red_edge_wavelength` is what is actually searched for as a biosignature, more than the colour. A Moon parent has no `parent_star`, so a moon's magnetosphere raises `AttributeError`, like its atmosphere's temperature.
+- Habitability factors:
+  - `band` is a plateau, not a peak: a planet at 0.98 AU is no less habitable than one at 1.00.
+  - Magnetic shielding is floored at 0.25 so it cannot veto: unshielded Mars is bad at keeping air, not disqualified.
+  - `surface_temperature` averages the (perihelion, aphelion) pair, because a world is judged on its year rather than its best day.
+  - `habitability_limiting_factor` is `None` at full marks, because naming an arbitrary factor there would read as a complaint.
+
+### Exceptions
+
+- `AppError` records its call stack with `stack(0)`: no source context, because reading and caching every frame's source line cost ~0.1 ms per error for lines nothing uses.
+- `AdditionalInputRequiredError`'s message carries the question *text*, not the field name: it is the whole report a piped run or an HTTP caller gets.
+- `InvalidConfigError` (a bad `PUT /v1/settings` payload) is a sibling of `ConfigurationError`, not a subclass: 422 for what the caller sent, against 500 for a broken deployment. Like the other validators it collects every problem before raising.
+
+### Services
+
+- **`Worldloader.load` types every `OSError` it can meet**: a path that is a directory, a file that is not UTF-8, and the rest (ENOTDIR, ELOOP, ENAMETOOLONG, an I/O error mid-read), so none reaches an HTTP caller as a bare 500. `resolve_value` catches `TypeError` from the symbol index too: `unit: [kg]` is unhashable and escaped as a 500 while `unit: 5` was a 422.
+- **`CreateService` checks everything about what the caller typed before asking anything**: unknown field names and taken ids first, because failing after three answered prompts wastes the hardest input to give. Parent fields are filled in two passes, legality first: in declaration order, `create Moon sol` built an orbit around the star and only then refused, leaving that orbit behind. A free orbit slot is offered before a new orbit is made. Naming a parent for a Star is the mistake, not omitting one.
+- `CelestialService.create_single_orbit` strategies:
+  - `add` creates the new orbit alongside the existing ones.
+  - `reuse_first` overwrites the first existing orbit and keeps *that orbit's* id, not the new `orbit_id`.
+  - `regenerate` respaces every existing orbit from `semi_major_axis` by `orbit_resonance`, reusing each orbit's id, and adds nothing.
+  
+  `star_orbit_generator` mirrors `planet_orbit_generator` one level up; there was never a separate spec for it.
+- `InteractionService` prompts on **stderr**, like every other message, so `shamash create ... -p > world.yml` still redirects only the world. `cli.main`'s failure handler also logs to stderr. Without it a failing run exits 1 with no output at all.
+- `print_highlighted` passes `background_color="default"` so the dump keeps the terminal's own background.
+- `png_is_blank` gives up on an Adam7-interlaced PNG and returns `False`, because its rows are seven passes rather than `stride` bytes long. `svg` writes coordinates to a thousandth of a pixel and ground tracks to a tenth.
+
+### Blender scene constants
+
+- `ATMOSPHERE_SCALE_HEIGHTS` 12: the visible limb glow of Earth reaches roughly 6-12 scale heights.
+- `CLOUD_ALTITUDE` 10 km: Earth's clouds sit mostly below ~12 km, so at true scale they hug the surface from orbit.
+- `GROUND_REACH` 4 horizon distances: the disc's edge sits within 0.01° of eye level, against a true horizon dip of 0.03° on Earth.
+- `OBSERVER_NEAR` leaves the ground under a 1.8 m observer in view from 3 m away, at the bottom of an 18 mm frame. Earth's star takes about ten observer frames to clear the horizon.
+- `RGB_WAVELENGTHS` are the dominant wavelengths of the sRGB primaries: a three-sample stand-in for integrating Beer-Lambert over the spectrum. `VIEW_ALTITUDES` are densest near the horizon, where transmission changes fastest.
+- `SKY_SUN_IRRADIANCE` 164 was measured in Cycles on Blender 5.2: the sun disc was integrated at 60° and 30° elevation (137 and 120) and extrapolated through Beer-Lambert. `STARFIELD_FRACTION` makes the stars appear about 20 stops above a daylight exposure.
+- In `build_scene.py`:
+  - UV spheres are built with bmesh rather than the operator, which only reaches the context scene; the vertices and UVs match the operator's (checked).
+  - The atmosphere rim is `Facing^6` for the limb times a ramp over dot(normal, star) across the terminator.
+  - A sun lamp shines along its local −z, so it points away from the star.
+  - A moon's north is its orbit normal, so it does not show the libration of an eccentric orbit.
+
+### Tests
+
+- `test_physics.py`'s tolerances are tight on purpose. A unit dropped somewhere in a chain gives numbers wrong by orders of magnitude yet plausible in isolation, and a loose tolerance would wave exactly those through.
+- `test_scene.py` bakes the seed world's scene once per class: a bake with its two observers costs a fifth of a second.
+- `tests/worlds.py`: the parsed seed world is deep-copied by `seed_world()` so an edit cannot poison the next test. `seed_entry(type)` exists so a perturbation of one key of a mapping field keeps the other keys: dropping four species from `atm_composition` would test something nobody meant to test.
+
+### Open TODOs
+
+These were `TODO` comments in the code; none is on the README roadmap.
+
+- Unify `Moon`'s planet tidal forces with `Planet`'s star tidal forces. A commented-out `Moon.main_planet_tidal_water_levels` stub sat beside it.
+- `Star.habitable_zone` should log a WARNING when no habitable zone can be set.
+- `Star.star_supports_earthlike_life` should take the habitable zone into account.
+- `Star`'s observer-relative distances: "implement eccentricity". Probably stale, since `distances_from_orbit` already returns the (perihelion, aphelion) pair.
+- `BaseService.run`: make `-i` exclusive, so that only the input world is taken.
+- `Orbit.current_speed` existed as a commented-out stub: it needs `true_anomaly`, i.e. the epoch model.

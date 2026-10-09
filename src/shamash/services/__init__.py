@@ -1,20 +1,3 @@
-"""Re-exports for the services.
-
-    import shamash as sh
-
-    sh.services.BaseService, sh.services.Worldloader
-
-Each service is a subpackage of the form services/<name>/service.py;
-`formats` is the one module exported alongside them, holding the three
-notations a serialized world is written in.
-
-Resolution is lazy (PEP 562 `__getattr__`) — see `shamash/__init__.py`
-for why. It is also what lets a model reach `sh.services.CelestialService`
-from inside a function without closing the models -> services -> models cycle;
-keep such access inside the function, never at model module level. Add new
-exports to both `_EXPORTS` and the TYPE_CHECKING block.
-"""
-
 from __future__ import annotations
 
 import importlib
@@ -36,10 +19,6 @@ _EXPORTS = {
     "check_parent": ("shamash.services.create.service", "check_parent"),
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
-    # Modules rather than symbols: `sh.services.formats.render(data, fmt)`,
-    # `sh.services.cartography.PROJECTIONS` -- the package, see its __init__ for
-    # why -- and
-    # `sh.services.svg`, the layer mechanics of a map template.
     "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
@@ -47,7 +26,6 @@ _EXPORTS = {
 
 
 def __getattr__(name: str):
-    """Import a service class, or a service module, on first access."""
     if name not in _EXPORTS:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module_path, attribute = _EXPORTS[name]
@@ -61,7 +39,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
+if TYPE_CHECKING:
     from shamash.services.base.service import BaseService
     from shamash.services.cartography.service import CartographyService
     from shamash.services import cartography

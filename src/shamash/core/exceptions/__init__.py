@@ -1,17 +1,3 @@
-"""Re-exports for the exception hierarchy.
-
-    import shamash as sh
-
-    raise sh.core.exceptions.EntityDoesNotExistError()
-
-Prefer raising the most specific existing subclass over adding a new
-hierarchy; when you do add one, export it here too — in both `_EXPORTS` and
-the TYPE_CHECKING block.
-
-Resolution is lazy (PEP 562 `__getattr__`) — see `shamash/__init__.py`
-for why.
-"""
-
 from __future__ import annotations
 
 import importlib
@@ -52,7 +38,6 @@ _EXPORTS = {
 
 
 def __getattr__(name: str):
-    """Import an exception class on first access."""
     if name not in _EXPORTS:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     value = getattr(importlib.import_module(_EXPORTS[name]), name)
@@ -64,7 +49,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
+if TYPE_CHECKING:
     from shamash.core.exceptions.apperror import (
         AppError,
         ConfigurationError,

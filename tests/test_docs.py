@@ -1,11 +1,3 @@
-"""Every described property has a doc page, and no page is orphaned.
-
-A popover links to its page unconditionally, so a description without a
-page is a dead link and a page without a description is unreachable. The
-pages ship inside the package next to the models they document, which is
-what lets this be checked in the same commit as a new `description`.
-"""
-
 import re
 import unittest
 from pathlib import Path

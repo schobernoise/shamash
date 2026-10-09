@@ -1,11 +1,3 @@
-"""The `god` registry, and the scoping that lets two worlds exist at once.
-
-Entities never hold references to each other -- they hold id strings and
-resolve them on demand -- so the registry is the reactive graph the whole
-model rests on, and `scope()` is what makes that graph safe to compute
-twice concurrently.
-"""
-
 import concurrent.futures
 import unittest
 
@@ -32,10 +24,6 @@ class Registry(unittest.TestCase):
             self.assertIs(sh.god.summons(assigned), orbit)
 
     def test_summons_names_the_id_it_could_not_find(self):
-        """It used to raise the bare default message -- readable beside a
-        traceback, useless as an HTTP 422, where the traceback is exactly
-        what the caller does not get.
-        """
         with sh.god.scope():
             with self.assertRaises(
                 sh.core.exceptions.EntityDoesNotExistError
@@ -45,9 +33,6 @@ class Registry(unittest.TestCase):
         self.assertEqual(caught.exception.details["entity_id"], "ghost")
 
     def test_summons_companion_returns_none_rather_than_raising(self):
-        """A body legitimately may have no atmosphere, so absence is an
-        answer here, not an error.
-        """
         with computed():
             self.assertIsNotNone(
                 sh.god.summons_companion("earth", sh.models.Atmosphere)
@@ -58,15 +43,6 @@ class Registry(unittest.TestCase):
 
 
 class Scoping(unittest.TestCase):
-    """CLAUDE.md: 'Measured, 20 computes over 8 threads. With scope() the same
-    20 return one distinct result per input world and leave the process
-    world empty.'
-
-    Without it, two concurrent computes over one dict do not merely merge
-    entities -- they raise RuntimeError: dictionary changed size during
-    iteration.
-    """
-
     def test_the_process_world_is_untouched_by_a_scope(self):
         self.assertEqual(sh.god.world, {})
         with computed():

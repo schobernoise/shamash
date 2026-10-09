@@ -1,14 +1,3 @@
-"""Re-exports for the cartography service, resolved lazily (PEP 562).
-
-`sh.services.cartography` names this package, not `service.py`. It has to:
-importing `shamash.services.cartography.service` makes the import machinery
-bind this package as `shamash.services.cartography`, and a bound attribute
-means `sh.services.__getattr__` never fires again -- so an export pointing at
-`service.py` returned this package instead, without PROJECTIONS, as soon as
-anything had touched `CartographyService` first. Exporting the package and
-re-exporting from here makes both routes land on the same object.
-"""
-
 from __future__ import annotations
 
 import importlib
@@ -50,7 +39,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_EXPORTS))
 
 
-if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
+if TYPE_CHECKING:
     from shamash.services.cartography.service import (
         APPS,
         MANIFEST,

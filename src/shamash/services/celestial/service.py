@@ -12,19 +12,6 @@ class CelestialService:
         first_moon_orbit_radius: float | None = None,
         slots: int | None = None,
     ) -> list[sh.models.Orbit]:
-        """Generate and register `slots` candidate moon orbits around parent_planet.
-
-        parent_planet: id of the planet these orbits circle.
-        orbit_resonance: dimensionless multiplier applied to each
-            successive orbit's semi_major_axis (m), e.g. a Laplace-style
-            resonance ratio. Defaults to the live `sh.settings.config`
-            value -- resolved here, not as a parameter default, since a
-            parameter default is frozen at import time and would never see
-            a setting edited afterwards.
-        first_moon_orbit_radius: semi_major_axis (m) of the first slot.
-        slots: number of orbit slots to generate.
-        Each Orbit is registered via god.creates(). Returns the created list.
-        """
         config = sh.settings.config
         if orbit_resonance is None:
             orbit_resonance = config.default_laplace_resonance_ratio
@@ -59,26 +46,6 @@ class CelestialService:
         strategy: str | None = None,
         orbit_resonance: float | None = None,
     ) -> sh.models.Orbit:
-        """Create (or reconcile) one Orbit around `parent_id`.
-
-        Unlike `planet_orbit_generator`/`star_orbit_generator`, this adds a
-        single orbit to whatever already exists for the parent, and has an
-        opinion about what to do when one already does -- the "warning!"
-        cases from the README's collision spec. `strategy` is only
-        meaningful once a collision exists; passing it when there is
-        nothing to collide with is harmless (it's simply not consulted).
-
-        strategy=None with existing orbits: raises OrbitCollisionError so
-            the caller can ask the user, then retry with a strategy.
-        strategy="add": create the new orbit alongside whatever exists.
-        strategy="reuse_first": overwrite the existing orbit found first
-            (README: "wipe and recreate as first orbit with same id") --
-            keeps that orbit's own `_id`, not `orbit_id`.
-        strategy="regenerate": respace every existing orbit by
-            `orbit_resonance`, starting at `semi_major_axis`, reusing each
-            orbit's own `_id`. Does not add a new orbit -- "add" already
-            covers that.
-        """
         if orbit_resonance is None:
             orbit_resonance = sh.settings.config.default_laplace_resonance_ratio
 
@@ -135,39 +102,25 @@ class CelestialService:
         first_planet_orbit_radius: float | None = None,
         slots: int | None = None,
     ) -> list[sh.models.Orbit]:
-        """Generate and register `slots` candidate planet orbits around parent_star.
-
-        Same resonance-spacing approach as planet_orbit_generator, one
-        level up (planets around a star rather than moons around a
-        planet) — there's no separate spec for this one in the original
-        stub, so it deliberately mirrors planet_orbit_generator's shape.
-        """
         return self.planet_orbit_generator(
             parent_star, orbit_resonance, first_planet_orbit_radius, slots
         )
 
     def kelvin_to_rgb(self, kelvin: float) -> tuple[int, int, int]:
-        """Approximate (R, G, B) color (each 0-255) for a color temperature.
-
-        kelvin: color temperature in Kelvin.
-        """
         temp = kelvin / 100
 
-        # Red
         if temp <= 66:
             red = 255
         else:
             red = temp - 60
             red = 329.698727446 * (red**-0.1332047592)
 
-        # Green
         if temp <= 66:
             green = 99.4708025861 * math.log(temp) - 161.1195681661
         else:
             green = temp - 60
             green = 288.1221695283 * (green**-0.0755148492)
 
-        # Blue
         if temp >= 66:
             blue = 255
         elif temp <= 19:

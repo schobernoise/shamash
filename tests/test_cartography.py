@@ -1,11 +1,3 @@
-"""The CRS generator, checked against PROJ itself rather than against text.
-
-A WKT string that merely looks right proves nothing; every CRS here is
-parsed by pyproj, and the projected ones are made to move real points, so a
-wrong parameter or a swapped axis fails on geometry instead of slipping past
-a string comparison.
-"""
-
 import contextlib
 import io
 import json
@@ -35,7 +27,6 @@ BODIES = ("sol", "earth", "earth_moon_1")
 
 
 def crs_of(entity_id, projection="geographic", central_meridian=0.0):
-    """(pyproj CRS, body radius) for an entity of the seed world."""
     with computed():
         wkt = sh.services.CartographyService().crs(
             entity_id, projection, central_meridian
@@ -45,7 +36,6 @@ def crs_of(entity_id, projection="geographic", central_meridian=0.0):
 
 
 def project(entity_id, projection, lon, lat, central_meridian=0.0):
-    """(x, y) of a lon/lat on the body, through its own geographic CRS."""
     target, radius = crs_of(entity_id, projection, central_meridian)
     source, _ = crs_of(entity_id)
     transformer = pyproj.Transformer.from_crs(source, target, always_xy=True)
@@ -68,12 +58,6 @@ class EveryBodyEveryProjection(unittest.TestCase):
 
 
 class Axes(unittest.TestCase):
-    """Axis order and direction as IAU defines them. The geometry tests go
-    through the body's own geographic CRS with always_xy, which normalises
-    the axes on both sides, so a swapped axis would pass every one of them.
-    A GIS reading the CRS does not normalise anything.
-    """
-
     EXPECTED = {
         "geographic": ["north", "east"],
         "north-polar": ["south", "south"],
@@ -94,8 +78,6 @@ class Axes(unittest.TestCase):
 
 
 class Geometry(unittest.TestCase):
-    """Closed-form positions on a sphere of radius R, to the millimetre."""
-
     def setUp(self):
         quiet_logging(self)
 
@@ -171,10 +153,6 @@ class Refusals(unittest.TestCase):
 
 
 def write_png(path, width, height, depth=8, colour=0, last_pixel=b""):
-    """A valid, blank PNG from the standard library alone: greyscale
-    (colour type 0) at 8 or 16 bits, RGB (2) or RGBA (6), with `last_pixel`
-    as the bottom-right pixel's bytes when given."""
-
     def chunk(kind, data):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
@@ -229,7 +207,6 @@ class Georeference(unittest.TestCase):
         a, d, b, e, c, f = sh.services.cartography.world_file(radius, width)
         pixel = 2 * math.pi * radius / width
         self.assertEqual((a, d, b, e), (pixel, 0.0, 0.0, -pixel))
-        # Centres half a pixel in, so the outer edges land on -pi*R and pi*R/2.
         self.assertAlmostEqual(c - pixel / 2, -math.pi * radius)
         self.assertAlmostEqual(f + pixel / 2, math.pi * radius / 2)
         self.assertAlmostEqual(c + (width - 0.5) * pixel, math.pi * radius)
@@ -265,9 +242,7 @@ class Georeference(unittest.TestCase):
                 scale = float(band.find("Scale").text)
                 self.assertEqual(offset, low)
                 self.assertAlmostEqual(offset + scale * (2**depth - 1), high)
-                sea = (
-                    140 * (2**depth - 1) // 255
-                )  # the grey unpainted ground exports as
+                sea = 140 * (2**depth - 1) // 255
                 self.assertAlmostEqual(offset + scale * sea, 0.0, places=6)
         self.assertTrue((self.project / "earth" / "height.pgw").is_file())
         write_png(self.project / "earth" / "height.png", 200, 100, 8, colour=2)
@@ -307,9 +282,6 @@ class Georeference(unittest.TestCase):
 
 class ExportOrder(unittest.TestCase):
     def test_the_module_export_survives_the_class_being_touched_first(self):
-        """Importing service.py binds the cartography *package* on
-        sh.services, after which __getattr__ never runs again. Needs a fresh
-        interpreter: this process has long since imported everything."""
         probe = (
             "import shamash as sh; sh.services.CartographyService; "
             "print(sh.services.cartography.PROJECTIONS[0])"
@@ -321,7 +293,6 @@ class ExportOrder(unittest.TestCase):
 
 
 def run(*argv):
-    """cli.main with stdout captured. Returns (exit code, stdout)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         code = cli.main(list(argv))
@@ -393,7 +364,6 @@ CHANNEL = "{https://shamash.fabianschober.com/ns}channel"
 
 
 def layers(path):
-    """{id: element} of every layer in an SVG, nested ones included."""
     root = ET.parse(path).getroot()
     return {
         g.get("id"): g
@@ -403,8 +373,6 @@ def layers(path):
 
 
 def line_offsets(layer, axis):
-    """The x of every vertical (axis "V") or y of every horizontal ("H")
-    line in a sublayer's path, read back from its `M x,y V/H n` segments."""
     d = layer.find(SVG + "path").get("d")
     starts = re.findall(r"M([-\d.]+),([-\d.]+)" + axis, d)
     return sorted(float(x if axis == "V" else y) for x, y in starts)
@@ -556,7 +524,7 @@ class MapProject(unittest.TestCase):
         self.assertIsNotNone(found["channel-clouds"].find(SVG + "circle"))
         self.assertTrue((project / "earth" / "map.svg.bak").is_file())
         stack = [g.get("id") for g in ET.parse(path).getroot()]
-        self.assertEqual(stack[-2:], ["shamash-grid", "shamash-orbits"])  # on top
+        self.assertEqual(stack[-2:], ["shamash-grid", "shamash-orbits"])
 
     def test_export_script_hides_the_grid_and_fills_height_with_sea_level(self):
         script = (self.init() / "export.sh").read_text()
@@ -635,7 +603,7 @@ class MapProject(unittest.TestCase):
         self.assertOffsets(line_offsets(found["shamash-grid-major"], "V"), major_lon)
         self.assertOffsets(line_offsets(found["shamash-grid-major"], "H"), major_lat)
         minor = line_offsets(found["shamash-grid-minor"], "V")
-        self.assertEqual(len(minor), 24)  # 36 ten-degree meridians, 12 of them major
+        self.assertEqual(len(minor), 24)
         tropic, polar = 23.44, 90 - 23.44
         expected = sorted(
             (90 - lat) / 180 * height for lat in (tropic, -tropic, polar, -polar)
@@ -643,14 +611,11 @@ class MapProject(unittest.TestCase):
         self.assertOffsets(line_offsets(found["shamash-grid-tropics"], "H"), expected)
 
     def assertOffsets(self, actual, expected):
-        """Coordinates are written to a thousandth of a pixel."""
         self.assertEqual(len(actual), len(expected))
         for got, wanted in zip(actual, expected):
             self.assertAlmostEqual(got, wanted, delta=0.0005)
 
     def test_north_is_up_and_east_is_right(self):
-        """The grid is symmetric about both axes, so it cannot catch a flipped
-        map on its own; one line each way can."""
         self.assertEqual(sh.services.svg.parallels([60], 10000), "M0,833.333H10000")
         self.assertEqual(sh.services.svg.meridians([90], 10000), "M7500,0V5000")
 
@@ -658,7 +623,7 @@ class MapProject(unittest.TestCase):
         found = layers(self.init() / "earth_moon_1" / "map.svg")
         style = found["shamash-grid-minor"].find(SVG + "path").get("style")
         self.assertIn("stroke-width:0.41", style)
-        self.assertNotIn("shamash-grid-tropics", found)  # a moon carries no tilt
+        self.assertNotIn("shamash-grid-tropics", found)
 
     def test_no_tilt_draws_the_rest_and_says_so(self):
         logging.disable(logging.NOTSET)
@@ -701,7 +666,6 @@ class MapProject(unittest.TestCase):
         self.assertEqual((project / "earth" / "map.svg.bak").read_bytes(), before)
 
     def test_redrawing_keeps_a_plugins_namespace_prefix(self):
-        """ElementTree renames any prefix it was not told about to ns0."""
         project = self.init()
         path = project / "earth" / "map.svg"
         text = path.read_text(encoding="utf-8")

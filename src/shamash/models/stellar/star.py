@@ -9,17 +9,9 @@ from naturedynamics.astrophysics import (
     stellar,
 )
 
-# NOTE: do not import shamash.services.celestial here. models/__init__
-# imports this module, so a service import at module level closes the cycle
-# models -> star -> services.celestial -> models. CelestialService was
-# imported here but never used; if a star ever needs it, import it inside
-# the function that uses it (as orbit.orbital_distance_unit does for Star).
-
 
 @dataclass(kw_only=True, repr=False)
 class Star(sh.models.Object):
-    """A star. Required inputs are marked in each field's metadata."""
-
     mass: float = field(
         metadata={
             "si_unit": sh.utils.units.MassUnit.KG,
@@ -39,10 +31,6 @@ class Star(sh.models.Object):
         }
     )
 
-    # Stellar wind, for magnetosphere calculations. Optional like the planet's
-    # core fields: a star without them is still a valid star, and only the
-    # magnetopause needs them. No unit enum exists for a mass loss rate
-    # (kg/s), so it stays undeclared and exports plain.
     mass_loss_rate: float | None = field(
         default=None,
         metadata={
@@ -82,9 +70,6 @@ class Star(sh.models.Object):
         },
     )
 
-    # We are going with Artifexian's simplified calculation here, to stay light on dependencies.
-    # There is a Python Package that incorporates Star Evolution Grid Models,
-    # Look Here: https://isochrones.readthedocs.io/en/latest/starmodel.html#Defining-a-star-model
     @property
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
@@ -93,18 +78,8 @@ class Star(sh.models.Object):
         "simplified main-sequence relation, not an input.",
     )
     def radius(self) -> float:
-        """Radius (m) from mass (kg), via Artifexian's main-sequence relation.
-
-        The relation is R/R_sun = (M/M_sun)^k -- a **ratio in and a ratio
-        out** -- so mass converts to solar masses first and the result
-        converts back to meters. Handing it kilograms directly puts every
-        star above the M < 1 branch (1.99e30 is not < 1.0) and returns ~1e17
-        "meters", which drives temperature to 0.35 K, star_color to black and
-        star_class to a raise. Sol lands at 1.000 RSol / 5771 K against a
-        real 5772 K; accuracy degrades at the ends of the main sequence
-        (0.5 MSol gives 4152 K against a real ~3800), which is the simplified
-        relation being simplified, not a bug.
-        """
+        # Artifexian, The WorldSmith 8.00: R/R☉ = (M/M☉)^0.8 below one solar
+        # mass, ^0.57 above.
         mass_solar = self.mass / nd_constants.SOLAR_MASS
         exponent = 0.8 if mass_solar < 1.0 else 0.57
         return mass_solar**exponent * nd_constants.SOLAR_RADIUS
@@ -117,7 +92,6 @@ class Star(sh.models.Object):
         "and age. Sol = 1 L☉ = 3.846e26 W.",
     )
     def luminosity(self) -> float:
-        """Luminosity (W) from mass (kg), temperature (K), and radius (m)."""
         return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
 
     @property
@@ -128,7 +102,6 @@ class Star(sh.models.Object):
         "from its luminosity and radius.",
     )
     def temperature(self) -> float:
-        """Temperature (K) from mass (kg) and radius (m)."""
         return stellar.effective_temperature(
             luminosity=self.luminosity, radius=self.radius
         )
@@ -143,7 +116,6 @@ class Star(sh.models.Object):
         "~1.57e7 K.",
     )
     def core_temperature(self) -> float:
-        """Virial temperature (K) from mass (kg) and radius (m)."""
         return stellar.virial_temperature(self.mass, self.radius)
 
     @property
@@ -155,7 +127,6 @@ class Star(sh.models.Object):
         "Sol: #FFF1EA.",
     )
     def star_color(self) -> float:
-        """Approximate (R, G, B) and Hex color from this star's temperature (K)."""
         return stellar.perceived_color(temperature=self.temperature)
 
     @property
@@ -184,14 +155,6 @@ class Star(sh.models.Object):
         "computed from mass. current_age must stay below this.",
     )
     def max_age(self) -> float:
-        """Main-sequence lifetime (s) from mass (kg).
-
-        naturedynamics.stellar.main_sequence_lifetime returns years, but
-        every duration stored on this model (e.g. current_age) is in
-        seconds — converted here via naturedynamics.constants
-        .EARTH_ORBITAL_PERIOD (seconds/year) so max_age and current_age
-        stay directly comparable.
-        """
         return (
             stellar.main_sequence_lifetime(self.mass)
             * nd_constants.EARTH_ORBITAL_PERIOD
@@ -205,7 +168,6 @@ class Star(sh.models.Object):
         "treating the star as a uniform sphere. Sol = 1408 kg/m³.",
     )
     def density(self) -> float:
-        """Mean density (kg/m^3) from mass (kg) and radius (m), sphere volume."""
         return planetary.density_from_mass_radius(self.mass, self.radius)
 
     @property
@@ -217,19 +179,12 @@ class Star(sh.models.Object):
         "Sol ≈ 4.83.",
     )
     def magnitude(self) -> float:
-        """Absolute magnitude, from luminosity (W) vs solar luminosity (W).
-
-        naturedynamics.constants.SOLAR_ABSOLUTE_MAGNITUDE is the fixed
-        calibration point of the magnitude scale (a defined reference,
-        not derivable from other physical constants).
-        """
         return photometry.absolute_magnitude(
             self.luminosity,
             nd_constants.SOLAR_LUMINOSITY,
             nd_constants.SOLAR_ABSOLUTE_MAGNITUDE,
         )
 
-    # TODO This must produce logging WARNING if no Habitable Zone is set
     @property
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
@@ -238,15 +193,6 @@ class Star(sh.models.Object):
         "receives Earth-like levels of stellar heating.",
     )
     def habitable_zone(self) -> tuple[float, float]:
-        """Conservative habitable zone bounds (m) from this star.
-
-        Standard inverse-square-law formula, which takes luminosity in
-        units of solar luminosity (self.luminosity is in watts, so it's
-        divided by naturedynamics.constants.SOLAR_LUMINOSITY first) and
-        naturally produces a result in AU — converted to meters here via
-        naturedynamics.constants.ASTRONOMICAL_UNIT, like every other
-        distance on this model, rather than being the one exception.
-        """
         luminosity_lsun = self.luminosity / nd_constants.SOLAR_LUMINOSITY
         inner_au = (luminosity_lsun / 1.1) ** 0.5
         outer_au = (luminosity_lsun / 0.53) ** 0.5
@@ -255,7 +201,6 @@ class Star(sh.models.Object):
             outer_au * nd_constants.ASTRONOMICAL_UNIT,
         )
 
-    # TODO This must also take habitable zone into account
     @property
     @sh.utils.PropertyMeta(
         si_unit=None,
@@ -266,25 +211,12 @@ class Star(sh.models.Object):
         "Planet.habitability for the fuller, per-planet picture.",
     )
     def star_supports_earthlike_life(self) -> bool:
-        """Whether mass (kg) and current_age (s) fall in the range
-        needed for earthlike-life-supporting stars: 0.5-1.4 solar masses
-        (mass is compared in units of naturedynamics.constants.SOLAR_MASS)
-        and old enough (>= 3.5 billion years) for life to have evolved."""
         mass_msun = self.mass / nd_constants.SOLAR_MASS
         if not (0.5 <= mass_msun <= 1.4):
             return False
         return self.current_age >= 3.5 * 1e9 * nd_constants.EARTH_ORBITAL_PERIOD
 
-    # Relative properties, observer is required
-
-    # TODO: Implement eccentricity, so distance can be calculated as a function
     def distances_from_orbit(self, observer_id) -> tuple[float]:
-        """(Perihelion, aphelion) distance (m) to an Observer orbiting this star.
-
-        Perihelion first — apparent_size/apparent_brightness/apparent_magnitude
-        all map over this pair element-wise and inherit the ordering, so
-        element 0 is always the closest/brightest/largest end.
-        """
         observer = sh.god.summons(observer_id)
         if observer.parent_star == self._id:
             observing_orbit = sh.god.summons(observer.parent_orbit)
@@ -294,19 +226,7 @@ class Star(sh.models.Object):
             )
         raise sh.core.exceptions.NoOrbitRelationError
 
-    # def _distance_to(self, observer_id: str) -> float:
-    #     """Straight-line distance (m) between this star and an observer.
-    #
-    #     observer_id: id of another registered Object (looked up via god).
-    #     Both objects' `position` fields must be (x, y, z) tuples in meters.
-    #     For now only observer on existing orbits can be calculated.
-    #     """
-    #     observer = sh.god.summons(observer_id)
-    #     return math.dist(self.position, observer.position)
-
     def apparent_size(self, observer_id: str) -> tuple[float]:
-        """Angular diameter (radians) as seen from observer_id in orbit,
-        returns a tuple."""
         distances = self.distances_from_orbit(observer_id)
         return (
             photometry.angular_diameter(self.radius, distances[0]),
@@ -314,7 +234,6 @@ class Star(sh.models.Object):
         )
 
     def apparent_brightness(self, observer_id: str) -> tuple[float]:
-        """Flux (W/m^2) received at observer_id, via the inverse-square law."""
         distances = self.distances_from_orbit(observer_id)
         return (
             photometry.inverse_square_flux(self.luminosity, distances[0]),
@@ -322,11 +241,6 @@ class Star(sh.models.Object):
         )
 
     def apparent_magnitude(self, observer_id: str) -> float:
-        """Apparent magnitude at observer_id, via the distance modulus.
-
-        distance is converted from meters to parsecs using
-        naturedynamics.constants.PARSEC first.
-        """
         distances_pc = [
             d / nd_constants.PARSEC for d in self.distances_from_orbit(observer_id)
         ]

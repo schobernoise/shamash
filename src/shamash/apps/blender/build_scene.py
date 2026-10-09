@@ -1,37 +1,3 @@
-"""Build blender/scene.blend from the scene.json `shamash map blender` wrote.
-
-Runs inside Blender's own Python, never shamash's:
-
-    blender -b --python-exit-code 1 -P blender/build_scene.py [-- --overwrite]
-
-Without --python-exit-code 1 Blender exits 0 even when this script raises,
-so a refusal would look like success.
-
-Every number comes from scene.json -- positions, orientations, the star's
-irradiance and angular size, exposure, and one pose per frame of the loop.
-This script only turns them into objects and keys, so the physics stays in
-shamash and naturedynamics.
-
-The .blend holds one scene for the orbit loop and one per observer: someone
-standing on a body, watching one of its days. Observer scenes are
-topocentric -- the observer at the origin, x east, y north, z up -- with
-their own copies of the other bodies, the star and every keyed material,
-because their clock is the body's day rather than the loop. Their own body
-is a flat ground disc under their feet, shaded with its surface material at
-the spot they stand on; the sky is Blender's, scaled to the star.
-
-A body's surface is a flat grey of its Bond albedo, with its exported
-map.png, when there is one, laid over it by the PNG's alpha: whatever is not
-painted yet reads as bare ground rather than as black. Each exported channel
-then adds what it holds: height as bump, water as glossy lakes, night lights
-as emission on the dark side, clouds as a shell just above the ground. A body
-with an ocean is glossy wherever its height lies at sea level or below, which
-includes everything not painted in height -- or all of it when height is not
-exported. Blender's default UV sphere already maps an
-equirectangular image the way shamash draws it: lon 0 on local +x, 90°E on
-+y, north on +z, the seam at lon 180.
-"""
-
 import json
 import sys
 from pathlib import Path
@@ -57,10 +23,6 @@ def place(scene, name, data):
 
 
 def sphere(scene, name, radius, segments=256):
-    """A UV sphere linked into `scene`. Built with bmesh rather than the
-    operator, which only reaches the context scene; its vertices and UVs
-    are the operator's (checked), and so map an equirectangular image the
-    shamash way."""
     mesh = bpy.data.meshes.new(name)
     shape = bmesh.new()
     shape.loops.layers.uv.new("UVMap")
@@ -78,8 +40,6 @@ def sphere(scene, name, radius, segments=256):
 
 
 def image(nodes, path, data=False):
-    """An image texture node; channels that hold numbers rather than colour
-    (height, masks) must not be decoded from sRGB."""
     node = nodes.new("ShaderNodeTexImage")
     node.image = bpy.data.images.load(str((HERE / path).resolve()), check_existing=True)
     if data:
@@ -88,7 +48,6 @@ def image(nodes, path, data=False):
 
 
 def mix(nodes, links, factor, a, b, data_type="FLOAT"):
-    """A Mix node blending constants a -> b by a factor socket, if given."""
     node = nodes.new("ShaderNodeMix")
     node.data_type = data_type
     node.inputs["A"].default_value = a
@@ -99,8 +58,6 @@ def mix(nodes, links, factor, a, b, data_type="FLOAT"):
 
 
 def wet(nodes, links, body, height):
-    """A socket that is 1 where the ground is water, or None for none: below
-    the body's sea level when it has an ocean, and wherever water is painted."""
     masks = []
     if body["ocean_below"] is not None:
         if height:
@@ -127,9 +84,6 @@ def wet(nodes, links, body, height):
 
 
 def surface(body, star, name):
-    """The ground: albedo grey with the colour map over it by its alpha,
-    then each exported channel. Returns the material and the nodes that read
-    the star's direction, which are keyed per frame with the sun."""
     mat, nodes, links = material(name)
     bsdf = nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = 1.0
@@ -146,8 +100,6 @@ def surface(body, star, name):
         links.new(over.outputs["Result"], bsdf.inputs["Base Color"])
     height = None
     if channels["height"]:
-        # Grey 0-1 spans the elevation range; at true scale the span is a
-        # fraction of a percent of the radius, and the bump reads its slopes.
         height = image(nodes, channels["height"], data=True)
         bump = nodes.new("ShaderNodeBump")
         bump.inputs["Distance"].default_value = body["relief"]
@@ -155,13 +107,11 @@ def surface(body, star, name):
         links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     water = wet(nodes, links, body, height)
     if water:
-        # Sea, and painted lakes: smooth enough to show the star's glint.
         rough = mix(nodes, links, water, 1.0, 0.05)
         links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
         shine = mix(nodes, links, water, 0.1, 0.5)
         links.new(shine.outputs["Result"], bsdf.inputs["Specular IOR Level"])
     if channels["night"]:
-        # Painted colour, by its alpha, only where the star has set.
         lights = image(nodes, channels["night"])
         geometry = nodes.new("ShaderNodeNewGeometry")
         lit = nodes.new("ShaderNodeVectorMath")
@@ -187,8 +137,6 @@ def surface(body, star, name):
 
 
 def clouds(scene, body, name):
-    """A shell just above the ground holding the cloud channel: its painted
-    colour where painted, transparent elsewhere."""
     shell = sphere(scene, name + " clouds", body["clouds_radius"])
     mat, nodes, links = material(name + " clouds")
     bsdf = nodes["Principled BSDF"]
@@ -196,9 +144,6 @@ def clouds(scene, body, name):
     cover = image(nodes, body["channels"]["clouds"])
     links.new(cover.outputs["Color"], bsdf.inputs["Base Color"])
     links.new(cover.outputs["Alpha"], bsdf.inputs["Alpha"])
-    # Blended, not dithered: Eevee's dithered shell left black speckle (its
-    # shadow noise) over clouds and ground alike, at any sample count. At a
-    # true-scale 10 km the shadow would fall almost under the cloud anyway.
     mat.surface_render_method = "BLENDED"
     mat.use_transparent_shadow = True
     shell.data.materials.append(mat)
@@ -206,9 +151,6 @@ def clouds(scene, body, name):
 
 
 def atmosphere(scene, body, star, name):
-    """A thin shell glowing at the limb on the day side, tinted by the sky
-    colour: Facing^6 picks the limb, a ramp over dot(normal, star) fades it
-    across the terminator. It must not cast shadows onto the planet."""
     shell = sphere(scene, name + " atmosphere", body["atmosphere"]["radius"])
     mat, nodes, links = material(name + " atmosphere")
     nodes.remove(nodes["Principled BSDF"])
@@ -247,9 +189,6 @@ def atmosphere(scene, body, star, name):
 
 
 def keyed_rotations(rotations):
-    """Quaternions, each on the same hemisphere as the one before: q and -q
-    are the same rotation, and keying the other one sends the interpolation
-    the long way round."""
     previous = None
     for rotation in rotations:
         if previous is not None:
@@ -270,10 +209,6 @@ def key_poses(obj, poses, frames):
 
 
 def linear(animated):
-    """Linear between keys: every frame is keyed from the exact solution,
-    and Blender's default Bezier easing would bend the path between them.
-    (The new-keyframe preference does not reach keys inserted from Python.)
-    F-curves live in action layers since Blender 4.4."""
     data = animated.animation_data
     bag = data.action.layers[0].strips[0].channelbag(data.action_slot)
     for curve in bag.fcurves:
@@ -282,10 +217,6 @@ def linear(animated):
 
 
 def starlight(scene, star, lights, day_sides, frames, name, lit=None, tints=None):
-    """The star as a sun lamp, its direction and irradiance keyed per frame,
-    together with the star direction each atmosphere's day-side ramp reads.
-    Given `lit`, it lights only those objects (light linking); given
-    `tints`, its colour is keyed through them, one per frame."""
     sun = place(scene, name, bpy.data.lights.new(name, "SUN"))
     sun.data.angle = star["angle"]
     sun.data.color = star["color"]
@@ -295,13 +226,10 @@ def starlight(scene, star, lights, day_sides, frames, name, lit=None, tints=None
         for obj in lit:
             receivers.objects.link(obj)
         sun.light_linking.receiver_collection = receivers
-        # Nothing in the sky shades the flat ground: only the lamp on the
-        # sky objects keeps shadows (Eevee's shadow pool overflowed with two).
         sun.data.use_shadow = tints is None
     for frame, tint in zip(frames, tints or []):
         sun.data.color = [c * t for c, t in zip(star["color"], tint)]
         sun.data.keyframe_insert("color", frame=frame)
-    # A sun lamp shines along its local -z: point that away from the star.
     rotations = keyed_rotations(
         (-Vector(light["direction"])).to_track_quat("-Z", "Y") for light in lights
     )
@@ -318,8 +246,6 @@ def starlight(scene, star, lights, day_sides, frames, name, lit=None, tints=None
 
 
 def starfield(name, emission, air=None):
-    """The stars as a world, behind everything; seen through the observer's
-    air when there is one: dimmed towards the horizon, the sky in front."""
     world = bpy.data.worlds.new(name)
     world.use_nodes = True
     nodes, links = world.node_tree.nodes, world.node_tree.links
@@ -332,7 +258,7 @@ def starfield(name, emission, air=None):
     links.new(cells.outputs["Distance"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], nodes["Background"].inputs["Color"])
     nodes["Background"].inputs["Strength"].default_value = emission
-    world.sun_threshold = 0.0  # no sun extracted from it: the lamp is the light
+    world.sun_threshold = 0.0
     if air is None:
         return world, None
     view = nodes.new("ShaderNodeTexCoord").outputs["Generated"]
@@ -351,9 +277,6 @@ def starfield(name, emission, air=None):
 
 
 def transmitted(nodes, links, air, view):
-    """A colour socket: the fraction of light from the view direction that
-    crosses the air, looked up by its sin(altitude) in the table shamash
-    tabulated (below the horizon, the horizon's)."""
     altitude = nodes.new("ShaderNodeSeparateXYZ")
     links.new(view, altitude.inputs[0])
     ramp = nodes.new("ShaderNodeValToRGB")
@@ -368,7 +291,6 @@ def transmitted(nodes, links, air, view):
 
 
 def dim(nodes, links, socket, factor):
-    """Multiply what feeds a colour socket by a colour socket."""
     product = nodes.new("ShaderNodeVectorMath")
     product.operation = "MULTIPLY"
     if socket.links:
@@ -380,10 +302,6 @@ def dim(nodes, links, socket, factor):
 
 
 def sky_light(nodes, links, spec, view, kind):
-    """Blender's multiple-scattering sky towards `view`, as a Background
-    (world) or Emission (in front of a body) node: scaled to the star's
-    irradiance, tinted by its colour, its sun keyed by `key_skies`. No sun
-    disc: the star disc object is the only visible star."""
     texture = nodes.new("ShaderNodeTexSky")
     texture.sky_type = "MULTIPLE_SCATTERING"
     texture.sun_disc = False
@@ -402,11 +320,6 @@ def sky_light(nodes, links, spec, view, kind):
 
 
 def through_air(mat, air, solid):
-    """A material of something beyond the observer's air, seen through it:
-    its colours dimmed by the transmission towards it, and for a solid body
-    the sky added in front -- skylight is scattered between the eye and the
-    body, which is why a daytime moon is pale, not dark. A transparent shell
-    gets only the dimming: its body behind it adds the sky once."""
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     incoming = nodes.new("ShaderNodeNewGeometry")
     view = nodes.new("ShaderNodeVectorMath")
@@ -429,13 +342,10 @@ def through_air(mat, air, solid):
     return sky
 
 
-#: The colour inputs light leaves a surface through, per node type.
 COLOURS = {"BSDF_PRINCIPLED": ("Base Color", "Emission Color"), "EMISSION": ("Color",)}
 
 
 def key_skies(skies, keys, frames):
-    """Key the sun of every sky texture to the star's elevation and compass
-    azimuth, which is how the texture measures them."""
     textures = [sky.id_data.nodes[sky["sky"]] for sky in skies]
     for frame, key in zip(frames, keys):
         for texture in textures:
@@ -454,7 +364,6 @@ def cameras(scene, specs, clip_end):
         cam.data.clip_start = 0.001
         cam.data.clip_end = clip_end
         if spec.get("parent"):
-            # In the body's own axes, so it turns with the body.
             cam.parent = bpy.data.objects[spec["parent"]]
             cam.matrix_basis = (
                 Matrix.Translation(spec["location"]) @ Matrix(spec["rotation"]).to_4x4()
@@ -477,10 +386,6 @@ def configure(scene, frames, fps, exposure, output):
 
 
 def populate(scene, data, bodies, poses, frames, suffix):
-    """Bodies with their clouds and atmospheres, keyed at `frames` from
-    `poses` ({id: one pose per frame}). Returns the nodes that read the
-    star's direction, for `starlight` to key, the bodies, and the shells
-    around them."""
     day_sides, solids, shells = [], [], []
     for body in bodies:
         name = body["id"] + suffix
@@ -502,10 +407,6 @@ def populate(scene, data, bodies, poses, frames, suffix):
 
 
 def ground(scene, body, star, spec, name):
-    """The observer's own body: a flat disc under their feet, shaded with
-    the body's surface material at the spot they stand on -- every UV of the
-    disc is that one point, so it is their ground's colour, and glossy if
-    they stand at sea."""
     mesh = bpy.data.meshes.new(name)
     shape = bmesh.new()
     uv = shape.loops.layers.uv.new("UVMap")
@@ -526,9 +427,6 @@ def ground(scene, body, star, spec, name):
 
 
 def star_disc(scene, star, spec, lights, frames, name):
-    """The star itself, seen: an emissive sphere of its angular size and
-    radiance E over its solid angle, kept along the star's direction. The
-    lamp lights the scene; this is only what the eye sees of the star."""
     disc = sphere(scene, name, spec["radius"], segments=32)
     mat, nodes, links = material(name)
     nodes.remove(nodes["Principled BSDF"])
@@ -546,7 +444,6 @@ def star_disc(scene, star, spec, lights, frames, name):
 
 
 def scaled(body, scale):
-    """A body shrunk about the observer, sizes in step with its distance."""
     shrunk = dict(body, radius=body["radius"] * scale, relief=body["relief"] * scale)
     shrunk["clouds_radius"] = body["clouds_radius"] * scale
     if body["atmosphere"]:
@@ -557,8 +454,6 @@ def scaled(body, scale):
 
 
 def observer(data, spec):
-    """A scene of its own for someone standing on a body: topocentric, over
-    one of the body's days, with copies of everything it shows."""
     scene = bpy.data.scenes.new(spec["name"])
     configure(
         scene,
@@ -598,8 +493,6 @@ def observer(data, spec):
             for obj in solids + shells
         ]
         key_skies([s for s in skies if s is not None], keys, frames)
-        # What lights the sky is the star as it is in space; what lights the
-        # ground is what of it crosses the air.
         starlight(scene, star, lights, day_sides, frames, name, lit=solids + shells)
         starlight(
             scene,

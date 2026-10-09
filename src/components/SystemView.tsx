@@ -1,21 +1,3 @@
-/**
- * The whole system, moving, on one scale.
- *
- * Distances between orbits are to scale and the habitable zone is drawn on
- * that same scale, so "is this planet in the zone" is a thing you look at
- * rather than a pair of numbers you compare. Three things deliberately are
- * *not* to scale, because at true scale they would be invisible:
- *
- *   * body sizes -- the Sun is 1/107th of an AU across;
- *   * moon orbits -- the Moon sits at 0.0026 AU, a quarter of a pixel here;
- *   * time, which is compressed so the outermost orbit takes ~20 s.
- *
- * The *ratios* of the orbital periods are real, taken from
- * `orbital_period`, so a moon laps its planet the right number of times. The
- * position within an orbit is still a constant-rate sweep, for the reason
- * `OrbitDiagram` documents: true anomaly needs an epoch model the world does
- * not have.
- */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Entity } from "../api/types";
 import { bodyColor, habitableZone } from "../lib/colors";
@@ -27,15 +9,9 @@ const H = 620;
 const CX = W / 2;
 const CY = H / 2;
 const MARGIN = 46;
-/** Wall-clock seconds for the outermost orbit. Everything else follows from
- *  the real period ratios. */
 const OUTER_REVOLUTION_S = 20;
-/** Moon orbits are drawn at a fixed radius; their real distance is in the
- *  tooltip. At true scale every moon would sit inside its planet's dot. */
 const MOON_RADIUS_PX = 26;
 
-/** What a tooltip shows, per type. Curated: the whole value set is one tab
- *  away in the matrix, and a hover is for orientation, not for study. */
 const TOOLTIP_KEYS: Record<string, string[]> = {
   Star: ["star_class", "temperature", "radius", "mass", "luminosity", "habitable_zone"],
   Planet: [
@@ -52,11 +28,9 @@ const TOOLTIP_KEYS: Record<string, string[]> = {
 interface Placed {
   entity: Entity;
   orbit: Entity | undefined;
-  /** Pixel semi-major axis and eccentricity, already scaled. */
   rx: number;
   ry: number;
   cx: number;
-  /** Seconds of wall clock per revolution. */
   cycle: number;
   color: string;
   size: number;
@@ -65,14 +39,6 @@ interface Placed {
 
 export function SystemView({ entities }: { entities: Entity[] }) {
   const byId = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
-  // Which body the fixed info box shows: whatever was last hovered, or the
-  // star before anything has been. Deliberately *not* cleared on
-  // mouseleave -- the info box is meant to keep showing it, not track the
-  // cursor. That sidesteps the bug a cursor-following tooltip had here: the
-  // bodies move via `requestAnimationFrame` writing `transform` straight to
-  // the DOM, so a body can drift out from under a stationary cursor with no
-  // real pointer event ever firing to tell React the mouse "left" it --
-  // exactly the case that left the old tooltip stuck open.
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef(speed);
@@ -88,8 +54,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
     const planetList = entities.filter((e) => e.type === "Planet");
     const moonList = entities.filter((e) => e.type === "Moon");
 
-    // Scale from the widest thing that has to fit: the furthest aphelion, or
-    // the outer edge of the habitable zone when that reaches further out.
     let widest = zone ? zone[1] : 0;
     for (const planet of planetList) {
       const orbit = orbitOf(planet);
@@ -146,8 +110,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
     const positions = new Map<string, [number, number]>();
 
     const frame = (now: number) => {
-      // An accumulated clock rather than elapsed-since-start, so changing the
-      // speed multiplier does not make everything jump.
       const delta = (now - last) / 1000;
       last = now;
       clock += reduced ? 0 : delta * speedRef.current;
@@ -182,7 +144,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
   }, [planets, moons]);
 
   const starColor = star ? bodyColor(star, entities) : "var(--warn)";
-  // Defaults to the star until something else is hovered.
   const shownId = hoveredId ?? star?.id ?? null;
   const shown = shownId ? byId.get(shownId) : undefined;
 
@@ -270,7 +231,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
             onMouseEnter={() => setHoveredId(body.entity.id)}
             style={{ cursor: "pointer" }}
           >
-            {/* A generous transparent disc, so a 3px moon is still hoverable. */}
             <circle r={Math.max(10, body.size * 2)} fill="transparent" />
             <circle
               r={body.size}
@@ -278,9 +238,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
               stroke="var(--bg)"
               strokeWidth="1"
             />
-            {/* A moon's label goes underneath. Its orbit is drawn at a fixed
-                26px, so a label set beside it lands on top of the planet's
-                own -- which is exactly what happened. */}
             <text
               x={body.size + 4}
               y={body.size < 5 ? 13 : 3}
@@ -315,9 +272,6 @@ export function SystemView({ entities }: { entities: Entity[] }) {
   );
 }
 
-/** Fixed to the canvas's bottom-right corner rather than following the
- *  cursor -- see the `hoveredId` comment above for why. Shows the last body
- *  hovered, or the star before anything has been. */
 function InfoBox({ entity }: { entity: Entity }) {
   const keys = TOOLTIP_KEYS[entity.type] ?? [];
   const unavailable = entity._unavailable ?? {};

@@ -1,10 +1,3 @@
-/**
- * The Settings page: a form over `Settings.Config`, generated from
- * `GET /v1/schema/config` rather than hand-written -- a new setting means
- * a new dataclass field on the backend, nothing here changes. Entirely
- * independent of `useWorld`/`useDraft`: this isn't world data, so it has
- * its own queries rather than riding the draft/snapshot pipeline.
- */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,9 +13,6 @@ import { configDocsUrl } from "../lib/docs";
 import { usePreferences } from "../state/preferences";
 import { unitOptions } from "../lib/units";
 
-/** Every dimension worth offering a display-unit choice for -- i.e. every
- *  one `lib/units.ts` knows more than one unit for. Order roughly matches
- *  how often each shows up in a world (mass/length/time first). */
 const UNIT_DIMENSIONS = [
   "mass",
   "length",
@@ -37,10 +27,6 @@ const UNIT_DIMENSIONS = [
   "magnetic field",
 ];
 
-/** Purely a client-side display preference -- see `state/preferences.ts`.
- *  Deliberately not part of the `Settings.Config` panel below: that one is
- *  server-backed simulation data, this is UI-only and never leaves the
- *  browser. */
 function DisplayUnitsPanel() {
   const preferredUnits = usePreferences((s) => s.preferredUnits);
   const setPreferredUnit = usePreferences((s) => s.setPreferredUnit);
@@ -110,9 +96,6 @@ export function SettingsPage() {
   const [values, setValues] = useState<Record<string, number> | null>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
-  // Seed the editable form once the current settings arrive -- a later
-  // refetch (after a save) must not clobber what's mid-edit, so this only
-  // fires while there's nothing local yet.
   useEffect(() => {
     if (settingsQuery.data && values === null) setValues(settingsQuery.data);
   }, [settingsQuery.data, values]);

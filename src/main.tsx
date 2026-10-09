@@ -5,9 +5,6 @@ import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
 import "./styles/global.css";
 
-// Nothing here is stale in the usual sense: a world is a pure function of the
-// draft, so a cached result stays correct forever and only the draft changing
-// should produce a new request.
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

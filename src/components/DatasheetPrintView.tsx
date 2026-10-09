@@ -1,19 +1,3 @@
-/**
- * The world, laid out for printing.
- *
- * Read-only by construction: fields are shown with `ReadRow`, the same
- * component `EntityPanel` uses for its `computed` half, rather than
- * `EditRow` -- an exported datasheet showing editable-looking inputs would
- * be its own lie. `_unavailable` properties are left blank (an em dash via
- * `ReadRow`'s own fallback) rather than annotated: diagnostics are a
- * debugging aid for the matrix tab, not something a shared PDF should
- * surface.
- *
- * Every capturable block carries `data-pdf-section` -- `lib/pdfExport.ts`
- * rasterizes each one independently and flows them across pages, the same
- * way text would wrap, rather than screenshotting the whole sheet as one
- * tall image and forcing a single page to hold an entire world.
- */
 import type { Entity } from "../api/types";
 import { fieldsOf, computedOf } from "../api/generated/entities";
 import { ReadRow } from "./values";
@@ -22,8 +6,6 @@ import { OrbitDiagram } from "./OrbitDiagram";
 import { SystemView } from "./SystemView";
 import { atmosphereOf } from "../lib/colors";
 
-/** Narrative order, matching `Overview.tsx` -- orbits are handled
- *  separately below since each needs its parent/occupant looked up. */
 const PRINT_ORDER = ["Star", "Planet", "Atmosphere", "Biosphere", "Magnetosphere", "Moon"];
 
 function EntityCard({ entity, entities }: { entity: Entity; entities: Entity[] }) {
@@ -135,8 +117,6 @@ export function DatasheetPrintView({
   entities: Entity[];
 }) {
   const byId = new Map(entities.map((e) => [e.id, e]));
-  // Same direction `god.summons_companion` searches: an orbit is found by
-  // whichever body's `parent_orbit` points at it, never the other way round.
   const occupantOf = (orbitId: string) =>
     entities.find((e) => e.parent_orbit === orbitId);
   const orbits = entities.filter((e) => e.type === "Orbit");

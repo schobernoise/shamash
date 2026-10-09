@@ -1,12 +1,3 @@
-/**
- * Every value in the world, as one sortable, filterable table.
- *
- * This is the tab TanStack Table actually earns: ~200 rows of ragged
- * (entity, key, value, unit) tuples, where the useful operations are "sort by
- * dimension", "show me everything unavailable" and "find every field whose
- * name contains 'tidal'". The per-entity panels stay hand-laid-out, because a
- * 20-row key/value list is not a table problem.
- */
 import { useMemo, useState } from "react";
 import {
   createColumnHelper,
@@ -35,17 +26,11 @@ interface Row {
   text: string;
   unit: string;
   dimension: string;
-  /** Sorts numerically where there is a number to sort by. */
   numeric: number | null;
 }
 
 const HIDDEN = new Set(["type", "id", "_unavailable"]);
 
-/** `preferredUnits` is the global per-dimension display preference
- *  (`state/preferences.ts`) -- the matrix applies it but, unlike the
- *  per-entity panel's `ReadRow`, offers no per-cell quick-switch: ~200 dense
- *  rows is not room for another interactive control per row, and the
- *  Settings page is one click away. */
 export function buildRows(
   entities: Entity[],
   preferredUnits: Record<string, string> = {},

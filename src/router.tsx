@@ -1,10 +1,3 @@
-/**
- * Tabs, as routes.
- *
- * Code-based rather than file-based: eight static tabs need no route
- * generation step, and a build-time codegen already exists in this project for
- * something that genuinely cannot be written by hand.
- */
 import { Suspense, lazy } from "react";
 import {
   Link,
@@ -26,9 +19,6 @@ import { MatrixTable } from "./components/MatrixTable";
 import { useWorld } from "./state/WorldContext";
 import { ErrorBanner } from "./components/ErrorBanner";
 
-// CodeMirror is roughly two thirds of the bundle and only one tab needs it,
-// so the editor is split out. Everything else is small enough that splitting
-// would cost a request without saving anything worth measuring.
 const YamlTab = lazy(async () => ({
   default: (await import("./routes/YamlTab")).YamlTab,
 }));

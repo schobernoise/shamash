@@ -1,10 +1,3 @@
-/**
- * What the app is doing, and how fast.
- *
- * The round-trip figure is not decoration: the entire architecture -- no
- * client-side physics, full recompute per edit -- is a bet that this number
- * stays small. If it stops being small, this is where that shows up first.
- */
 import { useWorld } from "../state/WorldContext";
 import { useDraft } from "../state/store";
 import { usePreferences, type Theme } from "../state/preferences";

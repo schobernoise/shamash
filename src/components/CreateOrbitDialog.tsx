@@ -1,16 +1,3 @@
-/**
- * The standalone "+ Orbit" flow: create one orbit around `parentId`, with
- * the collision handling `changes.md` and the README's collision spec
- * both ask for.
- *
- * Composite flows ("+ Planet" on a Star, "+ Moon" on a Planet) don't use
- * this -- they call `createOrbit` directly with `strategy: "add"`, since
- * "append one more slot" is unambiguous there. This dialog is for the case
- * where the user is managing orbits on purpose and a real choice exists:
- * one existing orbit offers "use as first" (add) vs "wipe and recreate"
- * (reuse_first); more than one offers "add" vs "regenerate" (respace all,
- * reusing ids).
- */
 import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { NumInput } from "./values";
@@ -32,7 +19,6 @@ export function CreateOrbitDialog({
   parentId: string;
   parentLabel: string;
   entities: Entity[];
-  /** Metres, used only when this parent has no orbits yet. */
   defaultRadius: number;
 }) {
   const draft = useDraft((s) => s.draft);

@@ -1,8 +1,3 @@
-/**
- * The per-type tabs. Every one of them is the same component with a different
- * type name, which is the payoff for driving panels from the generated schema
- * rather than writing a form per model.
- */
 import { useDraft } from "../state/store";
 import { useWorld } from "../state/WorldContext";
 import { EntityPanel } from "../components/EntityPanel";
@@ -53,9 +48,6 @@ export function OrbitsTab() {
   );
   const orbits = byType.get("Orbit") ?? [];
 
-  // Whichever body points at this orbit. Entities reference each other by id
-  // and never hold a back-reference, so the occupant is found by matching
-  // `parent_orbit` -- the same shape as `god.summons_companion`.
   const occupantOf = (orbitId: string) =>
     [...byId.values()].find((entity) => entity.parent_orbit === orbitId);
 

@@ -1,11 +1,3 @@
-/**
- * The one place a failure is explained.
- *
- * The dividing line the API draws is worth keeping visible: a 422 is about the
- * world that was submitted and names the entity and field, so it is the user's
- * to fix; a 5xx is about the deployment and names nothing, because the message
- * may mention a path or a world that is not theirs.
- */
 import { useWorld } from "../state/WorldContext";
 
 export function ErrorBanner() {

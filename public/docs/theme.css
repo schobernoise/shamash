@@ -1,16 +1,3 @@
-/**
- * Overrides docsify's vendored "vue" theme to match the app's palette.
- *
- * Not a shared file with `src/styles/global.css` -- deliberately.
- * That file is Vite-bundled via a JS `import` into a hashed asset; this is
- * a static page outside that pipeline entirely, and forcing them to share
- * one file would mean either restructuring how the main app loads its own
- * CSS or a fragile relative-path hack, for a purely cosmetic win. Instead
- * this hand-copies global.css's dark `:root` token *values* -- vue.css
- * itself only exposes one real CSS variable (--theme-color); everything
- * else in it is a hardcoded hex, so matching the app means overriding
- * those selectors directly, not just redefining variables.
- */
 :root {
   --theme-color: #6fb2ff;
 }

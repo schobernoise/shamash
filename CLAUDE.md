@@ -22,6 +22,8 @@ Run shamash-server's `make run` in another shell for `make dev`. Vite proxies `/
 
 **The generated client follows the server's pinned engine.** `src/api/generated/entities.ts` comes from `GET /v1/schema/entities`, which is derived from shamash-core's models — so whenever shamash-server bumps its `shamash-core` pin, run `make gen` against it and commit the result. It was already stale once: at the split it lagged two core commits of description text and one `required` flag.
 
+**Only `src/api/generated/` and the vendored docsify/KaTeX carry comments.** Their JSDoc comes from the server's OpenAPI descriptions and `scripts/generate.ts`'s templates and is rewritten by `make gen`. Everything else carries none (two `eslint-disable-next-line` pragmas aside); reasoning lives in this file.
+
 ## Architecture
 
 **The architecture is a consequence of the 18 ms compute.** Every edit debounces (~120 ms) into one `POST /v1/world:compute`, and the response replaces a single immutable snapshot that the whole UI renders from. There is no physics on the client, no incremental invalidation and no derived-value graph — the reactive graph is `god.summons()` plus lazy `@property`, and it lives on the server. This is also the argument that settled React over Angular: signals and Reactive Forms are Angular's real strengths here and neither has any work to do.
@@ -44,6 +46,44 @@ Run shamash-server's `make run` in another shell for `make dev`. Vite proxies `/
 The popover itself is `components/FieldLabel.tsx`, toggled by a `label.check` in `StatusBar.tsx` next to `diagnostics` (`state/preferences.ts`, `localStorage`-persisted — a UI preference, not world data). A property with no `description` shows no popover at all — no dead links, no placeholder text. Coverage (every description has a page) is enforced by shamash-core's `make test`.
 
 `nginx/default.conf.template` gives `/docs/` its own `try_files ... =404` block: under the SPA fallback a missing static file came back as the app shell's HTML with a 200, and docsify rendered *that* as the page body rather than its own "not found". `vite.config.ts` carries the dev-server equivalent.
+
+## Details by module
+
+Recovered from the comments stripped on 2026-10-09: what the sections above and below did not already say. Add a new note under the module it is about.
+
+**API and state**
+
+- `main.tsx` sets `staleTime: Infinity` and no retries. A world is a pure function of the draft, so a cached result stays correct forever, and a world the API called unreadable will be unreadable the second time too.
+- `WorldContext` hoists `useComputedWorld()` so there is one debounce timer. TanStack Query dedupes the request, but the debounce is local state, and five callers would run five timers.
+- An unresolvable id is highlighted by scanning the draft for whatever *points at* it. `EntityDoesNotExistError` names the missing id, but the referring field is the only thing the user can fix.
+- `api/client.ts` parses YAML by round-tripping it through the API (posted as `application/yaml`), and so does the command bar's file load. A client YAML parser would be a second implementation of the loader's opinions: unit symbols, required fields, the YAML 1.1 exponent trap. The Settings config schema is fetched at runtime rather than generated: it is tiny, and nothing needs it at compile time.
+- **Unit factors are pinned from a live `naturedynamics` import, never approximated**: `lib/entities.ts`'s `TO_METRES` and every table in `lib/units.ts`. A wrong `TO_METRES` mis-seeded every "+ Orbit"/"+ Planet"/"+ Moon" default by 11 orders of magnitude. `lib/units.ts` is display only and never feeds the draft, so it cannot change what is posted. An unrecognised unit returns `null`, and callers show the original rather than a wrong number. `"identity"` units have no alternate form and are deliberately absent.
+- Unit preferences (`state/preferences.ts`) are client-only and never part of the server-backed `Settings.Config` form. A per-value quick-switch (`useUnitOverrides`) is session-only unless `rememberUnitChoices` is on. Turning that off clears what was already written, so the flag stays honest about what is on disk. The theme is applied at module evaluation, so it is in force before anything renders.
+
+**Components**
+
+- `NumInput` keeps its own text while focused and updates the store only when the text parses: "1.5e" is a legal stop on the way to "1.5e+9".
+- **Diagram animation writes the DOM directly in `requestAnimationFrame`, never React state**: at 60 fps across several diagrams a re-render per dot would be the most expensive thing the app does, competing with the recompute that matters. `SystemView` uses an accumulated clock, so changing the speed multiplier does not make everything jump. Its info box shows the last hovered body and is deliberately *not* cleared on mouseleave: bodies drift out from under a still cursor with no pointer event fired, which left the old cursor-following tooltip stuck open. A generous transparent disc keeps a 3 px moon hoverable, and a moon's label goes underneath it, since beside it lands on the planet's label.
+- **`FieldLabel`'s popover is `position: fixed` and flush against the label.** Fixed, because `.row`'s `overflow: hidden` (for the label's ellipsis) clips an absolutely positioned popover. Flush, because the popover is a DOM child and stays hovered only if the pointer never crosses a gap: with one, "docs →" is unreachable. It flips above and clamps left using a conservative height estimate rather than a second measuring pass. The native `title` sits on the value, not the row, or it pops up over the description popover.
+- `Dialog` uses the native `<dialog>` element, which traps focus and closes on Escape for free. A click whose target is the `<dialog>` itself is a backdrop click, since its children catch every click inside.
+- Creation flows:
+  - "+ Planet"/"+ Moon" first create an orbit with `strategy: "add"`, which is unambiguous there. `CreateOrbitDialog` is for managing orbits on purpose, where a real choice exists.
+  - Defaults come from `default.yml`'s calibrated Earth/Moon/atmosphere (`lib/defaults.ts`) rather than zeros.
+  - A companion button is disabled once one exists.
+  - Record fields (`atm_composition`) keep their default and are edited after creation.
+- **PDF export** (`lib/pdfExport.ts`):
+  - Each `[data-pdf-section]` is rasterized separately and flowed across pages like text, rather than as one tall screenshot. Rasterizing rather than serializing the SVGs means live CSS variables resolve and the rAF-driven markers need no special handling. A section taller than a page is scaled to fit.
+  - It uses `html2canvas-pro`, not `html2canvas`. The stock library (unmaintained since 2022) hard-fails on the `color(...)` syntax Chrome resolves `color-mix()` to, and silently ate the whole export. Both libraries are dynamically imported.
+  - `DatasheetPrintView` stays mounted off-screen, because html2canvas needs real laid-out geometry and the diagrams' rAF loops must already have run. It uses `ReadRow`, since editable-looking inputs in a PDF would be a lie, and leaves `_unavailable` blank. Its system view gets a fixed height, or `flex: 1 1 auto` has nothing to grow into and collapses.
+- `YamlTab` and the Settings form seed their editable state once: overwriting it on a later recompute or refetch would discard what the user is mid-way through typing.
+- Routing is code-based: eight static tabs need no route generation step.
+
+**Docs site**
+
+- **`/docs/` must 404 on a miss, never fall back to the SPA's `index.html`.** Otherwise docsify renders the app shell's HTML as a page, and its nested-sidebar probe (`loadSidebar` tries `_sidebar.md` in the current directory before the root one) gets HTML back and renders it as the sidebar. nginx has `location /docs/ { try_files $uri $uri/ =404; }` ahead of the SPA fallback, and `vite.config.ts` carries the dev-server equivalent, since Vite falls back to `index.html` for any unmatched GET. Bare `/docs` also needs it there, or a popover's "docs →" link lands on the app's own Not Found route.
+- KaTeX runs in docsify's `doneEach` hook: docsify never reloads the page after the first load, so a run-once script would typeset only the first page visited.
+- `public/docs/theme.css` hand-copies `global.css`'s dark token *values* rather than sharing the file. `global.css` is bundled by Vite into a hashed asset, while this is a static page outside that pipeline. vue.css exposes only `--theme-color` as a variable, so matching means overriding its selectors.
+- The light theme applies two ways: the OS media query, guarded so an explicit "dark" wins, and `[data-theme]` from the theme button. "system" stamps no attribute.
 
 ## Docker
 

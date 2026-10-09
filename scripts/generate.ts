@@ -1,22 +1,3 @@
-/**
- * Generate the typed client, from the two places the API describes itself.
- *
- * `/openapi.json` is only half the story here, and the half it covers is the
- * smaller one. shamash-server's `schemas.py` types `Entity` as `type` + `id` +
- * `extra="allow"` deliberately -- restating every dataclass field in pydantic
- * would be a second declaration of the same fact, which is the exact drift
- * failure `CLAUDE.md` records for the old `EXPORT_UNITS` table. So OpenAPI
- * gives us the envelope, the `Quantity` shape and the error body, and *zero*
- * entity fields.
- *
- * The per-type schema lives at `/v1/schema/entities`, derived at request time
- * from the dataclass metadata and `@PropertyMeta`. That is what this script
- * turns into TypeScript: which fields exist, which are required, and what unit
- * each carries. It is the whole reason a generic dense matrix is ~200 lines
- * instead of ~180 hand-written cells.
- *
- * Run against a live API:  npm run gen   (or `make gen`)
- */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -38,7 +19,6 @@ type Schema = Record<string, { fields: FieldSpec[]; computed: ComputedSpec[] }>;
 async function main() {
   mkdirSync(OUT, { recursive: true });
 
-  // 1. The envelope and the error body, straight from OpenAPI.
   console.log(`openapi-typescript  <- ${API}/openapi.json`);
   execFileSync(
     "npx",
@@ -46,7 +26,6 @@ async function main() {
     { stdio: "inherit" },
   );
 
-  // 2. The part OpenAPI structurally cannot describe.
   console.log(`entity schema       <- ${API}/v1/schema/entities`);
   const res = await fetch(`${API}/v1/schema/entities`, {
     headers: { Accept: "application/json" },

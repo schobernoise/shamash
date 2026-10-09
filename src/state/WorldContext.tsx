@@ -1,11 +1,3 @@
-/**
- * One computed world per screen, shared by every tab and the status bar.
- *
- * The query itself is deduplicated by TanStack Query, but the debounce is
- * local state -- calling `useComputedWorld()` in five places would run five
- * independent debounce timers against the same draft. Hoisting it here means
- * one timer, one round trip, one snapshot.
- */
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { ComputedWorld } from "./useWorld";

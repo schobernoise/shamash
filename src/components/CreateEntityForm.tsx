@@ -1,16 +1,3 @@
-/**
- * A generic "fill in the required fields" form for creating one new
- * entity of `type`.
- *
- * Driven by the same generated schema `EntityPanel`/`EditRow` already use,
- * so it needs no per-type form code: `requiredFields(type)` says what has
- * to be collected, `fieldsOf(type)` supplies each field's unit for
- * display, and `defaultsFor(type)` pre-fills realistic starting numbers
- * rather than zeros. Fields whose value isn't a plain number/string/
- * Quantity (just `atm_composition` today) are left at their default and
- * skipped in the form -- they're editable the normal way once the entity
- * exists, via `EditRow`'s map editor.
- */
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { fieldsOf, requiredFields } from "../api/generated/entities";
@@ -35,8 +22,6 @@ export function CreateEntityForm({
   onCancel,
 }: {
   type: string;
-  /** Parent ids (and anything else fixed by the caller) -- not shown as
-   *  editable fields even if they happen to be required. */
   presetFields: Record<string, EntityValue>;
   existingId: string;
   onCreate: (entity: Entity) => void;
@@ -83,8 +68,6 @@ export function CreateEntityForm({
         } else if (typeof value === "string") {
           control = <TextInput value={value} onCommit={(s) => set(name, s)} />;
         } else {
-          // A plain record (atm_composition): kept at its default, edited
-          // after creation like any other field.
           return null;
         }
         return (

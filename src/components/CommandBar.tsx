@@ -1,13 +1,3 @@
-/**
- * World-level commands, in their own row under the tabs.
- *
- * All three go through the API rather than doing anything clever locally.
- * Loading in particular posts the file as `application/yaml` and takes the
- * parsed envelope back: YAML is a superset of JSON so one path handles both
- * file types, and more importantly the loader's opinions -- unit symbols,
- * required fields, the YAML 1.1 exponent trap -- stay in exactly one place.
- * A YAML parser on the client would be a second implementation of them.
- */
 import { useRef, useState } from "react";
 import { ApiError, computeWorldAsYaml, fetchDefaultWorld, yamlToEnvelope } from "../api/client";
 import { useDraft } from "../state/store";
@@ -54,17 +44,6 @@ export function CommandBar() {
   async function save() {
     if (!draft) return;
     await run("save", async () => {
-      // The computed YAML: a real world file, which reloads with `-w` or by
-      // dropping it back in here.
-      //
-      // Not quite byte-identical to `shamash -p`, and it cannot be. The
-      // draft is posted as JSON, and JavaScript has exactly one number type,
-      // so a whole-number float loses its trailing `.0` on the way out --
-      // `1260000000.0` becomes `1260000000`. On the seed world that is 2
-      // lines out of 378, both numerically identical and both reloading to
-      // the same value. Closing the gap would need a YAML serializer on the
-      // client, which is the second implementation of the loader's opinions
-      // this file exists to avoid.
       const text = await computeWorldAsYaml(draft, false);
       const name = `${(draft.world.name || "world").replace(/\s+/g, "_").toLowerCase()}.yml`;
       const url = URL.createObjectURL(new Blob([text], { type: "application/yaml" }));
@@ -104,7 +83,6 @@ export function CommandBar() {
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
-          // Cleared so picking the same file twice still fires a change.
           event.target.value = "";
           if (file) void onFile(file);
         }}
@@ -135,9 +113,6 @@ export function CommandBar() {
         </span>
       )}
 
-      {/* Off-screen, not unmounted: `exportDatasheetPdf` needs real, painted
-          geometry, and staying mounted means the diagrams' own animation
-          loops have already run by the time an export is requested. */}
       <div className="pdf-offscreen" ref={printRef} aria-hidden="true">
         <DatasheetPrintView
           worldName={snapshot?.world.name ?? draft?.world.name ?? "world"}

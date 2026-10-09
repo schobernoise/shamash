@@ -1,11 +1,3 @@
-/**
- * One entity, as a panel: what you can set, then what that produced.
- *
- * The split is the schema's, not a layout choice -- `fields` are what a
- * request may carry and `computed` are what comes back and cannot be set, and
- * showing them in one undifferentiated list would invite editing a number that
- * the loader silently ignores.
- */
 import { useState } from "react";
 import { fieldsOf, computedOf } from "../api/generated/entities";
 import type { Entity } from "../api/types";
@@ -19,18 +11,11 @@ import { useDraft } from "../state/store";
 import { atmosphereOf } from "../lib/colors";
 import { companionOf, slugId } from "../lib/entities";
 
-/** Scores that read better as a bar than as a bare float. */
 const SCORES = new Set(["habitability", "photon_availability"]);
 
-/** ~1 AU, for a new planet's first orbit around a star. */
 const STAR_ORBIT_DEFAULT_RADIUS = 1.496e11;
-/** ~the Moon's distance, for a new moon's first orbit around a planet. */
 const PLANET_ORBIT_DEFAULT_RADIUS = 3.844e8;
 
-/** Companion types a Planet can grow, and how their button reads. Each is
- *  disabled once one already exists -- the explicit `changes.md`
- *  requirement -- checked via `companionOf`, the same `parent_moon_or_planet`
- *  match `god.summons_companion` uses server-side. */
 const PLANET_COMPANIONS: { type: string; label: string }[] = [
   { type: "Atmosphere", label: "+ Atmosphere" },
   { type: "Magnetosphere", label: "+ Magnetosphere" },
@@ -38,22 +23,12 @@ const PLANET_COMPANIONS: { type: string; label: string }[] = [
 ];
 
 interface Props {
-  /** The computed entity, from the snapshot. */
   entity: Entity | undefined;
-  /** The draft entity, from the store. Absent while the first compute is in
-   *  flight, in which case the panel is read-only for a moment. */
   draftEntity: Entity | undefined;
-  /** `entityId.field` keys the API complained about. */
   errorKeys: ReadonlySet<string>;
-  /** Every entity in the world -- needed for the Sky Color lookup and the
-   *  creation buttons' "does one already exist" checks. */
   entities?: Entity[];
-  /** Hide the `computed` half, for a panel used purely as an input form. */
   inputsOnly?: boolean;
   title?: string;
-  /** Render the rows without the surrounding panel chrome, for a caller that
-   *  supplies its own -- the orbit tab pairs a diagram with these rows inside
-   *  one panel. */
   bare?: boolean;
 }
 

@@ -1,11 +1,3 @@
-/**
- * The headline tab: the numbers you check first, from every entity at once.
- *
- * Curated rather than generated -- every other tab shows a type exhaustively,
- * so this one earns its place only by choosing. The choices are the values a
- * change is most likely to move: the star's classification, the planet's
- * surface conditions, the habitability score and its limiting factor.
- */
 import { useWorld } from "../state/WorldContext";
 import { ReadRow, ScoreRow } from "../components/values";
 import { ColorCard } from "../components/ColorCard";

@@ -1,12 +1,3 @@
-/**
- * The world as text, both directions.
- *
- * Left is editable source; Apply posts it as `application/yaml` -- exactly the
- * way `--data-binary @default.yml` does -- and replaces the draft, so every
- * other tab updates from it. Right is the computed result rendered as YAML,
- * which is byte-identical to what `shamash -p` writes; that identity is the
- * API's stated contract, and this pane is where it is visible.
- */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -32,9 +23,6 @@ export function YamlTab() {
     gcTime: 60_000,
   });
 
-  // Seed the editable pane once, from the first successful render. After that
-  // it is the user's document; overwriting it on every recompute would discard
-  // whatever they were part-way through writing.
   useEffect(() => {
     if (!dirty && rendered.data && source === "") setSource(rendered.data);
   }, [rendered.data, dirty, source]);

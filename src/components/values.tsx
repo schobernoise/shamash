@@ -1,12 +1,3 @@
-/**
- * The cells the whole interface is built from.
- *
- * One generic row renderer, driven by the generated entity schema, rather than
- * a hand-written component per field. There are 54 settable fields and 70
- * computed properties across 7 types today; writing them out would be ~124
- * components to keep in step with the models by hand, which is the drift the
- * schema endpoint exists to prevent.
- */
 import { useEffect, useRef, useState } from "react";
 import type { EntityValue, Quantity } from "../api/types";
 import { isColorPair, isPlainRecord, isQuantity } from "../api/types";
@@ -25,15 +16,6 @@ import { FieldLabel } from "./FieldLabel";
 import { usePreferences, useUnitOverrides } from "../state/preferences";
 import { convertQuantity, unitOptions } from "../lib/units";
 
-/**
- * The unit label for a Quantity, or a small `<select>` in its place when the
- * dimension has more than one display unit. Picking a non-default option
- * writes a *session* override (`useUnitOverrides`, `state/preferences.ts`)
- * keyed by exactly this value -- it does not touch the draft or repost
- * anything, purely re-renders the already-fetched number in a different
- * unit. Picking the row back to the default clears the override rather than
- * storing a redundant one.
- */
 function UnitCell({
   overrideKey,
   dimension,
@@ -70,23 +52,14 @@ function UnitCell({
   );
 }
 
-/* ------------------------------------------------------------------ read */
-
 interface ReadRowProps {
   name: string;
   value: EntityValue | undefined;
   required?: boolean;
   computed?: boolean;
-  /** From `_unavailable`: this property raised, and this is what it said. */
   unavailable?: string;
   errored?: boolean;
-  /** Entity type, for the description/docs popover lookup. Omitted by a
-   *  couple of legacy call sites that predate the popover -- those just
-   *  render a plain label, same as an undocumented property would. */
   type?: string;
-  /** Entity id, for the per-value unit-override key (`type:id:name`).
-   *  Without it the row still renders correctly, just with no quick-switch
-   *  dropdown -- same graceful-omission as `type`. */
   entityId?: string;
 }
 
@@ -140,9 +113,6 @@ export function ReadRow({
 
   return (
     <>
-      {/* The native title sits on the value, not the whole row: on a
-          documented label it would otherwise pop up over the description
-          popover after the browser's own hover delay. */}
       <div className={classes} title={description ? undefined : title}>
         <FieldLabel
           label={labelOf(name)}
@@ -179,9 +149,6 @@ export function ReadRow({
   );
 }
 
-/** `habitability_factors`, `atm_composition`, `full_composition`. Rendered
- *  inline rather than behind a disclosure: the whole point of the layout is
- *  that everything is visible at once. */
 export function SubMap({ record }: { record: Record<string, unknown> }) {
   const entries = Object.entries(record);
   if (entries.length === 0) return null;
@@ -206,9 +173,6 @@ function SubRow({ name, value }: { name: string; value: unknown }) {
   );
 }
 
-/** A 0..1 score, shown as a number and a bar. Used for `habitability`, which
- *  the roadmap turned from a bool into a probability precisely so it could be
- *  read as a degree rather than a verdict. */
 export function ScoreRow({
   name,
   value,
@@ -241,16 +205,6 @@ export function ScoreRow({
   );
 }
 
-/* ----------------------------------------------------------------- write */
-
-/**
- * A number input that keeps its own text while focused.
- *
- * Binding the input straight to the store would make "1.5e" -- a legal
- * intermediate state on the way to "1.5e+9" -- unrepresentable, and would
- * fight the user on every partially-typed number. The store is updated only
- * when the text currently parses.
- */
 export function NumInput({
   value,
   onCommit,
@@ -308,15 +262,11 @@ export interface EditRowProps {
   name: string;
   value: EntityValue | undefined;
   required: boolean;
-  /** Declared dimension, from the generated schema. A field with one holds a
-   *  quantity even when it currently reads `null` -- the optional core and
-   *  stellar-wind fields are the case that matters. */
   dimension: string | null;
   exportUnit: string | null;
   errored?: boolean;
   onNumber: (n: number) => void;
   onText: (s: string) => void;
-  /** For values that are neither a number nor a string -- the id lists. */
   onValue: (v: unknown) => void;
   onListItem: (index: number, n: number) => void;
   onMapEntry: (key: string, n: number) => void;
@@ -334,8 +284,6 @@ export function EditRow(props: EditRowProps) {
 
   return (
     <>
-      {/* See ReadRow: the native title moves off the row when a
-          description popover would otherwise collide with it. */}
       <div className={classes} title={description ? undefined : rowTitle}>
         <FieldLabel
           label={labelOf(name)}
@@ -404,8 +352,6 @@ function renderControl(props: EditRowProps) {
 
   if (typeof value === "number") return <NumInput value={value} onCommit={onNumber} />;
 
-  // A dimensional field reading null is an *optional* one the world declined
-  // to model -- `core_mass_fraction`, `wind_velocity`. It has to stay typeable.
   if (value === null || value === undefined) {
     return dimension || props.exportUnit ? (
       <NumInput value={null} onCommit={onNumber} title="not modelled" />
@@ -426,9 +372,6 @@ function renderControl(props: EditRowProps) {
         </span>
       );
     }
-    // A list of ids (`moons`, `orbits`, `planets`): comma-separated, because
-    // the ids are what the registry resolves and a picker would need to know
-    // which types are legal targets -- which the schema does not say.
     return (
       <TextInput
         value={(value as unknown[]).join(", ")}

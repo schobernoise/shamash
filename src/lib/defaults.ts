@@ -1,11 +1,3 @@
-/**
- * Pre-fill values for the creation dialogs, lifted from `default.yml`'s
- * Earth/Moon/Earth-atmosphere entries -- already-calibrated numbers (see
- * `CLAUDE.md`'s Earth baseline) rather than zeros, so a freshly created
- * Planet/Moon/Atmosphere is something worth looking at before it's tuned.
- * Only fields that need a real starting value are listed here; anything
- * absent falls back to a plain 0/"" in `CreateEntityForm`.
- */
 import type { EntityValue } from "../api/types";
 
 const PLANET: Record<string, EntityValue> = {

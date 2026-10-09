@@ -1,23 +1,3 @@
-/**
- * Client-side unit conversion, for *display only*.
- *
- * The backend already resolves every value to a concrete unit (see
- * `format.ts`'s `unitOf` docs -- `export_unit` may be context-dependent, and
- * the response has already picked one). This module lets the frontend
- * re-express that resolved value in a different unit of the same dimension,
- * purely in the rendered text -- it never feeds back into the draft, so it
- * cannot silently change what gets posted to the API.
- *
- * Factors are pinned from `naturedynamics.utils.conversions`, read out of a
- * live import rather than approximated (`venv/bin/python -c "from
- * naturedynamics.utils import conversions as c; ..."`), the same discipline
- * `lib/entities.ts`'s `TO_METRES` table documents -- a wrong factor here
- * would silently mis-display a value rather than raise. Only a curated
- * subset of each family is offered: the units this app's exports actually
- * use, plus a few more a worldbuilder would reach for (day/year, bar, g).
- * The full families (imperial units, etc.) live in `naturedynamics` and are
- * deliberately not replicated here.
- */
 import type { Quantity } from "../api/types";
 
 export interface UnitOption {
@@ -27,7 +7,6 @@ export interface UnitOption {
 
 interface LinearFamily {
   kind: "linear";
-  /** symbol -> factor; value_in_symbol * factor = value_in_SI_base. */
   toBase: Record<string, number>;
   options: UnitOption[];
 }
@@ -39,10 +18,6 @@ interface TemperatureFamily {
 
 type UnitFamily = LinearFamily | TemperatureFamily;
 
-/** Dimension name -> family. Keys match the `dimension` strings the backend
- *  reports on the generated schema (`sh.utils.dimension_name`), e.g.
- *  "magnetic field" with its literal space. "identity" is deliberately
- *  absent: those units (mag, W/m², kg/mol, ...) have no alternate form. */
 const FAMILIES: Record<string, UnitFamily> = {
   mass: {
     kind: "linear",
@@ -172,8 +147,6 @@ const FAMILIES: Record<string, UnitFamily> = {
   },
 };
 
-/** K/C/F, mirroring `naturedynamics.utils.conversions.TEMPERATURE_CONVERSIONS`
- *  exactly -- temperature is the one non-multiplicative family. */
 const TEMPERATURE: Record<string, Record<string, (x: number) => number>> = {
   K: {
     K: (x) => x,
@@ -192,8 +165,6 @@ const TEMPERATURE: Record<string, Record<string, (x: number) => number>> = {
   },
 };
 
-/** The alternate display units for a dimension, or `[]` if there is only one
- *  (or the dimension is unknown / dimensionless). */
 export function unitOptions(dimension: string | null | undefined): UnitOption[] {
   if (!dimension) return [];
   return FAMILIES[dimension]?.options ?? [];
@@ -203,8 +174,6 @@ export function isConvertibleDimension(dimension: string | null | undefined): bo
   return unitOptions(dimension).length > 1;
 }
 
-/** Converts one number. Returns `null` if either unit is unrecognised, so
- *  callers can fall back to the original rather than show a wrong number. */
 export function convertUnit(
   value: number,
   fromUnit: string,
@@ -223,10 +192,6 @@ export function convertUnit(
   return (value * fromFactor) / toFactor;
 }
 
-/** Re-expresses a Quantity in `targetUnit`, element-wise for a (perihelion,
- *  aphelion)-style pair -- same shape `_dump_value` converts server-side.
- *  Falls back to `q` unchanged if the target unit, dimension or either value
- *  isn't recognised, rather than showing a partially-converted result. */
 export function convertQuantity(
   q: Quantity,
   dimension: string | null | undefined,

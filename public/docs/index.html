@@ -16,27 +16,12 @@
         name: "shamash",
         repo: "",
         loadSidebar: true,
-        // The property pages and their sidebar ship inside shamash-core and
-        // are served by shamash-server, so they always match the engine the
-        // server runs. Only this shell and the home page live here. Order
-        // matters: docsify takes the first matching key, and the sidebar
-        // rule must win over the page rule for every route's _sidebar.md.
-        //
-        // Full URLs, not "/v1/...": docsify fetches a root-relative alias
-        // target relative to this page, i.e. /docs/v1/... (seen in nginx's
-        // access log). Only a target containing ":" or "//" is left alone.
         alias: {
           "/.*_sidebar.md": location.origin + "/v1/docs/properties/_sidebar.md",
           "/properties/(.*)": location.origin + "/v1/docs/properties/$1",
         },
         subMaxLevel: 0,
         auto2top: true,
-        // KaTeX doesn't hook into docsify's markdown pipeline itself -- it
-        // just needs to run over whatever HTML is on the page after each
-        // render, including a sidebar-less first load *and* every later
-        // AJAX navigation (docsify never does a full page reload after the
-        // first one, so a run-once <script> would only ever typeset the
-        // first page visited).
         plugins: [
           function (hook) {
             hook.doneEach(function () {

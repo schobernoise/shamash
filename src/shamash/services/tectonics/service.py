@@ -1,0 +1,338 @@
+"""Plate tectonics for a map project: from plates drawn in QGIS to the
+input of a GPlates reconstruction.
+
+The user draws, per body, in <id>/tectonics/plates.gpkg (created by the QGIS
+script `shamash map qgis` writes):
+
+- plates: polygons with an optional plate_id and a name. Together they
+  should tile the globe; a plate across the antimeridian is one feature
+  with two parts.
+- motion: one line per moving plate, from where a point of the plate is at
+  the start of the timeline to where it is at its end. A plate with no
+  arrow stands still; plate_id may be left empty, the arrow's start point
+  then says which plate it moves.
+- continents: polygons of continental crust, carried by whichever plates
+  they lie on (build_tectonics.py splits one that straddles a boundary).
+
+`prepare` turns each arrow into a constant rotation about an Euler pole --
+the great circle through the arrow's ends, the shortest way there -- and
+writes <id>/tectonics/gplates/: rotations.rot (the GPlates PLATES4 rotation
+format), plates.geojson and continents.geojson (lon/lat, densified to 1 deg
+so GPlates' great-circle edges follow the lines as they were drawn in the
+plane), tectonics.json, and build_tectonics.py, which runs under a Python
+with pygplates and does the reconstruction. shamash never imports pygplates.
+
+GPlates' time runs backwards, in Ma before the present. The drawing is the
+state at `duration` Ma, the present (0 Ma) is where the arrows end, so a
+plate's total rotation is identity at 0 Ma and the arrow's rotation
+reversed at `duration` Ma; build_tectonics.py reverse-reconstructs the
+drawing from `duration` Ma to present-day coordinates, as GPlates stores
+features. Animating from `duration` to 0 in GPlates then moves the plates
+forwards, along the arrows.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from pathlib import Path
+
+from naturedynamics.geophysics import plate_kinematics
+
+import shamash as sh
+
+#: Plate 0 is the fixed reference every rotation is relative to (GPlates'
+#: anchor plate); ids from here up are handed to plates drawn without one.
+FIRST_PLATE_ID = 101
+
+#: Longest straight edge, degrees, before it is split for GPlates.
+DENSIFY_DEGREES = 1.0
+
+LAYERS = ("plates", "motion", "continents")
+
+
+def tectonics_directory(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "tectonics"
+
+
+class TectonicsService:
+    """Plate reconstructions of a map project's bodies."""
+
+    def prepare(self, directory: Path) -> list:
+        """Write the GPlates input of every body that has a plates.gpkg, and
+        return their ids. Refuses a project where none has."""
+        manifest = sh.services.cartography.read_manifest(directory)
+        prepared = []
+        for body_id, entry in manifest["bodies"].items():
+            gpkg = tectonics_directory(directory, body_id) / "plates.gpkg"
+            if not gpkg.is_file():
+                continue
+            if not any(
+                f["geometry"]
+                for f in sh.services.tectonics.gpkg.read_layer(gpkg, "plates")
+            ):
+                sh.logger.info("%s: no plates drawn in %s, skipped", body_id, gpkg)
+                continue
+            timeline = sh.services.cartography.placement(
+                entry, "tectonics", sh.services.cartography.TECTONICS
+            )
+            self._prepare_body(directory, body_id, gpkg, timeline)
+            prepared.append(body_id)
+        if not prepared:
+            raise sh.core.exceptions.MapProjectError(
+                str(directory),
+                "no body has plates drawn in a tectonics/plates.gpkg; run `shamash "
+                "map qgis` and qgis/build_project.py to create one, then draw the "
+                "plates in it",
+            )
+        return prepared
+
+    def _prepare_body(self, directory, body_id, gpkg, timeline) -> None:
+        body = sh.god.summons(body_id)
+        name = body.name or body_id
+        read = sh.services.tectonics.gpkg.read_layer
+        plates = plate_ids(gpkg, read(gpkg, "plates"))
+        motions = plate_motions(gpkg, plates, read(gpkg, "motion"))
+        continents = [f for f in read(gpkg, "continents") if f["geometry"] is not None]
+        duration = float(timeline["duration"])
+
+        out = tectonics_directory(directory, body_id) / "gplates"
+        out.mkdir(parents=True, exist_ok=True)
+        rotations, summary = [], []
+        for plate_id, plate in sorted(plates.items()):
+            pole, angle = motions.get(plate_id, (None, 0.0))
+            pole_lat, pole_lon = (
+                (90.0, 0.0)
+                if pole is None
+                else tuple(map(math.degrees, plate_kinematics.latitude_longitude(pole)))
+            )
+            comment = "!{}".format(plate["name"] or plate_id)
+            rotations.append(
+                "{} 0.0 {:.6f} {:.6f} 0.0 000 {}".format(
+                    plate_id, pole_lat, pole_lon, comment
+                )
+            )
+            rotations.append(
+                "{} {} {:.6f} {:.6f} {:.6f} 000 {}".format(
+                    plate_id,
+                    duration,
+                    pole_lat,
+                    pole_lon,
+                    -math.degrees(angle),
+                    comment,
+                )
+            )
+            # Fastest point of the plate: 90 deg from its pole, R * angle / time.
+            speed = body.radius * angle / (duration * 1e6)  # m per year
+            summary.append(
+                {
+                    "plate_id": plate_id,
+                    "name": plate["name"],
+                    "pole": {"lat": pole_lat, "lon": pole_lon},
+                    "angle": math.degrees(angle),
+                    "rate": math.degrees(angle) / duration,
+                    "max_speed_mm_per_year": speed * 1000,
+                }
+            )
+            sh.logger.info(
+                "%s plate %d %s: %.1f deg about (%.1f, %.1f) over %g Myr, "
+                "up to %.0f mm/yr",
+                name,
+                plate_id,
+                plate["name"] or "",
+                math.degrees(angle),
+                pole_lat,
+                pole_lon,
+                duration,
+                speed * 1000,
+            )
+
+        _write(out / "rotations.rot", "\n".join(rotations) + "\n")
+        _write(
+            out / "plates.geojson",
+            _collection(
+                ({"PLATEID1": plate_id, "NAME": plate["name"]}, plate["polygons"])
+                for plate_id, plate in sorted(plates.items())
+            ),
+        )
+        _write(
+            out / "continents.geojson",
+            _collection(
+                (
+                    {"NAME": f["properties"].get("name")},
+                    sh.services.tectonics.gpkg.polygons(f["geometry"]),
+                )
+                for f in continents
+            ),
+        )
+        _write(
+            out / "tectonics.json",
+            json.dumps(
+                {
+                    "shamash_core": sh.__version__,
+                    "body": body_id,
+                    "name": name,
+                    "radius": body.radius,
+                    "duration": duration,
+                    "step": float(timeline["step"]),
+                    "reconstructed": "../reconstructed",
+                    "plates": summary,
+                },
+                indent=2,
+            )
+            + "\n",
+        )
+        shutil.copyfile(
+            sh.services.cartography.APPS / "gplates" / "build_tectonics.py",
+            out / "build_tectonics.py",
+        )
+        sh.logger.info(
+            "Wrote %s. Reconstruct with a Python that has pygplates: "
+            "python %s [--overwrite]",
+            out,
+            out / "build_tectonics.py",
+        )
+
+
+def plate_ids(path: Path, features: list) -> dict:
+    """{plate_id: {"name", "polygons", "fids"}}: features sharing a plate_id
+    are parts of one plate; one without gets the next free id from
+    FIRST_PLATE_ID, in fid order, so ids are stable while nothing is
+    added before it."""
+    taken = {
+        f["properties"].get("plate_id")
+        for f in features
+        if f["properties"].get("plate_id") is not None
+    }
+    if 0 in taken:
+        raise sh.core.exceptions.PlateDrawingError(
+            str(path),
+            "plates: plate_id 0 is the fixed reference every plate moves "
+            "against; give the plate another id or leave it empty",
+        )
+    plates, next_id = {}, FIRST_PLATE_ID
+    for feature in features:
+        if feature["geometry"] is None:
+            continue
+        plate_id = feature["properties"].get("plate_id")
+        if plate_id is None:
+            while next_id in taken:
+                next_id += 1
+            plate_id, next_id = next_id, next_id + 1
+        name = feature["properties"].get("name")
+        plate = plates.setdefault(
+            int(plate_id), {"name": name, "polygons": [], "fids": []}
+        )
+        plate["name"] = plate["name"] or name
+        plate["polygons"] += sh.services.tectonics.gpkg.polygons(feature["geometry"])
+        plate["fids"].append(feature["fid"])
+    if not plates:
+        raise sh.core.exceptions.PlateDrawingError(
+            str(path), "plates: nothing drawn yet"
+        )
+    return plates
+
+
+def plate_motions(path: Path, plates: dict, features: list) -> dict:
+    """{plate_id: (pole unit vector or None, angle rad)} from the motion
+    arrows: first vertex to last, along the great circle between them."""
+    motions, arrows = {}, {}
+    for feature in features:
+        line = feature["geometry"]
+        if line is None:
+            continue
+        if line["type"] != "LineString" or len(line["coordinates"]) < 2:
+            raise sh.core.exceptions.PlateDrawingError(
+                str(path),
+                "motion fid {}: an arrow is a line of two or more points".format(
+                    feature["fid"]
+                ),
+            )
+        (lon0, lat0), (lon1, lat1) = line["coordinates"][0], line["coordinates"][-1]
+        plate_id = feature["properties"].get("plate_id")
+        if plate_id is None:
+            on = [
+                pid
+                for pid, plate in plates.items()
+                if any(
+                    sh.services.tectonics.gpkg.contains(polygon, lon0, lat0)
+                    for polygon in plate["polygons"]
+                )
+            ]
+            if len(on) != 1:
+                raise sh.core.exceptions.PlateDrawingError(
+                    str(path),
+                    "motion fid {}: its start ({:g}, {:g}) lies on {}; start it "
+                    "inside one plate, or set its plate_id".format(
+                        feature["fid"],
+                        lon0,
+                        lat0,
+                        "no plate" if not on else "plates " + ", ".join(map(str, on)),
+                    ),
+                )
+            plate_id = on[0]
+        if plate_id not in plates:
+            raise sh.core.exceptions.PlateDrawingError(
+                str(path),
+                "motion fid {}: no plate has plate_id {}".format(
+                    feature["fid"], plate_id
+                ),
+            )
+        if plate_id in arrows:
+            raise sh.core.exceptions.PlateDrawingError(
+                str(path),
+                "motion fids {} and {} both move plate {}; a plate takes one "
+                "arrow".format(arrows[plate_id], feature["fid"], plate_id),
+            )
+        arrows[plate_id] = feature["fid"]
+        start = plate_kinematics.unit_vector(math.radians(lat0), math.radians(lon0))
+        end = plate_kinematics.unit_vector(math.radians(lat1), math.radians(lon1))
+        try:
+            motions[plate_id] = plate_kinematics.euler_pole_from_arc(start, end)
+        except ValueError as error:
+            raise sh.core.exceptions.PlateDrawingError(
+                str(path), "motion fid {}: {}".format(feature["fid"], error)
+            ) from error
+    return motions
+
+
+def densify(ring: list, step: float = DENSIFY_DEGREES) -> list:
+    """A ring with every edge longer than `step` degrees split evenly, in
+    the lon/lat plane it was drawn in. An edge along a pole is one point on
+    the sphere, so it is not split."""
+    out = []
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        polar = y1 == y2 and abs(y1) == 90
+        pieces = 1 if polar else max(1, math.ceil(math.hypot(x2 - x1, y2 - y1) / step))
+        out += [
+            [x1 + (x2 - x1) * i / pieces, y1 + (y2 - y1) * i / pieces]
+            for i in range(pieces)
+        ]
+    return out + [list(ring[-1])]
+
+
+def _collection(items) -> str:
+    return json.dumps(
+        {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": properties,
+                    "geometry": {
+                        "type": "MultiPolygon",
+                        "coordinates": [
+                            [densify(ring) for ring in polygon] for polygon in polygons
+                        ],
+                    },
+                }
+                for properties, polygons in items
+            ],
+        }
+    )
+
+
+def _write(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    sh.logger.info("Wrote %s", path)

@@ -240,6 +240,19 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     blender.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(blender, suppress=True)
+
+    tectonics = actions.add_parser(
+        "tectonics",
+        help="Write the GPlates input for the plates drawn in each body's plates.gpkg.",
+        description="Read DIRECTORY/<id>/tectonics/plates.gpkg (plates, one "
+        "motion arrow per moving plate, continents), turn each arrow into a "
+        "rotation about an Euler pole over the body's tectonics.duration in "
+        "map.yml, and write <id>/tectonics/gplates/: rotations.rot, the plates "
+        "and continents as GeoJSON, and build_tectonics.py. Run that with a "
+        "Python that has pygplates to reconstruct; shamash itself never imports it.",
+    )
+    tectonics.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(tectonics, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -418,6 +431,9 @@ MAP_ACTIONS = {
     ),
     "blender": in_project_world(
         lambda directory: sh.services.SceneService().write_blender(directory)
+    ),
+    "tectonics": in_project_world(
+        lambda directory: sh.services.TectonicsService().prepare(directory)
     ),
 }
 

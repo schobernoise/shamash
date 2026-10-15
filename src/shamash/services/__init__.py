@@ -33,6 +33,7 @@ _EXPORTS = {
         "InteractionService",
     ),
     "SceneService": ("shamash.services.scene.service", "SceneService"),
+    "TectonicsService": ("shamash.services.tectonics.service", "TectonicsService"),
     "check_parent": ("shamash.services.create.service", "check_parent"),
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
@@ -43,6 +44,7 @@ _EXPORTS = {
     "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
+    "tectonics": ("shamash.services.tectonics", None),
 }
 
 
@@ -69,6 +71,8 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.create.service import CreateService, check_parent
     from shamash.services.interaction.service import InteractionService, refuse_to_ask
     from shamash.services.scene.service import SceneService
+    from shamash.services.tectonics.service import TectonicsService
+    from shamash.services import tectonics
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
     from shamash.services.cartography import svg
@@ -80,10 +84,12 @@ __all__ = [
     "CreateService",
     "InteractionService",
     "SceneService",
+    "TectonicsService",
     "Worldloader",
     "cartography",
     "check_parent",
     "formats",
     "refuse_to_ask",
     "svg",
+    "tectonics",
 ]

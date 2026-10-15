@@ -234,3 +234,15 @@ class MapProjectError(FileError):
             error_code="MAP_PROJECT_ERROR",
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 6,
         )
+
+
+class PlateDrawingError(MapProjectError):
+    """Raised when a body's plates.gpkg cannot be turned into a plate
+    reconstruction: a motion arrow on no plate, two arrows for one plate,
+    a reserved or clashing plate id. The message names the feature, by its
+    layer and fid as QGIS shows them, so it can be found and fixed there.
+    """
+
+    def __init__(self, file_path: str, message: str) -> None:
+        super().__init__(file_path, message)
+        self.error_code = "PLATE_DRAWING_ERROR"

@@ -63,6 +63,11 @@ CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
 #: Where the observer on each body stands (degrees) and which way they look
 #: (azimuth, degrees clockwise from north: 90 faces east, towards sunrise).
 OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
+
+#: The timeline of each body's plate reconstruction (`map tectonics`), in
+#: millions of years: the plates are drawn as they are `duration` Myr before
+#: the present, and the reconstruction is written every `step` Myr.
+TECTONICS = {"duration": 200.0, "step": 10.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -326,6 +331,7 @@ class CartographyService:
                 "ocean": has_ocean(body_id, {}),
                 "camera": dict(CAMERA),
                 "observer": dict(OBSERVER),
+                "tectonics": dict(TECTONICS),
             }
             for body_id, body_width in widths.items()
         }
@@ -341,7 +347,9 @@ class CartographyService:
             (directory / body_id).mkdir(parents=True)
             document = sh.services.svg.document(body_width)
             sh.services.svg.add_channels(document)
-            for layer in self._owned_layers(body_id, body_width, major, minor):
+            for layer in self._owned_layers(
+                body_id, body_width, major, minor, directory
+            ):
                 sh.services.svg.put_layer(document, layer)
             if body_id in samples:
                 _fill_from_sample(
@@ -383,7 +391,7 @@ class CartographyService:
             path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
             for layer in self._owned_layers(
-                body_id, body["width"], grid["major"], grid["minor"]
+                body_id, body["width"], grid["major"], grid["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
             shutil.copy2(path, path.with_name("map.svg.bak"))
@@ -450,6 +458,12 @@ class CartographyService:
                     "id": body_id,
                     "name": body.name or body_id,
                     "raster": "../{}/map.png".format(body_id),
+                    "tectonics": {
+                        "gpkg": "../{}/tectonics/plates.gpkg".format(body_id),
+                        "reconstructed": "../{}/tectonics/reconstructed".format(
+                            body_id
+                        ),
+                    },
                     "crs": {
                         projection: self.crs(body_id, projection)
                         for projection in PROJECTIONS
@@ -500,6 +514,8 @@ class CartographyService:
                 "# export.sh, the PNGs, their georeferencing, the QGIS projects and the",
                 "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
                 "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
+                "# With GPLATES_PYTHON set to a Python that has pygplates and shapely, the",
+                "# plates drawn in <id>/tectonics/plates.gpkg are reconstructed first.",
                 "set -euo pipefail",
                 'cd "$(dirname "$0")"',
                 "SHAMASH=({})".format(shamash),
@@ -507,6 +523,12 @@ class CartographyService:
                 'BLENDER="${BLENDER:-blender}"',
                 "",
                 '"${SHAMASH[@]}" map layers .',
+                'if [ -n "${GPLATES_PYTHON:-}" ]; then',
+                '  "${SHAMASH[@]}" map tectonics .',
+                "  for script in */tectonics/gplates/build_tectonics.py; do",
+                '    "$GPLATES_PYTHON" "$script" --overwrite',
+                "  done",
+                "fi",
                 '"${SHAMASH[@]}" map grid .',
                 "./{}".format(EXPORT_SCRIPT),
                 '"${SHAMASH[@]}" map georef .',
@@ -574,11 +596,58 @@ class CartographyService:
             )
         return body
 
-    def _owned_layers(self, body_id: str, width: int, major: float, minor: float):
-        """Every layer shamash draws in a body's template: the grid, and for
-        a body with moons their ground tracks."""
+    def _owned_layers(
+        self, body_id: str, width: int, major: float, minor: float, directory: Path
+    ):
+        """Every layer shamash draws in a body's template: the grid, for a
+        body with moons their ground tracks, and once its plates have been
+        reconstructed (`map tectonics`), the present-day continents and
+        plates."""
         tracks = self._ground_tracks(body_id, width)
-        return [self._grid(body_id, width, major, minor)] + ([tracks] if tracks else [])
+        tectonics = self._tectonics(directory, body_id, width)
+        return (
+            [self._grid(body_id, width, major, minor)]
+            + ([tracks] if tracks else [])
+            + ([tectonics] if tectonics else [])
+        )
+
+    def _tectonics(self, directory: Path, body_id: str, width: int):
+        """The owned tectonics layer: the reconstruction at 0 Ma -- the
+        continents as a fill to paint over, the plates as outlines. None
+        before build_tectonics.py has written one. Owned layers stay out of
+        map.png, so this is a guide, never part of the map."""
+        reconstructed = (
+            sh.services.tectonics.tectonics_directory(directory, body_id)
+            / "reconstructed"
+        )
+        layer = sh.services.svg.owned_layer("shamash-tectonics", "shamash: tectonics")
+        for kind, style in (
+            (
+                "continents",
+                "fill:#8a7a4a;fill-opacity:0.5;stroke:#5a4a2a;stroke-width:0.05",
+            ),
+            ("plates", "fill:none;stroke:#c02828;stroke-width:0.1"),
+        ):
+            path = reconstructed / "{}_0Ma.geojson".format(kind)
+            if not path.is_file():
+                continue
+            polygons = [
+                polygon
+                for feature in json.loads(path.read_text(encoding="utf-8"))["features"]
+                for polygon in sh.services.tectonics.gpkg.polygons(feature["geometry"])
+            ]
+            sublayer = sh.services.svg.owned_layer(
+                "shamash-tectonics-" + kind, "{} at 0 Ma".format(kind)
+            )
+            sh.services.svg.degree_path(
+                sublayer,
+                "shamash-tectonics-{}-path".format(kind),
+                sh.services.svg.polygon_path(polygons),
+                width,
+                style,
+            )
+            layer.append(sublayer)
+        return layer if len(layer) else None
 
     def _ground_tracks(self, body_id: str, width: int):
         """The owned orbits layer: one sublayer per moon, holding the path of
@@ -884,6 +953,14 @@ def read_manifest(directory: Path) -> dict:
             )
         _check_placement(path, body_id, body, "camera", CAMERA)
         _check_placement(path, body_id, body, "observer", OBSERVER)
+        _check_placement(path, body_id, body, "tectonics", TECTONICS)
+        timeline = placement(body, "tectonics", TECTONICS)
+        if not 0 < timeline["step"] <= timeline["duration"]:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.tectonics needs 0 < step <= duration, in Myr "
+                "(got {!r})".format(body_id, timeline),
+            )
         if placement(body, "camera", CAMERA)["distance"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),

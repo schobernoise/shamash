@@ -1,0 +1,378 @@
+"""Plates drawn in QGIS, turned into a GPlates rotation file.
+
+The fixture tests/data/plates.gpkg was written by QGIS 4.2 itself (through
+the layers apps/qgis/build_project.py creates), so the reader is checked
+against what QGIS really writes, not against a writer of our own:
+
+- plates: Pacifica (no plate_id; two parts, -180..-60 and 120..180),
+  Westland (plate_id 201, -60..30), Eastland (no plate_id, 30..120);
+- motion: (-30, 10) -> (-10, 10), no plate_id, so it moves Westland, and
+  (60, 0) -> (60, 10) -> (60, 20), which moves Eastland 20 deg north;
+- continents: Straddle (10..50, -20..20), across the Westland/Eastland
+  boundary, and Lone (-100..-70, -10..30) on Pacifica.
+
+The reconstruction itself runs under pygplates and is checked by running
+it, not here.
+"""
+
+import json
+import math
+import shutil
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+from naturedynamics.geophysics import plate_kinematics as pk
+
+import shamash as sh
+from tests.worlds import computed, quiet_logging
+
+FIXTURE = Path(__file__).resolve().parent / "data" / "plates.gpkg"
+
+
+def ll(lat, lon):
+    return pk.unit_vector(math.radians(lat), math.radians(lon))
+
+
+class Kinematics(unittest.TestCase):
+    def test_an_arc_along_the_equator_turns_about_the_north_pole(self):
+        pole, angle = pk.euler_pole_from_arc(ll(0, 0), ll(0, 90))
+        for got, want in zip(pole, (0, 0, 1)):
+            self.assertAlmostEqual(got, want)
+        self.assertAlmostEqual(math.degrees(angle), 90)
+
+    def test_the_rotation_carries_the_start_to_the_end(self):
+        for start, end in (
+            ((10, -30), (10, -10)),
+            ((-45, 170), (30, -160)),
+            ((89, 0), (-60, 45)),
+        ):
+            pole, angle = pk.euler_pole_from_arc(ll(*start), ll(*end))
+            moved = pk.rotate_about_pole(ll(*start), pole, angle)
+            for got, want in zip(moved, ll(*end)):
+                self.assertAlmostEqual(got, want)
+
+    def test_no_motion_and_antipodes(self):
+        self.assertEqual(pk.euler_pole_from_arc(ll(20, 20), ll(20, 20)), (None, 0.0))
+        with self.assertRaises(ValueError):
+            pk.euler_pole_from_arc(ll(0, 0), ll(0, 180))
+
+    def test_surface_speed_is_omega_r_at_the_equator_of_the_pole(self):
+        v = pk.surface_velocity(ll(0, 0), (0, 0, 1), 2.0, 3.0)
+        self.assertAlmostEqual(math.hypot(*v), 6.0)
+        self.assertGreater(v[1], 0, "eastwards for a positive turn about north")
+
+
+class GeoPackage(unittest.TestCase):
+    def test_it_reads_what_qgis_wrote(self):
+        plates = sh.services.tectonics.gpkg.read_layer(FIXTURE, "plates")
+        self.assertEqual(
+            [p["properties"]["name"] for p in plates],
+            ["Pacifica", "Westland", "Eastland"],
+        )
+        self.assertEqual(
+            [p["properties"]["plate_id"] for p in plates], [None, 201, None]
+        )
+        pacifica = plates[0]["geometry"]
+        self.assertEqual(pacifica["type"], "MultiPolygon")
+        self.assertEqual(len(pacifica["coordinates"]), 2)
+        self.assertIn([-180.0, -90.0], pacifica["coordinates"][0][0])
+        motion = sh.services.tectonics.gpkg.read_layer(FIXTURE, "motion")
+        self.assertEqual(
+            motion[1]["geometry"]["coordinates"], [[60, 0], [60, 10], [60, 20]]
+        )
+
+    def test_a_missing_layer_or_file_is_named(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "no layer 'faults'"
+        ):
+            sh.services.tectonics.gpkg.read_layer(FIXTURE, "faults")
+        with self.assertRaises(sh.core.exceptions.MapProjectError):
+            sh.services.tectonics.gpkg.read_layer(
+                FIXTURE.with_name("nope.gpkg"), "plates"
+            )
+
+    def test_containment_respects_holes(self):
+        square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]
+        hole = [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]
+        contains = sh.services.tectonics.gpkg.contains
+        self.assertTrue(contains([square, hole], 2, 2))
+        self.assertFalse(contains([square, hole], 5, 5))
+        self.assertFalse(contains([square], 11, 5))
+
+
+def longest_edge(ring):
+    """Longest edge in the lon/lat plane, leaving out edges along a pole."""
+    return max(
+        math.dist(a, b)
+        for a, b in zip(ring, ring[1:])
+        if not (a[1] == b[1] and abs(a[1]) == 90)
+    )
+
+
+def feature(fid, geometry, **properties):
+    return {"fid": fid, "geometry": geometry, "properties": properties}
+
+
+def box(x0, y0, x1, y1):
+    return {
+        "type": "Polygon",
+        "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]],
+    }
+
+
+class Drawing(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+
+    def test_unnumbered_plates_get_free_ids_in_fid_order(self):
+        plates = sh.services.tectonics.plate_ids(
+            FIXTURE,
+            [
+                feature(1, box(0, 0, 1, 1)),
+                feature(2, box(1, 0, 2, 1), plate_id=101),
+                feature(3, box(2, 0, 3, 1)),
+            ],
+        )
+        self.assertEqual(sorted(plates), [101, 102, 103])
+        self.assertEqual(plates[101]["fids"], [2])
+        self.assertEqual(plates[102]["fids"], [1])
+
+    def test_features_sharing_an_id_are_one_plate(self):
+        plates = sh.services.tectonics.plate_ids(
+            FIXTURE,
+            [
+                feature(1, box(0, 0, 1, 1), plate_id=7),
+                feature(2, box(5, 0, 6, 1), plate_id=7, name="Seven"),
+            ],
+        )
+        self.assertEqual(list(plates), [7])
+        self.assertEqual(len(plates[7]["polygons"]), 2)
+        self.assertEqual(plates[7]["name"], "Seven")
+
+    def test_plate_zero_and_an_empty_drawing_are_refused(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.PlateDrawingError, "fixed reference"
+        ):
+            sh.services.tectonics.plate_ids(
+                FIXTURE, [feature(1, box(0, 0, 1, 1), plate_id=0)]
+            )
+        with self.assertRaisesRegex(
+            sh.core.exceptions.PlateDrawingError, "nothing drawn"
+        ):
+            sh.services.tectonics.plate_ids(FIXTURE, [feature(1, None)])
+
+    def motions(self, *arrows):
+        plates = sh.services.tectonics.plate_ids(
+            FIXTURE,
+            [
+                feature(1, box(-10, -10, 0, 10), plate_id=1),
+                feature(2, box(0, -10, 10, 10), plate_id=2),
+            ],
+        )
+        return sh.services.tectonics.plate_motions(
+            FIXTURE,
+            plates,
+            [
+                feature(i, {"type": "LineString", "coordinates": a[0]}, **a[1])
+                for i, a in enumerate(arrows, 1)
+            ],
+        )
+
+    def test_an_arrow_moves_the_plate_it_starts_on(self):
+        motions = self.motions(([[5, 0], [5, 5]], {}))
+        self.assertEqual(list(motions), [2])
+        pole, angle = motions[2]
+        self.assertAlmostEqual(math.degrees(angle), 5)
+        lat, lon = map(math.degrees, pk.latitude_longitude(pole))
+        self.assertAlmostEqual(lat, 0)
+        self.assertAlmostEqual(lon, 5 - 90, msg="north along 5E turns about (0, 85W)")
+
+    def test_an_arrow_names_its_plate_or_starts_on_exactly_one(self):
+        self.assertEqual(list(self.motions(([[50, 0], [55, 0]], {"plate_id": 1}))), [1])
+        with self.assertRaisesRegex(
+            sh.core.exceptions.PlateDrawingError, "lies on no plate"
+        ):
+            self.motions(([[50, 0], [55, 0]], {}))
+        with self.assertRaisesRegex(
+            sh.core.exceptions.PlateDrawingError, "no plate has plate_id 9"
+        ):
+            self.motions(([[5, 0], [5, 5]], {"plate_id": 9}))
+
+    def test_two_arrows_for_one_plate_are_refused(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.PlateDrawingError, "fids 1 and 2 both move plate 2"
+        ):
+            self.motions(([[5, 0], [5, 5]], {}), ([[6, 0], [6, 5]], {}))
+
+    def test_densify_splits_long_edges_but_not_a_pole(self):
+        ring = sh.services.tectonics.densify(
+            [[0, 0], [10, 0], [10, 90], [0, 90], [0, 0]]
+        )
+        self.assertLessEqual(longest_edge(ring), 1.0 + 1e-9)
+        self.assertEqual(ring.count([10, 90]), 1)
+        self.assertEqual(
+            sum(1 for x, y in ring if y == 90), 2, "the polar edge is not split"
+        )
+        self.assertEqual(ring[0], ring[-1])
+
+
+class Prepare(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.project = self.tmp / "m"
+        with computed():
+            sh.services.CartographyService().init_project(
+                "earth",
+                self.project,
+                world_path=sh.services.BaseService.default_world_path(),
+            )
+
+    def prepare(self):
+        with computed():
+            return sh.services.TectonicsService().prepare(self.project)
+
+    def draw(self, body="earth"):
+        target = self.project / body / "tectonics" / "plates.gpkg"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(FIXTURE, target)
+
+    def test_init_writes_the_default_timeline(self):
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        self.assertEqual(
+            manifest["bodies"]["earth"]["tectonics"], sh.services.cartography.TECTONICS
+        )
+
+    def test_a_project_with_nothing_drawn_is_refused(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "no body has plates drawn"
+        ):
+            self.prepare()
+
+    def test_it_writes_the_rotations_the_arrows_draw(self):
+        self.draw()
+        self.assertEqual(self.prepare(), ["earth"])
+        out = self.project / "earth" / "tectonics" / "gplates"
+        lines = (out / "rotations.rot").read_text().splitlines()
+        rows = {
+            (int(l.split()[0]), float(l.split()[1])): [float(v) for v in l.split()[2:5]]
+            for l in lines
+        }
+        self.assertEqual(sorted({k[0] for k in rows}), [101, 102, 201])
+        for plate in (101, 102, 201):
+            self.assertEqual(rows[plate, 0.0][2], 0.0, "identity at the present")
+        self.assertEqual(
+            rows[101, 200.0][2], 0.0, "Pacifica has no arrow and stands still"
+        )
+        lat, lon, angle = rows[102, 200.0]
+        self.assertAlmostEqual(lat, 0, places=5)
+        self.assertAlmostEqual(lon, -30, places=5)
+        self.assertAlmostEqual(
+            angle, -20, places=5, msg="the arrow reversed: back to the drawing"
+        )
+        self.assertTrue(
+            all(l.split()[5] == "000" for l in lines), "relative to the fixed plate 0"
+        )
+
+        plates = json.loads((out / "plates.geojson").read_text())["features"]
+        self.assertEqual([p["properties"]["PLATEID1"] for p in plates], [101, 102, 201])
+        westland = plates[2]["geometry"]["coordinates"][0][0]
+        self.assertLessEqual(longest_edge(westland), 1.0 + 1e-9)
+        continents = json.loads((out / "continents.geojson").read_text())["features"]
+        self.assertEqual(
+            [c["properties"]["NAME"] for c in continents], ["Straddle", "Lone"]
+        )
+        settings = json.loads((out / "tectonics.json").read_text())
+        self.assertEqual((settings["duration"], settings["step"]), (200.0, 10.0))
+        eastland = next(p for p in settings["plates"] if p["plate_id"] == 102)
+        self.assertAlmostEqual(eastland["rate"], 0.1)
+        self.assertTrue((out / "build_tectonics.py").is_file())
+
+    def test_an_empty_drawing_is_skipped_and_the_timeline_read_from_map_yml(self):
+        self.draw()
+        self.draw("earth_moon_1")
+        empty = self.project / "earth_moon_1" / "tectonics" / "plates.gpkg"
+        connection = sqlite3.connect(empty)
+        connection.execute("DELETE FROM plates")
+        connection.commit()
+        connection.close()  # Windows will not delete an open file
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        manifest["bodies"]["earth"]["tectonics"] = {"duration": 50}
+        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        self.assertEqual(self.prepare(), ["earth"])
+        rot = (
+            self.project / "earth" / "tectonics" / "gplates" / "rotations.rot"
+        ).read_text()
+        self.assertIn("102 50.0 ", rot)
+
+    def test_a_timeline_whose_step_exceeds_it_is_refused(self):
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        manifest["bodies"]["earth"]["tectonics"] = {"duration": 5, "step": 10}
+        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "step <= duration"
+        ):
+            sh.services.cartography.read_manifest(self.project)
+
+    def test_qgis_learns_where_each_bodys_plates_live(self):
+        with computed():
+            sh.services.CartographyService().write_qgis(self.project)
+        bodies = json.loads((self.project / "qgis" / "project.json").read_text())[
+            "bodies"
+        ]
+        self.assertEqual(
+            bodies[0]["tectonics"],
+            {
+                "gpkg": "../earth/tectonics/plates.gpkg",
+                "reconstructed": "../earth/tectonics/reconstructed",
+            },
+        )
+
+    def test_the_present_day_reconstruction_becomes_a_locked_guide_layer(self):
+        reconstructed = self.project / "earth" / "tectonics" / "reconstructed"
+        reconstructed.mkdir(parents=True)
+        (reconstructed / "continents_0Ma.geojson").write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {},
+                            "geometry": box(10, -20, 50, 20),
+                        }
+                    ],
+                }
+            )
+        )
+        with computed():
+            sh.services.CartographyService().update_grids(self.project)
+        svg = sh.services.svg
+        root = svg.read(self.project / "earth" / "map.svg").getroot()
+        layer = next(g for g in root if g.get("id") == "shamash-tectonics")
+        self.assertEqual(layer.get(svg._q(svg.SHAMASH, "owner")), "shamash")
+        self.assertEqual(layer.get(svg._q(svg.SODIPODI, "insensitive")), "true")
+        self.assertIn(
+            "shamash-tectonics",
+            svg.generated_layers(svg.read(self.project / "earth" / "map.svg")),
+        )
+        path = next(
+            e
+            for e in layer.iter()
+            if e.get("id") == "shamash-tectonics-continents-path"
+        )
+        self.assertTrue(
+            path.get("d").startswith("M190,110 L230,110"), "x = lon + 180, y = 90 - lat"
+        )
+        moon = svg.read(self.project / "earth_moon_1" / "map.svg").getroot()
+        self.assertFalse(
+            any(g.get("id") == "shamash-tectonics" for g in moon),
+            "nothing reconstructed there",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

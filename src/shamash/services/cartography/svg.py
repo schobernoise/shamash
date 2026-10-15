@@ -169,6 +169,20 @@ def degree_path(layer: ET.Element, path_id: str, d: str, width: int, style: str)
     ET.SubElement(scaled, _q(SVG, "path"), {"id": path_id, "d": d, "style": style})
 
 
+def polygon_path(polygons) -> str:
+    """Path data in degrees (see degree_path) for polygons given as lists
+    of rings of (lon, lat) points, GeoJSON's order; each ring closed."""
+    return " ".join(
+        "M"
+        + " L".join(
+            "{},{}".format(_num(lon + 180), _num(90 - lat)) for lon, lat in ring
+        )
+        + " Z"
+        for polygon in polygons
+        for ring in polygon
+    )
+
+
 def lines(
     layer: ET.Element, d: str, stroke: str, width: float, dash: tuple = ()
 ) -> None:

@@ -30,6 +30,7 @@ _EXPORTS = {
     "WorldFileNotFoundError": _APPERROR,
     "FilePermissionError": _APPERROR,
     "MapProjectError": _APPERROR,
+    "PlateDrawingError": _APPERROR,
     "InvalidWorldDataError": _CALCULATIONERROR,
     "MalformedWorldError": _CALCULATIONERROR,
     "UnknownEntityTypeError": _CALCULATIONERROR,
@@ -73,6 +74,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         FileError,
         FilePermissionError,
         MapProjectError,
+        PlateDrawingError,
         WorldFileNotFoundError,
     )
     from shamash.core.exceptions.calculationerror import (
@@ -107,6 +109,7 @@ __all__ = [
     "WorldFileNotFoundError",
     "FilePermissionError",
     "MapProjectError",
+    "PlateDrawingError",
     "InvalidWorldDataError",
     "MalformedWorldError",
     "UnknownEntityTypeError",

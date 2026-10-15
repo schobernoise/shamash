@@ -299,8 +299,10 @@ class Georeference(unittest.TestCase):
         for body in data["bodies"]:
             with self.subTest(body=body["id"]):
                 self.assertEqual(
-                    tuple(body["crs"]), sh.services.cartography.PROJECTIONS
+                    tuple(body["crs"]),
+                    sh.services.cartography.PROJECTIONS + ("equirectangular-180",),
                 )
+                self.assertIn("clon = 180", body["crs"]["equirectangular-180"])
                 self.assertTrue((qgis / body["raster"]).parent.is_dir())
         self.assertIn("QgsProject", (qgis / "build_project.py").read_text())
 

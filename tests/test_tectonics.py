@@ -205,8 +205,34 @@ class Drawing(unittest.TestCase):
         ):
             self.motions(([[5, 0], [5, 5]], {}), ([[6, 0], [6, 5]], {}))
 
+    def test_a_ring_drawn_across_the_antimeridian_is_read_the_short_way(self):
+        unwrapped = sh.services.tectonics.unwrapped
+        ring = unwrapped([[170, 0], [-170, 0], [-170, 10], [170, 10], [170, 0]])
+        self.assertEqual([x for x, _ in ring], [170, 190, 190, 170, 170])
+        plates = sh.services.tectonics.plate_ids(
+            FIXTURE,
+            [feature(1, {"type": "Polygon", "coordinates": [ring]}, plate_id=1)],
+        )
+        motions = sh.services.tectonics.plate_motions(
+            FIXTURE,
+            plates,
+            [feature(1, {"type": "LineString", "coordinates": [[-175, 5], [-160, 5]]})],
+        )
+        self.assertEqual(list(motions), [1], "an arrow west of the seam finds it")
+
+    def test_a_ring_around_a_pole_is_closed_through_it(self):
+        unwrapped = sh.services.tectonics.unwrapped
+        cap = unwrapped([[0, 70], [90, 70], [180, 70], [-90, 70], [0, 70]])
+        self.assertEqual(cap[-3:], [[360, 90.0], [0, 90.0], [0, 70]])
+        south = unwrapped([[0, -70], [-90, -70], [180, -70], [90, -70], [0, -70]])
+        self.assertEqual(south[-3][1], -90.0)
+
+    def test_an_edge_along_the_map_edge_is_kept(self):
+        band = [[-180, 70], [180, 70], [180, 90], [-180, 90], [-180, 70]]
+        self.assertEqual(sh.services.tectonics.unwrapped(band), band)
+
     def test_densify_splits_every_edge_and_keeps_off_the_poles(self):
-        limit = sh.services.tectonics.service.POLAR_LIMIT
+        limit = sh.services.tectonics.POLAR_LIMIT
         ring = sh.services.tectonics.densify(
             [[0, 0], [10, 0], [10, 90], [0, 90], [0, 0]]
         )

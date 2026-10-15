@@ -23,7 +23,9 @@ into present-day coordinates, and writes:
   converged and leave gaps where they diverged; an overlap goes to the plate
   carrying more continent, as oceanic crust is what subducts, and continents
   that collided are merged. Gaps are left to close by hand. Both are
-  reported, as a percentage of the surface.
+  reported, as a percentage of the surface, for the drawing too: plates
+  that should tile the globe show 0% of each there, and a large overlap
+  is an edge read the wrong way round (one wider than 180 deg).
 
 Coordinates are the body's own latitude and longitude in degrees; GeoJSON
 labels them WGS 84 because it can label nothing else.
@@ -99,7 +101,8 @@ def split_continents(plates, continents):
     plate; whatever lies on no plate stays fixed (plate 0), with a warning."""
     out, stranded = [], 0
     for item in continents:
-        land = shape(item["geometry"]).buffer(0)  # buffer(0) mends self-touching rings
+        # buffer(0) mends self-touching rings
+        land = folded(shape(item["geometry"]).buffer(0))
         name = item["properties"].get("NAME")
         for plate_id, plate in plates:
             pieces = parts(land.intersection(plate))
@@ -137,10 +140,14 @@ def lonlat(polygon):
             for ring in pygplates.DateLineWrapper(meridian).wrap(polygon)
         ]
     )
-    return parts(
-        unary_union(
-            [translate(wrapped, 360 * k).intersection(WORLD) for k in (-1, 0, 1)]
-        )
+    return parts(folded(wrapped))
+
+
+def folded(geometry):
+    """A lon/lat shape folded into [-180, 180]: what lies beyond the
+    antimeridian, as a ring unwrapped across it does, moves 360 deg back."""
+    return unary_union(
+        [translate(geometry, 360 * k).intersection(WORLD) for k in (-1, 0, 1)]
     )
 
 
@@ -185,6 +192,14 @@ def tiling(plates):
     unions = [unary_union(polygons) for polygons in plates.values()]
     covered = surface_fraction(unary_union(unions))
     return sum(map(surface_fraction, unions)) - covered, 1 - covered
+
+
+def report(when, plates):
+    overlap, gap = tiling(plates)
+    print(
+        "{} the plates overlap on {:.2%} of the surface and leave {:.2%} "
+        "uncovered".format(when, overlap, gap)
+    )
 
 
 def next_state(plates, continents):
@@ -245,7 +260,7 @@ def build(overwrite):
         (
             item["properties"]["PLATEID1"],
             item["properties"].get("NAME"),
-            shape(item["geometry"]).buffer(0),
+            folded(shape(item["geometry"]).buffer(0)),
         )
         for item in read(HERE / "plates.geojson")
     ]
@@ -271,13 +286,10 @@ def build(overwrite):
             write_geojson(out / "{}_{}.geojson".format(kind, label(t)), present)
     print("wrote", out)
 
+    report("as drawn ({:g} Ma)".format(duration), snapshot(plates, rotations, duration))
     present_plates = snapshot(plates, rotations, 0.0)
     present_continents = snapshot(continents, rotations, 0.0)
-    overlap, gap = tiling(present_plates)
-    print(
-        "at 0 Ma the plates overlap on {:.2%} of the surface and leave {:.2%} "
-        "uncovered".format(overlap, gap)
-    )
+    report("at 0 Ma", present_plates)
     following = (HERE / settings["next"]).resolve()
     following.mkdir(parents=True, exist_ok=True)
     disjoint, merged = next_state(present_plates, present_continents)

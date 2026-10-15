@@ -24,6 +24,7 @@ _EXPORTS = {
     "plate_ids": _SERVICE,
     "plate_motions": _SERVICE,
     "tectonics_directory": _SERVICE,
+    "unwrapped": _SERVICE,
     "gpkg": None,  # the module: stdlib GeoPackage reading
 }
 
@@ -56,6 +57,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         plate_ids,
         plate_motions,
         tectonics_directory,
+        unwrapped,
     )
 
 __all__ = sorted(_EXPORTS)

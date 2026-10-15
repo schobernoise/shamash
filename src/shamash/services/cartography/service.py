@@ -463,8 +463,13 @@ class CartographyService:
                         for phase in sh.services.tectonics.phases(directory, body_id)
                     ],
                     "crs": {
-                        projection: self.crs(body_id, projection)
-                        for projection in PROJECTIONS
+                        **{
+                            projection: self.crs(body_id, projection)
+                            for projection in PROJECTIONS
+                        },
+                        "equirectangular-180": self.crs(
+                            body_id, "equirectangular", 180.0
+                        ),
                     },
                 }
             )

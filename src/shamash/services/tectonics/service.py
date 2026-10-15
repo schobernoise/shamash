@@ -234,7 +234,7 @@ class TectonicsService:
             _collection(
                 (
                     {"NAME": f["properties"].get("name")},
-                    sh.services.tectonics.gpkg.polygons(f["geometry"]),
+                    _on_sphere(f["geometry"]),
                 )
                 for f in continents
             ),
@@ -291,7 +291,7 @@ def plate_ids(path: Path, features: list) -> dict:
             int(plate_id), {"name": name, "polygons": [], "fids": []}
         )
         plate["name"] = plate["name"] or name
-        plate["polygons"] += sh.services.tectonics.gpkg.polygons(feature["geometry"])
+        plate["polygons"] += _on_sphere(feature["geometry"])
         plate["fids"].append(feature["fid"])
     if not plates:
         raise sh.core.exceptions.PlateDrawingError(
@@ -322,8 +322,9 @@ def plate_motions(path: Path, plates: dict, features: list) -> dict:
                 pid
                 for pid, plate in plates.items()
                 if any(
-                    sh.services.tectonics.gpkg.contains(polygon, lon0, lat0)
+                    sh.services.tectonics.gpkg.contains(polygon, lon0 + turn, lat0)
                     for polygon in plate["polygons"]
+                    for turn in (-360, 0, 360)
                 )
             ]
             if len(on) != 1:
@@ -361,6 +362,33 @@ def plate_motions(path: Path, plates: dict, features: list) -> dict:
                 str(path), "motion fid {}: {}".format(feature["fid"], error)
             ) from error
     return motions
+
+
+def unwrapped(ring: list) -> list:
+    """A ring as drawn in any of QGIS's views, in one continuous run of
+    longitude: every step goes the short way round, so an edge drawn across
+    the antimeridian in a view centred on 180 deg is 2 deg, not 358. A ring
+    that winds once around a pole, drawn in a polar view, is closed through
+    the pole on its side of the equator. An edge from -180 to 180 runs along
+    the map's edge on purpose and is kept."""
+    out = [list(ring[0])]
+    for (x1, _), (x2, y2) in zip(ring, ring[1:]):
+        step = x2 - x1
+        if not (abs(x1) == 180 and abs(x2) == 180):
+            step = (step + 180) % 360 - 180
+        out.append([out[-1][0] + step, y2])
+    winding = out[-1][0] - out[0][0]
+    if abs(winding) < 180:
+        return out[:-1] + [list(out[0])]
+    pole = math.copysign(90.0, sum(y for _, y in ring))
+    return out + [[out[-1][0], pole], [out[0][0], pole], list(out[0])]
+
+
+def _on_sphere(geometry: dict | None) -> list:
+    return [
+        [unwrapped(ring) for ring in polygon]
+        for polygon in sh.services.tectonics.gpkg.polygons(geometry)
+    ]
 
 
 def densify(ring: list, step: float = DENSIFY_DEGREES) -> list:

@@ -38,5 +38,28 @@ gaps shared along ridges). Plates are keyed by `PLATEID1`.
 - **Known limits**: distances are planar lon/lat, so ridges near a pole fan out
   in a star; ridges in a gap cut by the antimeridian are found per side; ocean
   floor older than the phase is one flat age.
+- **Steps 3–5 (boundaries, orogeny, dem), and what the renders taught**:
+  - Kinds of boundary must not *add*: a collision on a cordillera on an arc
+    stacked to 13.8 km. Uplift takes the highest kind, depressions the
+    deepest; each kind is its own nearest-sample field.
+  - Raw per-sample classification flickers: the kind near a threshold
+    (dashed trenches), the shortening between neighbours (straight steps in
+    the plateaus), and an arc's overriding side when the seafloor ages on
+    both sides are close (trench drawn as bars across the line).
+    `boundaries.smoothed` takes the window majority kind, the majority side,
+    and the mean shortening along each line merged with `line_merge`;
+    `orogeny.blurred` (50 km, twice, wrapping at ±180) removes the seams where
+    the nearest sample jumps to another line.
+  - Perlin fbm spreads only ~0.15 and ridged noise centres at ~0.64:
+    `noise.on_sphere` standardises both, so `ROUGHNESS` is metres of
+    standard deviation. Negative lattice coordinates must go float → int64 →
+    uint64; float → uint64 directly is undefined.
+  - Coast distance with an unlimited reach made the nearest-point search
+    scan every point: 17 s of 23 at 0.5°. `COAST_REACH` 2500 km gave
+    byte-identical output in 6 s.
+  - **Offscreen PyQGIS renders: keep references to the layers.**
+    `QgsMapSettings` holds them weakly, and layers built inline came out
+    blank whenever the garbage collector ran first. Pseudocolour shaders
+    also need explicit classification min/max.
 - **ESRI ASCII is for the spike**: 50 MB at 0.1°. The DEM goes out as a 16-bit
   PNG with georeferencing, shamash-core's height-channel format.

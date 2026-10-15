@@ -6,6 +6,9 @@ Row 0 is the northernmost, column 0 starts at -180 deg, as in an
 equirectangular map image.
 """
 
+import math
+import struct
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +41,56 @@ class Grid:
         shapely.prepare(geometry)
         return shapely.contains_xy(geometry, *self.centres())
 
+    def at(self, values: numpy.ndarray, lon: float, lat: float):
+        """The value of the cell holding (lon, lat)."""
+        column = min(int((lon + 180) / self.resolution), self.width - 1)
+        row = min(int((90 - lat) / self.resolution), self.height - 1)
+        return values[row, column]
+
+    def nearest(self, lon, lat, radius_km: float, reach_km: float) -> tuple:
+        """For every cell, the nearest of a set of points: (cell indices into
+        the flattened grid, point indices, km on the sphere), cells beyond
+        reach_km left out. Points are repeated 360 deg east and west so a
+        cell finds one across the antimeridian; the nearest is picked in the
+        lon/lat plane, its distance then measured on the sphere."""
+        lon, lat = numpy.asarray(lon), numpy.asarray(lat)
+        copies = numpy.concatenate([lon - 360, lon, lon + 360])
+        tree = shapely.STRtree(shapely.points(copies, numpy.tile(lat, 3)))
+        c_lon, c_lat = (axis.ravel() for axis in self.centres())
+        (cell, hit), _ = tree.query_nearest(
+            shapely.points(c_lon, c_lat),
+            max_distance=reach_km / (radius_km * math.pi / 180),
+            return_distance=True,
+            all_matches=False,
+        )
+        point = hit % len(lon)
+        km = great_circle(c_lon[cell], c_lat[cell], lon[point], lat[point], radius_km)
+        return cell, point, km
+
+    def write_png16(self, path: Path, values: numpy.ndarray, low: float, high: float):
+        """values as a 16-bit greyscale PNG, low as black and high as white
+        (clipped), the format of shamash-core's height channel."""
+        grey = numpy.round((numpy.clip(values, low, high) - low) / (high - low) * 65535)
+        rows = grey.astype(">u2").reshape(self.height, -1)
+        raw = b"".join(b"\x00" + row.tobytes() for row in rows)
+
+        def chunk(kind, data):
+            return (
+                struct.pack(">I", len(data))
+                + kind
+                + data
+                + struct.pack(">I", zlib.crc32(kind + data))
+            )
+
+        header = struct.pack(">IIBBBBB", self.width, self.height, 16, 0, 0, 0, 0)
+        path.write_bytes(
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(raw, 6))
+            + chunk(b"IEND", b"")
+        )
+        print("wrote", path)
+
     def write(self, path: Path, values: numpy.ndarray, crs_wkt: str | None = None):
         """values as an ESRI ASCII grid, NaN as NODATA, with the CRS beside it
         in a .prj when given."""
@@ -53,3 +106,13 @@ class Grid:
         if crs_wkt:
             path.with_suffix(".prj").write_text(crs_wkt, encoding="utf-8")
         print("wrote", path)
+
+
+def great_circle(lon1, lat1, lon2, lat2, radius_km):
+    """km between points, by the haversine formula."""
+    lon1, lat1, lon2, lat2 = map(numpy.radians, (lon1, lat1, lon2, lat2))
+    h = (
+        numpy.sin((lat2 - lat1) / 2) ** 2
+        + numpy.cos(lat1) * numpy.cos(lat2) * numpy.sin((lon2 - lon1) / 2) ** 2
+    )
+    return 2 * radius_km * numpy.arcsin(numpy.sqrt(numpy.minimum(h, 1.0)))

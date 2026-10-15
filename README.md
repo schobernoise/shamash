@@ -27,6 +27,20 @@ One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WK
 - **`history`**: where the action was. On a fixed grid, the Myr each cell lay
   under two or more plates (convergence) and under none (divergence) over the
   phase. Writes `overlap_myr.asc`, `gap_myr.asc`.
+- **`boundaries`**: the present plate boundaries every 0.5°, classified from
+  the two plates' Euler-pole velocities and the crust on each side:
+  collision, subduction, island arc, rift, ridge, transform; with the
+  shortening each has seen (closing rate × duration). Writes
+  `boundaries.geojson`.
+- **`orogeny`**: the relief the boundaries raise or cut, Earth-shaped
+  heuristic profiles across each kind (flat-topped collision ranges, trench and
+  cordillera, trench and island arc, rift valley). Writes `relief.asc`.
+- **`dem`**: everything composed: continental lowlands rising inland, shelf
+  and slope down to the age-depth ocean floor, the boundaries' relief, and
+  fractal noise on the sphere, rougher where the ground was raised; relief and
+  noise scaled by Earth's gravity over `--gravity`, clipped to `--range`.
+  Writes `dem.asc`, `dem.png` (16-bit, `--range` spans black to white) and
+  `dem.json`. ea's phase 1 at 0.1°: 2 minutes.
 
 `--crs` takes the body's geographic CRS as WKT (shamash-core's
 `qgis/project.json` holds it) and writes it beside each grid as a `.prj`.
@@ -34,8 +48,12 @@ One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WK
 ## Roadmap
 
 - [x] Seafloor age and depth, convergence footprint (0.5° in seconds)
-- [ ] Plate boundaries classified from relative Euler velocities: collision,
+- [x] Plate boundaries classified from relative Euler velocities: collision,
       subduction, island arc, rift, transform
-- [ ] Mountain, trench and arc profiles from them
-- [ ] One global DEM at 0.1°, as the 16-bit height PNG shamash-core reads
+- [x] Mountain, trench and arc profiles from them
+- [x] One global DEM at 0.1°, as a 16-bit PNG
+- [ ] Erosion: the ranges are smooth heuristic profiles plus noise, with no
+      valleys cut by water
+- [ ] More than one phase: ocean floor and mountains carried from phase to
+      phase instead of each phase starting fresh
 - [ ] `shamash map terrain`, writing the inputs and running this

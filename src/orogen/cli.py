@@ -2,10 +2,12 @@
 tectonics phase directory and writing ESRI ASCII grids into OUT."""
 
 import argparse
+import json
 import time
+from collections import Counter
 from pathlib import Path
 
-from orogen import history, seafloor
+from orogen import boundaries, dem, history, orogeny, phase, seafloor
 from orogen.grid import Grid
 
 
@@ -21,7 +23,46 @@ def run_history(args, grid, crs):
     grid.write(args.out / "gap_myr.asc", gap, crs)
 
 
-VERBS = {"seafloor": run_seafloor, "history": run_history}
+def run_boundaries(args, grid, crs):
+    ages = seafloor.age(args.phase, grid, args.initial_age)
+    samples = boundaries.classify(args.phase, lambda p: grid.at(ages, p.x, p.y))
+    boundaries.write(args.out / "boundaries.geojson", samples)
+    for kind, count in Counter(s.kind for s in samples).most_common():
+        print("  {:<10} {:>5} samples".format(kind, count))
+
+
+def run_orogeny(args, grid, crs):
+    ages = seafloor.age(args.phase, grid, args.initial_age)
+    samples = boundaries.classify(args.phase, lambda p: grid.at(ages, p.x, p.y))
+    radius_km = phase.settings(args.phase)["radius"] / 1000
+    grid.write(args.out / "relief.asc", orogeny.relief(samples, grid, radius_km), crs)
+
+
+def run_dem(args, grid, crs):
+    heights = dem.compose(
+        args.phase, grid, args.gravity, args.range, args.seed, args.initial_age
+    )
+    grid.write(args.out / "dem.asc", heights, crs)
+    grid.write_png16(args.out / "dem.png", heights, *args.range)
+    (args.out / "dem.json").write_text(
+        json.dumps({"resolution": grid.resolution, "elevation": list(args.range)})
+        + "\n",
+        encoding="utf-8",
+    )
+    print(
+        "elevation {:.0f}..{:.0f} m, land {:.1%} of cells".format(
+            heights.min(), heights.max(), (heights > 0).mean()
+        )
+    )
+
+
+VERBS = {
+    "seafloor": run_seafloor,
+    "history": run_history,
+    "boundaries": run_boundaries,
+    "orogeny": run_orogeny,
+    "dem": run_dem,
+}
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -39,6 +80,18 @@ def parse_args(argv=None) -> argparse.Namespace:
         default=seafloor.INITIAL_AGE,
         help="Myr, the age of the ocean floor a phase starts with",
     )
+    parser.add_argument(
+        "--gravity", type=float, default=dem.EARTH_GRAVITY, help="m/s2 of the body"
+    )
+    parser.add_argument(
+        "--range",
+        type=float,
+        nargs=2,
+        default=(-11200.0, 9200.0),
+        metavar=("LOW", "HIGH"),
+        help="m, the elevation range of the map project (dem.png spans it)",
+    )
+    parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args(argv)
 
 

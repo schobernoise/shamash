@@ -107,12 +107,7 @@ class GeoPackage(unittest.TestCase):
 
 
 def longest_edge(ring):
-    """Longest edge in the lon/lat plane, leaving out edges along a pole."""
-    return max(
-        math.dist(a, b)
-        for a, b in zip(ring, ring[1:])
-        if not (a[1] == b[1] and abs(a[1]) == 90)
-    )
+    return max(math.dist(a, b) for a, b in zip(ring, ring[1:]))
 
 
 def feature(fid, geometry, **properties):
@@ -210,15 +205,14 @@ class Drawing(unittest.TestCase):
         ):
             self.motions(([[5, 0], [5, 5]], {}), ([[6, 0], [6, 5]], {}))
 
-    def test_densify_splits_long_edges_but_not_a_pole(self):
+    def test_densify_splits_every_edge_and_keeps_off_the_poles(self):
+        limit = sh.services.tectonics.service.POLAR_LIMIT
         ring = sh.services.tectonics.densify(
             [[0, 0], [10, 0], [10, 90], [0, 90], [0, 0]]
         )
         self.assertLessEqual(longest_edge(ring), 1.0 + 1e-9)
-        self.assertEqual(ring.count([10, 90]), 1)
-        self.assertEqual(
-            sum(1 for x, y in ring if y == 90), 2, "the polar edge is not split"
-        )
+        self.assertEqual(max(y for _, y in ring), limit)
+        self.assertEqual(sum(1 for _, y in ring if y == limit), 11)
         self.assertEqual(ring[0], ring[-1])
 
 
@@ -238,8 +232,15 @@ class Prepare(unittest.TestCase):
         with computed():
             return sh.services.TectonicsService().prepare(self.project, python)
 
+    def next_phase(self):
+        with computed():
+            return sh.services.TectonicsService().next_phase(self.project)
+
+    def phase(self, number=1, body="earth"):
+        return self.project / body / "tectonics" / "phase-{}".format(number)
+
     def draw(self, body="earth"):
-        target = self.project / body / "tectonics" / "plates.gpkg"
+        target = self.phase(body=body) / "plates.gpkg"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE, target)
 
@@ -259,7 +260,7 @@ class Prepare(unittest.TestCase):
         self.draw()
         with self.assertRaises(subprocess.CalledProcessError) as caught:
             self.prepare(python=sys.executable)
-        script = self.project / "earth" / "tectonics" / "gplates" / "build_tectonics.py"
+        script = self.phase() / "gplates" / "build_tectonics.py"
         self.assertEqual(
             caught.exception.cmd, [sys.executable, str(script), "--overwrite"]
         )
@@ -267,7 +268,7 @@ class Prepare(unittest.TestCase):
     def test_it_writes_the_rotations_the_arrows_draw(self):
         self.draw()
         self.assertEqual(self.prepare(), ["earth"])
-        out = self.project / "earth" / "tectonics" / "gplates"
+        out = self.phase() / "gplates"
         lines = (out / "rotations.rot").read_text().splitlines()
         rows = {
             (int(l.split()[0]), float(l.split()[1])): [float(v) for v in l.split()[2:5]]
@@ -306,7 +307,7 @@ class Prepare(unittest.TestCase):
     def test_an_empty_drawing_is_skipped_and_the_timeline_read_from_map_yml(self):
         self.draw()
         self.draw("earth_moon_1")
-        empty = self.project / "earth_moon_1" / "tectonics" / "plates.gpkg"
+        empty = self.phase(body="earth_moon_1") / "plates.gpkg"
         connection = sqlite3.connect(empty)
         connection.execute("DELETE FROM plates")
         connection.commit()
@@ -315,9 +316,7 @@ class Prepare(unittest.TestCase):
         manifest["bodies"]["earth"]["tectonics"] = {"duration": 50}
         (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
         self.assertEqual(self.prepare(), ["earth"])
-        rot = (
-            self.project / "earth" / "tectonics" / "gplates" / "rotations.rot"
-        ).read_text()
+        rot = (self.phase() / "gplates" / "rotations.rot").read_text()
         self.assertIn("102 50.0 ", rot)
 
     def test_a_timeline_whose_step_exceeds_it_is_refused(self):
@@ -337,14 +336,48 @@ class Prepare(unittest.TestCase):
         ]
         self.assertEqual(
             bodies[0]["tectonics"],
-            {
-                "gpkg": "../earth/tectonics/plates.gpkg",
-                "reconstructed": "../earth/tectonics/reconstructed",
-            },
+            [
+                {
+                    "name": "phase-1",
+                    "gpkg": "../earth/tectonics/phase-1/plates.gpkg",
+                    "seed": "../earth/tectonics/phase-1/seed",
+                    "reconstructed": "../earth/tectonics/phase-1/reconstructed",
+                }
+            ],
         )
 
+    def test_a_drawing_outside_a_phase_is_refused_with_where_it_goes(self):
+        legacy = self.project / "earth" / "tectonics" / "plates.gpkg"
+        legacy.parent.mkdir(parents=True)
+        shutil.copyfile(FIXTURE, legacy)
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "phase-1/plates.gpkg"
+        ):
+            self.prepare()
+
+    def test_the_next_phase_starts_from_the_latest_present(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "has been reconstructed"
+        ):
+            self.next_phase()
+        self.draw()
+        present = self.phase() / "next"
+        present.mkdir(parents=True)
+        for kind in ("plates", "continents"):
+            (present / (kind + ".geojson")).write_text('{"features": []}')
+        self.assertEqual(self.next_phase(), [self.phase(2)])
+        self.assertEqual(
+            sorted(p.name for p in (self.phase(2) / "seed").iterdir()),
+            ["continents.geojson", "plates.geojson"],
+        )
+        self.assertEqual(
+            sh.services.tectonics.phases(self.project, "earth"),
+            [self.phase(1), self.phase(2)],
+        )
+        self.assertEqual(self.prepare(), [], "phase 2 is drawn in QGIS first")
+
     def test_the_present_day_reconstruction_becomes_a_locked_guide_layer(self):
-        reconstructed = self.project / "earth" / "tectonics" / "reconstructed"
+        reconstructed = self.phase() / "reconstructed"
         reconstructed.mkdir(parents=True)
         (reconstructed / "continents_0Ma.geojson").write_text(
             json.dumps(

@@ -50,13 +50,43 @@ FIRST_PLATE_ID = 101
 #: Longest straight edge, degrees, before it is split for GPlates.
 DENSIFY_DEGREES = 1.0
 
+#: Highest latitude a vertex keeps. A vertex on a pole has no longitude, and
+#: pygplates' DateLineWrapper turns a ring through one into its complement; a
+#: drawn polar edge becomes a circle 0.01 deg (about 1 km) around the pole.
+POLAR_LIMIT = 89.99
+
 LAYERS = ("plates", "motion", "continents")
 
 SCRIPT = "build_tectonics.py"
 
 
+#: A body's phases are <id>/tectonics/phase-1, phase-2, ...: each one a
+#: drawing, its GPlates input and its reconstruction, and the next one starts
+#: from the previous one's present (`map next-phase`).
+PHASE = "phase-"
+
+
 def tectonics_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "tectonics"
+
+
+def phases(directory: Path, body_id: str) -> list:
+    """A body's phase directories, first to latest; phase-1 even before it
+    exists, since that is where the first drawing goes."""
+    root = tectonics_directory(directory, body_id)
+    if (root / "plates.gpkg").is_file():
+        raise sh.core.exceptions.MapProjectError(
+            str(root / "plates.gpkg"),
+            "plates are drawn per phase now; move it to {}".format(
+                root / (PHASE + "1") / "plates.gpkg"
+            ),
+        )
+    found = sorted(
+        (int(path.name[len(PHASE) :]), path)
+        for path in root.glob(PHASE + "*")
+        if path.is_dir() and path.name[len(PHASE) :].isdigit()
+    )
+    return [path for _, path in found] or [root / (PHASE + "1")]
 
 
 class TectonicsService:
@@ -70,7 +100,7 @@ class TectonicsService:
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
-            gpkg = tectonics_directory(directory, body_id) / "plates.gpkg"
+            gpkg = phases(directory, body_id)[-1] / "plates.gpkg"
             if not gpkg.is_file():
                 continue
             if not any(
@@ -86,13 +116,13 @@ class TectonicsService:
             prepared.append(body_id)
         if not prepared:
             sh.logger.warning(
-                "%s: no body has plates drawn in a tectonics/plates.gpkg; run "
+                "%s: no body has plates drawn in its latest tectonics phase; run "
                 "`shamash map qgis` and qgis/build_project.py to create one, then "
                 "draw the plates in it",
                 directory,
             )
         for body_id in prepared:
-            script = tectonics_directory(directory, body_id) / "gplates" / SCRIPT
+            script = phases(directory, body_id)[-1] / "gplates" / SCRIPT
             if python:
                 subprocess.run([python, str(script), "--overwrite"], check=True)
             else:
@@ -103,6 +133,34 @@ class TectonicsService:
                 )
         return prepared
 
+    def next_phase(self, directory: Path) -> list:
+        """Start the next phase of every body whose latest one has been
+        reconstructed: its present (build_tectonics.py's next/) becomes the
+        new phase's seed/, which qgis/build_project.py turns into its
+        plates.gpkg. Returns the new phase directories; refuses a project
+        where no body has a reconstruction to start from."""
+        manifest = sh.services.cartography.read_manifest(directory)
+        started = []
+        for body_id in manifest["bodies"]:
+            latest = phases(directory, body_id)[-1]
+            present = latest / "next"
+            if not (present / "plates.geojson").is_file():
+                continue
+            following = latest.with_name(
+                PHASE + str(int(latest.name[len(PHASE) :]) + 1)
+            )
+            following.mkdir()
+            shutil.copytree(present, following / "seed")
+            sh.logger.info("%s: started %s from %s", body_id, following, present)
+            started.append(following)
+        if not started:
+            raise sh.core.exceptions.MapProjectError(
+                str(directory),
+                "no body's latest tectonics phase has been reconstructed; run "
+                "`shamash map tectonics` with GPLATES_PYTHON set first",
+            )
+        return started
+
     def _prepare_body(self, directory, body_id, gpkg, timeline) -> None:
         body = sh.god.summons(body_id)
         name = body.name or body_id
@@ -112,7 +170,7 @@ class TectonicsService:
         continents = [f for f in read(gpkg, "continents") if f["geometry"] is not None]
         duration = float(timeline["duration"])
 
-        out = tectonics_directory(directory, body_id) / "gplates"
+        out = gpkg.parent / "gplates"
         out.mkdir(parents=True, exist_ok=True)
         rotations, summary = [], []
         for plate_id, plate in sorted(plates.items()):
@@ -191,7 +249,9 @@ class TectonicsService:
                     "radius": body.radius,
                     "duration": duration,
                     "step": float(timeline["step"]),
+                    "phase": gpkg.parent.name,
                     "reconstructed": "../reconstructed",
+                    "next": "../next",
                     "plates": summary,
                 },
                 indent=2,
@@ -304,18 +364,17 @@ def plate_motions(path: Path, plates: dict, features: list) -> dict:
 
 
 def densify(ring: list, step: float = DENSIFY_DEGREES) -> list:
-    """A ring with every edge longer than `step` degrees split evenly, in
-    the lon/lat plane it was drawn in. An edge along a pole is one point on
-    the sphere, so it is not split."""
+    """A ring held to within POLAR_LIMIT of the poles, with every edge longer
+    than `step` degrees split evenly in the lon/lat plane it was drawn in."""
+    ring = [[x, max(-POLAR_LIMIT, min(POLAR_LIMIT, y))] for x, y in ring]
     out = []
     for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
-        polar = y1 == y2 and abs(y1) == 90
-        pieces = 1 if polar else max(1, math.ceil(math.hypot(x2 - x1, y2 - y1) / step))
+        pieces = max(1, math.ceil(math.hypot(x2 - x1, y2 - y1) / step))
         out += [
             [x1 + (x2 - x1) * i / pieces, y1 + (y2 - y1) * i / pieces]
             for i in range(pieces)
         ]
-    return out + [list(ring[-1])]
+    return out + [ring[-1]]
 
 
 def _collection(items) -> str:

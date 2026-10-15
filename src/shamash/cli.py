@@ -256,6 +256,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     tectonics.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(tectonics, suppress=True)
+
+    next_phase = actions.add_parser(
+        "next-phase",
+        help="Start the next tectonics phase from the latest one's present.",
+        description="For each body whose latest phase (<id>/tectonics/phase-N) "
+        "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
+        "as its seed: plates made disjoint, collided continents merged. "
+        "qgis/build_project.py turns the seed into the new phase's plates.gpkg, "
+        "where the next arrows are drawn.",
+    )
+    next_phase.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(next_phase, suppress=True)
     return parser.parse_args(argv)
 
 
@@ -439,6 +451,9 @@ MAP_ACTIONS = {
         lambda directory: sh.services.TectonicsService().prepare(
             directory, os.environ.get("GPLATES_PYTHON")
         )
+    ),
+    "next-phase": in_project_world(
+        lambda directory: sh.services.TectonicsService().next_phase(directory)
     ),
 }
 

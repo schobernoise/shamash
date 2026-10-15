@@ -18,6 +18,12 @@ into present-day coordinates, and writes:
 - ../reconstructed/{plates,continents}_<t>Ma.geojson every `step` Myr from
   `duration` to 0 Ma, which `shamash map qgis`/`map grid` bring back into
   QGIS and Inkscape. 0 Ma is the present: where the arrows end.
+- ../next/{plates,continents}.geojson: the 0 Ma state as the drawing of a
+  next phase (`shamash map next-phase`). Rigid plates overlap where they
+  converged and leave gaps where they diverged; an overlap goes to the plate
+  carrying more continent, as oceanic crust is what subducts, and continents
+  that collided are merged. Gaps are left to close by hand. Both are
+  reported, as a percentage of the surface.
 
 Coordinates are the body's own latitude and longitude in degrees; GeoJSON
 labels them WGS 84 because it can label nothing else.
@@ -27,10 +33,24 @@ import json
 import sys
 from pathlib import Path
 
+import numpy
 import pygplates
-from shapely.geometry import MultiPolygon, Polygon, shape
+import shapely
+from shapely.affinity import translate
+from shapely.geometry import MultiPolygon, Polygon, box, mapping, shape
+from shapely.ops import unary_union
 
 HERE = Path(__file__).resolve().parent
+
+WORLD = box(-180, -90, 180, 90)
+
+#: Central meridians to wrap about: pygplates' DateLineWrapper turns a ring
+#: with an edge on its cut into its complement, so each polygon is wrapped
+#: about whichever of these lies furthest from all its vertices.
+MERIDIANS = (0.5, 1.3, 2.9, 4.7, 7.1)
+
+#: The whole sphere in the plane of longitude and sine of latitude.
+SPHERE = 720.0
 
 
 #: Continent fragments smaller than this (square degrees) are slivers of a
@@ -100,6 +120,101 @@ def split_continents(plates, continents):
     return out
 
 
+def lonlat(polygon):
+    """A PolygonOnSphere as shapely polygons inside [-180, 180] x [-90, 90]."""
+    lons = [point.to_lat_lon()[1] for point in polygon.get_exterior_ring_points()]
+    meridian = max(
+        MERIDIANS, key=lambda m: min(abs((lon - m) % 360 - 180) for lon in lons)
+    )
+    wrapped = unary_union(
+        [
+            Polygon(
+                [
+                    (p.get_longitude(), p.get_latitude())
+                    for p in ring.get_exterior_points()
+                ]
+            ).buffer(0)
+            for ring in pygplates.DateLineWrapper(meridian).wrap(polygon)
+        ]
+    )
+    return parts(
+        unary_union(
+            [translate(wrapped, 360 * k).intersection(WORLD) for k in (-1, 0, 1)]
+        )
+    )
+
+
+def snapshot(collection, rotations, t):
+    """{(plate_id, name): polygons} of a collection reconstructed to t Ma."""
+    reconstructed, out = [], {}
+    pygplates.reconstruct(collection, rotations, reconstructed, t)
+    for item in reconstructed:
+        feature = item.get_feature()
+        key = (feature.get_reconstruction_plate_id(), feature.get_name() or None)
+        out.setdefault(key, []).extend(lonlat(item.get_reconstructed_geometry()))
+    return {key: polygons for key, polygons in out.items() if polygons}
+
+
+def write_geojson(path, pieces):
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"PLATEID1": plate_id, "NAME": name},
+            "geometry": mapping(MultiPolygon(polygons)),
+        }
+        for (plate_id, name), polygons in pieces.items()
+    ]
+    path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}),
+        encoding="utf-8",
+    )
+
+
+def surface_fraction(geometry):
+    """Area on the sphere, as a fraction of it: lon/lat polygons measured in
+    Lambert's cylindrical equal-area plane (longitude, sine of latitude)."""
+    plane = shapely.transform(
+        geometry,
+        lambda xy: numpy.column_stack([xy[:, 0], numpy.sin(numpy.radians(xy[:, 1]))]),
+    )
+    return plane.area / SPHERE
+
+
+def tiling(plates):
+    """(overlap, gap) of the plates, as fractions of the surface."""
+    unions = [unary_union(polygons) for polygons in plates.values()]
+    covered = surface_fraction(unary_union(unions))
+    return sum(map(surface_fraction, unions)) - covered, 1 - covered
+
+
+def next_state(plates, continents):
+    """The present as the drawing of a next phase: plates made disjoint, the
+    one carrying more continent keeping an overlap, and continents that
+    touch merged under the name of their largest part."""
+    land = unary_union([p for polygons in continents.values() for p in polygons])
+    whole = {key: unary_union(polygons) for key, polygons in plates.items()}
+    order = sorted(
+        whole,
+        key=lambda key: (-surface_fraction(whole[key].intersection(land)), key[0]),
+    )
+    disjoint, taken = {}, Polygon()
+    for key in order:
+        own = parts(whole[key].difference(taken))
+        if own:
+            disjoint[key] = own
+        taken = taken.union(whole[key])
+    named = {}
+    for piece in parts(land):
+        name = max(
+            continents,
+            key=lambda key: surface_fraction(
+                unary_union(continents[key]).intersection(piece)
+            ),
+        )[1]
+        named.setdefault((None, name), []).append(piece)
+    return disjoint, named
+
+
 def times(duration, step):
     """duration, duration - step, ..., 0 Ma."""
     values, t = [], duration
@@ -152,9 +267,23 @@ def build(overwrite):
 
     for t in times(duration, step):
         for kind, collection in (("plates", plates), ("continents", continents)):
-            target = out / "{}_{}.geojson".format(kind, label(t))
-            pygplates.reconstruct(collection, rotations, str(target), t)
+            present = snapshot(collection, rotations, t)
+            write_geojson(out / "{}_{}.geojson".format(kind, label(t)), present)
     print("wrote", out)
+
+    present_plates = snapshot(plates, rotations, 0.0)
+    present_continents = snapshot(continents, rotations, 0.0)
+    overlap, gap = tiling(present_plates)
+    print(
+        "at 0 Ma the plates overlap on {:.2%} of the surface and leave {:.2%} "
+        "uncovered".format(overlap, gap)
+    )
+    following = (HERE / settings["next"]).resolve()
+    following.mkdir(parents=True, exist_ok=True)
+    disjoint, merged = next_state(present_plates, present_continents)
+    write_geojson(following / "plates.geojson", disjoint)
+    write_geojson(following / "continents.geojson", merged)
+    print("wrote", following)
     print(
         "open in GPlates (File > Save Project keeps it as a .gproj):\n"
         '  gplates -f "{}" -f "{}" -f "{}"'.format(

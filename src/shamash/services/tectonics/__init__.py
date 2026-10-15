@@ -16,8 +16,11 @@ _SERVICE = "shamash.services.tectonics.service"
 _EXPORTS = {
     "DENSIFY_DEGREES": _SERVICE,
     "FIRST_PLATE_ID": _SERVICE,
+    "PHASE": _SERVICE,
+    "POLAR_LIMIT": _SERVICE,
     "TectonicsService": _SERVICE,
     "densify": _SERVICE,
+    "phases": _SERVICE,
     "plate_ids": _SERVICE,
     "plate_motions": _SERVICE,
     "tectonics_directory": _SERVICE,
@@ -45,8 +48,11 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.tectonics.service import (
         DENSIFY_DEGREES,
         FIRST_PLATE_ID,
+        PHASE,
+        POLAR_LIMIT,
         TectonicsService,
         densify,
+        phases,
         plate_ids,
         plate_motions,
         tectonics_directory,

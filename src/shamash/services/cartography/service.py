@@ -458,12 +458,10 @@ class CartographyService:
                     "id": body_id,
                     "name": body.name or body_id,
                     "raster": "../{}/map.png".format(body_id),
-                    "tectonics": {
-                        "gpkg": "../{}/tectonics/plates.gpkg".format(body_id),
-                        "reconstructed": "../{}/tectonics/reconstructed".format(
-                            body_id
-                        ),
-                    },
+                    "tectonics": [
+                        _qgis_phase(directory, phase)
+                        for phase in sh.services.tectonics.phases(directory, body_id)
+                    ],
                     "crs": {
                         projection: self.crs(body_id, projection)
                         for projection in PROJECTIONS
@@ -607,14 +605,20 @@ class CartographyService:
         )
 
     def _tectonics(self, directory: Path, body_id: str, width: int):
-        """The owned tectonics layer: the reconstruction at 0 Ma -- the
-        continents as a fill to paint over, the plates as outlines. None
+        """The owned tectonics layer: the latest reconstruction at 0 Ma --
+        the continents as a fill to paint over, the plates as outlines. None
         before build_tectonics.py has written one. Owned layers stay out of
         map.png, so this is a guide, never part of the map."""
-        reconstructed = (
-            sh.services.tectonics.tectonics_directory(directory, body_id)
-            / "reconstructed"
+        reconstructed = next(
+            (
+                phase / "reconstructed"
+                for phase in reversed(sh.services.tectonics.phases(directory, body_id))
+                if any((phase / "reconstructed").glob("*_0Ma.geojson"))
+            ),
+            None,
         )
+        if reconstructed is None:
+            return None
         layer = sh.services.svg.owned_layer("shamash-tectonics", "shamash: tectonics")
         for kind, style in (
             (
@@ -916,6 +920,17 @@ def world_file(radius: float, width: int) -> tuple:
         -math.pi * radius + pixel / 2,
         math.pi * radius / 2 - pixel / 2,
     )
+
+
+def _qgis_phase(directory: Path, phase: Path) -> dict:
+    """A tectonics phase as project.json names it, relative to qgis/."""
+    base = "../" + phase.relative_to(directory).as_posix()
+    return {
+        "name": phase.name,
+        "gpkg": base + "/plates.gpkg",
+        "seed": base + "/seed",
+        "reconstructed": base + "/reconstructed",
+    }
 
 
 def project_world(directory: Path) -> Path | None:

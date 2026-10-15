@@ -16,13 +16,18 @@ saved as a user-defined CRS in your QGIS profile, by name, so the canvas can
 be switched to a polar view from the CRS picker; re-running updates those
 entries instead of duplicating them.
 
-Each body also gets <id>/tectonics/plates.gpkg, created once and never
-overwritten, holding the three layers `shamash map tectonics` reads -- plates
-(polygons with a plate_id and a name), motion (one line per plate, from where
-a point of it is at the start of the timeline to where it ends up) and
-continents (polygons of continental crust) -- and, once
-build_tectonics.py has run, the reconstructed continents and plates at every
-time step, the present (0 Ma) one shown.
+Each tectonics phase of a body (<id>/tectonics/phase-N) gets its
+plates.gpkg, created once and never overwritten, holding the three layers
+`shamash map tectonics` reads -- plates (polygons with a plate_id and a
+name), motion (one line per plate, from where a point of it is at the start
+of the timeline to where it ends up) and continents (polygons of continental
+crust). A phase started by `shamash map next-phase` has its plates and
+continents filled from its seed/, the previous phase's present. Each phase is
+a group, with the reconstructed continents and plates at every time step
+once build_tectonics.py has run; only the latest phase is editable.
+
+The basemap is drawn from bands 1-3 alone, so an export that gains or loses
+its alpha band keeps drawing; unpainted pixels show white rather than clear.
 
 Plain Python 3.9 and the QGIS API only: QGIS 3 still ships older Pythons.
 QGIS 3.30 or later, for Qgis.WkbType.
@@ -41,8 +46,10 @@ from qgis.core import (
     QgsCoordinateTransformContext,
     QgsField,
     QgsFields,
+    QgsFeature,
     QgsFillSymbol,
     QgsLineSymbol,
+    QgsMultiBandColorRenderer,
     QgsProject,
     QgsRasterLayer,
     QgsVectorFileWriter,
@@ -116,6 +123,7 @@ def basemap(body, crs):
             "{}: not georeferenced on {}'s CRS; run `shamash map georef` on the "
             "project".format(raster, body["name"])
         )
+    layer.setRenderer(QgsMultiBandColorRenderer(layer.dataProvider(), 1, 2, 3))
     for zoom in ("ZoomedIn", "ZoomedOut"):
         getattr(layer.resampleFilter(), "set{}Resampler".format(zoom))(
             QgsBilinearRasterResampler()
@@ -123,9 +131,9 @@ def basemap(body, crs):
     return layer
 
 
-def create_plates_gpkg(path, crs):
-    """The empty plates.gpkg, on the body's geographic CRS. An existing one
-    is the user's drawing and is never touched."""
+def create_plates_gpkg(path, seed, crs):
+    """The phase's plates.gpkg on the body's geographic CRS, empty or filled
+    from its seed. An existing one is the user's drawing and is never touched."""
     if path.exists():
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -146,7 +154,31 @@ def create_plates_gpkg(path, crs):
         if writer.hasError():
             raise RuntimeError("{}: {}".format(path, writer.errorMessage()))
         del writer  # closes the layer
+    if seed.is_dir():
+        fill_from_seed(path, seed)
     print("created", path)
+
+
+def fill_from_seed(path, seed):
+    """Copy the seed's plates (PLATEID1, NAME) and continents (NAME) into the
+    new plates.gpkg; the motion layer stays empty for the next arrows."""
+    for name, columns in (
+        ("plates", {"plate_id": "PLATEID1", "name": "NAME"}),
+        ("continents", {"name": "NAME"}),
+    ):
+        source = QgsVectorLayer(str(seed / (name + ".geojson")), name, "ogr")
+        target = QgsVectorLayer("{}|layername={}".format(path, name), name, "ogr")
+        if not (source.isValid() and target.isValid()):
+            raise RuntimeError("{}: cannot copy {} from {}".format(path, name, seed))
+        features = []
+        for item in source.getFeatures():
+            feature = QgsFeature(target.fields())
+            feature.setGeometry(item.geometry())
+            for column, key in columns.items():
+                feature[column] = item[key]
+            features.append(feature)
+        if not target.dataProvider().addFeatures(features):
+            raise RuntimeError("{}: could not write {}".format(path, name))
 
 
 def styled(layer, style):
@@ -169,19 +201,24 @@ def motion_symbol():
     return symbol
 
 
-def add_tectonics(project, body, tectonics, crs):
-    """The drawable plates/motion/continents layers on top, then whatever
-    the last reconstruction left, both above the basemap."""
-    gpkg = (HERE / tectonics["gpkg"]).resolve()
-    root = project.layerTreeRoot()
-    reconstructed = (HERE / tectonics["reconstructed"]).resolve()
+def add_phase(project, body, phase, crs, latest):
+    """One phase as a group above the basemap: its drawable plates/motion/
+    continents layers, then whatever its reconstruction left. Earlier phases
+    are history: read-only, hidden and collapsed."""
+    gpkg = (HERE / phase["gpkg"]).resolve()
+    phase_group = project.layerTreeRoot().insertGroup(
+        0, "tectonics {}".format(phase["name"])
+    )
+    phase_group.setItemVisibilityChecked(latest)
+    phase_group.setExpanded(latest)
+    reconstructed = (HERE / phase["reconstructed"]).resolve()
     if reconstructed.is_dir():
         files = sorted(
             reconstructed.glob("*_*Ma.geojson"),
             key=lambda p: float(p.stem.split("_")[-1][:-2]),
         )
         if files:
-            group = root.insertGroup(0, "tectonics: reconstructed")
+            group = phase_group.addGroup("reconstructed")
             for path in files:
                 kind, time = path.stem.split("_")
                 layer = QgsVectorLayer(str(path), "{} {}".format(kind, time), "ogr")
@@ -193,7 +230,7 @@ def add_tectonics(project, body, tectonics, crs):
                 node = group.addLayer(layer)
                 node.setItemVisibilityChecked(time == "0Ma")
             group.setExpanded(False)
-    drawn = root.insertGroup(0, "tectonics: drawn")
+    drawn = phase_group.insertGroup(0, "drawn")
     for name, _, _ in reversed(TECTONIC_LAYERS):
         layer = QgsVectorLayer(
             "{}|layername={}".format(gpkg, name),
@@ -206,6 +243,7 @@ def add_tectonics(project, body, tectonics, crs):
             layer.renderer().setSymbol(motion_symbol())
         else:
             styled(layer, name)
+        layer.setReadOnly(not latest)
         project.addMapLayer(layer, False)
         drawn.addLayer(layer)
 
@@ -233,11 +271,15 @@ def build(overwrite):
         project.setCrs(crs)
         project.setTitle(body["name"])
         project.addMapLayer(layer)
-        tectonics = body.get("tectonics")
-        if tectonics:
-            geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
-            create_plates_gpkg((HERE / tectonics["gpkg"]).resolve(), geographic)
-            add_tectonics(project, body, tectonics, geographic)
+        phases = body.get("tectonics", [])
+        geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
+        for index, phase in enumerate(phases):
+            create_plates_gpkg(
+                (HERE / phase["gpkg"]).resolve(),
+                (HERE / phase["seed"]).resolve(),
+                geographic,
+            )
+            add_phase(project, body, phase, geographic, index == len(phases) - 1)
         if not project.write(str(targets[body["id"]])):
             raise RuntimeError("{}: {}".format(targets[body["id"]], project.error()))
         print("wrote", targets[body["id"]])

@@ -203,7 +203,7 @@ def tiling(plates):
     """(overlap, gap) of the plates, as fractions of the surface."""
     unions = [unary_union(polygons) for polygons in plates.values()]
     covered = surface_fraction(unary_union(unions))
-    return sum(map(surface_fraction, unions)) - covered, 1 - covered
+    return max(0.0, sum(map(surface_fraction, unions)) - covered), max(0.0, 1 - covered)
 
 
 def report(when, plates):

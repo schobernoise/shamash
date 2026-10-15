@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import subprocess
 from pathlib import Path
 
 from naturedynamics.geophysics import plate_kinematics
@@ -51,6 +52,8 @@ DENSIFY_DEGREES = 1.0
 
 LAYERS = ("plates", "motion", "continents")
 
+SCRIPT = "build_tectonics.py"
+
 
 def tectonics_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "tectonics"
@@ -59,9 +62,11 @@ def tectonics_directory(directory: Path, body_id: str) -> Path:
 class TectonicsService:
     """Plate reconstructions of a map project's bodies."""
 
-    def prepare(self, directory: Path) -> list:
-        """Write the GPlates input of every body that has a plates.gpkg, and
-        return their ids. Refuses a project where none has."""
+    def prepare(self, directory: Path, python: str | None = None) -> list:
+        """Write the GPlates input of every body that has plates drawn, and
+        return their ids; with `python` (one that has pygplates and shapely)
+        also run each body's build_tectonics.py. A project with nothing drawn
+        yet is a warning, not an error: setup.sh runs this on every project."""
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
@@ -80,12 +85,22 @@ class TectonicsService:
             self._prepare_body(directory, body_id, gpkg, timeline)
             prepared.append(body_id)
         if not prepared:
-            raise sh.core.exceptions.MapProjectError(
-                str(directory),
-                "no body has plates drawn in a tectonics/plates.gpkg; run `shamash "
-                "map qgis` and qgis/build_project.py to create one, then draw the "
-                "plates in it",
+            sh.logger.warning(
+                "%s: no body has plates drawn in a tectonics/plates.gpkg; run "
+                "`shamash map qgis` and qgis/build_project.py to create one, then "
+                "draw the plates in it",
+                directory,
             )
+        for body_id in prepared:
+            script = tectonics_directory(directory, body_id) / "gplates" / SCRIPT
+            if python:
+                subprocess.run([python, str(script), "--overwrite"], check=True)
+            else:
+                sh.logger.info(
+                    "Reconstruct with a Python that has pygplates (or set "
+                    "GPLATES_PYTHON): python %s --overwrite",
+                    script,
+                )
         return prepared
 
     def _prepare_body(self, directory, body_id, gpkg, timeline) -> None:
@@ -183,16 +198,7 @@ class TectonicsService:
             )
             + "\n",
         )
-        shutil.copyfile(
-            sh.services.cartography.APPS / "gplates" / "build_tectonics.py",
-            out / "build_tectonics.py",
-        )
-        sh.logger.info(
-            "Wrote %s. Reconstruct with a Python that has pygplates: "
-            "python %s [--overwrite]",
-            out,
-            out / "build_tectonics.py",
-        )
+        shutil.copyfile(sh.services.cartography.APPS / "gplates" / SCRIPT, out / SCRIPT)
 
 
 def plate_ids(path: Path, features: list) -> dict:

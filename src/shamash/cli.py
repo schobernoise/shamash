@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 from typing import Sequence
 
@@ -243,13 +244,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     tectonics = actions.add_parser(
         "tectonics",
-        help="Write the GPlates input for the plates drawn in each body's plates.gpkg.",
+        help="Reconstruct the plates drawn in each body's plates.gpkg.",
         description="Read DIRECTORY/<id>/tectonics/plates.gpkg (plates, one "
         "motion arrow per moving plate, continents), turn each arrow into a "
         "rotation about an Euler pole over the body's tectonics.duration in "
         "map.yml, and write <id>/tectonics/gplates/: rotations.rot, the plates "
-        "and continents as GeoJSON, and build_tectonics.py. Run that with a "
-        "Python that has pygplates to reconstruct; shamash itself never imports it.",
+        "and continents as GeoJSON, and build_tectonics.py. With GPLATES_PYTHON "
+        "naming a Python that has pygplates and shapely, run that script too, "
+        "which writes <id>/tectonics/reconstructed/; shamash itself never "
+        "imports pygplates.",
     )
     tectonics.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(tectonics, suppress=True)
@@ -433,7 +436,9 @@ MAP_ACTIONS = {
         lambda directory: sh.services.SceneService().write_blender(directory)
     ),
     "tectonics": in_project_world(
-        lambda directory: sh.services.TectonicsService().prepare(directory)
+        lambda directory: sh.services.TectonicsService().prepare(
+            directory, os.environ.get("GPLATES_PYTHON")
+        )
     ),
 }
 

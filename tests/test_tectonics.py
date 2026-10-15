@@ -16,9 +16,12 @@ it, not here.
 """
 
 import json
+import logging
 import math
 import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -231,9 +234,9 @@ class Prepare(unittest.TestCase):
                 world_path=sh.services.BaseService.default_world_path(),
             )
 
-    def prepare(self):
+    def prepare(self, python=None):
         with computed():
-            return sh.services.TectonicsService().prepare(self.project)
+            return sh.services.TectonicsService().prepare(self.project, python)
 
     def draw(self, body="earth"):
         target = self.project / body / "tectonics" / "plates.gpkg"
@@ -246,11 +249,20 @@ class Prepare(unittest.TestCase):
             manifest["bodies"]["earth"]["tectonics"], sh.services.cartography.TECTONICS
         )
 
-    def test_a_project_with_nothing_drawn_is_refused(self):
-        with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError, "no body has plates drawn"
-        ):
-            self.prepare()
+    def test_a_project_with_nothing_drawn_is_a_warning(self):
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logs:
+            self.assertEqual(self.prepare(), [])
+        self.assertIn("no body has plates drawn", logs.output[0])
+
+    def test_the_reconstruction_runs_and_a_python_without_pygplates_fails(self):
+        self.draw()
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.prepare(python=sys.executable)
+        script = self.project / "earth" / "tectonics" / "gplates" / "build_tectonics.py"
+        self.assertEqual(
+            caught.exception.cmd, [sys.executable, str(script), "--overwrite"]
+        )
 
     def test_it_writes_the_rotations_the_arrows_draw(self):
         self.draw()

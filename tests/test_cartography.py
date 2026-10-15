@@ -611,7 +611,6 @@ class MapProject(unittest.TestCase):
         order = [
             "map layers",
             "map tectonics",
-            "build_tectonics.py",
             "map grid",
             "./export.sh",
             "map georef",

@@ -405,7 +405,7 @@ def in_project_world(action):
                     args.map_action
                 )
             )
-        world = sh.services.cartography.read_manifest(args.directory)["world"]
+        world = sh.services.cartography.project_world(args.directory)
         with sh.god.scope():
             sh.services.Worldloader().load(
                 world or sh.services.BaseService.default_world_path()

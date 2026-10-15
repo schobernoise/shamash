@@ -923,6 +923,14 @@ def world_file(radius: float, width: int) -> tuple:
     )
 
 
+def project_world(directory: Path) -> Path | None:
+    """The world a project's map.yml names; a relative path is read against
+    the project, so one kept beside map.yml survives a move or another OS.
+    None for the seed world."""
+    world = read_manifest(directory)["world"]
+    return None if world is None else directory / world
+
+
 def read_manifest(directory: Path) -> dict:
     """A project's map.yml, refusing anything that is not one."""
     path = directory / MANIFEST

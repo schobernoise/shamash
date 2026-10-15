@@ -377,6 +377,19 @@ class Verb(unittest.TestCase):
         self.assertEqual(run("map", "grid", str(project)), (0, ""))
         self.assertTrue((project / "earth" / "map.svg.bak").is_file())
 
+    def test_a_relative_world_is_read_against_the_project(self):
+        world = self.tmp / "world.yml"
+        world.write_text(yaml.safe_dump(seed_world()))
+        project = self.tmp / "earth-map"
+        run("map", "init", "earth", str(project), "-w", str(world))
+        manifest = project / sh.services.cartography.MANIFEST
+        data = yaml.safe_load(manifest.read_text())
+        manifest.write_text(yaml.safe_dump({**data, "world": "world.yml"}))
+        world.rename(project / "world.yml")
+        moved = self.tmp / "moved"
+        project.rename(moved)
+        self.assertEqual(run("map", "grid", str(moved)), (0, ""))
+
     def test_map_refuses_flags_it_has_no_use_for(self):
         project = self.tmp / "earth-map"
         self.assertEqual(run("map", "init", "earth", str(project), "-p"), (1, ""))

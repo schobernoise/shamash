@@ -604,6 +604,7 @@ class MapProject(unittest.TestCase):
         project = self.init()
         script = project / sh.services.cartography.SETUP_SCRIPT
         self.assertTrue(os.access(script, os.X_OK))
+        self.assertNotIn(b"\r", script.read_bytes())
         text = script.read_text()
         self.assertIn(
             "SHAMASH=({} -m shamash)".format(shlex.quote(sys.executable)), text

@@ -776,9 +776,10 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
 def _write_script(path: Path, lines: list) -> None:
     """An executable script, replaced atomically: setup.sh rewrites itself
     (through `map layers`) while bash is still reading it, and a new inode
-    keeps the running bash on the old file."""
+    keeps the running bash on the old file. Always LF: written on Windows
+    with CRLF, bash looks for an interpreter called `bash\\r`."""
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     temporary.chmod(0o755)
     os.replace(temporary, path)
     sh.logger.info("Wrote %s", path)

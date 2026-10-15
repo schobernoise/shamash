@@ -42,8 +42,10 @@ def run_dem(args, grid, crs):
     heights = dem.compose(
         args.phase, grid, args.gravity, args.range, args.seed, args.initial_age
     )
-    grid.write(args.out / "dem.asc", heights, crs)
+    if args.asc:
+        grid.write(args.out / "dem.asc", heights, crs)
     grid.write_png16(args.out / "dem.png", heights, *args.range)
+    grid.write_png8(args.out / "dem_8bit.png", heights, *args.range)
     (args.out / "dem.json").write_text(
         json.dumps({"resolution": grid.resolution, "elevation": list(args.range)})
         + "\n",
@@ -92,6 +94,9 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="m, the elevation range of the map project (dem.png spans it)",
     )
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--asc", action="store_true", help="dem also writes the float grid, dem.asc"
+    )
     return parser.parse_args(argv)
 
 

@@ -39,8 +39,10 @@ One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WK
   and slope down to the age-depth ocean floor, the boundaries' relief, and
   fractal noise on the sphere, rougher where the ground was raised; relief and
   noise scaled by Earth's gravity over `--gravity`, clipped to `--range`.
-  Writes `dem.asc`, `dem.png` (16-bit, `--range` spans black to white) and
-  `dem.json`. ea's phase 1 at 0.1°: 2 minutes.
+  Writes `dem.png` (16-bit, `--range` spans black to white), `dem_8bit.png`
+  (the same rounded away from sea level, for a drawing program to reproduce
+  exactly) and `dem.json`,
+  and with `--asc` the float grid `dem.asc`. ea's phase 1 at 0.1°: 2 minutes.
 
 `--crs` takes the body's geographic CRS as WKT (shamash-core's
 `qgis/project.json` holds it) and writes it beside each grid as a `.prj`.

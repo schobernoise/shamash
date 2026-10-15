@@ -68,10 +68,21 @@ class Grid:
         return cell, point, km
 
     def write_png16(self, path: Path, values: numpy.ndarray, low: float, high: float):
-        """values as a 16-bit greyscale PNG, low as black and high as white
-        (clipped), the format of shamash-core's height channel."""
+        """values as a 16-bit greyscale PNG, low as black and high as white."""
         grey = numpy.round((numpy.clip(values, low, high) - low) / (high - low) * 65535)
-        rows = grey.astype(">u2").reshape(self.height, -1)
+        self._write_png(path, grey.astype(">u2"), 16)
+
+    def write_png8(self, path: Path, values: numpy.ndarray, low: float, high: float):
+        """values as an 8-bit greyscale PNG, low as black and high as white,
+        rounded away from sea level: up above 0 m, down at or below, so no
+        land turns to sea or sea to land. The 8-bit form a drawing program
+        reproduces exactly; Inkscape rounds a 16-bit one with a bias."""
+        step = (numpy.clip(values, low, high) - low) / (high - low) * 255
+        grey = numpy.where(values > 0, numpy.ceil(step), numpy.floor(step))
+        self._write_png(path, numpy.clip(grey, 0, 255).astype(numpy.uint8), 8)
+
+    def _write_png(self, path: Path, grey: numpy.ndarray, depth: int):
+        rows = grey.reshape(self.height, -1)
         raw = b"".join(b"\x00" + row.tobytes() for row in rows)
 
         def chunk(kind, data):
@@ -82,7 +93,7 @@ class Grid:
                 + struct.pack(">I", zlib.crc32(kind + data))
             )
 
-        header = struct.pack(">IIBBBBB", self.width, self.height, 16, 0, 0, 0, 0)
+        header = struct.pack(">IIBBBBB", self.width, self.height, depth, 0, 0, 0, 0)
         path.write_bytes(
             b"\x89PNG\r\n\x1a\n"
             + chunk(b"IHDR", header)

@@ -257,6 +257,7 @@ class TectonicsService:
                     "duration": duration,
                     "step": float(timeline["step"]),
                     "phase": gpkg.parent.name,
+                    "polar_limit": POLAR_LIMIT,
                     "reconstructed": "../reconstructed",
                     "next": "../next",
                     "plates": summary,

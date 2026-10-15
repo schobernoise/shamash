@@ -61,6 +61,13 @@ NOTICEABLE = 1e-4
 #: How many of them are printed, largest first.
 LISTED = 10
 
+#: An overlap or gap is a sliver of imperfect snapping, resolved without
+#: asking, when it is under this share of the smallest plate it touches. On
+#: the first real drawing every one of 205 slivers was 4% or less, and the
+#: two real mistakes (a plate drawn twice, a small plate drawn inside a big
+#: one) were 98% and 99%.
+SLIVER_SHARE = 0.1
+
 
 #: Continent fragments smaller than this (square degrees) are slivers of a
 #: boundary drawn slightly off, not land.
@@ -115,9 +122,7 @@ def split_continents(plates, continents):
             pieces = parts(land.intersection(plate))
             if pieces:
                 out.append(feature(name, plate_id, pieces))
-        rest = parts(
-            land.difference(MultiPolygon([p for _, g in plates for p in parts(g)]))
-        )
+        rest = parts(land.difference(unary_union([geometry for _, geometry in plates])))
         if rest:
             stranded += len(rest)
             out.append(feature(name, 0, rest))
@@ -216,7 +221,47 @@ def plate_label(plate_id, name, fids):
     )
 
 
-def drawing_problems(drawn):
+def drawn_world(polar_limit):
+    """Where plates are drawn: densify held them within the polar limit."""
+    return box(-180, -polar_limit, 180, polar_limit)
+
+
+def without_slivers(drawn, polar_limit):
+    """The drawing with the slivers along its shared edges resolved, and how
+    much of the surface that moved: (drawn, overlap, gap). An overlap sliver
+    stays with the plate of lower id; a gap sliver joins the neighbour it
+    shares the longest border with. Anything larger is left as drawn."""
+    shapes = {plate_id: shape for plate_id, _, shape, _ in drawn}
+    size = {plate_id: surface_fraction(shape) for plate_id, shape in shapes.items()}
+    overlap = gap = 0.0
+    ids = sorted(shapes)
+    for i, a in enumerate(ids):
+        for b in ids[i + 1 :]:
+            for piece in parts(shapes[a].intersection(shapes[b])):
+                if surface_fraction(piece) < SLIVER_SHARE * min(size[a], size[b]):
+                    shapes[b] = shapes[b].difference(piece)
+                    overlap += surface_fraction(piece)
+    edges = {plate_id: shape.buffer(1e-9) for plate_id, shape in shapes.items()}
+    uncovered = drawn_world(polar_limit).difference(unary_union(list(shapes.values())))
+    for piece in parts(uncovered):
+        border = {
+            plate_id: piece.boundary.intersection(edge).length
+            for plate_id, edge in edges.items()
+        }
+        touching = [plate_id for plate_id, length in border.items() if length > 0]
+        if touching and surface_fraction(piece) < SLIVER_SHARE * min(
+            size[plate_id] for plate_id in touching
+        ):
+            neighbour = max(touching, key=border.get)
+            shapes[neighbour] = shapes[neighbour].union(piece)
+            gap += surface_fraction(piece)
+    cleaned = [
+        (plate_id, name, shapes[plate_id], fids) for plate_id, name, _, fids in drawn
+    ]
+    return cleaned, overlap, gap
+
+
+def drawing_problems(drawn, polar_limit):
     """Every noticeable overlap and gap between the drawn plates, largest
     first, located and naming the plates' ids and QGIS fids."""
     found = []
@@ -233,7 +278,11 @@ def drawing_problems(drawn):
                         ),
                     )
                 )
-    gaps = parts(WORLD.difference(unary_union([shape for _, _, shape, _ in drawn])))
+    gaps = parts(
+        drawn_world(polar_limit).difference(
+            unary_union([shape for _, _, shape, _ in drawn])
+        )
+    )
     found += [
         (gap, "gap: no plate") for gap in gaps if surface_fraction(gap) > NOTICEABLE
     ]
@@ -312,6 +361,7 @@ def build(overwrite):
         )
         for item in read(HERE / "plates.geojson")
     ]
+    drawn, sliver_overlap, sliver_gap = without_slivers(drawn, settings["polar_limit"])
     plates = pygplates.FeatureCollection(
         [
             feature(name, plate_id, parts(geometry))
@@ -337,8 +387,12 @@ def build(overwrite):
             write_geojson(out / "{}_{}.geojson".format(kind, label(t)), present)
     print("wrote", out)
 
+    print(
+        "slivers along shared edges resolved: {:.2%} of the surface where plates "
+        "overlapped, {:.2%} where none reached".format(sliver_overlap, sliver_gap)
+    )
     report("as drawn ({:g} Ma)".format(duration), snapshot(plates, rotations, duration))
-    problems = drawing_problems(drawn)
+    problems = drawing_problems(drawn, settings["polar_limit"])
     for line in problems[:LISTED]:
         print("  " + line)
     if len(problems) > LISTED:

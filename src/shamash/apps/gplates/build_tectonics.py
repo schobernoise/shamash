@@ -20,18 +20,21 @@ into present-day coordinates, and writes:
   QGIS and Inkscape. 0 Ma is the present: where the arrows end.
 - ../next/{plates,continents}.geojson: the 0 Ma state as the drawing of a
   next phase (`shamash map next-phase`). Rigid plates overlap where they
-  converged and leave gaps where they diverged; an overlap goes to the plate
-  carrying more continent, as oceanic crust is what subducts, and continents
-  that collided are merged. Gaps are left to close by hand. Both are
-  reported, as a percentage of the surface, for the drawing too: plates
-  that should tile the globe show 0% of each there, and a large overlap
-  is an edge read the wrong way round (one wider than 180 deg).
+  converged and leave gaps where they diverged: an overlap goes to the plate
+  carrying more continent, as oceanic crust is what subducts; a gap is new
+  seafloor, shared between the plates around it along a mid-ocean ridge
+  equidistant from them; continents that collided are merged, one feature
+  per landmass. Overlap and gap are reported as a percentage of the
+  surface, for the drawing too: plates that should tile the globe show 0%
+  of each there, and a large overlap is an edge read the wrong way round
+  (one wider than 180 deg).
 
 Coordinates are the body's own latitude and longitude in degrees; GeoJSON
 labels them WGS 84 because it can label nothing else.
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -39,7 +42,7 @@ import numpy
 import pygplates
 import shapely
 from shapely.affinity import translate
-from shapely.geometry import MultiPolygon, Polygon, box, mapping, shape
+from shapely.geometry import MultiPoint, MultiPolygon, Polygon, box, mapping, shape
 from shapely.ops import unary_union
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +70,10 @@ LISTED = 10
 #: two real mistakes (a plate drawn twice, a small plate drawn inside a big
 #: one) were 98% and 99%.
 SLIVER_SHARE = 0.1
+
+#: Spacing, degrees, of the points along a gap's edge from which its new
+#: seafloor is shared out between the plates around it.
+RIDGE_SAMPLING = 0.5
 
 
 #: Continent fragments smaller than this (square degrees) are slivers of a
@@ -175,13 +182,14 @@ def snapshot(collection, rotations, t):
 
 
 def write_geojson(path, pieces):
+    """pieces: ((plate_id, name), polygons) pairs, one feature each."""
     features = [
         {
             "type": "Feature",
             "properties": {"PLATEID1": plate_id, "NAME": name},
             "geometry": mapping(MultiPolygon(polygons)),
         }
-        for (plate_id, name), polygons in pieces.items()
+        for (plate_id, name), polygons in pieces
     ]
     path.write_text(
         json.dumps({"type": "FeatureCollection", "features": features}),
@@ -298,10 +306,13 @@ def drawing_problems(drawn, polar_limit):
     ]
 
 
-def next_state(plates, continents):
-    """The present as the drawing of a next phase: plates made disjoint, the
-    one carrying more continent keeping an overlap, and continents that
-    touch merged under the name of their largest part."""
+def next_state(plates, continents, polar_limit):
+    """The present as the drawing of a next phase: (plates, continents,
+    seafloor). Plates are made disjoint, the one carrying more continent
+    keeping an overlap, as oceanic crust is what subducts, and grown over the
+    gaps between them (`ridged`); continents that touch are merged into one
+    landmass each, under the name of their largest part. seafloor is the
+    share of the surface the gaps covered."""
     land = unary_union([p for polygons in continents.values() for p in polygons])
     whole = {key: unary_union(polygons) for key, polygons in plates.items()}
     order = sorted(
@@ -310,20 +321,73 @@ def next_state(plates, continents):
     )
     disjoint, taken = {}, Polygon()
     for key in order:
-        own = parts(whole[key].difference(taken))
-        if own:
+        own = whole[key].difference(taken)
+        if parts(own):
             disjoint[key] = own
         taken = taken.union(whole[key])
-    named = {}
-    for piece in parts(land):
-        name = max(
-            continents,
-            key=lambda key: surface_fraction(
-                unary_union(continents[key]).intersection(piece)
+    grown, seafloor = ridged(disjoint, polar_limit)
+    landmasses = [
+        (
+            (
+                None,
+                max(
+                    continents,
+                    key=lambda key: surface_fraction(
+                        unary_union(continents[key]).intersection(piece)
+                    ),
+                )[1],
             ),
-        )[1]
-        named.setdefault((None, name), []).append(piece)
-    return disjoint, named
+            [piece],
+        )
+        for piece in parts(land)
+    ]
+    return grown, landmasses, seafloor
+
+
+def ridged(plates, polar_limit):
+    """Plates grown over the gaps between them, as diverging plates grow:
+    a gap is new seafloor, shared between the plates around it along the line
+    equidistant from them -- the mid-ocean ridge. Returns ({key: polygons},
+    the share of the surface the gaps covered). Distances are taken in the
+    lon/lat plane, so a ridge near a pole is skewed towards it, and a gap cut
+    by the antimeridian is shared out on each side separately."""
+    shapes = dict(plates)
+    edges = {key: shape.buffer(1e-9) for key, shape in shapes.items()}
+    uncovered = drawn_world(polar_limit).difference(unary_union(list(shapes.values())))
+    seafloor = 0.0
+    for gap in parts(uncovered):
+        seeds = {}
+        for key, edge in edges.items():
+            border = gap.boundary.intersection(edge)
+            for line in getattr(border, "geoms", [border]):
+                if line.geom_type != "LineString" or line.length == 0:
+                    continue
+                count = max(2, math.ceil(line.length / RIDGE_SAMPLING) + 1)
+                for i in range(count):
+                    point = line.interpolate(i / (count - 1), normalized=True)
+                    seeds.setdefault((round(point.x, 9), round(point.y, 9)), key)
+        owners = set(seeds.values())
+        if not owners:
+            continue
+        if len(owners) == 1:
+            shares = {owners.pop(): gap}
+        else:
+            cells = shapely.voronoi_polygons(
+                MultiPoint(list(seeds)), extend_to=gap, ordered=True
+            ).geoms
+            shares = {}
+            for cell, key in zip(cells, seeds.values()):
+                shares.setdefault(key, []).append(cell)
+            shares = {
+                key: unary_union(cells).intersection(gap)
+                for key, cells in shares.items()
+            }
+        for key, share in shares.items():
+            shapes[key] = shapes[key].union(share)
+        seafloor += surface_fraction(gap)
+    return {
+        key: parts(shape) for key, shape in shapes.items() if parts(shape)
+    }, seafloor
 
 
 def times(duration, step):
@@ -384,7 +448,7 @@ def build(overwrite):
     for t in times(duration, step):
         for kind, collection in (("plates", plates), ("continents", continents)):
             present = snapshot(collection, rotations, t)
-            write_geojson(out / "{}_{}.geojson".format(kind, label(t)), present)
+            write_geojson(out / "{}_{}.geojson".format(kind, label(t)), present.items())
     print("wrote", out)
 
     print(
@@ -402,8 +466,14 @@ def build(overwrite):
     report("at 0 Ma", present_plates)
     following = (HERE / settings["next"]).resolve()
     following.mkdir(parents=True, exist_ok=True)
-    disjoint, merged = next_state(present_plates, present_continents)
-    write_geojson(following / "plates.geojson", disjoint)
+    grown, merged, seafloor = next_state(
+        present_plates, present_continents, settings["polar_limit"]
+    )
+    print(
+        "new seafloor shared out along mid-ocean ridges for the next phase: "
+        "{:.2%} of the surface".format(seafloor)
+    )
+    write_geojson(following / "plates.geojson", grown.items())
     write_geojson(following / "continents.geojson", merged)
     print("wrote", following)
     print(

@@ -34,6 +34,7 @@ QGIS 3.30 or later, for Qgis.WkbType.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -52,9 +53,11 @@ from qgis.core import (
     QgsMultiBandColorRenderer,
     QgsProject,
     QgsRasterLayer,
+    QgsUserProfileManager,
     QgsVectorFileWriter,
     QgsVectorLayer,
 )
+from qgis.PyQt.QtCore import QCoreApplication, QStandardPaths
 
 try:  # QGIS 3.38+ and 4 take QMetaType; older QGIS 3 only QVariant
     from qgis.PyQt.QtCore import QMetaType
@@ -288,11 +291,26 @@ def build(overwrite):
             print("skipped {}: no map.png exported yet".format(body["id"]))
 
 
+def profile_folder():
+    """The profile a QGIS window opens: under QGIS_CUSTOM_CONFIG_PATH, else
+    QGIS's own data folder. A standalone QgsApplication left to itself uses
+    ~/.local/share/profiles/default, which no QGIS window reads, so the CRSs
+    registered there never showed up."""
+    QCoreApplication.setOrganizationName("QGIS")
+    QCoreApplication.setApplicationName("QGIS{}".format(Qgis.QGIS_VERSION_INT // 10000))
+    base = os.environ.get("QGIS_CUSTOM_CONFIG_PATH") or QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppDataLocation
+    )
+    manager = QgsUserProfileManager(QgsUserProfileManager.resolveProfilesFolder(base))
+    return manager.profileForName(manager.defaultProfileName()).folder()
+
+
 app = QgsApplication.instance()
 standalone = app is None
 if standalone:
-    app = QgsApplication([], False)
+    app = QgsApplication([], False, profile_folder())
     app.initQgis()
+    print("QGIS profile:", QgsApplication.qgisSettingsDirPath())
 try:
     build("--overwrite" in sys.argv[1:])
 finally:

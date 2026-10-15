@@ -121,7 +121,9 @@ def basemap(body, crs):
     layer = QgsRasterLayer(str(raster), "{} basemap".format(body["name"]))
     if not layer.isValid():
         raise RuntimeError("{}: QGIS cannot read it".format(raster))
-    if layer.crs() != crs:
+    # GDAL rewrites map.png.aux.xml as WKT1 when QGIS computes statistics,
+    # and the WKT1 CRS never compares equal: compare what places the raster.
+    if layer.crs().toProj() != crs.toProj():
         raise RuntimeError(
             "{}: not georeferenced on {}'s CRS; run `shamash map georef` on the "
             "project".format(raster, body["name"])

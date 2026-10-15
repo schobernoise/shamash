@@ -24,7 +24,8 @@ of the timeline to where it ends up) and continents (polygons of continental
 crust). A phase started by `shamash map next-phase` has its plates and
 continents filled from its seed/, the previous phase's present. Each phase is
 a group, with the reconstructed continents and plates at every time step
-once build_tectonics.py has run; only the latest phase is editable.
+once build_tectonics.py has run; only the latest phase is editable. Below
+them, once `shamash map terrain` has run, a terrain group holds the DEM.
 
 The basemap is drawn from bands 1-3 alone, so an export that gains or loses
 its alpha band keeps drawing; unpainted pixels show white rather than clear.
@@ -47,12 +48,16 @@ from qgis.core import (
     QgsCoordinateTransformContext,
     QgsField,
     QgsFields,
+    QgsColorRampShader,
     QgsFeature,
     QgsFillSymbol,
+    QgsHillshadeRenderer,
     QgsLineSymbol,
     QgsMultiBandColorRenderer,
     QgsProject,
     QgsRasterLayer,
+    QgsRasterShader,
+    QgsSingleBandPseudoColorRenderer,
     QgsUserProfileManager,
     QgsVectorFileWriter,
     QgsVectorLayer,
@@ -206,6 +211,46 @@ def motion_symbol():
     return symbol
 
 
+def add_terrain(project, body):
+    """The body's DEM (`shamash map terrain`), when there is one: coloured by
+    height over the map's elevation range, under a hillshade at true scale."""
+    path = (HERE / body["terrain"]).resolve()
+    if not path.is_file():
+        return
+    low, high = body["elevation"]
+    stops = (
+        (low, "#0b1d4a"),
+        (low / 2, "#1f4f8f"),
+        (-200.0, "#8fc0e8"),
+        (0.0, "#4f8f3f"),
+        (high / 6, "#c8c07a"),
+        (high / 2, "#8a6a4a"),
+        (high, "#ffffff"),
+    )
+    colour = QgsRasterLayer(str(path), "{} terrain".format(body["name"]))
+    shade = QgsRasterLayer(str(path), "{} hillshade".format(body["name"]))
+    if not (colour.isValid() and shade.isValid()):
+        raise RuntimeError("{}: QGIS cannot read it".format(path))
+    ramp = QgsColorRampShader(low, high)
+    ramp.setColorRampType(QgsColorRampShader.Type.Interpolated)
+    ramp.setColorRampItemList(
+        [QgsColorRampShader.ColorRampItem(v, QColor(c)) for v, c in stops]
+    )
+    shader = QgsRasterShader(low, high)
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(colour.dataProvider(), 1, shader)
+    renderer.setClassificationMin(low)
+    renderer.setClassificationMax(high)
+    colour.setRenderer(renderer)
+    hillshade = QgsHillshadeRenderer(shade.dataProvider(), 1, 315, 40)
+    hillshade.setOpacity(0.5)
+    shade.setRenderer(hillshade)
+    group = project.layerTreeRoot().insertGroup(0, "terrain")
+    for layer in (shade, colour):
+        project.addMapLayer(layer, False)
+        group.addLayer(layer)
+
+
 def add_phase(project, body, phase, crs, latest):
     """One phase as a group above the basemap: its drawable plates/motion/
     continents layers, then whatever its reconstruction left. Earlier phases
@@ -276,6 +321,7 @@ def build(overwrite):
         project.setCrs(crs)
         project.setTitle(body["name"])
         project.addMapLayer(layer)
+        add_terrain(project, body)
         phases = body.get("tectonics", [])
         geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
         for index, phase in enumerate(phases):

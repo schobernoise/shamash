@@ -68,6 +68,10 @@ OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 #: millions of years: the plates are drawn as they are `duration` Myr before
 #: the present, and the reconstruction is written every `step` Myr.
 TECTONICS = {"duration": 200.0, "step": 10.0}
+
+#: Each body's DEM (`map terrain`): its resolution in degrees (0.1 is
+#: 3600 x 1800 px) and the seed of its fractal detail.
+TERRAIN = {"resolution": 0.1, "seed": 0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -332,6 +336,7 @@ class CartographyService:
                 "camera": dict(CAMERA),
                 "observer": dict(OBSERVER),
                 "tectonics": dict(TECTONICS),
+                "terrain": dict(TERRAIN),
             }
             for body_id, body_width in widths.items()
         }
@@ -434,7 +439,7 @@ class CartographyService:
                         if name == "height"
                         else None
                     )
-                    _georeference(png, radius, wkt, elevation)
+                    georeference(png, radius, wkt, elevation)
         if len(missing) == len(manifest["bodies"]):
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
@@ -462,6 +467,10 @@ class CartographyService:
                         _qgis_phase(directory, phase)
                         for phase in sh.services.tectonics.phases(directory, body_id)
                     ],
+                    "terrain": "../{}/terrain/dem.png".format(body_id),
+                    "elevation": snapped_elevation(
+                        body_id, manifest["bodies"][body_id]["elevation"]
+                    )[0],
                     "crs": {
                         **{
                             projection: self.crs(body_id, projection)
@@ -518,7 +527,8 @@ class CartographyService:
                 "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
                 "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
                 "# Plates drawn in <id>/tectonics/plates.gpkg are reconstructed first when",
-                "# GPLATES_PYTHON names a Python that has pygplates and shapely.",
+                "# GPLATES_PYTHON names a Python that has pygplates and shapely, and their",
+                "# terrain is built when that Python also has shamash-orogen.",
                 "set -euo pipefail",
                 'cd "$(dirname "$0")"',
                 "SHAMASH=({})".format(shamash),
@@ -527,6 +537,7 @@ class CartographyService:
                 "",
                 '"${SHAMASH[@]}" map layers .',
                 '"${SHAMASH[@]}" map tectonics .',
+                '"${SHAMASH[@]}" map terrain .',
                 '"${SHAMASH[@]}" map grid .',
                 "./{}".format(EXPORT_SCRIPT),
                 '"${SHAMASH[@]}" map georef .',
@@ -875,7 +886,7 @@ def snapped_elevation(body_id: str, elevation) -> tuple:
     return snapped, grey
 
 
-def _georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
+def georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
     """World file and .aux.xml for one whole-globe PNG; with an elevation
     range, also the band Scale/Offset from its grey to metres."""
     width, height, depth, colour = png_header(png)
@@ -978,6 +989,13 @@ def read_manifest(directory: Path) -> dict:
         _check_placement(path, body_id, body, "camera", CAMERA)
         _check_placement(path, body_id, body, "observer", OBSERVER)
         _check_placement(path, body_id, body, "tectonics", TECTONICS)
+        _check_placement(path, body_id, body, "terrain", TERRAIN)
+        if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.terrain.resolution is in degrees per pixel, more than 0 "
+                "and at most 1".format(body_id),
+            )
         timeline = placement(body, "tectonics", TECTONICS)
         if not 0 < timeline["step"] <= timeline["duration"]:
             raise sh.core.exceptions.MapProjectError(

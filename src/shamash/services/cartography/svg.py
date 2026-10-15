@@ -160,6 +160,25 @@ def image(layer: ET.Element, image_id: str, href: str, width: int) -> None:
     )
 
 
+def channel(tree: ET.ElementTree, name: str) -> ET.Element | None:
+    """The top-level channel layer of that name, or None."""
+    for layer in tree.getroot():
+        if layer.get(_q(SHAMASH, "channel")) == name:
+            return layer
+    return None
+
+
+def put_image(layer: ET.Element, image_id: str, href: str, width: int) -> None:
+    """A page-sized linked image as the bottom of a layer, below whatever is
+    drawn in it, replacing the image of that id if there is one."""
+    for old in [child for child in layer if child.get("id") == image_id]:
+        layer.remove(old)
+    image(layer, image_id, href, width)
+    placed = layer[-1]
+    layer.remove(placed)
+    layer.insert(0, placed)
+
+
 def degree_path(layer: ET.Element, path_id: str, d: str, width: int, style: str):
     """Path data drawn in degrees (x = lon + 180, y = 90 - lat), scaled to
     the page, so one drawing serves a template of any width."""

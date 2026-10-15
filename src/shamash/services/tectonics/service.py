@@ -89,6 +89,17 @@ def phases(directory: Path, body_id: str) -> list:
     return [path for _, path in found] or [root / (PHASE + "1")]
 
 
+def reconstruction(directory: Path, body_id: str) -> Path | None:
+    """The latest phase of a body that has been reconstructed (its present
+    and its next/ both written), or None."""
+    for phase in reversed(phases(directory, body_id)):
+        if (phase / "reconstructed" / "plates_0Ma.geojson").is_file() and (
+            phase / "next" / "plates.geojson"
+        ).is_file():
+            return phase
+    return None
+
+
 class TectonicsService:
     """Plate reconstructions of a map project's bodies."""
 

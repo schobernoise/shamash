@@ -614,6 +614,7 @@ class MapProject(unittest.TestCase):
         order = [
             "map layers",
             "map tectonics",
+            "map terrain",
             "map grid",
             "./export.sh",
             "map georef",

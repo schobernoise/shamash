@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
@@ -254,7 +255,9 @@ class Drawing(unittest.TestCase):
         self.assertEqual(ring[0], ring[-1])
 
 
-class Prepare(unittest.TestCase):
+class SeedProject:
+    """A map project of the seed world's Earth in a temporary directory."""
+
     def setUp(self):
         quiet_logging(self)
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -266,6 +269,12 @@ class Prepare(unittest.TestCase):
                 world_path=sh.services.BaseService.default_world_path(),
             )
 
+    def phase(self, number=1, body="earth"):
+        return self.project / body / "tectonics" / "phase-{}".format(number)
+
+
+class Prepare(SeedProject, unittest.TestCase):
+
     def prepare(self, python=None):
         with computed():
             return sh.services.TectonicsService().prepare(self.project, python)
@@ -273,9 +282,6 @@ class Prepare(unittest.TestCase):
     def next_phase(self):
         with computed():
             return sh.services.TectonicsService().next_phase(self.project)
-
-    def phase(self, number=1, body="earth"):
-        return self.project / body / "tectonics" / "phase-{}".format(number)
 
     def draw(self, body="earth"):
         target = self.phase(body=body) / "plates.gpkg"
@@ -455,6 +461,78 @@ class Prepare(unittest.TestCase):
             any(g.get("id") == "shamash-tectonics" for g in moon),
             "nothing reconstructed there",
         )
+
+
+class Terrain(SeedProject, unittest.TestCase):
+    """`map terrain` on top of a reconstruction."""
+
+    def reconstruct(self, phase):
+        for path in (
+            phase / "reconstructed" / "plates_0Ma.geojson",
+            phase / "next" / "plates.geojson",
+        ):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('{"type": "FeatureCollection", "features": []}')
+
+    def build(self, python=None):
+        with computed():
+            return sh.services.TerrainService().build(self.project, python)
+
+    def test_only_a_phase_with_a_present_counts_as_reconstructed(self):
+        reconstruction = sh.services.tectonics.reconstruction
+        self.assertIsNone(reconstruction(self.project, "earth"))
+        self.reconstruct(self.phase(1))
+        (self.phase(2) / "seed").mkdir(parents=True)
+        self.assertEqual(reconstruction(self.project, "earth"), self.phase(1))
+
+    def test_nothing_to_build_or_nothing_to_build_with_is_a_warning(self):
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logs:
+            self.assertEqual(self.build(), [])
+        self.assertIn("no body has a reconstructed tectonics phase", logs.output[0])
+        self.reconstruct(self.phase(1))
+        with self.assertLogs(sh.logger, "WARNING") as logs:
+            self.assertEqual(self.build(), [])
+        self.assertIn("GPLATES_PYTHON", logs.output[0])
+
+    def test_orogen_runs_on_the_phase_with_the_maps_range(self):
+        self.reconstruct(self.phase(1))
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.build(python=sys.executable)
+        command = caught.exception.cmd
+        self.assertEqual(command[1:5], ["-m", "orogen", "dem", str(self.phase(1))])
+        with computed():
+            low, high = sh.services.cartography.snapped_elevation(
+                "earth", sh.services.cartography.ELEVATION_RANGE
+            )[0]
+            gravity = sh.god.summons("earth").surface_gravity
+        given = dict(zip(command[6::2], command[7::2]))
+        self.assertEqual(float(given["--resolution"]), 0.1)
+        self.assertAlmostEqual(float(given["--gravity"]), gravity)
+        self.assertEqual(
+            command[command.index("--range") + 1 :][:2], [repr(low), repr(high)]
+        )
+
+    def test_the_dem_goes_under_what_is_painted_and_replaces_its_old_self(self):
+        svg = sh.services.svg
+        layer = svg.channel_layer("height")
+        ET.SubElement(layer, svg._q(svg.SVG, "path"), {"id": "painted"})
+        svg.put_image(layer, "dem", "old.png", 100)
+        svg.put_image(layer, "dem", "new.png", 100)
+        self.assertEqual([child.get("id") for child in layer], ["dem", "painted"])
+        self.assertEqual(layer[0].get(svg._q(svg.XLINK, "href")), "new.png")
+
+    def test_a_resolution_outside_0_to_1_degree_is_refused(self):
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        self.assertEqual(
+            manifest["bodies"]["earth"]["terrain"], sh.services.cartography.TERRAIN
+        )
+        manifest["bodies"]["earth"]["terrain"] = {"resolution": 0}
+        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "terrain.resolution"
+        ):
+            sh.services.cartography.read_manifest(self.project)
 
 
 if __name__ == "__main__":

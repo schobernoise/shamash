@@ -23,6 +23,7 @@ _EXPORTS = {
     "phases": _SERVICE,
     "plate_ids": _SERVICE,
     "plate_motions": _SERVICE,
+    "reconstruction": _SERVICE,
     "tectonics_directory": _SERVICE,
     "unwrapped": _SERVICE,
     "gpkg": None,  # the module: stdlib GeoPackage reading
@@ -56,6 +57,7 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
         phases,
         plate_ids,
         plate_motions,
+        reconstruction,
         tectonics_directory,
         unwrapped,
     )

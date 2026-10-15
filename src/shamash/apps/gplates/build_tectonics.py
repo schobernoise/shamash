@@ -54,6 +54,13 @@ MERIDIANS = (0.5, 1.3, 2.9, 4.7, 7.1)
 #: The whole sphere in the plane of longitude and sine of latitude.
 SPHERE = 720.0
 
+#: Overlaps and gaps in a drawing smaller than this fraction of the surface
+#: are not listed one by one (about 51 000 km2 on an Earth-sized world).
+NOTICEABLE = 1e-4
+
+#: How many of them are printed, largest first.
+LISTED = 10
+
 
 #: Continent fragments smaller than this (square degrees) are slivers of a
 #: boundary drawn slightly off, not land.
@@ -202,6 +209,46 @@ def report(when, plates):
     )
 
 
+def plate_label(plate_id, name, fids):
+    """A plate as the user finds it in QGIS: id, name and fids."""
+    return "{}{} (fid {})".format(
+        plate_id, " " + name if name else "", ", ".join(map(str, fids))
+    )
+
+
+def drawing_problems(drawn):
+    """Every noticeable overlap and gap between the drawn plates, largest
+    first, located and naming the plates' ids and QGIS fids."""
+    found = []
+    for i, (a, name_a, shape_a, fids_a) in enumerate(drawn):
+        for b, name_b, shape_b, fids_b in drawn[i + 1 :]:
+            overlap = shape_a.intersection(shape_b)
+            if surface_fraction(overlap) > NOTICEABLE:
+                found.append(
+                    (
+                        overlap,
+                        "overlap: plates {} and {}".format(
+                            plate_label(a, name_a, fids_a),
+                            plate_label(b, name_b, fids_b),
+                        ),
+                    )
+                )
+    gaps = parts(WORLD.difference(unary_union([shape for _, _, shape, _ in drawn])))
+    found += [
+        (gap, "gap: no plate") for gap in gaps if surface_fraction(gap) > NOTICEABLE
+    ]
+    found.sort(key=lambda item: -surface_fraction(item[0]))
+    return [
+        "{:.2%} {}, around ({:.0f}, {:.0f})".format(
+            surface_fraction(where),
+            what,
+            where.representative_point().x,
+            where.representative_point().y,
+        )
+        for where, what in found
+    ]
+
+
 def next_state(plates, continents):
     """The present as the drawing of a next phase: plates made disjoint, the
     one carrying more continent keeping an overlap, and continents that
@@ -261,15 +308,19 @@ def build(overwrite):
             item["properties"]["PLATEID1"],
             item["properties"].get("NAME"),
             folded(shape(item["geometry"]).buffer(0)),
+            item["properties"].get("FIDS", []),
         )
         for item in read(HERE / "plates.geojson")
     ]
     plates = pygplates.FeatureCollection(
-        [feature(name, plate_id, parts(geometry)) for plate_id, name, geometry in drawn]
+        [
+            feature(name, plate_id, parts(geometry))
+            for plate_id, name, geometry, _ in drawn
+        ]
     )
     continents = pygplates.FeatureCollection(
         split_continents(
-            [(plate_id, geometry) for plate_id, _, geometry in drawn],
+            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
             read(HERE / "continents.geojson"),
         )
     )
@@ -287,6 +338,11 @@ def build(overwrite):
     print("wrote", out)
 
     report("as drawn ({:g} Ma)".format(duration), snapshot(plates, rotations, duration))
+    problems = drawing_problems(drawn)
+    for line in problems[:LISTED]:
+        print("  " + line)
+    if len(problems) > LISTED:
+        print("  ... and {} smaller ones".format(len(problems) - LISTED))
     present_plates = snapshot(plates, rotations, 0.0)
     present_continents = snapshot(continents, rotations, 0.0)
     report("at 0 Ma", present_plates)

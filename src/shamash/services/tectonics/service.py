@@ -225,7 +225,14 @@ class TectonicsService:
         _write(
             out / "plates.geojson",
             _collection(
-                ({"PLATEID1": plate_id, "NAME": plate["name"]}, plate["polygons"])
+                (
+                    {
+                        "PLATEID1": plate_id,
+                        "NAME": plate["name"],
+                        "FIDS": plate["fids"],
+                    },
+                    plate["polygons"],
+                )
                 for plate_id, plate in sorted(plates.items())
             ),
         )
@@ -302,66 +309,81 @@ def plate_ids(path: Path, features: list) -> dict:
 
 def plate_motions(path: Path, plates: dict, features: list) -> dict:
     """{plate_id: (pole unit vector or None, angle rad)} from the motion
-    arrows: first vertex to last, along the great circle between them."""
-    motions, arrows = {}, {}
+    arrows: first vertex to last, along the great circle between them. Every
+    arrow is checked before any is refused, so one run names every mistake."""
+    motions, arrows, problems = {}, {}, []
     for feature in features:
-        line = feature["geometry"]
-        if line is None:
+        if feature["geometry"] is None:
             continue
-        if line["type"] != "LineString" or len(line["coordinates"]) < 2:
-            raise sh.core.exceptions.PlateDrawingError(
-                str(path),
-                "motion fid {}: an arrow is a line of two or more points".format(
-                    feature["fid"]
-                ),
+        try:
+            plate_id, motion = _arrow(plates, feature)
+        except ValueError as error:
+            problems.append("motion fid {}: {}".format(feature["fid"], error))
+            continue
+        motions[plate_id] = motion
+        arrows.setdefault(plate_id, []).append(feature["fid"])
+    problems += [
+        "motion fids {} both move plate {}; a plate takes one arrow".format(
+            " and ".join(map(str, fids)), _plate(plates, plate_id)
+        )
+        for plate_id, fids in arrows.items()
+        if len(fids) > 1
+    ]
+    if problems:
+        raise sh.core.exceptions.PlateDrawingError(
+            str(path),
+            "{} problem(s) in the drawing:\n  ".format(len(problems))
+            + "\n  ".join(problems),
+        )
+    return motions
+
+
+def _arrow(plates: dict, feature: dict) -> tuple:
+    """(plate_id, (pole, angle)) of one arrow; a ValueError says what is wrong."""
+    line = feature["geometry"]
+    if line["type"] != "LineString" or len(line["coordinates"]) < 2:
+        raise ValueError("an arrow is a line of two or more points")
+    (lon0, lat0), (lon1, lat1) = line["coordinates"][0], line["coordinates"][-1]
+    plate_id = feature["properties"].get("plate_id")
+    if plate_id is None:
+        on = [
+            pid
+            for pid, plate in plates.items()
+            if any(
+                sh.services.tectonics.gpkg.contains(polygon, lon0 + turn, lat0)
+                for polygon in plate["polygons"]
+                for turn in (-360, 0, 360)
             )
-        (lon0, lat0), (lon1, lat1) = line["coordinates"][0], line["coordinates"][-1]
-        plate_id = feature["properties"].get("plate_id")
-        if plate_id is None:
-            on = [
-                pid
-                for pid, plate in plates.items()
-                if any(
-                    sh.services.tectonics.gpkg.contains(polygon, lon0 + turn, lat0)
-                    for polygon in plate["polygons"]
-                    for turn in (-360, 0, 360)
-                )
-            ]
-            if len(on) != 1:
-                raise sh.core.exceptions.PlateDrawingError(
-                    str(path),
-                    "motion fid {}: its start ({:g}, {:g}) lies on {}; start it "
-                    "inside one plate, or set its plate_id".format(
-                        feature["fid"],
-                        lon0,
-                        lat0,
-                        "no plate" if not on else "plates " + ", ".join(map(str, on)),
+        ]
+        if len(on) != 1:
+            raise ValueError(
+                "its start ({:g}, {:g}) lies on {}; start it inside one plate, or "
+                "set its plate_id".format(
+                    lon0,
+                    lat0,
+                    (
+                        "no plate"
+                        if not on
+                        else "plates " + ", ".join(_plate(plates, pid) for pid in on)
                     ),
                 )
-            plate_id = on[0]
-        if plate_id not in plates:
-            raise sh.core.exceptions.PlateDrawingError(
-                str(path),
-                "motion fid {}: no plate has plate_id {}".format(
-                    feature["fid"], plate_id
-                ),
             )
-        if plate_id in arrows:
-            raise sh.core.exceptions.PlateDrawingError(
-                str(path),
-                "motion fids {} and {} both move plate {}; a plate takes one "
-                "arrow".format(arrows[plate_id], feature["fid"], plate_id),
-            )
-        arrows[plate_id] = feature["fid"]
-        start = plate_kinematics.unit_vector(math.radians(lat0), math.radians(lon0))
-        end = plate_kinematics.unit_vector(math.radians(lat1), math.radians(lon1))
-        try:
-            motions[plate_id] = plate_kinematics.euler_pole_from_arc(start, end)
-        except ValueError as error:
-            raise sh.core.exceptions.PlateDrawingError(
-                str(path), "motion fid {}: {}".format(feature["fid"], error)
-            ) from error
-    return motions
+        plate_id = on[0]
+    if plate_id not in plates:
+        raise ValueError("no plate has plate_id {}".format(plate_id))
+    start = plate_kinematics.unit_vector(math.radians(lat0), math.radians(lon0))
+    end = plate_kinematics.unit_vector(math.radians(lat1), math.radians(lon1))
+    return plate_id, plate_kinematics.euler_pole_from_arc(start, end)
+
+
+def _plate(plates: dict, plate_id: int) -> str:
+    """A plate as the user can find it in QGIS: its id, name and fids."""
+    plate = plates[plate_id]
+    return "{}{} (fid {})".format(
+        plate_id,
+        " " + plate["name"] if plate["name"] else "",
+        ", ".join(map(str, plate["fids"])),
+    )
 
 
 def unwrapped(ring: list) -> list:

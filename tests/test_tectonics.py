@@ -205,6 +205,18 @@ class Drawing(unittest.TestCase):
         ):
             self.motions(([[5, 0], [5, 5]], {}), ([[6, 0], [6, 5]], {}))
 
+    def test_every_arrow_problem_is_named_in_one_run(self):
+        with self.assertRaises(sh.core.exceptions.PlateDrawingError) as caught:
+            self.motions(
+                ([[50, 50], [55, 50]], {}),
+                ([[5, 0], [5, 5]], {}),
+                ([[6, 0], [6, 5]], {}),
+            )
+        message = str(caught.exception)
+        self.assertIn("2 problem(s)", message)
+        self.assertIn("motion fid 1: its start (50, 50) lies on no plate", message)
+        self.assertIn("both move plate 2 (fid 2)", message)
+
     def test_a_ring_drawn_across_the_antimeridian_is_read_the_short_way(self):
         unwrapped = sh.services.tectonics.unwrapped
         ring = unwrapped([[170, 0], [-170, 0], [-170, 10], [170, 10], [170, 0]])

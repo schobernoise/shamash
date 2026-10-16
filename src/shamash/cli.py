@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 from pathlib import Path
 from typing import Sequence
 
@@ -30,22 +31,15 @@ def add_common_args(parser, suppress: bool = False) -> None:
         "--worldfile",
         metavar="PATH",
         default=default(None),
-        help="Input Path of a World YAML File. With a verb, also the file "
-        "the verb modifies.",
-    )
-    parser.add_argument(
-        "-i",
-        "--init",
-        metavar="PATH",
-        default=default(None),
-        help="Input Path of a new World YAML file to initialize.",
+        help="The world file to read (default: the seed world, Sol, Earth and "
+        "the Moon). With create, also the file it modifies.",
     )
     parser.add_argument(
         "-l",
         "--log",
         action="store_true",
         default=default(False),
-        help="Also log to the logfile specified in settings (core.config.settings.log_file).",
+        help="Also write the log to settings.log_file.",
     )
     parser.add_argument(
         "-f",
@@ -66,10 +60,24 @@ def add_common_args(parser, suppress: bool = False) -> None:
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
-    """Parse CLI args: the flags, and optionally one verb."""
+    """Parse CLI args: the flags, and optionally one verb. A bare `shamash`
+    has nothing to do, so it prints the help and sets `args.helped`; `-w`
+    alone still loads (and so checks) a world."""
     parser = argparse.ArgumentParser(prog="shamash")
     add_common_args(parser)
     verbs = parser.add_subparsers(dest="verb")
+
+    new = verbs.add_parser(
+        "new",
+        help="Start a world file from the seed world.",
+        description="Copy the seed world (Sol, Earth and the Moon) to PATH, "
+        "to edit into your own world and pass to other commands with -w.",
+    )
+    new.add_argument("path", metavar="PATH", type=Path)
+    new.add_argument(
+        "-y", "--yes", action="store_true", help="Overwrite PATH without asking."
+    )
+    add_common_args(new, suppress=True)
 
     create = verbs.add_parser(
         "create",
@@ -146,7 +154,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     map_verb = verbs.add_parser(
         "map",
-        help="Make and update map templates for a body and its moons.",
+        help="Build a map project: templates, QGIS, Blender, tectonics, terrain, climate.",
         description="A map project is a directory holding an equirectangular "
         "Inkscape template per body. shamash owns the locked layers it draws "
         "and may redraw them; every other layer is yours.",
@@ -187,26 +195,42 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     add_common_args(init, suppress=True)
 
-    grid = actions.add_parser(
-        "grid",
-        help="Redraw the grid layers of a map project.",
-        description="Reload the world map.yml names and redraw the grid of "
-        "every template, e.g. after setting axial_tilt. Each SVG is copied "
-        "to map.svg.bak first.",
+    refresh = actions.add_parser(
+        "refresh",
+        help="Bring the templates up to date with the world and this shamash.",
+        description="Redraw the layers shamash owns in every template (grid, "
+        "tropics, moon tracks, the tectonics guide), add any channel layer a "
+        "template lacks, and rewrite export.sh and setup.sh. Run it after "
+        "changing the world (axial_tilt, a moon's orbit) or updating shamash. "
+        "Each SVG is copied to map.svg.bak first; your layers are left alone.",
     )
-    grid.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(grid, suppress=True)
+    refresh.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(refresh, suppress=True)
 
-    georef = actions.add_parser(
-        "georef",
-        help="Georeference the exported map.png of each body for GDAL/QGIS.",
+    georeference = actions.add_parser(
+        "georeference",
+        help="Place the exported PNGs on the body's sphere, for GDAL and QGIS.",
         description="For every DIRECTORY/<id>/map.png, write map.pgw (where "
         "it lies) and map.png.aux.xml (its CRS). The size is read from the "
         "PNG, so export at any resolution. Rerun after the world's radius "
         "changes.",
     )
-    georef.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(georef, suppress=True)
+    georeference.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(georeference, suppress=True)
 
     qgis = actions.add_parser(
         "qgis",
@@ -215,19 +239,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "Run the script with QGIS's Python to get one .qgz per body; shamash "
         "itself never imports QGIS.",
     )
-    qgis.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(qgis, suppress=True)
-
-    layers = actions.add_parser(
-        "layers",
-        help="Add the channel layers a project's templates lack, and rewrite export.sh.",
-        description="Give every template the hidden, unlocked channel layers "
-        "(height, water, night, clouds) it does not have yet, and rewrite "
-        "DIRECTORY/export.sh, which exports map.png and one PNG per channel "
-        "through Inkscape. Painted layers are left alone.",
+    qgis.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
     )
-    layers.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(layers, suppress=True)
+    add_common_args(qgis, suppress=True)
 
     blender = actions.add_parser(
         "blender",
@@ -238,12 +258,19 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "blender/build_scene.py` "
         "to get scene.blend; shamash itself never imports bpy.",
     )
-    blender.add_argument("directory", metavar="DIRECTORY", type=Path)
+    blender.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
     add_common_args(blender, suppress=True)
 
     tectonics = actions.add_parser(
         "tectonics",
-        help="Reconstruct the plates drawn in each body's plates.gpkg.",
+        help="Reconstruct the plates drawn in QGIS, in the latest tectonics phase.",
         description="Read the plates.gpkg of each body's latest tectonics phase "
         "(plates, one motion arrow per moving plate, continents), turn each "
         "arrow into a rotation about an Euler pole over the body's "
@@ -252,24 +279,57 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "and reconstruct it with shamash-orogen: reconstructed/ every "
         "tectonics.step Myr, and next/, the present as a next phase's drawing.",
     )
-    tectonics.add_argument("directory", metavar="DIRECTORY", type=Path)
+    tectonics.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
     add_common_args(tectonics, suppress=True)
+
+    next_phase = actions.add_parser(
+        "next-phase",
+        help="Start a new tectonics phase from the end of the latest one.",
+        description="For each body whose latest phase (<id>/tectonics/phase-N) "
+        "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
+        "as its seed: plates made disjoint, collided continents merged. "
+        "qgis/build_project.py turns the seed into the new phase's plates.gpkg, "
+        "where the next arrows are drawn.",
+    )
+    next_phase.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(next_phase, suppress=True)
 
     terrain = actions.add_parser(
         "terrain",
-        help="Build each body's DEM from its plate-tectonic history.",
+        help="Build each body's elevation map from its plate tectonics.",
         description="For each body with a reconstructed tectonics phase, build "
         "a global DEM of the latest one's present with shamash-orogen, at the "
         "body's terrain.resolution in map.yml, over its elevation range: "
         "<id>/terrain/dem.png, georeferenced as a height map and linked into "
         "the bottom of the height channel of its map.svg.",
     )
-    terrain.add_argument("directory", metavar="DIRECTORY", type=Path)
+    terrain.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
     add_common_args(terrain, suppress=True)
 
     climate = actions.add_parser(
         "climate",
-        help="Build each body's climate from its DEM and planetary parameters.",
+        help="Build each body's climate from its elevation map and its star.",
         description="For each body with a DEM (`map terrain`) and an atmosphere, "
         "run shamash-orogen's climate model: a seasonal energy balance model "
         "with the body's insolation, greenhouse effect and Bond albedo, Hadley "
@@ -278,21 +338,22 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "temperature and precipitation summaries, Köppen-Geiger classes and "
         "solstice winds, for QGIS.",
     )
-    climate.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(climate, suppress=True)
-
-    next_phase = actions.add_parser(
-        "next-phase",
-        help="Start the next tectonics phase from the latest one's present.",
-        description="For each body whose latest phase (<id>/tectonics/phase-N) "
-        "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
-        "as its seed: plates made disjoint, collided continents merged. "
-        "qgis/build_project.py turns the seed into the new phase's plates.gpkg, "
-        "where the next arrows are drawn.",
+    climate.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
     )
-    next_phase.add_argument("directory", metavar="DIRECTORY", type=Path)
-    add_common_args(next_phase, suppress=True)
-    return parser.parse_args(argv)
+    add_common_args(climate, suppress=True)
+    args = parser.parse_args(argv)
+    args.helped = args.verb is None and not (
+        args.export or args.print_world or args.worldfile
+    )
+    if args.helped:
+        parser.print_help()
+    return args
 
 
 def parse_values(pairs: Sequence[str]) -> dict:
@@ -312,14 +373,25 @@ def parse_values(pairs: Sequence[str]) -> dict:
 
 
 def run(args: argparse.Namespace) -> None:
-    """No verb: load, and optionally initialize/export/print."""
+    """No verb: load the world and export or print it."""
     sh.services.BaseService().run(
         export_path=args.export,
         input_path=args.worldfile,
-        initialize_path=args.init,
         print_world=args.print_world,
         fmt=args.format,
     )
+
+
+def new_world(args: argparse.Namespace) -> None:
+    """The `new` verb: a copy of the seed world to edit into your own."""
+    flags = world_output_flags(args) + (["-w"] if args.worldfile else [])
+    if flags:
+        raise ValueError(
+            "new copies the seed world to PATH and takes no {}".format(", ".join(flags))
+        )
+    confirm_overwrite(args.path, args.yes, sh.services.InteractionService({}))
+    shutil.copyfile(sh.services.BaseService.default_world_path(), args.path)
+    sh.logger.info("Wrote %s, a copy of the seed world", args.path)
 
 
 def create(args: argparse.Namespace) -> None:
@@ -389,7 +461,6 @@ def world_output_flags(args: argparse.Namespace) -> list:
         flag
         for flag, given in (
             ("-e", args.export),
-            ("-i", args.init),
             ("-p", args.print_world),
             ("-f", args.format != "yaml"),
         )
@@ -456,14 +527,13 @@ def in_project_world(action):
 
 MAP_ACTIONS = {
     "init": map_init,
-    "grid": in_project_world(
-        lambda directory: sh.services.CartographyService().update_grids(directory)
+    "refresh": in_project_world(
+        lambda directory: sh.services.CartographyService().refresh(directory)
     ),
-    "layers": in_project_world(
-        lambda directory: sh.services.CartographyService().add_layers(directory)
-    ),
-    "georef": in_project_world(
-        lambda directory: sh.services.CartographyService().georef(directory)
+    "georeference": in_project_world(
+        lambda directory: sh.services.CartographyService().georeference_exports(
+            directory
+        )
     ),
     "qgis": in_project_world(
         lambda directory: sh.services.CartographyService().write_qgis(directory)
@@ -502,11 +572,13 @@ def map_verb(args: argparse.Namespace) -> None:
     MAP_ACTIONS[args.map_action](args)
 
 
-VERBS = {"create": create, "crs": crs, "map": map_verb}
+VERBS = {"new": new_world, "create": create, "crs": crs, "map": map_verb}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.helped:
+        return 0
     sh.settings.log_to_file = args.log
     sh.utils.configure_logging()
 

@@ -10,7 +10,7 @@ or from the QGIS Python console:
     exec(open("/abs/path/qgis/build_project.py").read(), {"__file__": "/abs/path/qgis/build_project.py"})
 
 For each body whose map.png is exported and georeferenced (`shamash map
-georef`), it writes qgis/<id>.qgz: the map as a basemap, on the body's
+georeference`), it writes qgis/<id>.qgz: the map as a basemap, on the body's
 equirectangular CRS. Every projection shamash knows for the body is also
 saved as a user-defined CRS in your QGIS profile, by name, so the canvas can
 be switched to a polar view from the CRS picker; re-running updates those
@@ -134,7 +134,7 @@ def basemap(body, crs):
     # and the WKT1 CRS never compares equal: compare what places the raster.
     if layer.crs().toProj() != crs.toProj():
         raise RuntimeError(
-            "{}: not georeferenced on {}'s CRS; run `shamash map georef` on the "
+            "{}: not georeferenced on {}'s CRS; run `shamash map georeference` on the "
             "project".format(raster, body["name"])
         )
     layer.setRenderer(QgsMultiBandColorRenderer(layer.dataProvider(), 1, 2, 3))

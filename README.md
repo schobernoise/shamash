@@ -40,112 +40,83 @@ make run
 make test
 ```
 
-Without any paramaters, shamash reads the seed world packaged at `src/shamash/data/default.yml`, which represents our very solar system. `make run` is configured to use the `-p` flag, which pretty-prints out all calculations.
+Without `-w`, shamash reads the seed world packaged at `src/shamash/data/default.yml`, our own solar system. `make run` runs `shamash -p`, which prints it with everything computed.
 
-### The CLI application
+### The `shamash` command
 
-`shamash` is the terminal-first way to use this project — load a world, optionally change what gets read or written, and exit. A plain `shamash` prints nothing; it just loads the world and returns, which is what makes it safe to script. Every flag is optional and they compose:
-
-```bash
-shamash                    # load src/shamash/data/default.yml, print nothing
-shamash -w my_world.yml    # load a different world file instead
-shamash -p                 # also pretty-print the loaded (and computed) world to stdout
-shamash -e out.yml         # also export the loaded world to out.yml
-shamash -f json            # write JSON instead of YAML (also: csv)
-shamash -i new_world.yml   # copy the input world to new_world.yml, to seed a new one, then exit
-shamash -l                 # also log to the configured log file (stderr always gets the log otherwise)
+```
+shamash [-w WORLD] [-p | -e PATH] [-f yaml|json|csv] [-l]
+shamash new PATH [-y]
+shamash create TYPE [PARENT] [--set KEY=VALUE]... [--answer NAME=VALUE]... [--id ID] [-y] -w WORLD
+shamash crs BODY [--projection NAME] [--central-meridian DEG] [-w WORLD]
+shamash map init BODY DIR [-w WORLD] [--width PX] [--moon-width PX] [--major DEG] [--minor DEG]
+shamash map ACTION [DIR]
 ```
 
-`-p` and `-e` render through the exact same writer, so `shamash -p > world.yml` produces a file that reloads with `-w` byte-for-byte. That holds per format: `-f json -e world.json` reloads with `-w` too, and gives back the identical world. On a terminal, `-p` syntax-highlights the output with `rich`; piped or redirected, it falls back to the plain string, so the redirect stays clean.
+shamash computes a world from a world file (stars, planets, moons, orbits, atmospheres) and builds things from it: a map project per planet, with Inkscape templates to paint, a QGIS project, a Blender scene, and from drawn plate tectonics a terrain and a climate. Without `-w` it uses the seed world: Sol, Earth and the Moon. A bare `shamash` prints this usage.
 
-`-f csv` is the flat one, and the exception: one row per scalar rather than a tree, `entity,type,property,source,value,unit,dimension`, with compound values exploded into rows of their own (`main_star_apparent_size[0]`, `atm_composition.o_2`). It is the same view shamash-web's matrix tab shows, and it is **one-way** — a world cannot be read back from it. Use it to pull a computed world into a spreadsheet or a plotting script:
+**Options** (work before or after a command)
+
+| | |
+|---|---|
+| `-w, --worldfile PATH` | the world file to read; with `create`, also the one it changes. Alone, it just loads and checks the world |
+| `-p, --print` | print the computed world to stdout |
+| `-e, --export PATH` | write it to PATH instead. `-p` and `-e` write the same text, which loads back with `-w` |
+| `-f, --format yaml\|json\|csv` | notation for `-p`/`-e`. csv is one row per value, for spreadsheets, and does not load back |
+| `-l, --log` | also write the log (always on stderr) to `settings.log_file` |
+
+**Commands**
+
+| | |
+|---|---|
+| `new PATH` | copy the seed world to PATH, to edit into your own. Asks before overwriting unless `-y` |
+| `create TYPE [PARENT]` | add a Star, Planet, Moon, Orbit, Atmosphere, Biosphere or Magnetosphere to the world in `-w` (or write the result to `-e`). Asks for required fields; `--set mass=1.0:MSol` gives one (values are SI unless a unit follows the colon), `--answer strategy=add` settles a choice. With no terminal and something left to ask, it fails and names what is missing |
+| `crs BODY` | print the body's coordinate reference system (WKT2, a sphere of its radius) for QGIS, GDAL or PROJ. Projections: geographic, equirectangular, north-polar, south-polar, sinusoidal, mollweide, transverse-mercator. PROJ takes any sphere of 6,330–6,423 km for Earth |
+| `map init BODY DIR` | start a map project in DIR for BODY and its moons: one equirectangular Inkscape template per body (a sample Earth and Moon from public data with the seed world), `map.yml`, `export.sh` and `setup.sh` |
+| `map ACTION [DIR]` | one step on an existing map project, DIR or the current directory; see below. The project's `map.yml` names its world, so `-w` is refused |
+
+**Map actions**, in the order a project uses them:
+
+| Action | Reads | Writes |
+|---|---|---|
+| `refresh` | the world, map.yml | shamash's locked layers in every `map.svg` (grid, tropics, moon tracks, tectonics guide), missing channel layers, `export.sh`, `setup.sh`; `map.svg.bak` first. Run after changing the world or updating shamash |
+| `georeference` | the PNGs `export.sh` wrote | `.pgw` + `.aux.xml` beside each, so GDAL and QGIS place them on the body's sphere; the height map in metres |
+| `qgis` | | `qgis/project.json` + `build_project.py`; run that with QGIS's Python for one `.qgz` per body |
+| `blender` | | `blender/scene.json` + `build_scene.py`; run that with `blender -b --python-exit-code 1 -P` for `scene.blend` |
+| `tectonics` | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr |
+| `next-phase` | the latest phase's end | `phase-N+1/seed/`, which QGIS turns into the next drawing |
+| `terrain` | the latest reconstructed phase | `<body>/terrain/dem.png`, linked under the height channel |
+| `climate` | `dem.png`, the world | `<body>/climate/`: temperatures, precipitation, Köppen-Geiger classes, winds |
+
+`setup.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
+
+**Files** in a map project
+
+```
+map.yml               the world, the bodies, their template sizes, elevation ranges and settings
+export.sh, setup.sh   written by shamash; export.sh needs Inkscape
+<body>/map.svg        the template you paint; map.png and one PNG per channel beside it after export
+<body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
+<body>/terrain/       dem.png
+<body>/climate/       *.asc grids, koppen.json, winds_*.geojson, planet.json
+qgis/, blender/       the data and scripts for QGIS and Blender
+```
+
+**Environment**: `QGIS_PYTHON` and `BLENDER` tell `setup.sh` where QGIS's Python and Blender are (default `python3`, `blender`).
+
+**Exit status**: 0 on success, 1 on any error, with the reason on stderr.
+
+**Examples**
 
 ```bash
+shamash -p                                    # the seed world, computed
 shamash -f csv -p | awk -F, '$3 == "habitability"'
+shamash new my-world.yml
+shamash create Planet sol -w my-world.yml --answer strategy=add
+shamash crs earth --projection north-polar > earth-north.wkt
+shamash map init earth earth-map -w my-world.yml
+cd earth-map && ./setup.sh
 ```
-
-#### Verbs
-
-Flags act on a world; **verbs change one**. `create` makes one entity and hangs it off an existing one:
-
-```bash
-shamash create Atmosphere earth -w my.yml        # asks for what it needs
-shamash create Planet sol -w my.yml              # offers sol's free orbits, or makes one
-shamash create Star --id alpha --set mass=1.0:MSol --set current_age=4.6:Gyr -w my.yml
-```
-
-Flags work on either side of the verb, so `shamash -w my.yml create Orbit sol` reads the same.
-
-Required fields it isn't given, it asks for; `--set key=value` answers one up front. `--set` also reaches the *optional* fields it never asks about — a planet's core (`--set core_density=10900`), a star's wind — and refuses a name the type doesn't have, so a typo is a visible error rather than a value that quietly never arrives. Values are SI unless you give a unit — `--set mass=1.0:MSol` goes through the same conversion and the same checks a world file's `{value: 1.0, unit: MSol}` does, so a wrong dimension is refused rather than quietly scaled.
-
-Choices with no safe default are asked too: a body that already has an atmosphere, a parent that already has orbits, a file about to be overwritten. `--answer name=value` settles those up front (`--answer strategy=add`), which is what makes the whole thing scriptable — including questions about an entity `create` makes along the way, like the orbit a new planet needs (`--answer semi_major_axis=1.52:ASol`). **With nothing to ask and no terminal to ask at, it refuses instead of hanging** — a piped run tells you exactly which answers it was missing and exits 1.
-
-What can host what is not a list anywhere; each relationship declares what the child reads off its parent, and a type qualifies by providing it:
-
-```
-$ shamash create Atmosphere sol -w my.yml
-Atmosphere cannot hang off 'sol': a Star has no surface_temperature,
-which Atmosphere.parent_moon_or_planet needs. Types that do: Planet.
-```
-
-That sentence is assembled from the models every time, so it follows them — the day a Moon can compute a `surface_temperature`, moon atmospheres start working and this refusal stops being produced, with nothing to update.
-
-`create` writes back to the file `-w` names, or to `-e` when given. It refuses without one of them (the default world lives inside the installed package), asks before overwriting unless `-y`, and refuses `-f csv`, which does not reload.
-
-`crs` is the read-only one: it prints a coordinate reference system for a body's surface, so a world can be mapped in QGIS, GDAL or anything else built on PROJ:
-
-```bash
-shamash crs earth > earth.wkt                               # latitude/longitude
-shamash crs earth --projection north-polar                  # or equirectangular, south-polar,
-shamash crs earth_moon_1 --projection mollweide             #    sinusoidal, transverse-mercator
-shamash crs earth --projection equirectangular --central-meridian 180
-```
-
-It writes WKT2 for a sphere of the body's radius, shaped like the IAU's own planetary CRSs (which PROJ ships as `IAU_2015:*`): planetocentric latitude, east-positive longitude, a reference meridian at 0. Anything with a radius qualifies — a Star, Planet or Moon; an Atmosphere or Orbit is refused, naming the types that do.
-
-One catch that is PROJ's, not ours: PROJ decides which celestial body a CRS belongs to from its radius alone, and treats any sphere of roughly 6,330–6,423 km as Earth. A fictional world that close to Earth's size will transform to WGS 84 without complaint; anything further off is refused, as it should be.
-
-`map` starts and maintains a **map project**: a directory with an equirectangular Inkscape template for a body and one for each of its moons, ready to paint on. [TUTORIAL.md](TUTORIAL.md) walks through the whole setup, from a world file to a painted map in QGIS and an animated globe in Blender.
-
-```bash
-shamash map init earth earth-map -w my.yml     # earth-map/earth/map.svg, earth-map/earth_moon_1/map.svg, earth-map/map.yml
-shamash map init earth earth-map --width 16000 --moon-width 4096 --major 30 --minor 10
-shamash map grid earth-map                      # redraw the grids, e.g. after changing axial_tilt
-```
-
-With the seed world (no `-w`), `map init earth DIR` starts from a **sample Earth and Moon** built from public data: Blue Marble (March), ETOPO 2022 elevations, Black Marble night lights, NASA clouds and Natural Earth lakes and coastlines for Earth, LROC colour and the LOLA DEM for the Moon. `scripts/build_sample_data.sh` builds them and `ATTRIBUTION.md` (copied into the project) credits NASA, NOAA NCEI and Natural Earth; they add about 18 MB to the package.
-
-Each template is `width × width/2` pixels (10000 by default, 4096 for moons), longitude −180 to 180 left to right, north up. Besides the grid it has four hidden **channel** layers to paint in — *height* (grey, black −11200 m to white +9200 m by default, set per body in `map.yml`), *water* (lakes: a body with `ocean: true` in `map.yml`, by default one with an atmosphere, is sea wherever its height is at or below sea level, unpainted ground included), *night* (city lights) and *clouds* — which shamash creates and never touches again (`shamash map layers DIR` adds them to older projects). shamash draws a locked layer, **shamash: grid**, with a minor and a major graticule and — for a planet with an `axial_tilt` — its tropics and polar circles; the unlocked **surface** layer, and any you add, are yours. `map grid` reloads the world `map.yml` names and replaces only shamash's layers, keeping their place in the stack and whether you hid them; it copies each SVG to `map.svg.bak` first. Don't run it while the file has unsaved changes in Inkscape: Inkscape does not notice the file changed and will save over it.
-
-`./earth-map/export.sh` runs Inkscape once per file and writes, beside each SVG, `map.png` (everything you painted except the grid and the channels) and one PNG per channel — height as 16-bit grey, unpainted ground at sea level. Those PNGs, not the SVG, are what QGIS and Blender read. `./earth-map/setup.sh` runs the whole chain — grid, export, georeferencing, QGIS and Blender — in one go.
-
-```bash
-shamash map georef earth-map    # map.pgw + map.png.aux.xml beside every exported map.png
-shamash map qgis earth-map      # earth-map/qgis/project.json + build_project.py
-QT_QPA_PLATFORM=offscreen python3 earth-map/qgis/build_project.py   # with QGIS's Python
-```
-
-`georef` georeferences the colour map and every channel, and gives the height map the scale that turns its grey into metres, so QGIS reads it as a DEM. It reads each PNG's size from its header, so an export at any resolution lands in the right place; it warns about bodies not exported yet. `qgis` writes data and a PyQGIS script — shamash never imports QGIS — and the script writes `qgis/<id>.qgz` per exported body: its map as a basemap on the body's equirectangular CRS. It also saves every projection `crs` knows for the body as a user-defined CRS in your QGIS profile, so the canvas can be switched to a polar view from the CRS picker. It refuses to overwrite an existing `.qgz` without `--overwrite`. From inside QGIS, run it from the Python console with `exec(open(path).read(), {"__file__": path})`.
-
-```bash
-shamash map blender earth-map   # earth-map/blender/scene.json + build_scene.py
-blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py   # writes scene.blend
-```
-
-`blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, with its channels as bump relief, glossy oceans, city lights on the night side and a cloud layer 10 km up, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. It is animated over one orbit of the outermost moon in 240 frames at 24 fps — the Moon on its Kepler orbit, the planet spinning at its real rate, the star's direction and brightness following the planet along its own orbit — with a close camera and a wide one; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
-
-```bash
-shamash map tectonics earth-map    # earth-map/earth/tectonics/phase-1/: the rotations, then the reconstruction
-shamash map grid earth-map && shamash map qgis earth-map       # bring the result back
-shamash map next-phase earth-map   # phase-2 starts from phase-1's present; draw new arrows in QGIS
-shamash map terrain earth-map      # earth-map/earth/terrain/dem.png
-shamash map climate earth-map      # earth-map/earth/climate/: temperature, rain, winds, Köppen-Geiger
-```
-
-**Plate tectonics** (experimental). The QGIS script also gives each body `tectonics/phase-1/plates.gpkg`, created once and never overwritten, with three layers to draw in: *plates* (polygons that tile the globe, with an optional `plate_id` and a `name`; one across the antimeridian is one feature of two parts), *motion* (one line per moving plate, from where a point of it is at the start of the timeline to where it should end up; a plate without one stands still) and *continents*. `map tectonics` turns each arrow into a constant rotation about an Euler pole over the body's `tectonics: {duration, step}` in `map.yml` (200 and 10 Myr by default) and reconstructs it with shamash-orogen, a dependency: the continents are split along the plates, and a snapshot of plates and continents every `step` Myr goes into `tectonics/phase-N/reconstructed/`. GPlates is not needed, but can show the result: `rotations.rot` with the 0 Ma snapshots, which are the present-day coordinates GPlates keeps features in (the command is printed). QGIS then shows them in a *tectonics: reconstructed* group, and `map grid` draws the present-day ones into a locked **shamash: tectonics** guide layer in Inkscape, to paint the real coastline over. The reconstruction is kinematic, not a simulation: plates move rigidly along their arrows, through each other if you draw them that way; what their boundaries do to the land is `map terrain`'s job. The reconstruction also reports how much of the surface the plates overlap and leave uncovered at the present, and writes that present, with overlaps resolved and collided continents merged, as the starting point of a **next phase**: `map next-phase` starts `phase-2` from it, with plates and continents in place and no arrows, so a world's history can be told in chapters (a supercontinent, then its breakup).
-
-
-**Climate** (experimental). `map climate` gives each body with a DEM and an atmosphere `climate/`: annual mean, warmest- and coldest-month temperature, precipitation, Köppen-Geiger classes and the surface winds at both solstices, as grids and GeoJSON that QGIS shows in a *climate* group. The model is a seasonal energy balance model on a 1° grid (`climate: {resolution}` in `map.yml`): the body's insolation over its orbit, its `greenhouse_effect` as the atmosphere's emissivity, so the global mean is the body's own surface temperature, and its Bond albedo held as the global mean while ice brightens the poles. Hadley cells widen as the body turns slower, rain falls at the ITCZ and along the storm tracks, less the further air travels over land and the higher it climbs. A body without `axial_tilt` gets no seasons, with a warning.
 
 ### As a library
 
@@ -218,6 +189,10 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   boundaries, age-depth seafloor): `shamash map terrain`, through
   shamash-orogen, 0.1 deg by default, into QGIS and the height channel
 - [ ] Release shamash-orogen to PyPI with this, since shamash-core depends on it
+- [x] Commands renamed to say what they do: `shamash new PATH` replaces
+  `-i`, `map refresh` replaces `map grid` and `map layers`, `map georef` is
+  `map georeference`; map actions default to the current directory, and a
+  bare `shamash` prints its usage
 - [ ] Relief and ocean floor carried from one tectonics phase to the next
 - [x] Climate from that DEM: `shamash map climate`, shamash-orogen's seasonal
   energy balance model with Hadley cells scaled by rotation and heuristic

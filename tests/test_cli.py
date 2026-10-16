@@ -53,11 +53,17 @@ class Output(unittest.TestCase):
         quiet_logging(self)
         clean_process_world(self)
 
-    def test_a_plain_run_prints_nothing(self):
-        """What makes it safe to script. BaseService.run defaults to printing
-        as a library; cli.main always passes the flag explicitly.
+    def test_a_bare_run_prints_the_help(self):
+        code, printed = run()
+        self.assertEqual(code, 0)
+        self.assertTrue(printed.startswith("usage: shamash"))
+
+    def test_a_world_alone_is_loaded_and_prints_nothing(self):
+        """What makes it safe to script: `shamash -w world.yml` checks a
+        world and says nothing. BaseService.run defaults to printing as a
+        library; cli.main always passes the flag explicitly.
         """
-        self.assertEqual(run(), (0, ""))
+        self.assertEqual(run("-w", str(SEED)), (0, ""))
 
     def test_print_matches_export_in_every_format(self):
         with tempfile.TemporaryDirectory() as tmp:

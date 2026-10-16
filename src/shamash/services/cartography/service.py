@@ -375,40 +375,32 @@ class CartographyService:
         sh.logger.info("Wrote %s", directory / MANIFEST)
         self._write_scripts(directory, manifest)
 
-    def add_layers(self, directory: Path) -> None:
-        """Give every template in a project the channel layers it lacks, and
-        rewrite export.sh. Painted channels are left exactly as they are."""
-        manifest = read_manifest(directory)
-        for body_id in manifest["bodies"]:
-            path = self._template(directory, body_id)
-            document = sh.services.svg.read(path)
-            added = sh.services.svg.add_channels(document)
-            if added:
-                shutil.copy2(path, path.with_name("map.svg.bak"))
-                sh.services.svg.write(document, path)
-                sh.logger.info("Added %s to %s", ", ".join(added), path)
-        self._write_scripts(directory, manifest)
-
-    def update_grids(self, directory: Path) -> None:
-        """Redraw the grid layer of every template in a project, e.g. after
-        the world's axial_tilt changed. Each SVG is copied to map.svg.bak
-        first; every layer that is not shamash's is left as it is.
-        """
+    def refresh(self, directory: Path) -> None:
+        """Bring every template of a project up to date with its world and
+        this version of shamash: redraw the layers shamash owns (grid, moon
+        tracks, tectonics guide), add any channel layer a template lacks, and
+        rewrite export.sh and setup.sh. Each SVG is copied to map.svg.bak
+        first; every layer that is not shamash's is left as it is."""
         manifest = read_manifest(directory)
         grid = manifest["grid"]
         for body_id, body in manifest["bodies"].items():
             path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
+            added = sh.services.svg.add_channels(document)
             for layer in self._owned_layers(
                 body_id, body["width"], grid["major"], grid["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
             shutil.copy2(path, path.with_name("map.svg.bak"))
             sh.services.svg.write(document, path)
-            sh.logger.info("Redrew the grid of %s", path)
+            sh.logger.info(
+                "Refreshed %s%s",
+                path,
+                " (added {})".format(", ".join(added)) if added else "",
+            )
         self._write_scripts(directory, manifest)
 
-    def georef(self, directory: Path) -> None:
+    def georeference_exports(self, directory: Path) -> None:
         """Georeference every exported PNG of a project -- map.png and each
         channel -- for GDAL/QGIS: a world file (.pgw) for its placement and
         .png.aux.xml for its CRS, the body's equirectangular sphere. The
@@ -526,7 +518,7 @@ class CartographyService:
             directory / SETUP_SCRIPT,
             [
                 "#!/usr/bin/env bash",
-                "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
+                "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
                 "# Regenerates everything derived from map.yml and the SVGs: grid layers,",
                 "# export.sh, the PNGs, their georeferencing, the QGIS projects and the",
                 "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
@@ -539,13 +531,12 @@ class CartographyService:
                 'QGIS_PYTHON="${QGIS_PYTHON:-python3}"',
                 'BLENDER="${BLENDER:-blender}"',
                 "",
-                '"${SHAMASH[@]}" map layers .',
                 '"${SHAMASH[@]}" map tectonics .',
+                '"${SHAMASH[@]}" map refresh .',
                 '"${SHAMASH[@]}" map terrain .',
                 '"${SHAMASH[@]}" map climate .',
-                '"${SHAMASH[@]}" map grid .',
                 "./{}".format(EXPORT_SCRIPT),
-                '"${SHAMASH[@]}" map georef .',
+                '"${SHAMASH[@]}" map georeference .',
                 '"${SHAMASH[@]}" map qgis .',
                 'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py --overwrite',
                 '"${SHAMASH[@]}" map blender .',
@@ -564,9 +555,9 @@ class CartographyService:
         channels = sh.services.svg.CHANNELS
         lines = [
             "#!/usr/bin/env bash",
-            "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
+            "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
             "# Exports each body's map.png (no grid, no channels) and one PNG per",
-            "# channel, from Inkscape. Then: shamash map georef, map qgis, map blender.",
+            "# channel, from Inkscape. Then: shamash map georeference, map qgis, map blender.",
             "set -euo pipefail",
             'cd "$(dirname "$0")"',
             'command -v inkscape >/dev/null || { echo "inkscape not found" >&2; exit 1; }',
@@ -742,7 +733,7 @@ class CartographyService:
         except sh.core.exceptions.MissingModelDataError:
             sh.logger.warning(
                 "%s has no axial_tilt; its map is drawn without tropics and "
-                "polar circles. Set one and run `shamash map grid` to add them.",
+                "polar circles. Set one and run `shamash map refresh` to add them.",
                 body_id,
             )
             return ()
@@ -796,7 +787,7 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
 
 def _write_script(path: Path, lines: list) -> None:
     """An executable script, replaced atomically: setup.sh rewrites itself
-    (through `map layers`) while bash is still reading it, and a new inode
+    (through `map refresh`) while bash is still reading it, and a new inode
     keeps the running bash on the old file. Always LF: written on Windows
     with CRLF, bash looks for an interpreter called `bash\\r`."""
     temporary = path.with_name(path.name + ".tmp")

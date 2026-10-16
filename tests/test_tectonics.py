@@ -516,7 +516,7 @@ class Prepare(SeedProject, unittest.TestCase):
             )
         )
         with computed():
-            sh.services.CartographyService().update_grids(self.project)
+            sh.services.CartographyService().refresh(self.project)
         svg = sh.services.svg
         root = svg.read(self.project / "earth" / "map.svg").getroot()
         layer = next(g for g in root if g.get("id") == "shamash-tectonics")

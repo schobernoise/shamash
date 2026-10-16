@@ -1,14 +1,26 @@
 """`orogen VERB PHASE OUT`: one verb per algorithm, each reading a shamash-core
 tectonics phase directory and writing ESRI ASCII grids into OUT; `orogen
-reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT."""
+reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT,
+and `orogen climate DEM OUT --planet planet.json` reads a dem.png instead."""
+
+import json
 
 import argparse
 import time
 from collections import Counter
 from pathlib import Path
 
-from orogen import boundaries, dem, history, orogeny, phase, reconstruction, seafloor
-from orogen.grid import Grid
+from orogen import (
+    boundaries,
+    climate,
+    dem,
+    history,
+    orogeny,
+    phase,
+    reconstruction,
+    seafloor,
+)
+from orogen.grid import Grid, read_png16
 
 
 def run_seafloor(args, grid, crs):
@@ -57,12 +69,23 @@ def run_dem(args, grid, crs):
     )
 
 
+def run_climate(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit("climate needs --planet, the planet.json shamash-core writes")
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    summary = climate.build(
+        read_png16(args.phase, *args.range), planet, grid, args.out, crs
+    )
+    print(json.dumps(summary))
+
+
 def run_reconstruct(args, grid, crs):
     reconstruction.build(args.phase, overwrite=args.overwrite)
 
 
 VERBS = {
     "reconstruct": run_reconstruct,
+    "climate": run_climate,
     "seafloor": run_seafloor,
     "history": run_history,
     "boundaries": run_boundaries,
@@ -74,7 +97,11 @@ VERBS = {
 def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="orogen", description=__doc__)
     parser.add_argument("verb", choices=VERBS)
-    parser.add_argument("phase", type=Path, help="<body>/tectonics/phase-N")
+    parser.add_argument(
+        "phase",
+        type=Path,
+        help="<body>/tectonics/phase-N; for climate, the dem.png to read",
+    )
     parser.add_argument("out", type=Path, nargs="?", help="every verb but reconstruct")
     parser.add_argument("--resolution", type=float, default=0.5, help="degrees")
     parser.add_argument(
@@ -100,6 +127,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
         "--asc", action="store_true", help="dem also writes the float grid, dem.asc"
+    )
+    parser.add_argument(
+        "--planet",
+        type=Path,
+        help="climate: the body's parameters, climate/planet.json from shamash-core",
     )
     parser.add_argument(
         "--overwrite",

@@ -103,3 +103,44 @@ established:
   `boundaries.smoothed`, not a reconstruction error.
 - `ridges.ridged` rounds its seeds to 6 decimals, not 9: seeds 1e-9° apart
   made GEOS build self-intersecting Voronoi cells.
+
+## The climate model (2026-10-16)
+
+`climate.py` replaced ExoPlaSim for shamash (gfortran, Linux, ~7.5 min per ea
+orbit, no CH4 in its radiation; ea froze at every CO2 share). What
+calibrating it on Earth established (sample Earth heights, the seed world's
+parameters, against Beck et al. 2018's 0.5 deg map regridded to 1 deg by
+majority; the scratch scripts are not kept):
+
+- **Outgoing radiation must be linear, not e sigma T^4.** The blackbody slope
+  (3.35 W/m2/K for Earth) is too stiff: seasons and the equator-to-pole
+  gradient came out far too small. Linearised about the body's own
+  equilibrium T0 with `WATER_VAPOUR_FEEDBACK` 0.62 (North et al.'s 2.09) on
+  ocean worlds, the global sea-level mean is T0 exactly, i.e. the body's own
+  `surface_temperature`.
+- **Transport is moist and anisotropic.** Plain diffusion gives the P2
+  profile: 7 C at 40 deg against Earth's 13. Diffusing moist static energy
+  (Hwang & Frierson 2010) multiplies D by up to 3.5 in the tropics; it is
+  refactored once per orbit from the last orbit's temperatures. Isotropic
+  mixing smoothed land-sea contrast over sqrt(D/B) ~ 3000 km, so Yakutsk
+  swung 22 K a year (real 58): `ZONAL_SHARE` 0.1. Land heat capacity hardly
+  mattered.
+- **Winds turn with Coriolis per hemisphere** (u = sign(lat) sign(v)), so
+  trades crossing a displaced ITCZ become westerly, as a monsoon's do.
+- **The score is not the target.** Lower D kept raising the Köppen agreement
+  (71% at D 0.1) while the tropics reached 33 C and 80 N -48 C; D 0.2 keeps
+  the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%.
+- **Calibrated constants**: `EARTH_DIFFUSION` 0.2, `ZONAL_SHARE` 0.1,
+  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `P0` 3.7
+  (1003 mm a year), `ITCZ_REACH` 0.65 (at 0.8 the ITCZ sat on the Sahara's
+  heat low), `STORM_WIDTH` 0.4 (wider wets the subtropics, narrower dries
+  the mid-latitudes: B against C).
+- **Known errors on Earth**: west coasts too cold (London 2 C, real 11: no
+  advection of ocean warmth), no Indian monsoon (Mumbai 170 mm, real 2400),
+  Arctic land summers too cold (EF where Beck has ET and Dfc), Amazon and
+  Congo half as wet as they are. By reference class: A 52%, B 49%, C 49%,
+  D 30%, E 99%.
+- `koppen.classify` is vectorised; on 20 000 random cells it agreed with the
+  spike's per-cell version everywhere, across 30 classes.
+- **Timing**: Earth 10 s at 1 deg, 21 orbits to settle; ea 7.5 s, 13 orbits.
+

@@ -119,6 +119,27 @@ class Grid:
         print("wrote", path)
 
 
+def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
+    """The values a Grid wrote with write_png16, black as low and white as
+    high. Only that form is read: 16-bit grey, unfiltered rows."""
+    data, i, idat = Path(path).read_bytes(), 8, b""
+    while i < len(data):
+        length = struct.unpack(">I", data[i : i + 4])[0]
+        kind, body = data[i + 4 : i + 8], data[i + 8 : i + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
+            if (depth, colour) != (16, 0):
+                raise ValueError("{}: not a 16-bit grey PNG".format(path))
+        if kind == b"IDAT":
+            idat += body
+        i += 12 + length
+    raw = numpy.frombuffer(zlib.decompress(idat), numpy.uint8).reshape(height, -1)
+    if raw[:, 0].any():
+        raise ValueError("{}: filtered rows; write_png16 writes none".format(path))
+    grey = raw[:, 1:].copy().view(">u2").astype(float)
+    return low + grey / 65535 * (high - low)
+
+
 def great_circle(lon1, lat1, lon2, lat2, radius_km):
     """km between points, by the haversine formula."""
     lon1, lat1, lon2, lat2 = map(numpy.radians, (lon1, lat1, lon2, lat2))

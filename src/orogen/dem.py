@@ -13,6 +13,8 @@ isostasy; the base and the sea floor are left as on Earth. The result is
 clipped to the elevation range the map project uses.
 """
 
+import json
+
 import numpy
 
 from orogen import boundaries, noise, orogeny, phase, seafloor
@@ -88,3 +90,31 @@ def rings(geometry):
     for polygon in getattr(geometry, "geoms", [geometry]):
         yield polygon.exterior
         yield from polygon.interiors
+
+
+def build(
+    directory,
+    out,
+    grid,
+    gravity,
+    elevation,
+    seed,
+    initial_age=seafloor.INITIAL_AGE,
+    asc=False,
+    crs=None,
+):
+    """compose() written into out: dem.png (16-bit, `elevation` (low, high)
+    spanning black to white), dem_8bit.png, dem.json and, with asc, the float
+    grid dem.asc. Returns the heights."""
+    heights = compose(directory, grid, gravity, elevation, seed, initial_age)
+    out.mkdir(parents=True, exist_ok=True)
+    if asc:
+        grid.write(out / "dem.asc", heights, crs)
+    grid.write_png16(out / "dem.png", heights, *elevation)
+    grid.write_png8(out / "dem_8bit.png", heights, *elevation)
+    (out / "dem.json").write_text(
+        json.dumps({"resolution": grid.resolution, "elevation": list(elevation)})
+        + "\n",
+        encoding="utf-8",
+    )
+    return heights

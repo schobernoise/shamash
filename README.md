@@ -1,24 +1,34 @@
 # shamash-orogen
 
-Algorithms that turn a plate-tectonic history into terrain. Its input is one
-tectonics phase as [shamash-core](https://codeberg.org/schobernoise/shamash-core)
-lays it out (`<body>/tectonics/phase-N/`: the GPlates rotations, a snapshot of
-plates and continents every few Myr, and the present with new seafloor shared
-along mid-ocean ridges); its output is global lon/lat grids that GDAL and QGIS
-read directly.
+Algorithms that turn a plate-tectonic history into terrain: the
+reconstruction of the plates themselves, and from it global lon/lat grids that
+GDAL and QGIS read directly. Its input is one tectonics phase as
+[shamash-core](https://codeberg.org/schobernoise/shamash-core) lays it out
+(`<body>/tectonics/phase-N/`: the plates and continents as drawn and every
+plate's Euler pole; then a snapshot of them every few Myr, and the present with
+new seafloor shared along mid-ocean ridges). shamash-core depends on it and
+calls it in-process.
 
-Plain Python with numpy and shapely. It never imports GDAL, QGIS or pygplates,
-so it runs in any Python that has those two, such as the one shamash-core uses
-for pygplates:
+Plain Python with numpy and shapely; it never imports GDAL, QGIS or pygplates:
 
 ```bash
-uv pip install --python "$GPLATES_PYTHON" -e ~/Dev/projects/shamash-orogen
+uv pip install --python ~/Dev/projects/shamash/shamash-core/venv/bin/python -e ~/Dev/projects/shamash-orogen
 ```
 
 ## Algorithms
 
-One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WKTFILE]`:
+One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WKTFILE]`
+but `reconstruct`, which writes into the phase:
 
+- **`reconstruct`**: the plates drawn at `duration` Ma turned rigidly about
+  their Euler poles at a constant rate to 0 Ma (Rodrigues' rotation, Cox &
+  Hart 1986), cut at the antimeridian and closed through a pole a plate comes
+  to cover; continents split along the plates and carried by them; slivers of
+  imperfect snapping resolved; the overlap and gap reported. Writes
+  `reconstructed/{plates,continents}_<t>Ma.geojson` every `step` Myr and
+  `next/`, the present made to tile the globe again (overlaps to the plate
+  with more continent, gaps shared along mid-ocean ridges). ea's 19 plates,
+  21 snapshots: 4 s.
 - **`seafloor`**: seafloor age and depth at the present. Within each plate's
   half of an opened ocean, age runs from 0 at the ridge to the phase's duration
   at the plate's edge; ocean floor older than the phase is assumed `duration +
@@ -58,4 +68,6 @@ One verb each, all `python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WK
       valleys cut by water
 - [ ] More than one phase: ocean floor and mountains carried from phase to
       phase instead of each phase starting fresh
-- [ ] `shamash map terrain`, writing the inputs and running this
+- [x] `shamash map terrain`, writing the inputs and running this
+- [x] The reconstruction itself, replacing pygplates (2026-10-16)
+- [ ] Release to PyPI, since shamash-core depends on it

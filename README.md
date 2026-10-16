@@ -139,10 +139,13 @@ shamash map tectonics earth-map    # earth-map/earth/tectonics/phase-1/: the rot
 shamash map grid earth-map && shamash map qgis earth-map       # bring the result back
 shamash map next-phase earth-map   # phase-2 starts from phase-1's present; draw new arrows in QGIS
 shamash map terrain earth-map      # earth-map/earth/terrain/dem.png
+shamash map climate earth-map      # earth-map/earth/climate/: temperature, rain, winds, Köppen-Geiger
 ```
 
 **Plate tectonics** (experimental). The QGIS script also gives each body `tectonics/phase-1/plates.gpkg`, created once and never overwritten, with three layers to draw in: *plates* (polygons that tile the globe, with an optional `plate_id` and a `name`; one across the antimeridian is one feature of two parts), *motion* (one line per moving plate, from where a point of it is at the start of the timeline to where it should end up; a plate without one stands still) and *continents*. `map tectonics` turns each arrow into a constant rotation about an Euler pole over the body's `tectonics: {duration, step}` in `map.yml` (200 and 10 Myr by default) and reconstructs it with shamash-orogen, a dependency: the continents are split along the plates, and a snapshot of plates and continents every `step` Myr goes into `tectonics/phase-N/reconstructed/`. GPlates is not needed, but can show the result: `rotations.rot` with the 0 Ma snapshots, which are the present-day coordinates GPlates keeps features in (the command is printed). QGIS then shows them in a *tectonics: reconstructed* group, and `map grid` draws the present-day ones into a locked **shamash: tectonics** guide layer in Inkscape, to paint the real coastline over. The reconstruction is kinematic, not a simulation: plates move rigidly along their arrows, through each other if you draw them that way; what their boundaries do to the land is `map terrain`'s job. The reconstruction also reports how much of the surface the plates overlap and leave uncovered at the present, and writes that present, with overlaps resolved and collided continents merged, as the starting point of a **next phase**: `map next-phase` starts `phase-2` from it, with plates and continents in place and no arrows, so a world's history can be told in chapters (a supercontinent, then its breakup).
 
+
+**Climate** (experimental). `map climate` gives each body with a DEM and an atmosphere `climate/`: annual mean, warmest- and coldest-month temperature, precipitation, Köppen-Geiger classes and the surface winds at both solstices, as grids and GeoJSON that QGIS shows in a *climate* group. The model is a seasonal energy balance model on a 1° grid (`climate: {resolution}` in `map.yml`): the body's insolation over its orbit, its `greenhouse_effect` as the atmosphere's emissivity, so the global mean is the body's own surface temperature, and its Bond albedo held as the global mean while ice brightens the poles. Hadley cells widen as the body turns slower, rain falls at the ITCZ and along the storm tracks, less the further air travels over land and the higher it climbs. A body without `axial_tilt` gets no seasons, with a warning.
 
 ### As a library
 
@@ -216,7 +219,12 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   shamash-orogen, 0.1 deg by default, into QGIS and the height channel
 - [ ] Release shamash-orogen to PyPI with this, since shamash-core depends on it
 - [ ] Relief and ocean floor carried from one tectonics phase to the next
-- [ ] Climate zones from ExoPlaSim (Linux/WSL) on that DEM
+- [x] Climate from that DEM: `shamash map climate`, shamash-orogen's seasonal
+  energy balance model with Hadley cells scaled by rotation and heuristic
+  rain, Köppen-Geiger classes into QGIS; seconds per body, any OS. On Earth
+  it gets 65% of land cells' main class right against Beck et al. 2018
+  (ExoPlaSim was tried first and needs gfortran, Linux, and models no CH4)
+- [ ] Climate: winds that carry heat (west coasts are too cold) and monsoons
 - [ ] A Windows-native counterpart to `setup.sh`/`export.sh`
 
 ### 2026.4.1

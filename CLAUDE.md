@@ -64,6 +64,7 @@ venv/bin/python -m shamash map blender DIR    # blender/scene.json + the bpy scr
 venv/bin/python -m shamash map tectonics DIR  # rotations of the latest phase, reconstructed by shamash-orogen
 venv/bin/python -m shamash map next-phase DIR # start phase-N+1 from the latest phase's present
 venv/bin/python -m shamash map terrain DIR    # each body's DEM from its latest reconstruction, via shamash-orogen
+venv/bin/python -m shamash map climate DIR    # each body's climate from its DEM, via shamash-orogen
 DIR/setup.sh                                  # all of the above, plus export.sh and both app scripts
 venv/bin/python -m shamash -i PATH            # copy the input world to PATH to seed a new world, then exit
 venv/bin/python -m shamash -l                 # also log to settings.log_file
@@ -371,6 +372,13 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 - With nothing reconstructed it is a WARNING and exit 0, as `map tectonics` is; `setup.sh` runs it after `map tectonics` and before the export, so height.png and Blender carry the DEM. QGIS gets a *terrain* group (pseudocolour over the elevation range, hillshade at true scale) below the tectonics groups.
 - **A phase starts geologically fresh**: the DEM is the latest reconstructed phase's present alone, so a phase 2 reconstructed without arrows has no mountains at all. Carrying relief and ocean floor between phases is shamash-orogen's open roadmap item.
 - `map terrain` and `map grid` both write `map.svg.bak`, so running one after the other leaves only the later backup.
+
+**Climate — `services/climate/`** (experimental, branch `feature/tectonics`). `map climate` (`ClimateService.build`) runs `orogen.climate.build` in-process for every body with `terrain/dem.png` and an `Atmosphere` whose body provides `greenhouse_effect` (so Planets; a Moon has none). `planet_parameters` gives orogen plain numbers, written to `climate/planet.json` so `orogen climate dem.png OUT --planet planet.json --range LOW HIGH` repeats a run: the daily-mean insolation (naturedynamics' new `astrophysics/insolation.py`, Berger 1978) at every whole degree of latitude for `STEPS` (96) steps of one orbit, starting at the vernal equinox (true anomaly 180° − ϖ, the `SceneService` convention; distance by Kepler through `orbital`), the solar longitude of each step, emissivity (`greenhouse_effect`), `albedo_bond`, pressure, molar mass, c_p = γ/(γ−1)·R/M with the γ 1.4 `sound_speed` uses, gravity, radius, rotation rate, year and `ocean`. map.yml's `climate: {resolution: 1.0}` (`CLIMATE`, 0 < r ≤ 5, `placement()` as for the others). No `axial_tilt` is a WARNING and 0, as for `map grid`.
+
+- **The model's own notes are in shamash-orogen's CLAUDE.md**: what it is (EBM + Hadley scaling + semi-Lagrangian moisture), how it was calibrated on Earth, and its known errors.
+- **Its global mean is the body's own surface temperature at sea level**, because outgoing radiation is linearised about the same zero-dimensional balance `Planet.surface_temperature` uses; the surface mean is lower by the lapse rate over land (ea: 10.4 °C against 12.1). `tests/test_climate.py` pins it on a water world.
+- `services/terrain/` and `services/climate/` are packages with lazy re-exports, shaped like `tectonics/`, because `sh.services.terrain.terrain_directory` reached through a module export hits the trap described under Map projects.
+- On ea (no `axial_tilt`, so no seasons): 7.8 s at 1°, 3 cells per hemisphere, the Hadley cell 37° wide (it turns slower than Earth).
 
 **Creating entities — `services/create/` + `services/interaction/`.**
 

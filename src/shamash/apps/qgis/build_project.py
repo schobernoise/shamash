@@ -25,7 +25,10 @@ crust). A phase started by `shamash map next-phase` has its plates and
 continents filled from its seed/, the previous phase's present. Each phase is
 a group, with the reconstructed continents and plates at every time step
 once build_tectonics.py has run; only the latest phase is editable. Below
-them, once `shamash map terrain` has run, a terrain group holds the DEM.
+them, once `shamash map terrain` has run, a terrain group holds the DEM,
+and once `shamash map climate` has, a climate group: Köppen-Geiger classes
+in their usual colours, mean temperature, precipitation and the surface
+winds at both solstices.
 
 The basemap is drawn from bands 1-3 alone, so an export that gains or loses
 its alpha band keeps drawing; unpainted pixels show white rather than clear.
@@ -54,6 +57,7 @@ from qgis.core import (
     QgsHillshadeRenderer,
     QgsLineSymbol,
     QgsMultiBandColorRenderer,
+    QgsPalettedRasterRenderer,
     QgsProject,
     QgsRasterLayer,
     QgsRasterShader,
@@ -251,6 +255,106 @@ def add_terrain(project, body):
         group.addLayer(layer)
 
 
+def add_climate(project, body, crs):
+    """The body's climate (`shamash map climate`), when there is one, as a
+    group above the terrain; only the Köppen-Geiger classes start visible."""
+    folder = (HERE / body["climate"]).resolve()
+    if not (folder / "koppen.asc").is_file():
+        return
+    group = project.layerTreeRoot().insertGroup(0, "climate")
+    layers = []
+    for name, title in (
+        ("winds_northern_summer.geojson", "winds, northern summer solstice"),
+        ("winds_northern_winter.geojson", "winds, northern winter solstice"),
+    ):
+        layer = QgsVectorLayer(str(folder / name), title, "ogr")
+        layer.setCrs(crs)
+        layer.renderer().setSymbol(wind_symbol())
+        layers.append(layer)
+    classes = json.loads((folder / "koppen.json").read_text(encoding="utf-8"))
+    koppen = climate_raster(folder / "koppen.asc", "Köppen-Geiger", crs)
+    koppen.setRenderer(
+        QgsPalettedRasterRenderer(
+            koppen.dataProvider(),
+            1,
+            [
+                QgsPalettedRasterRenderer.Class(c["code"], QColor(*c["rgb"]), c["name"])
+                for c in classes
+            ],
+        )
+    )
+    layers.append(koppen)
+    layers.append(
+        pseudocolour(
+            climate_raster(
+                folder / "temperature_mean_c.asc", "mean temperature, °C", crs
+            ),
+            (
+                (-40, "#2c1a6b"),
+                (-10, "#4f8fd0"),
+                (0, "#e8f4ff"),
+                (15, "#f7d26a"),
+                (30, "#c0272d"),
+            ),
+        )
+    )
+    layers.append(
+        pseudocolour(
+            climate_raster(
+                folder / "precipitation_mm.asc", "precipitation, mm a year", crs
+            ),
+            (
+                (0, "#f5e6c4"),
+                (250, "#d9b26f"),
+                (750, "#8cc56a"),
+                (1500, "#2f9b5a"),
+                (3000, "#1d4f91"),
+            ),
+        )
+    )
+    for layer in layers:
+        project.addMapLayer(layer, False)
+        node = group.addLayer(layer)
+        node.setItemVisibilityChecked(layer is koppen)
+
+
+def climate_raster(path, title, crs):
+    layer = QgsRasterLayer(str(path), title)
+    if not layer.isValid():
+        raise RuntimeError("{}: QGIS cannot read it".format(path))
+    layer.setCrs(crs)
+    return layer
+
+
+def pseudocolour(layer, stops):
+    ramp = QgsColorRampShader(stops[0][0], stops[-1][0])
+    ramp.setColorRampType(QgsColorRampShader.Type.Interpolated)
+    ramp.setColorRampItemList(
+        [QgsColorRampShader.ColorRampItem(v, QColor(c)) for v, c in stops]
+    )
+    shader = QgsRasterShader(stops[0][0], stops[-1][0])
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(layer.dataProvider(), 1, shader)
+    renderer.setClassificationMin(stops[0][0])
+    renderer.setClassificationMax(stops[-1][0])
+    layer.setRenderer(renderer)
+    return layer
+
+
+def wind_symbol():
+    """A thin dark arrow along each wind line."""
+    symbol = QgsLineSymbol()
+    arrow = QgsArrowSymbolLayer()
+    arrow.setIsCurved(False)
+    arrow.setArrowWidth(0.25)
+    arrow.setArrowStartWidth(0.25)
+    arrow.setHeadLength(1.2)
+    arrow.setHeadThickness(0.8)
+    arrow.subSymbol().setColor(QColor(30, 30, 30))
+    symbol.changeSymbolLayer(0, arrow)
+    return symbol
+
+
 def add_phase(project, body, phase, crs, latest):
     """One phase as a group above the basemap: its drawable plates/motion/
     continents layers, then whatever its reconstruction left. Earlier phases
@@ -324,6 +428,8 @@ def build(overwrite):
         add_terrain(project, body)
         phases = body.get("tectonics", [])
         geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
+        if "climate" in body:
+            add_climate(project, body, geographic)
         for index, phase in enumerate(phases):
             create_plates_gpkg(
                 (HERE / phase["gpkg"]).resolve(),

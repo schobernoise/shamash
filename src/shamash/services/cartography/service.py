@@ -72,6 +72,9 @@ TECTONICS = {"duration": 200.0, "step": 10.0}
 #: Each body's DEM (`map terrain`): its resolution in degrees (0.1 is
 #: 3600 x 1800 px) and the seed of its fractal detail.
 TERRAIN = {"resolution": 0.1, "seed": 0}
+
+#: Each body's climate (`map climate`): the resolution of its grid in degrees.
+CLIMATE = {"resolution": 1.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 #: Samples per pixel of the PNG colour types that carry alpha.
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -337,6 +340,7 @@ class CartographyService:
                 "observer": dict(OBSERVER),
                 "tectonics": dict(TECTONICS),
                 "terrain": dict(TERRAIN),
+                "climate": dict(CLIMATE),
             }
             for body_id, body_width in widths.items()
         }
@@ -468,6 +472,7 @@ class CartographyService:
                         for phase in sh.services.tectonics.phases(directory, body_id)
                     ],
                     "terrain": "../{}/terrain/dem.png".format(body_id),
+                    "climate": "../{}/climate".format(body_id),
                     "elevation": snapped_elevation(
                         body_id, manifest["bodies"][body_id]["elevation"]
                     )[0],
@@ -527,7 +532,7 @@ class CartographyService:
                 "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
                 "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
                 "# Plates drawn in the latest <id>/tectonics/phase-N/plates.gpkg are",
-                "# reconstructed first, and the terrain is built from them.",
+                "# reconstructed first, and the terrain and its climate are built from them.",
                 "set -euo pipefail",
                 'cd "$(dirname "$0")"',
                 "SHAMASH=({})".format(shamash),
@@ -537,6 +542,7 @@ class CartographyService:
                 '"${SHAMASH[@]}" map layers .',
                 '"${SHAMASH[@]}" map tectonics .',
                 '"${SHAMASH[@]}" map terrain .',
+                '"${SHAMASH[@]}" map climate .',
                 '"${SHAMASH[@]}" map grid .',
                 "./{}".format(EXPORT_SCRIPT),
                 '"${SHAMASH[@]}" map georef .',
@@ -989,6 +995,13 @@ def read_manifest(directory: Path) -> dict:
         _check_placement(path, body_id, body, "observer", OBSERVER)
         _check_placement(path, body_id, body, "tectonics", TECTONICS)
         _check_placement(path, body_id, body, "terrain", TERRAIN)
+        _check_placement(path, body_id, body, "climate", CLIMATE)
+        if not 0 < placement(body, "climate", CLIMATE)["resolution"] <= 5:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.climate.resolution is in degrees per cell, more than 0 "
+                "and at most 5".format(body_id),
+            )
         if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),

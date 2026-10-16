@@ -267,6 +267,20 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     terrain.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(terrain, suppress=True)
 
+    climate = actions.add_parser(
+        "climate",
+        help="Build each body's climate from its DEM and planetary parameters.",
+        description="For each body with a DEM (`map terrain`) and an atmosphere, "
+        "run shamash-orogen's climate model: a seasonal energy balance model "
+        "with the body's insolation, greenhouse effect and Bond albedo, Hadley "
+        "cells scaled by its rotation, and heuristic rain, on a grid of the "
+        "body's climate.resolution in map.yml. Writes <id>/climate/: monthly "
+        "temperature and precipitation summaries, Köppen-Geiger classes and "
+        "solstice winds, for QGIS.",
+    )
+    climate.add_argument("directory", metavar="DIRECTORY", type=Path)
+    add_common_args(climate, suppress=True)
+
     next_phase = actions.add_parser(
         "next-phase",
         help="Start the next tectonics phase from the latest one's present.",
@@ -462,6 +476,9 @@ MAP_ACTIONS = {
     ),
     "terrain": in_project_world(
         lambda directory: sh.services.TerrainService().build(directory)
+    ),
+    "climate": in_project_world(
+        lambda directory: sh.services.ClimateService().build(directory)
     ),
     "next-phase": in_project_world(
         lambda directory: sh.services.TectonicsService().next_phase(directory)

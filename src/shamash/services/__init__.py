@@ -27,6 +27,7 @@ _EXPORTS = {
         "CartographyService",
     ),
     "CelestialService": ("shamash.services.celestial.service", "CelestialService"),
+    "ClimateService": ("shamash.services.climate.service", "ClimateService"),
     "CreateService": ("shamash.services.create.service", "CreateService"),
     "InteractionService": (
         "shamash.services.interaction.service",
@@ -46,6 +47,8 @@ _EXPORTS = {
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
     "tectonics": ("shamash.services.tectonics", None),
+    "climate": ("shamash.services.climate", None),
+    "terrain": ("shamash.services.terrain", None),
 }
 
 
@@ -69,12 +72,14 @@ if TYPE_CHECKING:  # type checkers can't see __getattr__ exports
     from shamash.services.cartography.service import CartographyService
     from shamash.services import cartography
     from shamash.services.celestial.service import CelestialService
+    from shamash.services.climate.service import ClimateService
     from shamash.services.create.service import CreateService, check_parent
     from shamash.services.interaction.service import InteractionService, refuse_to_ask
     from shamash.services.scene.service import SceneService
     from shamash.services.tectonics.service import TectonicsService
     from shamash.services.terrain.service import TerrainService
     from shamash.services import tectonics
+    from shamash.services import climate, terrain
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
     from shamash.services.cartography import svg

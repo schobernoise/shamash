@@ -167,6 +167,12 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.5.1
+
+- [x] The tectonics, terrain and climate code carries no comments and no
+  docstrings, like the rest of shamash-core since 2026-10-09; behaviour is
+  that of 2026.5.0 (`shamash -p` byte-identical in every format)
+
 ### 2026.5.0
 
 Tectonics, terrain and climate, and the 2026.4.1 work that was never tagged on its own.

@@ -27,8 +27,8 @@ a group, with the reconstructed continents and plates at every time step
 once build_tectonics.py has run; only the latest phase is editable. Below
 them, once `shamash map terrain` has run, a terrain group holds the DEM,
 and once `shamash map climate` has, a climate group: Köppen-Geiger classes
-in their usual colours, mean temperature, precipitation and the surface
-winds at both solstices.
+in their usual colours, mean temperature, precipitation, the surface winds
+at both solstices and the wind-driven ocean currents.
 
 The basemap is drawn from bands 1-3 alone, so an export that gains or loses
 its alpha band keeps drawing; unpainted pixels show white rather than clear.
@@ -263,13 +263,16 @@ def add_climate(project, body, crs):
         return
     group = project.layerTreeRoot().insertGroup(0, "climate")
     layers = []
-    for name, title in (
-        ("winds_northern_summer.geojson", "winds, northern summer solstice"),
-        ("winds_northern_winter.geojson", "winds, northern winter solstice"),
+    for name, title, colour in (
+        ("currents.geojson", "ocean currents", QColor(20, 90, 200)),
+        ("winds_northern_summer.geojson", "winds, northern summer solstice", None),
+        ("winds_northern_winter.geojson", "winds, northern winter solstice", None),
     ):
+        if not (folder / name).is_file():
+            continue
         layer = QgsVectorLayer(str(folder / name), title, "ogr")
         layer.setCrs(crs)
-        layer.renderer().setSymbol(wind_symbol())
+        layer.renderer().setSymbol(wind_symbol(colour or QColor(30, 30, 30)))
         layers.append(layer)
     classes = json.loads((folder / "koppen.json").read_text(encoding="utf-8"))
     koppen = climate_raster(folder / "koppen.asc", "Köppen-Geiger", crs)
@@ -341,8 +344,8 @@ def pseudocolour(layer, stops):
     return layer
 
 
-def wind_symbol():
-    """A thin dark arrow along each wind line."""
+def wind_symbol(colour):
+    """A thin arrow along each wind or current line."""
     symbol = QgsLineSymbol()
     arrow = QgsArrowSymbolLayer()
     arrow.setIsCurved(False)
@@ -350,7 +353,7 @@ def wind_symbol():
     arrow.setArrowStartWidth(0.25)
     arrow.setHeadLength(1.2)
     arrow.setHeadThickness(0.8)
-    arrow.subSymbol().setColor(QColor(30, 30, 30))
+    arrow.subSymbol().setColor(colour)
     symbol.changeSymbolLayer(0, arrow)
     return symbol
 

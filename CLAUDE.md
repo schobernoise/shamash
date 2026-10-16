@@ -377,7 +377,7 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 - **The model's own notes are in shamash-orogen's CLAUDE.md**: what it is (EBM + Hadley scaling + semi-Lagrangian moisture), how it was calibrated on Earth, and its known errors.
 - **Its global mean is the body's own surface temperature at sea level**, because outgoing radiation is linearised about the same zero-dimensional balance `Planet.surface_temperature` uses; the surface mean is lower by the lapse rate over land (ea: 10.4 °C against 12.1). `tests/test_climate.py` pins it on a water world.
 - `services/terrain/` and `services/climate/` are packages with lazy re-exports, shaped like `tectonics/`, because `sh.services.terrain.terrain_directory` reached through a module export hits the trap described under Map projects.
-- On ea (no `axial_tilt`, so no seasons): 7.8 s at 1°, 3 cells per hemisphere, the Hadley cell 37° wide (it turns slower than Earth).
+- On ea (no `axial_tilt`, so no seasons): 13 s at 1° with the ocean currents (`orogen/ocean.py`, Stommel gyres; 24 Sv, up to 0.93 m/s), 3 cells per hemisphere, the Hadley cell 36° wide (it turns slower than Earth). QGIS gets an *ocean currents* layer in the climate group when `currents.geojson` exists.
 
 **Creating entities — `services/create/` + `services/interaction/`.**
 

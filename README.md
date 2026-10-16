@@ -86,7 +86,7 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `tectonics` | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr |
 | `next-phase` | the latest phase's end | `phase-N+1/seed/`, which QGIS turns into the next drawing |
 | `terrain` | the latest reconstructed phase | `<body>/terrain/dem.png`, linked under the height channel |
-| `climate` | `dem.png`, the world | `<body>/climate/`: temperatures, precipitation, Köppen-Geiger classes, winds |
+| `climate` | `dem.png`, the world | `<body>/climate/`: temperatures, precipitation, Köppen-Geiger classes, winds, ocean currents |
 
 `setup.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
 
@@ -98,7 +98,7 @@ export.sh, setup.sh   written by shamash; export.sh needs Inkscape
 <body>/map.svg        the template you paint; map.png and one PNG per channel beside it after export
 <body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
 <body>/terrain/       dem.png
-<body>/climate/       *.asc grids, koppen.json, winds_*.geojson, planet.json
+<body>/climate/       *.asc grids, koppen.json, winds_*.geojson, currents.geojson, planet.json
 qgis/, blender/       the data and scripts for QGIS and Blender
 ```
 
@@ -199,7 +199,9 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   rain, Köppen-Geiger classes into QGIS; seconds per body, any OS. On Earth
   it gets 65% of land cells' main class right against Beck et al. 2018
   (ExoPlaSim was tried first and needs gfortran, Linux, and models no CH4)
-- [ ] Climate: winds that carry heat (west coasts are too cold) and monsoons
+- [x] Climate: wind-driven ocean currents (Stommel gyres, western boundary
+  currents, coastal upwelling) carry the sea's heat; London's class is right now
+- [ ] Climate: monsoons
 - [ ] A Windows-native counterpart to `setup.sh`/`export.sh`
 
 ### 2026.4.1

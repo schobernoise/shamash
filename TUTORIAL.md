@@ -158,17 +158,18 @@ QGIS shows it in a **terrain** group, coloured and hillshaded. In Inkscape it is
 shamash map climate
 ```
 
-shamash-orogen's climate model runs on `dem.png` and the world, in about ten seconds on a 1° grid (`climate: {resolution}` in `map.yml`):
+shamash-orogen's climate model runs on `dem.png` and the world, in seconds on a 1° grid (`climate: {resolution}` in `map.yml`):
 
 1. It takes the star's light over the planet's year, season by season.
 2. It warms land and sea at their own pace and spreads heat towards the poles, moister air carrying more.
-3. Ice and snow brighten the albedo.
-4. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
-5. It classifies every land cell by Köppen–Geiger.
+3. The winds drive ocean gyres: warm currents run poleward along the western side of each ocean (a Gulf Stream, a Kuroshio), cold water wells up along coasts where the wind pushes the sea offshore, which makes the coastal deserts.
+4. Ice and snow brighten the albedo.
+5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
+6. It classifies every land cell by Köppen–Geiger.
 
-It writes into `earth/climate/`, and QGIS shows them in a **climate** group: the Köppen classes, mean temperature, precipitation and the surface winds at both solstices. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
+It writes into `earth/climate/`, and QGIS shows them in a **climate** group: the Köppen classes, mean temperature, precipitation, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
 
-It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on west coasts, which come out too cold, and on monsoons. A planet without `axial_tilt` gets no seasons.
+It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold; Europe's mild west is milder than without the currents, but still cooler than the real one. A planet without `axial_tilt` gets no seasons.
 
 ## 7. Paint in Inkscape
 

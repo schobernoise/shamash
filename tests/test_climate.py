@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy
 import orogen.climate
 import orogen.grid
+import orogen.ocean
 import yaml
 from naturedynamics.astrophysics import insolation
 
@@ -97,6 +98,33 @@ class Parameters(unittest.TestCase):
         )
 
 
+class Currents(unittest.TestCase):
+    """orogen's wind-driven ocean, on a sea between two continents under
+    trades and westerlies."""
+
+    def test_the_gyre_returns_north_along_the_basins_western_side(self):
+        grid = orogen.grid.Grid(2.0)
+        lon, lat = grid.centres()
+        land = (numpy.abs(lat) < 70) & (
+            ((lon > -100) & (lon < -80)) | ((lon > -10) & (lon < 10))
+        )
+        trades_and_westerlies = -6 * numpy.cos(numpy.radians(3 * lat))
+        wind = numpy.stack([trades_and_westerlies, numpy.zeros_like(lat)])
+        earth = {
+            "radius": 6.371e6,
+            "rotation_rate": 7.2921e-5,
+            "pressure": 101325.0,
+            "molar_mass": 0.029,
+        }
+        flow, psi = orogen.ocean.currents(wind, ~land, grid, earth)
+        row = numpy.argmin(numpy.abs(lat[:, 0] - 25))
+        basin = (lon[row] > -80) & (lon[row] < -10)
+        north = flow[1][row][basin]
+        self.assertEqual(north.argmax(), 0, "strongest right at the western coast")
+        self.assertLess(north[len(north) // 3 :].mean(), 0, "the interior drifts south")
+        self.assertGreater(numpy.abs(psi).max() / 1e6, 5, "Sv: a gyre, not noise")
+
+
 class Build(unittest.TestCase):
     """`map climate` on the seed world's project, with a DEM written the way
     orogen writes one."""
@@ -146,6 +174,7 @@ class Build(unittest.TestCase):
             "temperature_mean_c.asc",
             "precipitation_mm.asc",
             "winds_northern_summer.geojson",
+            "currents.geojson",
         ):
             self.assertTrue((out / name).is_file(), name)
         koppen = numpy.loadtxt(out / "koppen.asc", skiprows=6)

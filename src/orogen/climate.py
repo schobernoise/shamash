@@ -17,6 +17,8 @@ change of the map, not a GCM.
                    anchored to Earth's 30 deg; cells alternate thermally
                    direct and indirect to the pole, and follow the ITCZ, the
                    warmest latitude of each month and longitude.
+    ocean          the mixed layer carried by wind-driven gyres and cooled
+                   where coastal upwelling brings deep water up (ocean.py).
     precipitation  wet at the ITCZ and along the storm tracks of the
                    thermally indirect cells, dry where the air descends, more in warm air
                    (Clausius-Clapeyron), less the further the air has come
@@ -33,7 +35,7 @@ from pathlib import Path
 
 import numpy
 
-from orogen import koppen
+from orogen import koppen, ocean
 from orogen.grid import Grid
 
 STEFAN_BOLTZMANN = 5.670374419e-8
@@ -73,10 +75,11 @@ EARTH_GRADIENT = 0.203
 #: greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
 WATER_VAPOUR_FEEDBACK = 0.62
 
-#: J/m2/K, an ocean mixed layer of 50 m; and the share of the air column's
-#: heat capacity that takes part in the seasonal cycle over land
+#: m and J/m2/K, an ocean mixed layer of 50 m; and the share of the air
+#: column's heat capacity that takes part in the seasonal cycle over land
 #: (heuristic; Siberia's seasons hardly depend on it).
-OCEAN_HEAT_CAPACITY = 50 * 4.18e6
+MIXED_LAYER = 50.0
+OCEAN_HEAT_CAPACITY = MIXED_LAYER * 4.18e6
 LAND_AIR_SHARE = 0.5
 
 #: Albedo of ice and snow, and the temperatures (deg C) over which ground and
@@ -123,6 +126,18 @@ WINDWARD_GAIN = 30.0
 UPWIND_REACH = 5000.0
 STEEPEST = 0.05
 
+#: The mixed layer is carried by the wind-driven currents (ocean.py): their
+#: transport spread over a wind-driven layer GYRE_DEPTH deep (heuristic).
+#: Where the wind drives the surface water offshore, water from below wells
+#: up at UPWELLING_RATE times the Ekman transport per mixed layer (heuristic),
+#: at the temperature of the sea poleward of DEEP_WATER_LATITUDE, where deep
+#: water forms. Departure points are traced in substeps of at most
+#: ADVECTION_STEP_CELLS grid cells.
+GYRE_DEPTH = 150.0
+UPWELLING_RATE = 0.1
+DEEP_WATER_LATITUDE = 60.0
+ADVECTION_STEP_CELLS = 3.0
+
 #: Wind arrows written every this many degrees.
 ARROW_SPACING = 5.0
 
@@ -139,12 +154,12 @@ def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
     lapse = LAPSE_SHARE * planet["gravity"] / planet["heat_capacity"]
     model = spin_up(planet, grid, land, lapse * height)
     surface = model["months"] - lapse * height
-    winds, circulation = circulate(model["months"], planet, grid)
+    winds, circulation = model["winds"], model["circulation"]
     rain = precipitation(
         model["months"], winds, circulation, land, height, grid, planet
     )
     out.mkdir(parents=True, exist_ok=True)
-    write(out, grid, surface, rain, land, winds, planet, crs)
+    write(out, grid, surface, rain, land, winds, model["currents"], planet, crs)
     weights = numpy.cos(numpy.radians(grid.centres()[1]))
     summary = {
         "global_mean_temperature_c": float(
@@ -158,6 +173,8 @@ def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
         "converged": model["converged"],
         "hadley_width": circulation["hadley"],
         "cells_per_hemisphere": len(circulation["edges"]),
+        "gyre_transport_sv": round(model["gyre_sv"], 1),
+        "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
         "seconds": round(time.perf_counter() - started, 1),
     }
     (out / "climate.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -212,6 +229,21 @@ def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
     )
     if not planet["ocean"]:
         capacity = numpy.full(land.shape, capacity.min())
+    sea = ~land if planet["ocean"] else numpy.zeros_like(land)
+    water_share = numpy.where(
+        sea,
+        1 - planet["heat_capacity"] * planet["pressure"] / planet["gravity"] / capacity,
+        0.0,
+    )
+    lats = numpy.degrees(lat)[:, None] * numpy.ones(grid.width)
+    cell_width = (
+        numpy.radians(grid.resolution)
+        * planet["radius"]
+        * numpy.maximum(numpy.cos(lat)[:, None], 0.05)
+    )
+    psi, drift, cooling_rate, deep = None, None, numpy.zeros(land.shape), None
+    open_water = ocean.open_sea(sea) if sea.any() else sea
+    flow = numpy.zeros((2,) + land.shape)
     emissivity, albedo = planet["emissivity"], planet["albedo"]
     weights = numpy.cos(lat)[:, None] * numpy.ones(grid.width)
     mean_q = (insolation.mean(axis=0) * weights).sum() / weights.sum()
@@ -238,6 +270,9 @@ def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
             )
             t = across(capacity / dt * t)
             t = along(capacity / dt * t)
+            if drift is not None:
+                t = drifted(t, sea, water_share, drift, capacity * weights)
+                t = upwelled(t, cooling_rate * dt, deep, capacity * weights)
             months[step * 12 // steps] += t / (steps / 12)
             sums += [
                 (weights * q).sum(),
@@ -251,12 +286,36 @@ def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
                 "open ground and sea at {:.2f}".format(albedo, LOWEST_OPEN_ALBEDO)
             )
             open_albedo = LOWEST_OPEN_ALBEDO
+        winds, circulation = circulate(months, planet, grid)
+        if sea.any():
+            annual = winds.mean(axis=0)
+            flow, psi = ocean.currents(annual, sea, grid, planet, psi, open_water)
+            drift = interpolator(
+                *departure(flow / GYRE_DEPTH, dt, grid, planet["radius"])
+            )
+            cooling_rate = (
+                UPWELLING_RATE
+                * ocean.upwelling(annual, sea, grid, planet)
+                / (cell_width * MIXED_LAYER)
+            )
+            polar = sea & (numpy.abs(lats) >= DEEP_WATER_LATITUDE)
+            deep = (
+                max(float(months.mean(axis=0)[polar].mean()), 271.15)
+                if polar.any()
+                else t0
+            )
         mean = months.mean(axis=0)
         if previous is not None:
             change = float(numpy.abs(mean - previous).max())
             if change < CONVERGED:
                 return {
                     "months": months.copy(),
+                    "currents": flow / GYRE_DEPTH,
+                    "gyre_sv": (
+                        float(numpy.abs(psi).max() / 1e6) if psi is not None else 0.0
+                    ),
+                    "winds": winds,
+                    "circulation": circulation,
                     "open_albedo": open_albedo,
                     "orbits": orbit,
                     "converged": True,
@@ -269,10 +328,59 @@ def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
     )
     return {
         "months": months.copy(),
+        "currents": flow / GYRE_DEPTH,
+        "gyre_sv": float(numpy.abs(psi).max() / 1e6) if psi is not None else 0.0,
+        "winds": winds,
+        "circulation": circulation,
         "open_albedo": open_albedo,
         "orbits": MAX_ORBITS,
         "converged": False,
     }
+
+
+def departure(velocity, dt, grid: Grid, radius) -> tuple:
+    """(lon, lat) each cell centre's air or water was at dt seconds ago,
+    traced backwards along a velocity field (2, rows, cols), (east, north) in
+    m/s, in substeps of at most ADVECTION_STEP_CELLS cells."""
+    lon, lat = grid.centres()
+    cell = math.radians(grid.resolution) * radius
+    fastest = float(numpy.hypot(*velocity).max())
+    substeps = max(1, math.ceil(fastest * dt / (ADVECTION_STEP_CELLS * cell)))
+    h = dt / substeps
+    x, y = lon.copy(), lat.copy()
+    for _ in range(substeps):
+        east, north = sample(velocity[0], x, y), sample(velocity[1], x, y)
+        x = x - numpy.degrees(
+            east * h / (radius * numpy.maximum(numpy.cos(numpy.radians(y)), 0.05))
+        )
+        y = numpy.clip(y - numpy.degrees(north * h / radius), -89.9, 89.9)
+    return x, y
+
+
+def drifted(t, sea, share, at_departure, weight):
+    """t with `share` of each sea cell replaced by the sea's value at its
+    departure point (semi-Lagrangian advection, `at_departure` an
+    interpolator; land is left out of the interpolation, and a cell whose
+    departure point is mostly land keeps its own), then fixed to the heat
+    content it had (`conserved`)."""
+    wet = at_departure(sea.astype(float))
+    carried = at_departure(numpy.where(sea, t, 0.0)) / numpy.maximum(wet, 1e-9)
+    moved = numpy.where(sea & (wet > 0.5), t + share * (carried - t), t)
+    return conserved(moved, t, weight)
+
+
+def upwelled(t, fraction, deep, weight):
+    """t relaxed by `fraction` (per step) towards the deep water's
+    temperature where water wells up, the heat it takes spread back over
+    the globe, as the upwelled water warms again elsewhere (`conserved`)."""
+    return conserved(t - numpy.minimum(fraction, 1.0) * (t - deep), t, weight)
+
+
+def conserved(moved, before, weight):
+    """moved shifted uniformly so its weighted heat content is before's:
+    neither semi-Lagrangian advection nor upwelling conserves it alone (a
+    global fixer)."""
+    return moved - (weight * (moved - before)).sum() / weight.sum()
 
 
 def frozen(celsius_offset_k, land) -> numpy.ndarray:
@@ -506,6 +614,25 @@ def carried(wind, land, height, lon, lat, km, sweeps, planet) -> tuple:
     return humidity, windward
 
 
+def interpolator(lon, lat):
+    """sample() at fixed lon/lat points, its indices and weights worked out
+    once: a function of the field alone."""
+    rows, cols = lon.shape
+    x = ((lon + 180) % 360) / 360 * cols - 0.5
+    y = numpy.clip((90 - lat) / 180 * rows - 0.5, 0, rows - 1)
+    x0, y0 = numpy.floor(x).astype(int), numpy.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    y1 = numpy.minimum(y0 + 1, rows - 1)
+    x0, x1 = x0 % cols, (x0 + 1) % cols
+    corners = [
+        (y0, x0, (1 - fx) * (1 - fy)),
+        (y0, x1, fx * (1 - fy)),
+        (y1, x0, (1 - fx) * fy),
+        (y1, x1, fx * fy),
+    ]
+    return lambda field: sum(field[i, j] * w for i, j, w in corners)
+
+
 def sample(field, lon, lat) -> numpy.ndarray:
     """Bilinear values of a whole-globe grid at lon/lat points, wrapping in
     longitude."""
@@ -521,7 +648,7 @@ def sample(field, lon, lat) -> numpy.ndarray:
     return top * (1 - fy) + bottom * fy
 
 
-def write(out, grid, surface, rain, land, winds, planet, crs) -> None:
+def write(out, grid, surface, rain, land, winds, currents, planet, crs) -> None:
     celsius = surface - 273.15
     grid.write(out / "temperature_mean_c.asc", celsius.mean(axis=0), crs)
     grid.write(out / "temperature_warmest_c.asc", celsius.max(axis=0), crs)
@@ -549,18 +676,33 @@ def write(out, grid, surface, rain, land, winds, planet, crs) -> None:
         (out / "winds_{}.geojson".format(name)).write_text(
             json.dumps(arrows(winds[month], grid))
         )
+    speeds = numpy.hypot(*currents)
+    typical = float(numpy.median(speeds[speeds > 0])) if (speeds > 0).any() else 1.0
+    (out / "currents.geojson").write_text(
+        json.dumps(arrows(currents, grid, typical, compressed=True))
+    )
 
 
-def arrows(wind, grid: Grid) -> dict:
-    """Wind arrows every ARROW_SPACING degrees, as GeoJSON lines from each
-    point a third of the spacing per SURFACE_WIND downwind."""
+def arrows(wind, grid: Grid, typical=SURFACE_WIND, compressed=False) -> dict:
+    """Arrows of a velocity field (2, rows, cols) every ARROW_SPACING
+    degrees, as GeoJSON lines from each point a third of the spacing per
+    `typical` m/s downstream, or, compressed, with the square root of that
+    length and at most 0.9 of the spacing, so slow flow stays visible beside
+    fast; still points are left out."""
     lon, lat = grid.centres()
     every = max(1, round(ARROW_SPACING / grid.resolution))
     features = []
     for i in range(every // 2, grid.height, every):
         for j in range(every // 2, grid.width, every):
             east, north = wind[0, i, j], wind[1, i, j]
-            reach = ARROW_SPACING / 3 / SURFACE_WIND
+            if east == 0 and north == 0:
+                continue
+            speed = math.hypot(east, north)
+            reach = ARROW_SPACING / 3 / typical
+            if compressed:
+                reach = min(
+                    reach * math.sqrt(typical / speed), 0.9 * ARROW_SPACING / speed
+                )
             features.append(
                 {
                     "type": "Feature",

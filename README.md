@@ -62,10 +62,12 @@ but `reconstruct`, which writes into the phase:
   albedo while its global mean stays the body's Bond albedo), Hadley cells
   from Held & Hou scaled to Earth's 30 deg, an ITCZ that follows the warmest
   air, rain at the ITCZ and along storm tracks, carried upwind over land by a
-  semi-Lagrangian sweep. Writes monthly-derived temperatures, precipitation,
+  semi-Lagrangian sweep, and the sea's heat carried by wind-driven gyres
+  (`ocean.py`, the Stommel model: western boundary currents, coastal
+  upwelling). Writes monthly-derived temperatures, precipitation,
   Köppen-Geiger classes (`koppen.py`, Kottek et al. 2006, coloured as Beck et
-  al. 2018), solstice winds and `climate.json`. Earth at 1 deg: 10 s, 65% of
-  land cells in the right main class.
+  al. 2018), solstice winds, ocean currents and `climate.json`. Earth at
+  1 deg: 23 s, 64% of land cells in the right main class.
 
 `--crs` takes the body's geographic CRS as WKT (shamash-core's
 `qgis/project.json` holds it) and writes it beside each grid as a `.prj`.
@@ -84,5 +86,6 @@ but `reconstruct`, which writes into the phase:
 - [x] `shamash map terrain`, writing the inputs and running this
 - [x] The reconstruction itself, replacing pygplates (2026-10-16)
 - [x] A climate model with Köppen-Geiger classes (2026-10-16)
-- [ ] Climate: advected heat (west coasts), monsoons, cloud-albedo
+- [x] Wind-driven ocean currents and coastal upwelling (2026-10-16)
+- [ ] Climate: monsoons, a North Atlantic Drift that reaches Norway, cloud-albedo
 - [ ] Release to PyPI, since shamash-core depends on it

@@ -144,3 +144,38 @@ majority; the scratch scripts are not kept):
   spike's per-cell version everywhere, across 30 classes.
 - **Timing**: Earth 10 s at 1 deg, 21 orbits to settle; ea 7.5 s, 13 orbits.
 
+## Ocean currents (2026-10-16, `ocean.py`)
+
+The diffusion-only model was cold on west coasts (London 2 C, real 11). Two
+fixes were tried; what running them on Earth established:
+
+- **Advecting the air's heat with the wind does not help, and is gone.**
+  With the full surface wind, mid-latitudes and London overshot (19 C) and
+  the poles froze: the overturning cells carry energy poleward *aloft*,
+  against their surface flow, so surface-wind advection moves it the wrong
+  way. With the zonal wind alone it only smeared continents along their
+  latitude, like more zonal diffusion: the score fell to 59-64%, D from 30%
+  to as low as 2%. London stayed cold either way because the model's North
+  Atlantic itself was ~0 C: the sea had to carry the heat first.
+- **Stommel gyres do.** psi from r lap(psi) + beta dpsi/dx = curl(tau)/rho by
+  red-black SOR (it diverged at omega 1.9, converges at 1.6; the beta term
+  makes the system non-symmetric), psi = 0 on land except islands under
+  `ISLAND_CELLS`. The mixed layer is advected along transport / `GYRE_DEPTH`
+  (150 m), semi-Lagrangian with a coast-aware interpolation and a global
+  energy fixer (`conserved`); Ekman upwelling relaxes coastal cells towards
+  the polar sea at `UPWELLING_RATE` 0.1 (at 1.0 Lima froze to 2 C, and the
+  fixer handed the cold to the tropics).
+- **On Earth**: gyres of 21 Sv, the fastest current 0.79 m/s; every boundary
+  current runs the right way (Gulf Stream and Kuroshio NE, Brazil and East
+  Australian S, Canary and California S, Humboldt and Benguela N, the North
+  Atlantic Drift E), western ones 4-7 times faster than eastern. London
+  6/13/0 C, Cfc (was 2/9/-4, ET); Brisbane and Shanghai Cfa; Lima stays a
+  desert (BWk). The main-class score is unchanged within noise (63.8%
+  against 64.6%): the larger errors (monsoon, Arctic summers) are elsewhere.
+- **Cost**: Earth 23 s at 1 deg (25 orbits), ea 13 s. Precomputing the
+  bilinear weights per orbit (`interpolator`) and the island labels per run
+  took it from 34 s.
+- The 5-deg current arrows are drawn with square-root lengths around the
+  median speed, or the gyre interiors (a few cm/s) vanish beside the
+  boundary currents.
+

@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from naturedynamics.astrophysics import planetary
+import orogen.dem
+import orogen.grid
+
+import shamash as sh
+
+IMAGE_ID = "shamash-terrain"
+
+
+def terrain_directory(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "terrain"
+
+
+class TerrainService:
+
+    def build(self, directory: Path) -> list:
+        manifest = sh.services.cartography.read_manifest(directory)
+        sources = {
+            body_id: sh.services.tectonics.reconstruction(directory, body_id)
+            for body_id in manifest["bodies"]
+        }
+        sources = {body_id: phase for body_id, phase in sources.items() if phase}
+        if not sources:
+            sh.logger.warning(
+                "%s: no body has a reconstructed tectonics phase; run `shamash map "
+                "tectonics` first",
+                directory,
+            )
+            return []
+        for body_id, phase in sources.items():
+            self._build_body(directory, body_id, manifest["bodies"][body_id], phase)
+        return list(sources)
+
+    def _build_body(self, directory, body_id, entry, phase) -> None:
+        cartography = sh.services.CartographyService()
+        body = sh.god.summons(body_id)
+        settings = sh.services.cartography.placement(
+            entry, "terrain", sh.services.cartography.TERRAIN
+        )
+        elevation = sh.services.cartography.snapped_elevation(
+            body_id, entry["elevation"]
+        )[0]
+        out = terrain_directory(directory, body_id)
+        sh.logger.info("%s: building the terrain of %s", body_id, phase)
+        heights = orogen.dem.build(
+            phase,
+            out,
+            orogen.grid.Grid(float(settings["resolution"])),
+            planetary.planetary_surface_gravity(body.mass, body.radius),
+            (float(elevation[0]), float(elevation[1])),
+            int(settings["seed"]),
+        )
+        sh.logger.info(
+            "%s: elevation %.0f..%.0f m, land %.1f%% of cells",
+            body_id,
+            heights.min(),
+            heights.max(),
+            100 * (heights > 0).mean(),
+        )
+        sh.services.cartography.georeference(
+            out / "dem.png",
+            body.radius,
+            cartography.crs(body_id, "equirectangular"),
+            elevation,
+        )
+        self._link(directory, body_id, entry["width"])
+
+    def _link(self, directory, body_id, width) -> None:
+        path = directory / body_id / "map.svg"
+        document = sh.services.svg.read(path)
+        channel = sh.services.svg.channel(document, "height")
+        if channel is None:
+            raise sh.core.exceptions.MapProjectError(
+                str(path), "has no height channel; run `shamash map refresh` first"
+            )
+        sh.services.svg.put_image(channel, IMAGE_ID, "terrain/dem_8bit.png", width)
+        shutil.copy2(path, path.with_name("map.svg.bak"))
+        sh.services.svg.write(document, path)
+        sh.logger.info("Linked the terrain into the height channel of %s", path)

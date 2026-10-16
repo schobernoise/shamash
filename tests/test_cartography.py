@@ -198,7 +198,7 @@ class Georeference(unittest.TestCase):
         write_png(self.project / "earth" / "map.png", 200, 100, colour=6)
         logging.disable(logging.NOTSET)
         with computed(), self.assertLogs(sh.logger, "WARNING") as logged:
-            sh.services.CartographyService().georef(self.project)
+            sh.services.CartographyService().georeference_exports(self.project)
         self.assertIn("earth/map.png is blank", logged.output[0])
         self.assertTrue((self.project / "earth" / "map.pgw").exists())
 
@@ -215,7 +215,7 @@ class Georeference(unittest.TestCase):
         write_png(self.project / "earth" / "map.png", 200, 100)
         logging.disable(logging.NOTSET)
         with computed(), self.assertLogs(sh.logger, "WARNING") as logged:
-            sh.services.CartographyService().georef(self.project)
+            sh.services.CartographyService().georeference_exports(self.project)
             radius = sh.god.summons("earth").radius
         self.assertIn("earth_moon_1", logged.output[-1])
         lines = (self.project / "earth" / "map.pgw").read_text().split()
@@ -233,7 +233,7 @@ class Georeference(unittest.TestCase):
             with self.subTest(depth=depth):
                 write_png(self.project / "earth" / "height.png", 200, 100, depth)
                 with computed():
-                    sh.services.CartographyService().georef(self.project)
+                    sh.services.CartographyService().georeference_exports(self.project)
                 band = ET.parse(self.project / "earth" / "height.png.aux.xml").find(
                     "PAMRasterBand"
                 )
@@ -250,20 +250,20 @@ class Georeference(unittest.TestCase):
             computed(),
             self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "greyscale"),
         ):
-            sh.services.CartographyService().georef(self.project)
+            sh.services.CartographyService().georeference_exports(self.project)
 
     def test_refusals(self):
         with (
             computed(),
             self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no map.png"),
         ):
-            sh.services.CartographyService().georef(self.project)
+            sh.services.CartographyService().georeference_exports(self.project)
         write_png(self.project / "earth" / "map.png", 200, 120)
         with (
             computed(),
             self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not 2:1"),
         ):
-            sh.services.CartographyService().georef(self.project)
+            sh.services.CartographyService().georeference_exports(self.project)
 
     def test_qgis_gets_every_projection_of_every_body_and_the_script(self):
         with computed():
@@ -274,8 +274,10 @@ class Georeference(unittest.TestCase):
         for body in data["bodies"]:
             with self.subTest(body=body["id"]):
                 self.assertEqual(
-                    tuple(body["crs"]), sh.services.cartography.PROJECTIONS
+                    tuple(body["crs"]),
+                    sh.services.cartography.PROJECTIONS + ("equirectangular-180",),
                 )
+                self.assertIn("clon = 180", body["crs"]["equirectangular-180"])
                 self.assertTrue((qgis / body["raster"]).parent.is_dir())
         self.assertIn("QgsProject", (qgis / "build_project.py").read_text())
 
@@ -345,15 +347,30 @@ class Verb(unittest.TestCase):
             sh.services.cartography.read_manifest(project)["world"],
             str(world.resolve()),
         )
-        self.assertEqual(run("map", "grid", str(project)), (0, ""))
+        self.assertEqual(run("map", "refresh", str(project)), (0, ""))
         self.assertTrue((project / "earth" / "map.svg.bak").is_file())
+
+    def test_a_relative_world_is_read_against_the_project(self):
+        world = self.tmp / "world.yml"
+        world.write_text(yaml.safe_dump(seed_world()))
+        project = self.tmp / "earth-map"
+        run("map", "init", "earth", str(project), "-w", str(world))
+        manifest = project / sh.services.cartography.MANIFEST
+        data = yaml.safe_load(manifest.read_text())
+        manifest.write_text(yaml.safe_dump({**data, "world": "world.yml"}))
+        world.rename(project / "world.yml")
+        moved = self.tmp / "moved"
+        project.rename(moved)
+        self.assertEqual(run("map", "refresh", str(moved)), (0, ""))
 
     def test_map_refuses_flags_it_has_no_use_for(self):
         project = self.tmp / "earth-map"
         self.assertEqual(run("map", "init", "earth", str(project), "-p"), (1, ""))
         self.assertFalse(project.exists())
         run("map", "init", "earth", str(project))
-        self.assertEqual(run("map", "grid", str(project), "-w", "other.yml"), (1, ""))
+        self.assertEqual(
+            run("map", "refresh", str(project), "-w", "other.yml"), (1, "")
+        )
 
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -518,7 +535,7 @@ class MapProject(unittest.TestCase):
         root.remove(next(g for g in root if g.get("id") == "channel-night"))
         sh.services.svg.write(tree, path)
         with computed():
-            sh.services.CartographyService().add_layers(project)
+            sh.services.CartographyService().refresh(project)
         found = layers(path)
         self.assertIn("channel-night", found)
         self.assertIsNotNone(found["channel-clouds"].find(SVG + "circle"))
@@ -559,24 +576,28 @@ class MapProject(unittest.TestCase):
         project = self.init()
         script = project / sh.services.cartography.SETUP_SCRIPT
         self.assertTrue(os.access(script, os.X_OK))
+        self.assertNotIn(b"\r", script.read_bytes())
         text = script.read_text()
         self.assertIn(
             "SHAMASH=({} -m shamash)".format(shlex.quote(sys.executable)), text
         )
         order = [
-            "map layers",
-            "map grid",
+            "map tectonics",
+            "map refresh",
+            "map terrain",
+            "map climate",
             "./export.sh",
-            "map georef",
+            "map georeference",
             "map qgis",
             "build_project.py",
             "map blender",
             "build_scene.py",
         ]
-        self.assertEqual(order, sorted(order, key=text.index))
+        commands = text[text.index("set -euo pipefail") :]
+        self.assertEqual(order, sorted(order, key=commands.index))
         inode = script.stat().st_ino
         with computed():
-            sh.services.CartographyService().update_grids(project)
+            sh.services.CartographyService().refresh(project)
         self.assertEqual(script.read_text(), text)
         self.assertNotEqual(
             script.stat().st_ino, inode, "replaced, not rewritten in place"
@@ -653,7 +674,7 @@ class MapProject(unittest.TestCase):
         with computed(
             seed_world(Planet={"axial_tilt": {"value": 40.0, "unit": "deg"}})
         ):
-            sh.services.CartographyService().update_grids(project)
+            sh.services.CartographyService().refresh(project)
 
         found = layers(path)
         self.assertEqual(ET.tostring(found["surface"]), mine)
@@ -674,7 +695,7 @@ class MapProject(unittest.TestCase):
         ).replace('id="surface"', 'id="surface" someplugin:mark="x"', 1)
         path.write_text(text, encoding="utf-8")
         with computed():
-            sh.services.CartographyService().update_grids(project)
+            sh.services.CartographyService().refresh(project)
         redrawn = path.read_text(encoding="utf-8")
         self.assertIn('someplugin:mark="x"', redrawn)
         self.assertNotIn("ns0", redrawn)
@@ -690,7 +711,7 @@ class MapProject(unittest.TestCase):
             computed(),
             self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "earth_moon_1"),
         ):
-            sh.services.CartographyService().update_grids(project)
+            sh.services.CartographyService().refresh(project)
         with computed(), self.assertRaises(sh.core.exceptions.NoSurfaceError):
             sh.services.CartographyService().init_project(
                 "earth_atmosphere", self.tmp / "nothing"

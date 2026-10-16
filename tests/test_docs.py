@@ -20,7 +20,7 @@ def described_pages() -> set[str]:
 
 
 def written_pages() -> set[str]:
-    return {str(p.relative_to(DOCS)) for p in DOCS.glob("*/*.md")}
+    return {p.relative_to(DOCS).as_posix() for p in DOCS.glob("*/*.md")}
 
 
 class PropertyDocs(unittest.TestCase):

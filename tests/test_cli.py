@@ -20,6 +20,7 @@ def run(*argv):
 
 
 class FlagPlacement(unittest.TestCase):
+
     def test_a_flag_means_the_same_on_either_side_of_the_verb(self):
         before = cli.parse_args(["-w", "w.yml", "-f", "json", "create", "Orbit", "sol"])
         after = cli.parse_args(["create", "Orbit", "sol", "-w", "w.yml", "-f", "json"])
@@ -38,8 +39,13 @@ class Output(unittest.TestCase):
         quiet_logging(self)
         clean_process_world(self)
 
-    def test_a_plain_run_prints_nothing(self):
-        self.assertEqual(run(), (0, ""))
+    def test_a_bare_run_prints_the_help(self):
+        code, printed = run()
+        self.assertEqual(code, 0)
+        self.assertTrue(printed.startswith("usage: shamash"))
+
+    def test_a_world_alone_is_loaded_and_prints_nothing(self):
+        self.assertEqual(run("-w", str(SEED)), (0, ""))
 
     def test_print_matches_export_in_every_format(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,6 +75,7 @@ class Output(unittest.TestCase):
 
 
 class CreateVerb(unittest.TestCase):
+
     def setUp(self):
         quiet_logging(self)
         clean_process_world(self)

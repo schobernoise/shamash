@@ -1,17 +1,75 @@
 import json
+import os
 import sys
 from pathlib import Path
 
 from qgis.core import (
     Qgis,
     QgsApplication,
+    QgsArrowSymbolLayer,
     QgsBilinearRasterResampler,
     QgsCoordinateReferenceSystem,
+    QgsCoordinateTransformContext,
+    QgsField,
+    QgsFields,
+    QgsColorRampShader,
+    QgsFeature,
+    QgsFillSymbol,
+    QgsHillshadeRenderer,
+    QgsLineSymbol,
+    QgsMultiBandColorRenderer,
+    QgsPalettedRasterRenderer,
     QgsProject,
     QgsRasterLayer,
+    QgsRasterShader,
+    QgsSingleBandPseudoColorRenderer,
+    QgsUserProfileManager,
+    QgsVectorFileWriter,
+    QgsVectorLayer,
 )
+from qgis.PyQt.QtCore import QCoreApplication, QStandardPaths
+
+try:
+    from qgis.PyQt.QtCore import QMetaType
+
+    INT, STRING = QMetaType.Type.Int, QMetaType.Type.QString
+except (ImportError, AttributeError):
+    from qgis.PyQt.QtCore import QVariant
+
+    INT, STRING = QVariant.Int, QVariant.String
+
+from qgis.PyQt.QtGui import QColor
 
 HERE = Path(__file__).resolve().parent
+
+TECTONIC_LAYERS = (
+    ("plates", Qgis.WkbType.MultiPolygon, (("plate_id", INT), ("name", STRING))),
+    ("motion", Qgis.WkbType.LineString, (("plate_id", INT),)),
+    ("continents", Qgis.WkbType.MultiPolygon, (("name", STRING),)),
+)
+
+STYLES = {
+    "plates": (
+        QgsFillSymbol,
+        {"color": "0,0,0,0", "outline_color": "200,40,40", "outline_width": "0.8"},
+    ),
+    "continents": (
+        QgsFillSymbol,
+        {"color": "150,120,70,90", "outline_color": "90,70,40", "outline_width": "0.4"},
+    ),
+    "reconstructed continents": (
+        QgsFillSymbol,
+        {
+            "color": "120,140,80,170",
+            "outline_color": "50,60,30",
+            "outline_width": "0.4",
+        },
+    ),
+    "reconstructed plates": (
+        QgsFillSymbol,
+        {"color": "0,0,0,0", "outline_color": "40,40,200", "outline_width": "0.6"},
+    ),
+}
 
 
 def register_user_crs(crs):
@@ -29,16 +87,263 @@ def basemap(body, crs):
     layer = QgsRasterLayer(str(raster), "{} basemap".format(body["name"]))
     if not layer.isValid():
         raise RuntimeError("{}: QGIS cannot read it".format(raster))
-    if layer.crs() != crs:
+    if layer.crs().toProj() != crs.toProj():
         raise RuntimeError(
-            "{}: not georeferenced on {}'s CRS; run `shamash map georef` on the "
+            "{}: not georeferenced on {}'s CRS; run `shamash map georeference` on the "
             "project".format(raster, body["name"])
         )
+    layer.setRenderer(QgsMultiBandColorRenderer(layer.dataProvider(), 1, 2, 3))
     for zoom in ("ZoomedIn", "ZoomedOut"):
         getattr(layer.resampleFilter(), "set{}Resampler".format(zoom))(
             QgsBilinearRasterResampler()
         )
     return layer
+
+
+def create_plates_gpkg(path, seed, crs):
+    if path.exists():
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for index, (name, geometry, columns) in enumerate(TECTONIC_LAYERS):
+        fields = QgsFields()
+        for column, kind in columns:
+            fields.append(QgsField(column, kind))
+        options = QgsVectorFileWriter.SaveVectorOptions()
+        options.driverName = "GPKG"
+        options.layerName = name
+        if index:
+            options.actionOnExistingFile = (
+                QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+            )
+        writer = QgsVectorFileWriter.create(
+            str(path), fields, geometry, crs, QgsCoordinateTransformContext(), options
+        )
+        if writer.hasError():
+            raise RuntimeError("{}: {}".format(path, writer.errorMessage()))
+        del writer
+    if seed.is_dir():
+        fill_from_seed(path, seed)
+    print("created", path)
+
+
+def fill_from_seed(path, seed):
+    for name, columns in (
+        ("plates", {"plate_id": "PLATEID1", "name": "NAME"}),
+        ("continents", {"name": "NAME"}),
+    ):
+        source = QgsVectorLayer(str(seed / (name + ".geojson")), name, "ogr")
+        target = QgsVectorLayer("{}|layername={}".format(path, name), name, "ogr")
+        if not (source.isValid() and target.isValid()):
+            raise RuntimeError("{}: cannot copy {} from {}".format(path, name, seed))
+        features = []
+        for item in source.getFeatures():
+            feature = QgsFeature(target.fields())
+            feature.setGeometry(item.geometry())
+            for column, key in columns.items():
+                feature[column] = item[key]
+            features.append(feature)
+        if not target.dataProvider().addFeatures(features):
+            raise RuntimeError("{}: could not write {}".format(path, name))
+
+
+def styled(layer, style):
+    symbol_class, properties = STYLES[style]
+    layer.renderer().setSymbol(symbol_class.createSimple(properties))
+    return layer
+
+
+def motion_symbol():
+    symbol = QgsLineSymbol()
+    arrow = QgsArrowSymbolLayer()
+    arrow.setIsCurved(False)
+    arrow.setArrowWidth(0.8)
+    arrow.setArrowStartWidth(0.8)
+    arrow.setHeadLength(3.0)
+    arrow.setHeadThickness(2.0)
+    arrow.subSymbol().setColor(QColor(200, 40, 40))
+    symbol.changeSymbolLayer(0, arrow)
+    return symbol
+
+
+def add_terrain(project, body):
+    path = (HERE / body["terrain"]).resolve()
+    if not path.is_file():
+        return
+    low, high = body["elevation"]
+    stops = (
+        (low, "#0b1d4a"),
+        (low / 2, "#1f4f8f"),
+        (-200.0, "#8fc0e8"),
+        (0.0, "#4f8f3f"),
+        (high / 6, "#c8c07a"),
+        (high / 2, "#8a6a4a"),
+        (high, "#ffffff"),
+    )
+    colour = QgsRasterLayer(str(path), "{} terrain".format(body["name"]))
+    shade = QgsRasterLayer(str(path), "{} hillshade".format(body["name"]))
+    if not (colour.isValid() and shade.isValid()):
+        raise RuntimeError("{}: QGIS cannot read it".format(path))
+    ramp = QgsColorRampShader(low, high)
+    ramp.setColorRampType(QgsColorRampShader.Type.Interpolated)
+    ramp.setColorRampItemList(
+        [QgsColorRampShader.ColorRampItem(v, QColor(c)) for v, c in stops]
+    )
+    shader = QgsRasterShader(low, high)
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(colour.dataProvider(), 1, shader)
+    renderer.setClassificationMin(low)
+    renderer.setClassificationMax(high)
+    colour.setRenderer(renderer)
+    hillshade = QgsHillshadeRenderer(shade.dataProvider(), 1, 315, 40)
+    hillshade.setOpacity(0.5)
+    shade.setRenderer(hillshade)
+    group = project.layerTreeRoot().insertGroup(0, "terrain")
+    for layer in (shade, colour):
+        project.addMapLayer(layer, False)
+        group.addLayer(layer)
+
+
+def add_climate(project, body, crs):
+    folder = (HERE / body["climate"]).resolve()
+    if not (folder / "koppen.asc").is_file():
+        return
+    group = project.layerTreeRoot().insertGroup(0, "climate")
+    layers = []
+    for name, title, colour in (
+        ("currents.geojson", "ocean currents", QColor(20, 90, 200)),
+        ("winds_northern_summer.geojson", "winds, northern summer solstice", None),
+        ("winds_northern_winter.geojson", "winds, northern winter solstice", None),
+    ):
+        if not (folder / name).is_file():
+            continue
+        layer = QgsVectorLayer(str(folder / name), title, "ogr")
+        layer.setCrs(crs)
+        layer.renderer().setSymbol(wind_symbol(colour or QColor(30, 30, 30)))
+        layers.append(layer)
+    classes = json.loads((folder / "koppen.json").read_text(encoding="utf-8"))
+    koppen = climate_raster(folder / "koppen.asc", "Köppen-Geiger", crs)
+    koppen.setRenderer(
+        QgsPalettedRasterRenderer(
+            koppen.dataProvider(),
+            1,
+            [
+                QgsPalettedRasterRenderer.Class(c["code"], QColor(*c["rgb"]), c["name"])
+                for c in classes
+            ],
+        )
+    )
+    layers.append(koppen)
+    layers.append(
+        pseudocolour(
+            climate_raster(
+                folder / "temperature_mean_c.asc", "mean temperature, °C", crs
+            ),
+            (
+                (-40, "#2c1a6b"),
+                (-10, "#4f8fd0"),
+                (0, "#e8f4ff"),
+                (15, "#f7d26a"),
+                (30, "#c0272d"),
+            ),
+        )
+    )
+    layers.append(
+        pseudocolour(
+            climate_raster(
+                folder / "precipitation_mm.asc", "precipitation, mm a year", crs
+            ),
+            (
+                (0, "#f5e6c4"),
+                (250, "#d9b26f"),
+                (750, "#8cc56a"),
+                (1500, "#2f9b5a"),
+                (3000, "#1d4f91"),
+            ),
+        )
+    )
+    for layer in layers:
+        project.addMapLayer(layer, False)
+        node = group.addLayer(layer)
+        node.setItemVisibilityChecked(layer is koppen)
+
+
+def climate_raster(path, title, crs):
+    layer = QgsRasterLayer(str(path), title)
+    if not layer.isValid():
+        raise RuntimeError("{}: QGIS cannot read it".format(path))
+    layer.setCrs(crs)
+    return layer
+
+
+def pseudocolour(layer, stops):
+    ramp = QgsColorRampShader(stops[0][0], stops[-1][0])
+    ramp.setColorRampType(QgsColorRampShader.Type.Interpolated)
+    ramp.setColorRampItemList(
+        [QgsColorRampShader.ColorRampItem(v, QColor(c)) for v, c in stops]
+    )
+    shader = QgsRasterShader(stops[0][0], stops[-1][0])
+    shader.setRasterShaderFunction(ramp)
+    renderer = QgsSingleBandPseudoColorRenderer(layer.dataProvider(), 1, shader)
+    renderer.setClassificationMin(stops[0][0])
+    renderer.setClassificationMax(stops[-1][0])
+    layer.setRenderer(renderer)
+    return layer
+
+
+def wind_symbol(colour):
+    symbol = QgsLineSymbol()
+    arrow = QgsArrowSymbolLayer()
+    arrow.setIsCurved(False)
+    arrow.setArrowWidth(0.25)
+    arrow.setArrowStartWidth(0.25)
+    arrow.setHeadLength(1.2)
+    arrow.setHeadThickness(0.8)
+    arrow.subSymbol().setColor(colour)
+    symbol.changeSymbolLayer(0, arrow)
+    return symbol
+
+
+def add_phase(project, body, phase, crs, latest):
+    gpkg = (HERE / phase["gpkg"]).resolve()
+    phase_group = project.layerTreeRoot().insertGroup(
+        0, "tectonics {}".format(phase["name"])
+    )
+    phase_group.setItemVisibilityChecked(latest)
+    phase_group.setExpanded(latest)
+    reconstructed = (HERE / phase["reconstructed"]).resolve()
+    if reconstructed.is_dir():
+        files = sorted(
+            reconstructed.glob("*_*Ma.geojson"),
+            key=lambda p: float(p.stem.split("_")[-1][:-2]),
+        )
+        if files:
+            group = phase_group.addGroup("reconstructed")
+            for path in files:
+                kind, time = path.stem.split("_")
+                layer = QgsVectorLayer(str(path), "{} {}".format(kind, time), "ogr")
+                if not layer.isValid():
+                    raise RuntimeError("{}: QGIS cannot read it".format(path))
+                layer.setCrs(crs)
+                project.addMapLayer(styled(layer, "reconstructed " + kind), False)
+                node = group.addLayer(layer)
+                node.setItemVisibilityChecked(time == "0Ma")
+            group.setExpanded(False)
+    drawn = phase_group.insertGroup(0, "drawn")
+    for name, _, _ in reversed(TECTONIC_LAYERS):
+        layer = QgsVectorLayer(
+            "{}|layername={}".format(gpkg, name),
+            "{} {}".format(body["name"], name),
+            "ogr",
+        )
+        if not layer.isValid():
+            raise RuntimeError("{}: no layer {}".format(gpkg, name))
+        if name == "motion":
+            layer.renderer().setSymbol(motion_symbol())
+        else:
+            styled(layer, name)
+        layer.setReadOnly(not latest)
+        project.addMapLayer(layer, False)
+        drawn.addLayer(layer)
 
 
 def build(overwrite):
@@ -50,7 +355,9 @@ def build(overwrite):
     taken = [str(path) for path in targets.values() if path.exists()]
     if taken and not overwrite:
         raise RuntimeError(
-            "would overwrite {}; pass --overwrite, or delete them".format(", ".join(taken))
+            "would overwrite {}; pass --overwrite, or delete them".format(
+                ", ".join(taken)
+            )
         )
 
     for body in exported:
@@ -62,6 +369,18 @@ def build(overwrite):
         project.setCrs(crs)
         project.setTitle(body["name"])
         project.addMapLayer(layer)
+        add_terrain(project, body)
+        phases = body.get("tectonics", [])
+        geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
+        if "climate" in body:
+            add_climate(project, body, geographic)
+        for index, phase in enumerate(phases):
+            create_plates_gpkg(
+                (HERE / phase["gpkg"]).resolve(),
+                (HERE / phase["seed"]).resolve(),
+                geographic,
+            )
+            add_phase(project, body, phase, geographic, index == len(phases) - 1)
         if not project.write(str(targets[body["id"]])):
             raise RuntimeError("{}: {}".format(targets[body["id"]], project.error()))
         print("wrote", targets[body["id"]])
@@ -70,11 +389,22 @@ def build(overwrite):
             print("skipped {}: no map.png exported yet".format(body["id"]))
 
 
+def profile_folder():
+    QCoreApplication.setOrganizationName("QGIS")
+    QCoreApplication.setApplicationName("QGIS{}".format(Qgis.QGIS_VERSION_INT // 10000))
+    base = os.environ.get("QGIS_CUSTOM_CONFIG_PATH") or QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppDataLocation
+    )
+    manager = QgsUserProfileManager(QgsUserProfileManager.resolveProfilesFolder(base))
+    return manager.profileForName(manager.defaultProfileName()).folder()
+
+
 app = QgsApplication.instance()
 standalone = app is None
 if standalone:
-    app = QgsApplication([], False)
+    app = QgsApplication([], False, profile_folder())
     app.initQgis()
+    print("QGIS profile:", QgsApplication.qgisSettingsDirPath())
 try:
     build("--overwrite" in sys.argv[1:])
 finally:

@@ -125,11 +125,39 @@ def image(layer: ET.Element, image_id: str, href: str, width: int) -> None:
     )
 
 
+def channel(tree: ET.ElementTree, name: str) -> ET.Element | None:
+    for layer in tree.getroot():
+        if layer.get(_q(SHAMASH, "channel")) == name:
+            return layer
+    return None
+
+
+def put_image(layer: ET.Element, image_id: str, href: str, width: int) -> None:
+    for old in [child for child in layer if child.get("id") == image_id]:
+        layer.remove(old)
+    image(layer, image_id, href, width)
+    placed = layer[-1]
+    layer.remove(placed)
+    layer.insert(0, placed)
+
+
 def degree_path(layer: ET.Element, path_id: str, d: str, width: int, style: str):
     scaled = ET.SubElement(
         layer, _q(SVG, "g"), {"transform": "scale({})".format(_num(width / 360))}
     )
     ET.SubElement(scaled, _q(SVG, "path"), {"id": path_id, "d": d, "style": style})
+
+
+def polygon_path(polygons) -> str:
+    return " ".join(
+        "M"
+        + " L".join(
+            "{},{}".format(_num(lon + 180), _num(90 - lat)) for lon, lat in ring
+        )
+        + " Z"
+        for polygon in polygons
+        for ring in polygon
+    )
 
 
 def lines(

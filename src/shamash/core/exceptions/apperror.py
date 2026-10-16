@@ -151,3 +151,10 @@ class MapProjectError(FileError):
             error_code="MAP_PROJECT_ERROR",
             status_code=sh.utils.enums.ErrorCategory.APPLICATION + 6,
         )
+
+
+class PlateDrawingError(MapProjectError):
+
+    def __init__(self, file_path: str, message: str) -> None:
+        super().__init__(file_path, message)
+        self.error_code = "PLATE_DRAWING_ERROR"

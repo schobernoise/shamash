@@ -34,6 +34,12 @@ ELEVATION_RANGE = (-11200.0, 9200.0)
 CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
 
 OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
+
+TECTONICS = {"duration": 200.0, "step": 10.0}
+
+TERRAIN = {"resolution": 0.1, "seed": 0}
+
+CLIMATE = {"resolution": 1.0}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
@@ -160,6 +166,7 @@ def surface_types() -> list:
 
 
 class CartographyService:
+
     def crs(
         self,
         entity_id: str,
@@ -264,6 +271,9 @@ class CartographyService:
                 "ocean": has_ocean(body_id, {}),
                 "camera": dict(CAMERA),
                 "observer": dict(OBSERVER),
+                "tectonics": dict(TECTONICS),
+                "terrain": dict(TERRAIN),
+                "climate": dict(CLIMATE),
             }
             for body_id, body_width in widths.items()
         }
@@ -279,7 +289,9 @@ class CartographyService:
             (directory / body_id).mkdir(parents=True)
             document = sh.services.svg.document(body_width)
             sh.services.svg.add_channels(document)
-            for layer in self._owned_layers(body_id, body_width, major, minor):
+            for layer in self._owned_layers(
+                body_id, body_width, major, minor, directory
+            ):
                 sh.services.svg.put_layer(document, layer)
             if body_id in samples:
                 _fill_from_sample(
@@ -296,34 +308,27 @@ class CartographyService:
         sh.logger.info("Wrote %s", directory / MANIFEST)
         self._write_scripts(directory, manifest)
 
-    def add_layers(self, directory: Path) -> None:
-        manifest = read_manifest(directory)
-        for body_id in manifest["bodies"]:
-            path = self._template(directory, body_id)
-            document = sh.services.svg.read(path)
-            added = sh.services.svg.add_channels(document)
-            if added:
-                shutil.copy2(path, path.with_name("map.svg.bak"))
-                sh.services.svg.write(document, path)
-                sh.logger.info("Added %s to %s", ", ".join(added), path)
-        self._write_scripts(directory, manifest)
-
-    def update_grids(self, directory: Path) -> None:
+    def refresh(self, directory: Path) -> None:
         manifest = read_manifest(directory)
         grid = manifest["grid"]
         for body_id, body in manifest["bodies"].items():
             path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
+            added = sh.services.svg.add_channels(document)
             for layer in self._owned_layers(
-                body_id, body["width"], grid["major"], grid["minor"]
+                body_id, body["width"], grid["major"], grid["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
             shutil.copy2(path, path.with_name("map.svg.bak"))
             sh.services.svg.write(document, path)
-            sh.logger.info("Redrew the grid of %s", path)
+            sh.logger.info(
+                "Refreshed %s%s",
+                path,
+                " (added {})".format(", ".join(added)) if added else "",
+            )
         self._write_scripts(directory, manifest)
 
-    def georef(self, directory: Path) -> None:
+    def georeference_exports(self, directory: Path) -> None:
         manifest = read_manifest(directory)
         missing = []
         for body_id, body in manifest["bodies"].items():
@@ -348,7 +353,7 @@ class CartographyService:
                         if name == "height"
                         else None
                     )
-                    _georeference(png, radius, wkt, elevation)
+                    georeference(png, radius, wkt, elevation)
         if len(missing) == len(manifest["bodies"]):
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
@@ -369,9 +374,23 @@ class CartographyService:
                     "id": body_id,
                     "name": body.name or body_id,
                     "raster": "../{}/map.png".format(body_id),
+                    "tectonics": [
+                        _qgis_phase(directory, phase)
+                        for phase in sh.services.tectonics.phases(directory, body_id)
+                    ],
+                    "terrain": "../{}/terrain/dem.png".format(body_id),
+                    "climate": "../{}/climate".format(body_id),
+                    "elevation": snapped_elevation(
+                        body_id, manifest["bodies"][body_id]["elevation"]
+                    )[0],
                     "crs": {
-                        projection: self.crs(body_id, projection)
-                        for projection in PROJECTIONS
+                        **{
+                            projection: self.crs(body_id, projection)
+                            for projection in PROJECTIONS
+                        },
+                        "equirectangular-180": self.crs(
+                            body_id, "equirectangular", 180.0
+                        ),
                     },
                 }
             )
@@ -411,21 +430,25 @@ class CartographyService:
             directory / SETUP_SCRIPT,
             [
                 "#!/usr/bin/env bash",
-                "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
+                "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
                 "# Regenerates everything derived from map.yml and the SVGs: grid layers,",
                 "# export.sh, the PNGs, their georeferencing, the QGIS projects and the",
                 "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
                 "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
+                "# Plates drawn in the latest <id>/tectonics/phase-N/plates.gpkg are",
+                "# reconstructed first, and the terrain and its climate are built from them.",
                 "set -euo pipefail",
                 'cd "$(dirname "$0")"',
                 "SHAMASH=({})".format(shamash),
                 'QGIS_PYTHON="${QGIS_PYTHON:-python3}"',
                 'BLENDER="${BLENDER:-blender}"',
                 "",
-                '"${SHAMASH[@]}" map layers .',
-                '"${SHAMASH[@]}" map grid .',
+                '"${SHAMASH[@]}" map tectonics .',
+                '"${SHAMASH[@]}" map refresh .',
+                '"${SHAMASH[@]}" map terrain .',
+                '"${SHAMASH[@]}" map climate .',
                 "./{}".format(EXPORT_SCRIPT),
-                '"${SHAMASH[@]}" map georef .',
+                '"${SHAMASH[@]}" map georeference .',
                 '"${SHAMASH[@]}" map qgis .',
                 'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py --overwrite',
                 '"${SHAMASH[@]}" map blender .',
@@ -437,9 +460,9 @@ class CartographyService:
         channels = sh.services.svg.CHANNELS
         lines = [
             "#!/usr/bin/env bash",
-            "# Written by `shamash map init`/`layers`/`grid`; rerun any to regenerate.",
+            "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
             "# Exports each body's map.png (no grid, no channels) and one PNG per",
-            "# channel, from Inkscape. Then: shamash map georef, map qgis, map blender.",
+            "# channel, from Inkscape. Then: shamash map georeference, map qgis, map blender.",
             "set -euo pipefail",
             'cd "$(dirname "$0")"',
             'command -v inkscape >/dev/null || { echo "inkscape not found" >&2; exit 1; }',
@@ -483,9 +506,56 @@ class CartographyService:
             )
         return body
 
-    def _owned_layers(self, body_id: str, width: int, major: float, minor: float):
+    def _owned_layers(
+        self, body_id: str, width: int, major: float, minor: float, directory: Path
+    ):
         tracks = self._ground_tracks(body_id, width)
-        return [self._grid(body_id, width, major, minor)] + ([tracks] if tracks else [])
+        tectonics = self._tectonics(directory, body_id, width)
+        return (
+            [self._grid(body_id, width, major, minor)]
+            + ([tracks] if tracks else [])
+            + ([tectonics] if tectonics else [])
+        )
+
+    def _tectonics(self, directory: Path, body_id: str, width: int):
+        reconstructed = next(
+            (
+                phase / "reconstructed"
+                for phase in reversed(sh.services.tectonics.phases(directory, body_id))
+                if any((phase / "reconstructed").glob("*_0Ma.geojson"))
+            ),
+            None,
+        )
+        if reconstructed is None:
+            return None
+        layer = sh.services.svg.owned_layer("shamash-tectonics", "shamash: tectonics")
+        for kind, style in (
+            (
+                "continents",
+                "fill:#8a7a4a;fill-opacity:0.5;stroke:#5a4a2a;stroke-width:0.05",
+            ),
+            ("plates", "fill:none;stroke:#c02828;stroke-width:0.1"),
+        ):
+            path = reconstructed / "{}_0Ma.geojson".format(kind)
+            if not path.is_file():
+                continue
+            polygons = [
+                polygon
+                for feature in json.loads(path.read_text(encoding="utf-8"))["features"]
+                for polygon in sh.services.tectonics.gpkg.polygons(feature["geometry"])
+            ]
+            sublayer = sh.services.svg.owned_layer(
+                "shamash-tectonics-" + kind, "{} at 0 Ma".format(kind)
+            )
+            sh.services.svg.degree_path(
+                sublayer,
+                "shamash-tectonics-{}-path".format(kind),
+                sh.services.svg.polygon_path(polygons),
+                width,
+                style,
+            )
+            layer.append(sublayer)
+        return layer if len(layer) else None
 
     def _ground_tracks(self, body_id: str, width: int):
         body = sh.god.summons(body_id)
@@ -553,7 +623,7 @@ class CartographyService:
         except sh.core.exceptions.MissingModelDataError:
             sh.logger.warning(
                 "%s has no axial_tilt; its map is drawn without tropics and "
-                "polar circles. Set one and run `shamash map grid` to add them.",
+                "polar circles. Set one and run `shamash map refresh` to add them.",
                 body_id,
             )
             return ()
@@ -602,7 +672,7 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
 
 def _write_script(path: Path, lines: list) -> None:
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     temporary.chmod(0o755)
     os.replace(temporary, path)
     sh.logger.info("Wrote %s", path)
@@ -673,7 +743,7 @@ def snapped_elevation(body_id: str, elevation) -> tuple:
     return snapped, grey
 
 
-def _georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
+def georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
     width, height, depth, colour = png_header(png)
     if width != 2 * height:
         raise sh.core.exceptions.MapProjectError(
@@ -718,6 +788,21 @@ def world_file(radius: float, width: int) -> tuple:
     )
 
 
+def _qgis_phase(directory: Path, phase: Path) -> dict:
+    base = "../" + phase.relative_to(directory).as_posix()
+    return {
+        "name": phase.name,
+        "gpkg": base + "/plates.gpkg",
+        "seed": base + "/seed",
+        "reconstructed": base + "/reconstructed",
+    }
+
+
+def project_world(directory: Path) -> Path | None:
+    world = read_manifest(directory)["world"]
+    return None if world is None else directory / world
+
+
 def read_manifest(directory: Path) -> dict:
     path = directory / MANIFEST
     if not path.is_file():
@@ -747,6 +832,28 @@ def read_manifest(directory: Path) -> dict:
             )
         _check_placement(path, body_id, body, "camera", CAMERA)
         _check_placement(path, body_id, body, "observer", OBSERVER)
+        _check_placement(path, body_id, body, "tectonics", TECTONICS)
+        _check_placement(path, body_id, body, "terrain", TERRAIN)
+        _check_placement(path, body_id, body, "climate", CLIMATE)
+        if not 0 < placement(body, "climate", CLIMATE)["resolution"] <= 5:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.climate.resolution is in degrees per cell, more than 0 "
+                "and at most 5".format(body_id),
+            )
+        if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.terrain.resolution is in degrees per pixel, more than 0 "
+                "and at most 1".format(body_id),
+            )
+        timeline = placement(body, "tectonics", TECTONICS)
+        if not 0 < timeline["step"] <= timeline["duration"]:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.tectonics needs 0 < step <= duration, in Myr "
+                "(got {!r})".format(body_id, timeline),
+            )
         if placement(body, "camera", CAMERA)["distance"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),

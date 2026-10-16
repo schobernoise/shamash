@@ -167,7 +167,9 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
-### Unreleased: tectonics, topography, climate (branch `feature/tectonics`)
+### 2026.5.0
+
+Tectonics, terrain and climate, and the 2026.4.1 work that was never tagged on its own.
 
 - [x] `shamash map tectonics`: plates, motion arrows and continents drawn in
   QGIS (`<id>/tectonics/plates.gpkg`, created by `build_project.py`) become
@@ -183,17 +185,15 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 - [x] Valid lon/lat output for plates crossing the antimeridian or covering
   a pole; plate areas are conserved to 0.002% over ea's 200 Myr, where
   pygplates lost up to 0.1% at the antimeridian
-- [x] Requires naturedynamics' new `geophysics/plate_kinematics.py` (Euler
-  poles, rotations, surface velocity) -- release it before this
+- [x] Requires naturedynamics 1.3 (`geophysics/plate_kinematics.py`,
+  `astrophysics/insolation.py`) and shamash-orogen 0.2.0, both on PyPI
 - [x] Heuristic DEM from plate interactions (convergent/divergent/transform
   boundaries, age-depth seafloor): `shamash map terrain`, through
   shamash-orogen, 0.1 deg by default, into QGIS and the height channel
-- [ ] Release shamash-orogen to PyPI with this, since shamash-core depends on it
 - [x] Commands renamed to say what they do: `shamash new PATH` replaces
   `-i`, `map refresh` replaces `map grid` and `map layers`, `map georef` is
   `map georeference`; map actions default to the current directory, and a
   bare `shamash` prints its usage
-- [ ] Relief and ocean floor carried from one tectonics phase to the next
 - [x] Climate from that DEM: `shamash map climate`, shamash-orogen's seasonal
   energy balance model with Hadley cells scaled by rotation and heuristic
   rain, Köppen-Geiger classes into QGIS; seconds per body, any OS. On Earth
@@ -201,10 +201,6 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   (ExoPlaSim was tried first and needs gfortran, Linux, and models no CH4)
 - [x] Climate: wind-driven ocean currents (Stommel gyres, western boundary
   currents, coastal upwelling) carry the sea's heat; London's class is right now
-- [ ] Climate: monsoons
-- [ ] A Windows-native counterpart to `setup.sh`/`export.sh`
-
-### 2026.4.1
 
 - [x] The seed world's map project starts from a sample Earth and Moon (NASA,
   NOAA, Natural Earth), linked into the templates and credited in
@@ -219,8 +215,8 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
   `observer: {lat, lon, azimuth}`, eye height from `height_observer`, new
   and optional on `Moon`) watching one of its days, under a physical sky,
   sunlight reddened through the air and a pale daytime moon
-- [x] Requires naturedynamics 1.3 (`air_mass`, `DRY_AIR_COMPOSITION`, and
-  `beer_lambert_transmission` fixed for air masses other than 1)
+- [x] Also from naturedynamics 1.3: `air_mass`, `DRY_AIR_COMPOSITION`, and
+  `beer_lambert_transmission` fixed for air masses other than 1
 - [x] `shamash map georef` warns about a `map.png` with nothing on it: an
   unpainted template, or a different copy of `map.svg` painted than the one
   `export.sh` reads
@@ -437,6 +433,9 @@ Finally, first working version finished, shamash.
 
 ### Backlog
 
+- [ ] Relief and ocean floor carried from one tectonics phase to the next
+- [ ] Climate: monsoons
+- [ ] A Windows-native counterpart to `setup.sh`/`export.sh`
 - [ ] Add Habitable Zone Shift Factor for planets, to shift habitable zone bonds,
   - regarding how many greenhouse gases exist
   - Axial Tilt

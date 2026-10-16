@@ -1,4 +1,4 @@
 pyyaml
 rich
-naturedynamics>=1.2
+naturedynamics>=1.3
 shamash-orogen>=0.2

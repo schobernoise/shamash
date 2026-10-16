@@ -84,7 +84,7 @@ Run the whole chain once, so QGIS has a project to draw in:
 ./setup.sh
 ```
 
-It warns that nothing is drawn yet and that `map.png` is blank, and builds `qgis/earth.qgz` anyway.
+It warns that nothing is drawn yet and that `map.png` is blank, and builds `qgis/earth.qgz` anyway. GDAL also prints `ERROR 1: map.png, band 1: Failed to compute statistics, no valid pixels found`, three lines per body: that is QGIS looking at the empty map, and harmless.
 
 ## 3. Draw the tectonic plates
 
@@ -134,7 +134,7 @@ The group **tectonics phase-1 / reconstructed** has the plates and continents ev
 shamash map next-phase
 ```
 
-This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged. Rebuild the QGIS project, and phase 2's plates and continents are drawn already. Add its arrows and run `map tectonics` again. Only the latest phase is editable. Change `tectonics.duration` in `map.yml` before reconstructing a phase to give it its own length.
+This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged. Rebuild the QGIS project, and phase 2's plates and continents are drawn already. Add its arrows and run `map tectonics` again. **Draw arrows in every phase you build terrain from**: `map terrain` reads only the latest phase, and a phase whose plates stand still has no collisions, so its world comes out nearly flat. Only the latest phase is editable. Change `tectonics.duration` in `map.yml` before reconstructing a phase to give it its own length.
 
 ## 5. Terrain
 
@@ -274,4 +274,5 @@ Rebuilding `scene.blend` starts from scratch; keep your own Blender work in a se
 | The Blender build "succeeded" but nothing changed | it refused to overwrite and `--python-exit-code 1` was missing |
 | `georeference` says a `map.png` is blank | nothing painted outside shamash's layers and the channels |
 | `georeference` says a PNG is "not 2:1" | the drawing was exported instead of the page |
+| Blender prints `No module named 'cattrs'` and `already registered` tracebacks, and the scene builds anyway | Blender's own extensions add-on is missing a dependency of the distribution's package (seen on Arch); not shamash's |
 | QGIS treats a near-Earth-sized world as Earth | PROJ guesses the body from the radius; 6,330–6,423 km looks like Earth to it |

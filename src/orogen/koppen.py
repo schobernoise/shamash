@@ -1,21 +1,6 @@
-"""Köppen-Geiger climate classes from monthly temperature and precipitation.
-
-The rules are Kottek et al. 2006, "World Map of the Köppen-Geiger climate
-classification updated", https://doi.org/10.1127/0941-2948/2006/0130, with
-two generalisations for other worlds: a "month" is a twelfth of the body's
-year, and summer is each cell's warmest six of them rather than a calendar
-half-year. Thresholds are in Earth months and years, so precipitation comes
-in mm per 30 days.
-
-Classes are numbered and coloured as in Beck et al. 2018,
-https://doi.org/10.1038/sdata.2018.214, so a map can be compared with
-theirs code for code; their legend has no As (it is merged into Aw), so As
-is 31, in a colour of our own between Am and Aw.
-"""
-
 import numpy
 
-#: (code, name, (r, g, b)), Beck et al. 2018's legend plus As.
+# Beck et al. 2018, https://doi.org/10.1038/sdata.2018.214, plus As
 CLASSES = [
     (1, "Af", (0, 0, 255)),
     (2, "Am", (0, 120, 255)),
@@ -53,9 +38,8 @@ CLASSES = [
 CODE = {name: code for code, name, _ in CLASSES}
 
 
+# Kottek et al. 2006, https://doi.org/10.1127/0941-2948/2006/0130
 def classify(temperature, precipitation) -> numpy.ndarray:
-    """Class codes of every cell: temperature (12, ...) monthly means in
-    deg C, precipitation (12, ...) in mm per 30 days."""
     t, p = numpy.asarray(temperature), numpy.asarray(precipitation)
     order = numpy.argsort(t, axis=0)
     p_summer = numpy.take_along_axis(p, order[6:], axis=0)

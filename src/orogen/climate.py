@@ -1,33 +1,3 @@
-"""A body's climate from its heights and planetary parameters: monthly
-temperature, precipitation and surface winds, and from them Köppen-Geiger
-classes (koppen.py). A worldbuilding model, fast enough to rerun after every
-change of the map, not a GCM.
-
-    temperature    a seasonal energy balance model on the lon/lat grid:
-                   C dT/dt = Q (1 - albedo) - e sigma T^4 + div(D grad T),
-                   after Budyko 1969 and Sellers 1969 in the two-dimensional,
-                   seasonal form of North, Cahalan & Coakley 1981,
-                   https://doi.org/10.1029/RG019i001p00091. e is the body's
-                   effective emissivity (shamash's greenhouse_effect), so the
-                   global mean follows the same balance as the body's own
-                   surface temperature; ice and snow brighten the albedo but
-                   its global mean is held at the body's Bond albedo.
-    circulation    the Hadley cell's width from Held & Hou 1980,
-                   https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2,
-                   anchored to Earth's 30 deg; cells alternate thermally
-                   direct and indirect to the pole, and follow the ITCZ, the
-                   warmest latitude of each month and longitude.
-    ocean          the mixed layer carried by wind-driven gyres and cooled
-                   where coastal upwelling brings deep water up (ocean.py).
-    precipitation  wet at the ITCZ and along the storm tracks of the
-                   thermally indirect cells, dry where the air descends, more in warm air
-                   (Clausius-Clapeyron), less the further the air has come
-                   over land and the more it has climbed (a semi-Lagrangian
-                   sweep upwind), more on windward slopes.
-
-Every coefficient marked heuristic is a guess calibrated on Earth.
-"""
-
 import json
 import math
 import time
@@ -41,7 +11,6 @@ from orogen.grid import Grid
 STEFAN_BOLTZMANN = 5.670374419e-8
 GAS_CONSTANT = 8.314462618
 
-#: Earth, the anchor of every scaling here.
 EARTH_PRESSURE = 101325.0
 EARTH_HEAT_CAPACITY = 1004.0
 EARTH_MOLAR_MASS = 0.028964
@@ -49,66 +18,36 @@ EARTH_ROTATION_RATE = 7.2921e-5
 EARTH_RADIUS = 6.371e6
 EARTH_HADLEY = 30.0
 
-#: W/m2/K, the heat transport of Earth's atmosphere and ocean as diffusion
-#: of dry static energy on the unit sphere (moist transport multiplies it),
-#: calibrated on Earth's zonal mean temperatures (heuristic).
 EARTH_DIFFUSION = 0.2
 
-#: Moist transport (Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440):
-#: diffusing moist static energy c_p T + L q rather than c_p T multiplies D by
-#: 1 + (L / c_p) RH dq_s/dT, with q at this relative humidity over a body with
-#: an ocean. Zonal mixing is weaker than meridional by ZONAL_SHARE, or
-#: continents could not keep seasons of their own (heuristic).
 LATENT_HEAT = 2.5e6
 RELATIVE_HUMIDITY = 0.8
 ZONAL_SHARE = 0.1
 
-#: Earth's equator-to-pole difference of the model's sea-level temperature
-#: over its global mean, the Held & Hou scaling's reference: what gives
-#: Earth its 30 deg.
 EARTH_GRADIENT = 0.203
 
-#: Outgoing radiation is linearised about the body's equilibrium temperature
-#: T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean
-#: is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share
-#: on a body with an ocean, where warmer air holds more water vapour, a
-#: greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
 WATER_VAPOUR_FEEDBACK = 0.62
 
-#: m and J/m2/K, an ocean mixed layer of 50 m; and the share of the air
-#: column's heat capacity that takes part in the seasonal cycle over land
-#: (heuristic; Siberia's seasons hardly depend on it).
 MIXED_LAYER = 50.0
 OCEAN_HEAT_CAPACITY = MIXED_LAYER * 4.18e6
 LAND_AIR_SHARE = 0.5
 
-#: Albedo of ice and snow, and the temperatures (deg C) over which ground and
-#: sea go from open to frozen (heuristic).
 ICE_ALBEDO = 0.6
 LAND_ICE = (0.0, -10.0)
 SEA_ICE = (-2.0, -12.0)
 LOWEST_OPEN_ALBEDO = 0.05
 
-#: The environmental lapse rate as a share of the dry adiabat g / c_p:
-#: Earth's 6.5 K/km of 9.8.
 LAPSE_SHARE = 0.65
 
-#: The spin-up ends when no cell's orbit mean moves more than this (K).
 CONVERGED = 0.05
 MAX_ORBITS = 60
 
-#: How far the ITCZ may stray from the equator, as a share of the Hadley
-#: cell, and the width (deg of longitude) it is smoothed over.
 ITCZ_REACH = 0.65
 ITCZ_SMOOTHING = 30.0
 
-#: Surface winds: speed at the middle of a cell (m/s) and the angle they
-#: cross the isobars at, towards low pressure (heuristic).
 SURFACE_WIND = 6.0
 CROSS_ISOBAR = math.radians(30)
 
-#: Precipitation, mm per Earth day: P0 times the belt, moisture and inland
-#: factors (heuristic, P0 calibrated on Earth's ~1000 mm a year).
 P0 = 3.7
 BELT_BASE = 0.12
 ITCZ_PEAK = 1.6
@@ -118,35 +57,21 @@ STORM_WIDTH = 0.4
 CLAUSIUS_CLAPEYRON = 0.07
 MOISTURE_LIMITS = (0.05, 4.0)
 
-#: km over which air loses its moisture over land, its loss per km climbed,
-#: and the extra rain per unit of windward slope (heuristic).
 INLAND_SCALE = 3000.0
 CLIMB_LOSS = 0.4
 WINDWARD_GAIN = 30.0
 UPWIND_REACH = 5000.0
 STEEPEST = 0.05
 
-#: The mixed layer is carried by the wind-driven currents (ocean.py): their
-#: transport spread over a wind-driven layer GYRE_DEPTH deep (heuristic).
-#: Where the wind drives the surface water offshore, water from below wells
-#: up at UPWELLING_RATE times the Ekman transport per mixed layer (heuristic),
-#: at the temperature of the sea poleward of DEEP_WATER_LATITUDE, where deep
-#: water forms. Departure points are traced in substeps of at most
-#: ADVECTION_STEP_CELLS grid cells.
 GYRE_DEPTH = 150.0
 UPWELLING_RATE = 0.1
 DEEP_WATER_LATITUDE = 60.0
 ADVECTION_STEP_CELLS = 3.0
 
-#: Wind arrows written every this many degrees.
 ARROW_SPACING = 5.0
 
 
 def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
-    """The climate of a body written into out; returns the summary.
-
-    heights is any whole-globe lon/lat array of metres (rows north first);
-    planet is the mapping shamash-core writes to climate/planet.json."""
     started = time.perf_counter()
     land_share, height = regrid(heights, grid)
     land = land_share >= 0.5 if planet["ocean"] else numpy.ones_like(land_share, bool)
@@ -183,8 +108,6 @@ def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
 
 
 def regrid(heights, grid: Grid) -> tuple:
-    """(land share, mean height of the land part) of each grid cell, from a
-    finer whole-globe array, every fine cell weighted by its area."""
     rows, cols = heights.shape
     lat = 90 - 180 * (numpy.arange(rows) + 0.5) / rows
     row = numpy.minimum(((90 - lat) / grid.resolution).astype(int), grid.height - 1)
@@ -205,11 +128,9 @@ def regrid(heights, grid: Grid) -> tuple:
     return (land / total).reshape(grid.height, -1), mean.reshape(grid.height, -1)
 
 
+# Budyko 1969, Sellers 1969; seasonal and two-dimensional as in North,
+# Cahalan & Coakley 1981, https://doi.org/10.1029/RG019i001p00091
 def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
-    """The energy balance model run orbit after orbit to a repeating year:
-    {"months": (12, rows, cols) sea-level temperature in K, "open_albedo",
-    "orbits", "converged"}. cooling is the lapse-rate drop to the ground (K)
-    that decides where it is frozen."""
     steps = len(planet["insolation"])
     dt = planet["year"] / steps
     lat = numpy.radians(grid.centres()[1][:, 0])
@@ -339,9 +260,6 @@ def spin_up(planet: dict, grid: Grid, land, cooling) -> dict:
 
 
 def departure(velocity, dt, grid: Grid, radius) -> tuple:
-    """(lon, lat) each cell centre's air or water was at dt seconds ago,
-    traced backwards along a velocity field (2, rows, cols), (east, north) in
-    m/s, in substeps of at most ADVECTION_STEP_CELLS cells."""
     lon, lat = grid.centres()
     cell = math.radians(grid.resolution) * radius
     fastest = float(numpy.hypot(*velocity).max())
@@ -358,11 +276,6 @@ def departure(velocity, dt, grid: Grid, radius) -> tuple:
 
 
 def drifted(t, sea, share, at_departure, weight):
-    """t with `share` of each sea cell replaced by the sea's value at its
-    departure point (semi-Lagrangian advection, `at_departure` an
-    interpolator; land is left out of the interpolation, and a cell whose
-    departure point is mostly land keeps its own), then fixed to the heat
-    content it had (`conserved`)."""
     wet = at_departure(sea.astype(float))
     carried = at_departure(numpy.where(sea, t, 0.0)) / numpy.maximum(wet, 1e-9)
     moved = numpy.where(sea & (wet > 0.5), t + share * (carried - t), t)
@@ -370,21 +283,14 @@ def drifted(t, sea, share, at_departure, weight):
 
 
 def upwelled(t, fraction, deep, weight):
-    """t relaxed by `fraction` (per step) towards the deep water's
-    temperature where water wells up, the heat it takes spread back over
-    the globe, as the upwelled water warms again elsewhere (`conserved`)."""
     return conserved(t - numpy.minimum(fraction, 1.0) * (t - deep), t, weight)
 
 
 def conserved(moved, before, weight):
-    """moved shifted uniformly so its weighted heat content is before's:
-    neither semi-Lagrangian advection nor upwelling conserves it alone (a
-    global fixer)."""
     return moved - (weight * (moved - before)).sum() / weight.sum()
 
 
 def frozen(celsius_offset_k, land) -> numpy.ndarray:
-    """Share of each cell under ice or snow, from its temperature in K."""
     c = celsius_offset_k - 273.15
     start, end = numpy.where(land, LAND_ICE[0], SEA_ICE[0]), numpy.where(
         land, LAND_ICE[1], SEA_ICE[1]
@@ -392,14 +298,8 @@ def frozen(celsius_offset_k, land) -> numpy.ndarray:
     return numpy.clip((start - c) / (start - end), 0.0, 1.0)
 
 
+# Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759
 def diffusion(planet: dict, grid: Grid, inertia, temperature) -> tuple:
-    """Two implicit solvers, across latitude and along longitude, for
-    (inertia - div(D grad)) T = rhs: each a tridiagonal system per column or
-    row, factored once per orbit (Thomas algorithm), the longitudinal one
-    cyclic (Sherman-Morrison). D scales Earth's transport by pressure, heat
-    capacity, molar mass and rotation as in Williams & Kasting 1997,
-    https://doi.org/10.1006/icar.1997.5759, and grows with the moisture warm
-    air carries (`moist`), at the temperature (K) of the last orbit."""
     d = moist(temperature, planet) * (
         EARTH_DIFFUSION
         * planet["pressure"]
@@ -425,11 +325,10 @@ def diffusion(planet: dict, grid: Grid, inertia, temperature) -> tuple:
     return across, lambda rhs: along(rhs.T).T
 
 
+# Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440; Magnus formula
+# after Alduchov & Eskridge 1996,
+# https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2
 def moist(temperature, planet: dict) -> numpy.ndarray:
-    """1 + (L / c_p) RH dq_s/dT of each cell, from the saturation vapour
-    pressure by the Magnus formula (Alduchov & Eskridge 1996,
-    https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2);
-    1 on a body without an ocean."""
     if not planet["ocean"]:
         return numpy.ones(temperature.shape)
     c = temperature - 273.15
@@ -441,8 +340,6 @@ def moist(temperature, planet: dict) -> numpy.ndarray:
 
 
 def factored(lower, diagonal, upper):
-    """A solver for tridiagonal systems along axis 0, one per column: the
-    Thomas algorithm's forward sweep done once, its substitution per call."""
     n = diagonal.shape[0]
     scaled, pivot = numpy.zeros_like(diagonal), numpy.zeros_like(diagonal)
     pivot[0] = diagonal[0]
@@ -464,8 +361,6 @@ def factored(lower, diagonal, upper):
 
 
 def cyclic(lower, diagonal, upper):
-    """factored() for cyclic systems (row 0 and n-1 coupled, as longitude
-    wraps), by Sherman-Morrison: one ordinary solve plus a correction."""
     gamma = -diagonal[0]
     modified = diagonal.copy()
     modified[0] -= gamma
@@ -483,12 +378,9 @@ def cyclic(lower, diagonal, upper):
     return solve_cyclic
 
 
+# Held & Hou 1980,
+# https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2
 def circulate(months, planet: dict, grid: Grid) -> tuple:
-    """Surface winds (12, 2, rows, cols), (east, north) in m/s, and
-    {"hadley": deg, "edges": each cell's poleward edge in the coordinate
-    stretched from the ITCZ (0) to the pole (90), "itcz": (12, cols),
-    "storms": per month (latitudes (1, cols), width in deg) of the storm
-    tracks, the middle of each thermally indirect cell}."""
     lon, lat = grid.centres()
     annual = months.mean(axis=0).mean(axis=1)
     lats = lat[:, 0]
@@ -539,9 +431,6 @@ def circulate(months, planet: dict, grid: Grid) -> tuple:
 
 
 def convergence_line(months, lats, hadley, grid: Grid) -> numpy.ndarray:
-    """(12, cols): the ITCZ, the temperature-weighted mean latitude of the
-    warmest air within ITCZ_REACH of the Hadley cell, after smoothing the
-    temperature over ITCZ_SMOOTHING of longitude."""
     width = max(1, round(ITCZ_SMOOTHING / grid.resolution))
     kernel = numpy.ones(width) / width
     reach = numpy.abs(lats) <= ITCZ_REACH * hadley
@@ -562,7 +451,6 @@ def convergence_line(months, lats, hadley, grid: Grid) -> numpy.ndarray:
 def precipitation(
     months, winds, circulation, land, height, grid: Grid, planet
 ) -> numpy.ndarray:
-    """(12, rows, cols) mm per Earth day."""
     lon, lat = grid.centres()
     rain = numpy.zeros(months.shape)
     km = math.radians(grid.resolution) * planet["radius"] / 1000 * 0.75
@@ -586,9 +474,6 @@ def precipitation(
 
 
 def carried(wind, land, height, lon, lat, km, sweeps, planet) -> tuple:
-    """(humidity 0..1, windward slope) of each cell: air is saturated over
-    the sea and loses moisture with every km it travels over land and every
-    km it climbs, traced upwind by a semi-Lagrangian sweep."""
     if not planet["ocean"]:
         return numpy.zeros(land.shape), numpy.zeros(land.shape)
     speed = numpy.hypot(*wind) / SURFACE_WIND
@@ -615,8 +500,6 @@ def carried(wind, land, height, lon, lat, km, sweeps, planet) -> tuple:
 
 
 def interpolator(lon, lat):
-    """sample() at fixed lon/lat points, its indices and weights worked out
-    once: a function of the field alone."""
     rows, cols = lon.shape
     x = ((lon + 180) % 360) / 360 * cols - 0.5
     y = numpy.clip((90 - lat) / 180 * rows - 0.5, 0, rows - 1)
@@ -634,8 +517,6 @@ def interpolator(lon, lat):
 
 
 def sample(field, lon, lat) -> numpy.ndarray:
-    """Bilinear values of a whole-globe grid at lon/lat points, wrapping in
-    longitude."""
     rows, cols = field.shape
     x = ((lon + 180) % 360) / 360 * cols - 0.5
     y = numpy.clip((90 - lat) / 180 * rows - 0.5, 0, rows - 1)
@@ -684,11 +565,6 @@ def write(out, grid, surface, rain, land, winds, currents, planet, crs) -> None:
 
 
 def arrows(wind, grid: Grid, typical=SURFACE_WIND, compressed=False) -> dict:
-    """Arrows of a velocity field (2, rows, cols) every ARROW_SPACING
-    degrees, as GeoJSON lines from each point a third of the spacing per
-    `typical` m/s downstream, or, compressed, with the square root of that
-    length and at most 0.9 of the spacing, so slow flow stays visible beside
-    fast; still points are left out."""
     lon, lat = grid.centres()
     every = max(1, round(ARROW_SPACING / grid.resolution))
     features = []

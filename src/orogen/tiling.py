@@ -1,40 +1,20 @@
-"""How well a phase's plates tile the globe: the share of the surface they
-overlap on and leave uncovered, measured in Lambert's cylindrical equal-area
-plane, and the slivers of imperfect snapping along their shared edges,
-resolved without asking. Rigid plates that tile the globe when drawn overlap
-where they converged and leave gaps where they diverged, by the same area.
-"""
-
 import numpy
 import shapely
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-#: The whole sphere in the plane of longitude and sine of latitude.
 SPHERE = 720.0
 
-#: Overlaps and gaps in a drawing smaller than this fraction of the surface
-#: are not listed one by one (about 51 000 km2 on an Earth-sized world).
 NOTICEABLE = 1e-4
 
-#: How many of them are printed, largest first.
 LISTED = 10
 
-#: An overlap or gap is a sliver of imperfect snapping, resolved without
-#: asking, when it is under this share of the smallest plate it touches. On
-#: the first real drawing every one of 205 slivers was 4% or less, and the
-#: two real mistakes (a plate drawn twice, a small plate drawn inside a big
-#: one) were 98% and 99%.
 SLIVER_SHARE = 0.1
 
-#: Fragments smaller than this (square degrees) are slivers of a boundary
-#: drawn slightly off, not land.
 SLIVER = 1e-6
 
 
 def parts(geometry) -> list:
-    """The polygons of whatever an overlay returned, slivers dropped, and
-    sliver holes filled."""
     if geometry.is_empty:
         return []
     if isinstance(geometry, Polygon):
@@ -51,8 +31,6 @@ def parts(geometry) -> list:
 
 
 def surface_fraction(geometry) -> float:
-    """Area on the sphere, as a fraction of it: lon/lat polygons measured in
-    Lambert's cylindrical equal-area plane (longitude, sine of latitude)."""
     plane = shapely.transform(
         geometry,
         lambda xy: numpy.column_stack([xy[:, 0], numpy.sin(numpy.radians(xy[:, 1]))]),
@@ -61,7 +39,6 @@ def surface_fraction(geometry) -> float:
 
 
 def tiling(plates: dict) -> tuple:
-    """(overlap, gap) of {key: polygons}, as fractions of the surface."""
     unions = [unary_union(polygons) for polygons in plates.values()]
     covered = surface_fraction(unary_union(unions))
     return max(0.0, sum(map(surface_fraction, unions)) - covered), max(0.0, 1 - covered)
@@ -76,23 +53,16 @@ def report(when, plates: dict) -> None:
 
 
 def plate_label(plate_id, name, fids) -> str:
-    """A plate as the user finds it in QGIS: id, name and fids."""
     return "{}{} (fid {})".format(
         plate_id, " " + name if name else "", ", ".join(map(str, fids))
     )
 
 
 def drawn_world(polar_limit):
-    """Where plates are drawn: shamash-core holds them within the polar limit."""
     return box(-180, -polar_limit, 180, polar_limit)
 
 
 def without_slivers(drawn: list, polar_limit) -> tuple:
-    """The drawing, (plate_id, name, shape, fids) tuples, with the slivers
-    along its shared edges resolved, and how much of the surface that moved:
-    (drawn, overlap, gap). An overlap sliver stays with the plate of lower
-    id; a gap sliver joins the neighbour it shares the longest border with.
-    Anything larger is left as drawn."""
     shapes = {plate_id: shape for plate_id, _, shape, _ in drawn}
     size = {plate_id: surface_fraction(shape) for plate_id, shape in shapes.items()}
     overlap = gap = 0.0
@@ -124,8 +94,6 @@ def without_slivers(drawn: list, polar_limit) -> tuple:
 
 
 def drawing_problems(drawn: list, polar_limit) -> list:
-    """Every noticeable overlap and gap between the drawn plates, largest
-    first, located and naming the plates' ids and QGIS fids."""
     found = []
     for i, (a, name_a, shape_a, fids_a) in enumerate(drawn):
         for b, name_b, shape_b, fids_b in drawn[i + 1 :]:

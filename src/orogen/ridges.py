@@ -1,10 +1,3 @@
-"""A phase's present as the drawing of the next one: rigid plates made to
-tile the globe again. Where they overlap, the plate carrying more continent
-keeps the ground, as oceanic crust is what subducts; where they pulled
-apart, the gap is new seafloor, shared between the plates around it along
-the line equidistant from them -- the mid-ocean ridge.
-"""
-
 import math
 
 import shapely
@@ -13,18 +6,10 @@ from shapely.ops import unary_union
 
 from orogen import tiling
 
-#: Spacing, degrees, of the points along a gap's edge from which its new
-#: seafloor is shared out between the plates around it.
 RIDGE_SAMPLING = 0.5
 
 
 def next_state(plates: dict, continents: dict, polar_limit) -> tuple:
-    """The present as the drawing of a next phase: (plates, continents,
-    seafloor). Plates are made disjoint, the one carrying more continent
-    keeping an overlap, and grown over the gaps between them (`ridged`);
-    continents that touch are merged into one landmass each, under the name
-    of their largest part. seafloor is the share of the surface the gaps
-    covered."""
     land = unary_union([p for polygons in continents.values() for p in polygons])
     whole = {key: unary_union(polygons) for key, polygons in plates.items()}
     order = sorted(
@@ -60,11 +45,6 @@ def next_state(plates: dict, continents: dict, polar_limit) -> tuple:
 
 
 def ridged(plates: dict, polar_limit) -> tuple:
-    """Plates grown over the gaps between them, each gap shared out along
-    its ridge. Returns ({key: polygons}, the share of the surface the gaps
-    covered). Distances are taken in the lon/lat plane, so a ridge near a
-    pole is skewed towards it, and a gap cut by the antimeridian is shared
-    out on each side separately."""
     shapes = dict(plates)
     edges = {key: shape.buffer(1e-9) for key, shape in shapes.items()}
     uncovered = tiling.drawn_world(polar_limit).difference(

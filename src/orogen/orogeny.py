@@ -1,31 +1,7 @@
-"""Relief raised or cut by the plate boundaries, in metres on an Earth-like
-world (dem.py scales it by gravity).
-
-Every cell takes, for each kind of boundary, its nearest boundary sample of
-that kind and the profile across it at its signed distance x (km, positive
-on the side the sample's normal points to: the overriding plate). Each kind
-is its own field, so a cordillera inland of a trench is not cut off where
-some other boundary happens to be nearer; where kinds meet, the highest
-uplift and the deepest cut win. Profiles are heuristics shaped on Earth, not
-results of a model; the numbers below are where to tune them:
-
-    collision   a flat-topped range on both sides, higher and wider with
-                shortening S (Himalaya-Tibet: S ~2500 km, ~5 km plateau)
-    subduction  a trench offshore, a cordillera inland (Andes)
-    arc         a trench, an island arc on the overriding side (Marianas)
-    rift        a valley between raised shoulders (East Africa)
-    transform   a narrow fracture valley
-    ridge       nothing: seafloor.py's age-depth already raises ridges
-"""
-
 import numpy
 
-#: km beyond which no boundary shapes the ground.
 REACH = 1500.0
 
-#: km of box blur, twice over, on the summed relief: where the nearest
-#: sample switches to another boundary line of a different shortening the
-#: profiles meet in a straight seam, which this smooths away.
 BLUR = 50.0
 
 
@@ -68,9 +44,6 @@ PROFILES = {
 
 
 def relief(samples, grid, radius_km) -> numpy.ndarray:
-    """Metres of relief on the grid from the classified boundary samples:
-    the highest uplift any kind raises plus the deepest cut any kind makes.
-    Summing kinds stacked a collision on a cordillera on an arc, 13.8 km."""
     lon, lat = grid.centres()
     up = numpy.zeros(lon.shape)
     down = numpy.zeros(lon.shape)
@@ -86,8 +59,6 @@ def relief(samples, grid, radius_km) -> numpy.ndarray:
 
 
 def blurred(values, grid, radius_km) -> numpy.ndarray:
-    """Two passes of a box blur BLUR km wide, east-west wrapping round the
-    antimeridian, north-south held at the poles."""
     cell_km = radius_km * numpy.radians(grid.resolution)
     half = max(1, round(BLUR / cell_km / 2))
     for _ in range(2):
@@ -106,8 +77,6 @@ def blurred(values, grid, radius_km) -> numpy.ndarray:
 
 
 def nearest(samples, grid, radius_km) -> tuple:
-    """(signed distance km, shortening km) of each cell to its nearest
-    sample, NaN beyond REACH; the sign says which side of it the cell is."""
     lon, lat = grid.centres()
     s_lon = numpy.array([s.lon for s in samples])
     s_lat = numpy.array([s.lat for s in samples])

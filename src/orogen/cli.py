@@ -1,8 +1,3 @@
-"""`orogen VERB PHASE OUT`: one verb per algorithm, each reading a shamash-core
-tectonics phase directory and writing ESRI ASCII grids into OUT; `orogen
-reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT,
-and `orogen climate DEM OUT --planet planet.json` reads a dem.png instead."""
-
 import json
 
 import argparse
@@ -95,7 +90,14 @@ VERBS = {
 
 
 def parse_args(argv=None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="orogen", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="orogen",
+        description="One verb per algorithm, each reading a shamash-core "
+        "tectonics phase directory and writing ESRI ASCII grids into OUT. "
+        "reconstruct writes the phase's own snapshots instead, so takes no "
+        "OUT; climate reads a dem.png and --planet planet.json instead of a "
+        "phase.",
+    )
     parser.add_argument("verb", choices=VERBS)
     parser.add_argument(
         "phase",

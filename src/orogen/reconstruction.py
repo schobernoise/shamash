@@ -1,25 +1,3 @@
-"""Reconstruct one tectonics phase: the plates and continents drawn at
-`duration` Ma, each plate turned about its Euler pole at a constant rate
-until the present (0 Ma), where its arrow ends.
-
-Its input is what `shamash map tectonics` writes into <phase>/gplates/:
-tectonics.json (duration, step, every plate's pole and total angle),
-plates.geojson and continents.geojson (lon/lat, densified to 1 deg). It
-splits each continent along the plates it lies on, resolves the slivers of
-imperfect snapping, and writes:
-
-- <phase>/reconstructed/{plates,continents}_<t>Ma.geojson every `step` Myr
-  from `duration` to 0 Ma, which shamash-core brings back into QGIS and
-  Inkscape. The 0 Ma pair is also the plates in present-day coordinates, as
-  GPlates keeps features, so GPlates opens them beside rotations.rot.
-- <phase>/next/{plates,continents}.geojson: the 0 Ma state as the drawing of
-  a next phase (`ridges.next_state`).
-
-Overlap and gap are reported as a percentage of the surface, for the drawing
-too: plates that should tile the globe show 0% of each there, and a large
-overlap is an edge read the wrong way round (one wider than 180 deg).
-"""
-
 import json
 import sys
 from pathlib import Path
@@ -117,9 +95,6 @@ def build(directory: Path, overwrite: bool = False) -> None:
 
 
 def snapshot(features, poles, duration, t) -> dict:
-    """{(plate_id, name): polygons} of features, ((plate_id, name), pieces)
-    pairs as drawn at `duration` Ma, turned to t Ma; plate 0 and plates
-    without a pole stand still."""
     found = {}
     for (plate_id, name), drawn_pieces in features:
         lat, lon, angle = poles.get(plate_id, (90.0, 0.0, 0.0))
@@ -137,13 +112,9 @@ def read(path: Path) -> list:
 
 
 def split_continents(plates: list, continents: list) -> list:
-    """((plate_id, name), polygons) per piece of a continent on a plate,
-    carried by that plate; whatever lies on no plate stays fixed (plate 0),
-    with a warning."""
     out, stranded = [], 0
     everywhere = unary_union([geometry for _, geometry in plates])
     for item in continents:
-        # buffer(0) mends self-touching rings
         land = rotation.folded(shape(item["geometry"]).buffer(0))
         name = item["properties"].get("NAME")
         for plate_id, plate in plates:
@@ -164,7 +135,6 @@ def split_continents(plates: list, continents: list) -> list:
 
 
 def times(duration, step) -> list:
-    """duration, duration - step, ..., 0 Ma."""
     values, t = [], duration
     while t > 1e-9:
         values.append(t)
@@ -173,7 +143,6 @@ def times(duration, step) -> list:
 
 
 def write_geojson(path: Path, pieces) -> None:
-    """pieces: ((plate_id, name), polygons) pairs, one feature each."""
     features = [
         {
             "type": "Feature",

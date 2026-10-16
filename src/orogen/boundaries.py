@@ -1,22 +1,3 @@
-"""The present plate boundaries of a phase, sampled and classified.
-
-Boundaries are where the plates of next/ meet -- the present with overlaps
-resolved and new seafloor shared along ridges, so the plates tile the globe.
-Every SPACING degrees along each, the two plates' velocities come from their
-Euler poles (v = omega x r, the phase's constant rotations): the part across
-the boundary says whether they close or open, the part along it marks a
-transform. The crust a few hundred km to each side then names the kind:
-
-    closing   continent | continent  -> collision
-              ocean | continent      -> subduction, the ocean going under
-              ocean | ocean          -> island arc, the older floor going under
-    opening   continent on either side -> rift; ocean only -> ridge
-    sliding   -> transform
-
-Since the rotations are constant, a boundary point has closed at the same
-rate all phase long: shortening = closing rate x duration (mm/yr x Myr = km).
-"""
-
 import dataclasses
 import json
 import math
@@ -28,23 +9,14 @@ import shapely
 
 from orogen import phase
 
-#: Degrees between boundary samples.
 SPACING = 0.5
 
-#: Degrees to each side of a boundary at which its crust is looked up.
 SIDE = 1.5
 
-#: mm/yr below which a boundary is not moving at all.
 STILL = 1.0
 
-#: A boundary closes or opens when that part of the motion is at least this
-#: share of the sliding part; otherwise it is a transform.
 DOMINANT = 0.5
 
-#: Samples to each side over which a boundary's kind, and its shortening, are
-#: smoothed along it. Near a threshold the kind flickered from sample to
-#: sample (dashed trenches), and shortening jumping between neighbours cut
-#: straight steps into the ranges.
 KIND_WINDOW = 3
 SHORTENING_WINDOW = 5
 
@@ -53,15 +25,14 @@ SHORTENING_WINDOW = 5
 class Sample:
     lon: float
     lat: float
-    normal: tuple  # (east, north) unit vector into the overriding side
+    normal: tuple
     kind: str
-    closing: float  # mm/yr, negative when opening
-    sliding: float  # mm/yr
-    shortening: float  # km over the phase, 0 unless closing
+    closing: float
+    sliding: float
+    shortening: float
 
 
 def angular_velocities(settings: dict) -> dict:
-    """{plate_id: omega, rad/Myr as an xyz vector}."""
     return {
         plate["plate_id"]: math.radians(plate["rate"])
         * unit(plate["pole"]["lon"], plate["pole"]["lat"])
@@ -77,7 +48,6 @@ def unit(lon, lat) -> numpy.ndarray:
 
 
 def local_velocity(omega, lon, lat, radius_km) -> numpy.ndarray:
-    """(east, north) velocity in km/Myr, i.e. mm/yr, of a point on a plate."""
     v = radius_km * numpy.cross(omega, unit(lon, lat))
     east = numpy.array([-math.sin(math.radians(lon)), math.cos(math.radians(lon)), 0])
     north = numpy.cross(unit(lon, lat), east)
@@ -85,8 +55,6 @@ def local_velocity(omega, lon, lat, radius_km) -> numpy.ndarray:
 
 
 def classify(directory, age_at) -> list:
-    """Every boundary sample of the phase's present. age_at(lon, lat) gives
-    the seafloor age there, to tell which ocean floor is older."""
     settings = phase.settings(directory)
     omega = angular_velocities(settings)
     radius = settings["radius"] / 1000
@@ -124,12 +92,6 @@ def classify(directory, age_at) -> list:
 
 
 def smoothed(line: list) -> list:
-    """The samples of one boundary line, in order, each taking the commonest
-    kind among its neighbours (with the overriding side of the nearest
-    neighbour of that kind), the side most of its neighbours' normals point
-    to, and the mean shortening around it. Near-equal seafloor ages on both
-    sides of an arc flipped its side from sample to sample, drawing the
-    trench as bars across the boundary."""
     retyped = []
     for i, current in enumerate(line):
         near = range(max(0, i - KIND_WINDOW), min(len(line), i + KIND_WINDOW + 1))
@@ -157,7 +119,6 @@ def smoothed(line: list) -> list:
 
 
 def along(line):
-    """(point, unit tangent in east/north) every SPACING degrees of a line."""
     count = max(1, round(line.length / SPACING))
     for k in range(count):
         at = (k + 0.5) / count * line.length
@@ -172,7 +133,6 @@ def along(line):
 
 
 def sample(point, tangent, a, b, plates, omega, radius):
-    """(lon, lat, normal from a into b, closing and sliding mm/yr)."""
     normal = (tangent[1], -tangent[0])
     if not plates[b].contains(offset(point, normal, SIDE / 3)):
         normal = (-normal[0], -normal[1])
@@ -185,15 +145,12 @@ def sample(point, tangent, a, b, plates, omega, radius):
 
 
 def offset(point, direction, degrees):
-    """The point `degrees` of arc away along an (east, north) direction."""
     lat = point.y + direction[1] * degrees
     lon = point.x + direction[0] * degrees / max(math.cos(math.radians(point.y)), 0.05)
     return shapely.Point((lon + 180) % 360 - 180, max(-89.9, min(89.9, lat)))
 
 
 def describe(lon, lat, normal, closing, sliding, land, duration, age_at) -> Sample:
-    """Name the boundary and turn its normal towards the overriding side
-    (for a collision, a ridge or a transform the side does not matter)."""
     p = shapely.Point(lon, lat)
     into_b = land.contains(offset(p, normal, SIDE))
     into_a = land.contains(offset(p, (-normal[0], -normal[1]), SIDE))
@@ -228,7 +185,6 @@ def describe(lon, lat, normal, closing, sliding, land, duration, age_at) -> Samp
 
 
 def write(path, samples):
-    """The samples as GeoJSON points, to look at in QGIS."""
     features = [
         {
             "type": "Feature",

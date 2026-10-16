@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 from typing import Sequence
 
@@ -245,14 +244,13 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     tectonics = actions.add_parser(
         "tectonics",
         help="Reconstruct the plates drawn in each body's plates.gpkg.",
-        description="Read DIRECTORY/<id>/tectonics/plates.gpkg (plates, one "
-        "motion arrow per moving plate, continents), turn each arrow into a "
-        "rotation about an Euler pole over the body's tectonics.duration in "
-        "map.yml, and write <id>/tectonics/gplates/: rotations.rot, the plates "
-        "and continents as GeoJSON, and build_tectonics.py. With GPLATES_PYTHON "
-        "naming a Python that has pygplates and shapely, run that script too, "
-        "which writes <id>/tectonics/reconstructed/; shamash itself never "
-        "imports pygplates.",
+        description="Read the plates.gpkg of each body's latest tectonics phase "
+        "(plates, one motion arrow per moving plate, continents), turn each "
+        "arrow into a rotation about an Euler pole over the body's "
+        "tectonics.duration in map.yml, write the phase's gplates/ "
+        "(tectonics.json, rotations.rot, the plates and continents as GeoJSON) "
+        "and reconstruct it with shamash-orogen: reconstructed/ every "
+        "tectonics.step Myr, and next/, the present as a next phase's drawing.",
     )
     tectonics.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(tectonics, suppress=True)
@@ -260,12 +258,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     terrain = actions.add_parser(
         "terrain",
         help="Build each body's DEM from its plate-tectonic history.",
-        description="For each body with a reconstructed tectonics phase, run "
-        "shamash-orogen (python -m orogen dem) under GPLATES_PYTHON on the latest "
-        "one: a global DEM at the body's terrain.resolution in map.yml, over its "
-        "elevation range, written to <id>/terrain/dem.png, georeferenced as a "
-        "height map and linked into the bottom of the height channel of its "
-        "map.svg. shamash itself never imports orogen.",
+        description="For each body with a reconstructed tectonics phase, build "
+        "a global DEM of the latest one's present with shamash-orogen, at the "
+        "body's terrain.resolution in map.yml, over its elevation range: "
+        "<id>/terrain/dem.png, georeferenced as a height map and linked into "
+        "the bottom of the height channel of its map.svg.",
     )
     terrain.add_argument("directory", metavar="DIRECTORY", type=Path)
     add_common_args(terrain, suppress=True)
@@ -461,14 +458,10 @@ MAP_ACTIONS = {
         lambda directory: sh.services.SceneService().write_blender(directory)
     ),
     "tectonics": in_project_world(
-        lambda directory: sh.services.TectonicsService().prepare(
-            directory, os.environ.get("GPLATES_PYTHON")
-        )
+        lambda directory: sh.services.TectonicsService().prepare(directory)
     ),
     "terrain": in_project_world(
-        lambda directory: sh.services.TerrainService().build(
-            directory, os.environ.get("GPLATES_PYTHON")
-        )
+        lambda directory: sh.services.TerrainService().build(directory)
     ),
     "next-phase": in_project_world(
         lambda directory: sh.services.TectonicsService().next_phase(directory)

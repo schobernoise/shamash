@@ -17,6 +17,9 @@ dependencies = [
     # the sibling checkout editable instead:
     #     uv pip install -e ../naturedynamics
     "naturedynamics>=1.2",
+    # Plate reconstruction and terrain. For local development, likewise:
+    #     uv pip install -e ../../shamash-orogen
+    "shamash-orogen>=0.2",
 ]
 
 [project.urls]

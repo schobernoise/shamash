@@ -1,11 +1,9 @@
 """Terrain for a map project: a global DEM of each body's present, from its
 plate-tectonic history.
 
-The DEM comes from shamash-orogen (`python -m orogen dem`), a separate
-package on numpy and shapely that shamash never imports: it runs under the
-Python named by GPLATES_PYTHON, the one that already reconstructs the
-plates, as build_tectonics.py does. Its input is the latest tectonics phase
-that has been reconstructed; its output, <id>/terrain/dem.png, is a 16-bit
+The DEM comes from shamash-orogen (`orogen.dem`), a separate package on
+numpy and shapely, as the reconstruction does. Its input is the latest
+tectonics phase that has been reconstructed; its output, <id>/terrain/dem.png, is a 16-bit
 height map over the body's elevation range in map.yml, so it is
 georeferenced exactly as an exported height channel is. Its 8-bit twin,
 dem_8bit.png, rounded away from sea level, is what gets linked into the
@@ -18,10 +16,11 @@ in a terrain group (`map qgis`).
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 from naturedynamics.astrophysics import planetary
+import orogen.dem
+import orogen.grid
 
 import shamash as sh
 
@@ -36,10 +35,9 @@ def terrain_directory(directory: Path, body_id: str) -> Path:
 class TerrainService:
     """Global DEMs of a map project's bodies."""
 
-    def build(self, directory: Path, python: str | None = None) -> list:
+    def build(self, directory: Path) -> list:
         """Build the DEM of every body with a reconstructed tectonics phase,
-        through `python`, which must have shamash-orogen; return their ids.
-        Without a python, or with nothing reconstructed, it warns and builds
+        and return their ids. With nothing reconstructed it warns and builds
         nothing: setup.sh runs this on every project."""
         manifest = sh.services.cartography.read_manifest(directory)
         sources = {
@@ -54,20 +52,11 @@ class TerrainService:
                 directory,
             )
             return []
-        if not python:
-            sh.logger.warning(
-                "Set GPLATES_PYTHON to a Python that has shamash-orogen to build the "
-                "terrain of %s",
-                ", ".join(sources),
-            )
-            return []
         for body_id, phase in sources.items():
-            self._build_body(
-                directory, body_id, manifest["bodies"][body_id], phase, python
-            )
+            self._build_body(directory, body_id, manifest["bodies"][body_id], phase)
         return list(sources)
 
-    def _build_body(self, directory, body_id, entry, phase, python) -> None:
+    def _build_body(self, directory, body_id, entry, phase) -> None:
         cartography = sh.services.CartographyService()
         body = sh.god.summons(body_id)
         settings = sh.services.cartography.placement(
@@ -77,29 +66,27 @@ class TerrainService:
             body_id, entry["elevation"]
         )[0]
         out = terrain_directory(directory, body_id)
-        out.mkdir(parents=True, exist_ok=True)
-        command = [
-            python,
-            "-m",
-            "orogen",
-            "dem",
-            str(phase),
-            str(out),
-            "--resolution",
-            repr(float(settings["resolution"])),
-            "--gravity",
-            repr(planetary.planetary_surface_gravity(body.mass, body.radius)),
-            "--range",
-            repr(float(elevation[0])),
-            repr(float(elevation[1])),
-            "--seed",
-            str(int(settings["seed"])),
-        ]
         sh.logger.info("%s: building the terrain of %s", body_id, phase)
-        subprocess.run(command, check=True)
-        dem = out / "dem.png"
+        heights = orogen.dem.build(
+            phase,
+            out,
+            orogen.grid.Grid(float(settings["resolution"])),
+            planetary.planetary_surface_gravity(body.mass, body.radius),
+            (float(elevation[0]), float(elevation[1])),
+            int(settings["seed"]),
+        )
+        sh.logger.info(
+            "%s: elevation %.0f..%.0f m, land %.1f%% of cells",
+            body_id,
+            heights.min(),
+            heights.max(),
+            100 * (heights > 0).mean(),
+        )
         sh.services.cartography.georeference(
-            dem, body.radius, cartography.crs(body_id, "equirectangular"), elevation
+            out / "dem.png",
+            body.radius,
+            cartography.crs(body_id, "equirectangular"),
+            elevation,
         )
         self._link(directory, body_id, entry["width"])
 

@@ -11,29 +11,42 @@ against what QGIS really writes, not against a writer of our own:
 - continents: Straddle (10..50, -20..20), across the Westland/Eastland
   boundary, and Lone (-100..-70, -10..30) on Pacifica.
 
-The reconstruction itself runs under pygplates and is checked by running
-it, not here.
+The reconstruction runs on that fixture too, through shamash-orogen, and
+is checked against what rigid rotation must give: the drawing back at
+`duration` Ma and every plate's area unchanged.
 """
 
+import contextlib
+import io
 import json
 import logging
 import math
 import shutil
 import sqlite3
-import subprocess
-import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import shapely
 import yaml
 from naturedynamics.geophysics import plate_kinematics as pk
+from orogen import rotation, tiling
 
 import shamash as sh
 from tests.worlds import computed, quiet_logging
 
 FIXTURE = Path(__file__).resolve().parent / "data" / "plates.gpkg"
+
+
+def snapshot(path):
+    """{plate_id: geometry} of a GeoJSON of plates."""
+    found = {}
+    for feature in json.loads(path.read_text())["features"]:
+        found.setdefault(feature["properties"]["PLATEID1"], []).append(
+            shapely.geometry.shape(feature["geometry"]).buffer(0)
+        )
+    return {plate_id: shapely.union_all(parts) for plate_id, parts in found.items()}
 
 
 def ll(lat, lon):
@@ -255,6 +268,51 @@ class Drawing(unittest.TestCase):
         self.assertEqual(ring[0], ring[-1])
 
 
+class Rotation(unittest.TestCase):
+    """orogen's rigid rotation of lon/lat polygons, where the antimeridian
+    and the poles make it hard."""
+
+    def turned(self, shape, pole_lat, pole_lon, angle):
+        found = rotation.rotated(
+            rotation.pieces(shape), rotation.matrix(pole_lat, pole_lon, angle)
+        )
+        self.assertAlmostEqual(
+            tiling.surface_fraction(shapely.union_all(found)),
+            tiling.surface_fraction(shape),
+            delta=1e-3 * tiling.surface_fraction(shape),
+            msg="a rigid rotation keeps the area",
+        )
+        return shapely.union_all(found)
+
+    def where(self, lat, lon, pole_lat, pole_lon, angle):
+        """A point turned as naturedynamics turns it, as (lon, lat)."""
+        moved = pk.rotate_about_pole(
+            ll(lat, lon), ll(pole_lat, pole_lon), math.radians(angle)
+        )
+        lat, lon = map(math.degrees, pk.latitude_longitude(moved))
+        return shapely.Point(lon, lat)
+
+    def test_a_plate_pushed_across_the_antimeridian_is_cut_there(self):
+        moved = self.turned(shapely.box(160, -10, 175, 10), 90, 0, 20)
+        self.assertTrue(moved.contains(shapely.Point(-179, 0)))
+        self.assertTrue(moved.contains(shapely.Point(-170, 0)))
+        self.assertFalse(moved.contains(shapely.Point(170, 0)), "it moved east")
+        self.assertTrue(moved.contains(self.where(0, 170, 90, 0, 20)))
+        self.assertLessEqual(max(map(abs, moved.bounds)), 180)
+
+    def test_a_plate_turned_over_a_pole_is_closed_through_it(self):
+        moved = self.turned(shapely.box(-10, 60, 10, 80), 0, -90, 25)
+        for lon in (-135, -45, 45, 135):
+            self.assertTrue(moved.contains(shapely.Point(lon, 89.5)))
+        self.assertTrue(moved.contains(self.where(70, 5, 0, -90, 25)))
+        self.assertFalse(moved.contains(shapely.Point(0, 50)))
+
+    def test_a_polar_cap_tilted_off_its_pole_leaves_it(self):
+        moved = self.turned(shapely.box(-180, 80, 180, 89.99), 0, 0, 15)
+        self.assertFalse(moved.contains(shapely.Point(0, 89.9)))
+        self.assertTrue(moved.contains(self.where(85, 0, 0, 0, 15)))
+
+
 class SeedProject:
     """A map project of the seed world's Earth in a temporary directory."""
 
@@ -272,21 +330,21 @@ class SeedProject:
     def phase(self, number=1, body="earth"):
         return self.project / body / "tectonics" / "phase-{}".format(number)
 
-
-class Prepare(SeedProject, unittest.TestCase):
-
-    def prepare(self, python=None):
-        with computed():
-            return sh.services.TectonicsService().prepare(self.project, python)
-
-    def next_phase(self):
-        with computed():
-            return sh.services.TectonicsService().next_phase(self.project)
-
     def draw(self, body="earth"):
         target = self.phase(body=body) / "plates.gpkg"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE, target)
+
+    def prepare(self):
+        with computed(), contextlib.redirect_stdout(io.StringIO()):
+            return sh.services.TectonicsService().prepare(self.project)
+
+
+class Prepare(SeedProject, unittest.TestCase):
+
+    def next_phase(self):
+        with computed():
+            return sh.services.TectonicsService().next_phase(self.project)
 
     def test_init_writes_the_default_timeline(self):
         manifest = yaml.safe_load((self.project / "map.yml").read_text())
@@ -300,14 +358,35 @@ class Prepare(SeedProject, unittest.TestCase):
             self.assertEqual(self.prepare(), [])
         self.assertIn("no body has plates drawn", logs.output[0])
 
-    def test_the_reconstruction_runs_and_a_python_without_pygplates_fails(self):
+    def test_the_reconstruction_is_rigid_and_starts_from_the_drawing(self):
         self.draw()
-        with self.assertRaises(subprocess.CalledProcessError) as caught:
-            self.prepare(python=sys.executable)
-        script = self.phase() / "gplates" / "build_tectonics.py"
-        self.assertEqual(
-            caught.exception.cmd, [sys.executable, str(script), "--overwrite"]
+        self.prepare()
+        drawn = snapshot(self.phase() / "gplates" / "plates.geojson")
+        then = snapshot(self.phase() / "reconstructed" / "plates_200Ma.geojson")
+        now = snapshot(self.phase() / "reconstructed" / "plates_0Ma.geojson")
+        self.assertEqual(sorted(now), [101, 102, 201])
+        for plate in (101, 102, 201):
+            with self.subTest(plate=plate):
+                self.assertLess(
+                    tiling.surface_fraction(
+                        drawn[plate].symmetric_difference(then[plate])
+                    ),
+                    1e-4,
+                    "the drawing is the state at duration",
+                )
+                self.assertAlmostEqual(
+                    tiling.surface_fraction(now[plate]),
+                    tiling.surface_fraction(drawn[plate]),
+                    places=4,
+                )
+        self.assertTrue(now[101].equals_exact(then[101], 1e-9), "Pacifica has no arrow")
+        carried = pk.rotate_about_pole(ll(-85, 60), ll(0, -30), math.radians(20))
+        lat, lon = map(math.degrees, pk.latitude_longitude(carried))
+        self.assertTrue(
+            now[102].contains(shapely.Point(lon, lat)), "Eastland moved 20 deg north"
         )
+        self.assertFalse(now[102].contains(shapely.Point(60, -85)), "and left there")
+        self.assertTrue((self.phase() / "next" / "plates.geojson").is_file())
 
     def test_it_writes_the_rotations_the_arrows_draw(self):
         self.draw()
@@ -346,7 +425,6 @@ class Prepare(SeedProject, unittest.TestCase):
         self.assertEqual((settings["duration"], settings["step"]), (200.0, 10.0))
         eastland = next(p for p in settings["plates"] if p["plate_id"] == 102)
         self.assertAlmostEqual(eastland["rate"], 0.1)
-        self.assertTrue((out / "build_tectonics.py").is_file())
 
     def test_an_empty_drawing_is_skipped_and_the_timeline_read_from_map_yml(self):
         self.draw()
@@ -474,9 +552,9 @@ class Terrain(SeedProject, unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('{"type": "FeatureCollection", "features": []}')
 
-    def build(self, python=None):
-        with computed():
-            return sh.services.TerrainService().build(self.project, python)
+    def build(self):
+        with computed(), contextlib.redirect_stdout(io.StringIO()):
+            return sh.services.TerrainService().build(self.project)
 
     def test_only_a_phase_with_a_present_counts_as_reconstructed(self):
         reconstruction = sh.services.tectonics.reconstruction
@@ -485,32 +563,35 @@ class Terrain(SeedProject, unittest.TestCase):
         (self.phase(2) / "seed").mkdir(parents=True)
         self.assertEqual(reconstruction(self.project, "earth"), self.phase(1))
 
-    def test_nothing_to_build_or_nothing_to_build_with_is_a_warning(self):
+    def test_nothing_to_build_is_a_warning(self):
         logging.disable(logging.NOTSET)
         with self.assertLogs(sh.logger, "WARNING") as logs:
             self.assertEqual(self.build(), [])
         self.assertIn("no body has a reconstructed tectonics phase", logs.output[0])
-        self.reconstruct(self.phase(1))
-        with self.assertLogs(sh.logger, "WARNING") as logs:
-            self.assertEqual(self.build(), [])
-        self.assertIn("GPLATES_PYTHON", logs.output[0])
 
-    def test_orogen_runs_on_the_phase_with_the_maps_range(self):
-        self.reconstruct(self.phase(1))
-        with self.assertRaises(subprocess.CalledProcessError) as caught:
-            self.build(python=sys.executable)
-        command = caught.exception.cmd
-        self.assertEqual(command[1:5], ["-m", "orogen", "dem", str(self.phase(1))])
+    def test_the_dem_spans_the_maps_range_and_is_linked_into_the_height_channel(self):
+        self.draw()
+        self.prepare()
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        manifest["bodies"]["earth"]["terrain"] = {"resolution": 1}
+        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        self.assertEqual(self.build(), ["earth"])
+        out = self.project / "earth" / "terrain"
         with computed():
             low, high = sh.services.cartography.snapped_elevation(
                 "earth", sh.services.cartography.ELEVATION_RANGE
             )[0]
-            gravity = sh.god.summons("earth").surface_gravity
-        given = dict(zip(command[6::2], command[7::2]))
-        self.assertEqual(float(given["--resolution"]), 0.1)
-        self.assertAlmostEqual(float(given["--gravity"]), gravity)
         self.assertEqual(
-            command[command.index("--range") + 1 :][:2], [repr(low), repr(high)]
+            json.loads((out / "dem.json").read_text()),
+            {"resolution": 1.0, "elevation": [low, high]},
+        )
+        self.assertEqual(sh.services.cartography.png_size(out / "dem.png"), (360, 180))
+        self.assertTrue((out / "dem.pgw").is_file())
+        root = sh.services.svg.read(self.project / "earth" / "map.svg").getroot()
+        image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")
+        self.assertEqual(
+            image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
+            "terrain/dem_8bit.png",
         )
 
     def test_the_dem_goes_under_what_is_painted_and_replaces_its_old_self(self):

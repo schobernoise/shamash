@@ -135,14 +135,13 @@ blender -b --python-exit-code 1 -P earth-map/blender/build_scene.py   # writes s
 `blender` sets up the planet, its moons and its star's light at the planet's vernal equinox, at true scale (one Blender unit is the planet's radius): each body wears its exported `map.png` over a grey of its albedo, with its channels as bump relief, glossy oceans, city lights on the night side and a cloud layer 10 km up, the sun lamp has the star's colour, brightness and angular size, exposure adapts to the star the way an eye would, and an atmosphere glows at the limb, 12 scale heights deep and tinted with its sky colour. It is animated over one orbit of the outermost moon in 240 frames at 24 fps — the Moon on its Kepler orbit, the planet spinning at its real rate, the star's direction and brightness following the planet along its own orbit — with a close camera and a wide one; Eevee renders it. Keep `--python-exit-code 1`: without it Blender reports success even when the script refuses.
 
 ```bash
-export GPLATES_PYTHON=/path/to/venv/bin/python   # a Python 3.13 with pygplates + shapely
-shamash map tectonics earth-map    # earth-map/earth/tectonics/phase-1/: GPlates input, then the reconstruction
+shamash map tectonics earth-map    # earth-map/earth/tectonics/phase-1/: the rotations, then the reconstruction
 shamash map grid earth-map && shamash map qgis earth-map       # bring the result back
 shamash map next-phase earth-map   # phase-2 starts from phase-1's present; draw new arrows in QGIS
-shamash map terrain earth-map      # earth-map/earth/terrain/dem.png, with shamash-orogen in that Python
+shamash map terrain earth-map      # earth-map/earth/terrain/dem.png
 ```
 
-**Plate tectonics** (experimental). The QGIS script also gives each body `tectonics/phase-1/plates.gpkg`, created once and never overwritten, with three layers to draw in: *plates* (polygons that tile the globe, with an optional `plate_id` and a `name`; one across the antimeridian is one feature of two parts), *motion* (one line per moving plate, from where a point of it is at the start of the timeline to where it should end up; a plate without one stands still) and *continents*. `map tectonics` turns each arrow into a constant rotation about an Euler pole over the body's `tectonics: {duration, step}` in `map.yml` (200 and 10 Myr by default) and writes the GPlates input; `build_tectonics.py` splits the continents along the plates, writes `plates.gpml`/`continents.gpml` to open with the rotation file in GPlates (`gplates -f rotations.rot -f plates.gpml -f continents.gpml`; it prints the command), and a snapshot of plates and continents every `step` Myr into `tectonics/reconstructed/`. QGIS then shows them in a *tectonics: reconstructed* group, and `map grid` draws the present-day ones into a locked **shamash: tectonics** guide layer in Inkscape, to paint the real coastline over. GPlates reconstructs rather than simulates: plates move rigidly along their arrows, through each other if you draw them that way; what their boundaries do to the land is the next step. pygplates 1.0 has wheels up to Python 3.13, so it runs in a venv of its own, named by `GPLATES_PYTHON`; without it `map tectonics` writes the input and prints the command to run. The reconstruction also reports how much of the surface the plates overlap and leave uncovered at the present, and writes that present, with overlaps resolved and collided continents merged, as the starting point of a **next phase**: `map next-phase` starts `phase-2` from it, with plates and continents in place and no arrows, so a world's history can be told in chapters (a supercontinent, then its breakup).
+**Plate tectonics** (experimental). The QGIS script also gives each body `tectonics/phase-1/plates.gpkg`, created once and never overwritten, with three layers to draw in: *plates* (polygons that tile the globe, with an optional `plate_id` and a `name`; one across the antimeridian is one feature of two parts), *motion* (one line per moving plate, from where a point of it is at the start of the timeline to where it should end up; a plate without one stands still) and *continents*. `map tectonics` turns each arrow into a constant rotation about an Euler pole over the body's `tectonics: {duration, step}` in `map.yml` (200 and 10 Myr by default) and reconstructs it with shamash-orogen, a dependency: the continents are split along the plates, and a snapshot of plates and continents every `step` Myr goes into `tectonics/phase-N/reconstructed/`. GPlates is not needed, but can show the result: `rotations.rot` with the 0 Ma snapshots, which are the present-day coordinates GPlates keeps features in (the command is printed). QGIS then shows them in a *tectonics: reconstructed* group, and `map grid` draws the present-day ones into a locked **shamash: tectonics** guide layer in Inkscape, to paint the real coastline over. The reconstruction is kinematic, not a simulation: plates move rigidly along their arrows, through each other if you draw them that way; what their boundaries do to the land is `map terrain`'s job. The reconstruction also reports how much of the surface the plates overlap and leave uncovered at the present, and writes that present, with overlaps resolved and collided continents merged, as the starting point of a **next phase**: `map next-phase` starts `phase-2` from it, with plates and continents in place and no arrows, so a world's history can be told in chapters (a supercontinent, then its breakup).
 
 
 ### As a library
@@ -197,22 +196,25 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 ### Unreleased: tectonics, topography, climate (branch `feature/tectonics`)
 
 - [x] `shamash map tectonics`: plates, motion arrows and continents drawn in
-  QGIS (`<id>/tectonics/plates.gpkg`, created by `build_project.py`) become a
-  GPlates rotation file and features; `apps/gplates/build_tectonics.py`
-  (pygplates + shapely) reconstructs them every `step` Myr
+  QGIS (`<id>/tectonics/plates.gpkg`, created by `build_project.py`) become
+  Euler rotations (and a GPlates rotation file); shamash-orogen reconstructs
+  them every `step` Myr
 - [x] The reconstruction comes back as a QGIS layer group and a locked
   `shamash: tectonics` guide layer in each Inkscape template
-- [x] One command: `map tectonics` runs the reconstruction through
-  `$GPLATES_PYTHON`; GPlates itself never has to open
+- [x] One command: `map tectonics` runs the reconstruction in-process;
+  neither GPlates, pygplates nor a second Python is needed (pygplates did
+  the reconstruction until 2026-10-16)
 - [x] Chainable phases: `map next-phase` starts `phase-N+1` from the latest
   phase's present (overlaps resolved, continents merged)
-- [x] Valid lon/lat output for plates crossing the antimeridian or touching
-  a pole, checked against pygplates' spherical areas
+- [x] Valid lon/lat output for plates crossing the antimeridian or covering
+  a pole; plate areas are conserved to 0.002% over ea's 200 Myr, where
+  pygplates lost up to 0.1% at the antimeridian
 - [x] Requires naturedynamics' new `geophysics/plate_kinematics.py` (Euler
   poles, rotations, surface velocity) -- release it before this
 - [x] Heuristic DEM from plate interactions (convergent/divergent/transform
-  boundaries, age-depth seafloor): `shamash map terrain`, through the sibling
-  package shamash-orogen, 0.1 deg by default, into QGIS and the height channel
+  boundaries, age-depth seafloor): `shamash map terrain`, through
+  shamash-orogen, 0.1 deg by default, into QGIS and the height channel
+- [ ] Release shamash-orogen to PyPI with this, since shamash-core depends on it
 - [ ] Relief and ocean floor carried from one tectonics phase to the next
 - [ ] Climate zones from ExoPlaSim (Linux/WSL) on that DEM
 - [ ] A Windows-native counterpart to `setup.sh`/`export.sh`

@@ -1,5 +1,5 @@
-"""Plate tectonics for a map project: from plates drawn in QGIS to the
-input of a GPlates reconstruction.
+"""Plate tectonics for a map project: from plates drawn in QGIS to their
+reconstruction by shamash-orogen.
 
 The user draws, per body, in <id>/tectonics/plates.gpkg (created by the QGIS
 script `shamash map qgis` writes):
@@ -16,19 +16,19 @@ script `shamash map qgis` writes):
 
 `prepare` turns each arrow into a constant rotation about an Euler pole --
 the great circle through the arrow's ends, the shortest way there -- and
-writes <id>/tectonics/gplates/: rotations.rot (the GPlates PLATES4 rotation
-format), plates.geojson and continents.geojson (lon/lat, densified to 1 deg
-so GPlates' great-circle edges follow the lines as they were drawn in the
-plane), tectonics.json, and build_tectonics.py, which runs under a Python
-with pygplates and does the reconstruction. shamash never imports pygplates.
+writes <id>/tectonics/phase-N/gplates/: tectonics.json (every plate's pole
+and angle), plates.geojson and continents.geojson (lon/lat, densified to
+1 deg so a turned plate keeps the shape it was drawn with in the plane),
+and rotations.rot, the same rotations in GPlates' PLATES4 format for
+anyone who wants to look at the phase in GPlates. Then
+`orogen.reconstruction` turns the plates and writes the phase's snapshots.
 
-GPlates' time runs backwards, in Ma before the present. The drawing is the
-state at `duration` Ma, the present (0 Ma) is where the arrows end, so a
-plate's total rotation is identity at 0 Ma and the arrow's rotation
-reversed at `duration` Ma; build_tectonics.py reverse-reconstructs the
-drawing from `duration` Ma to present-day coordinates, as GPlates stores
-features. Animating from `duration` to 0 in GPlates then moves the plates
-forwards, along the arrows.
+Time runs backwards, in Ma before the present, as in GPlates. The drawing is
+the state at `duration` Ma, the present (0 Ma) is where the arrows end, so
+in rotations.rot a plate's total rotation is identity at 0 Ma and the
+arrow's rotation reversed at `duration` Ma, and the 0 Ma snapshot holds the
+features in present-day coordinates, as GPlates stores them. Animating from
+`duration` to 0 in GPlates then moves the plates forwards, along the arrows.
 """
 
 from __future__ import annotations
@@ -36,10 +36,10 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 from pathlib import Path
 
 from naturedynamics.geophysics import plate_kinematics
+import orogen.reconstruction
 
 import shamash as sh
 
@@ -47,21 +47,19 @@ import shamash as sh
 #: anchor plate); ids from here up are handed to plates drawn without one.
 FIRST_PLATE_ID = 101
 
-#: Longest straight edge, degrees, before it is split for GPlates.
+#: Longest straight edge, degrees, before it is split, so that turning it
+#: about a pole bends it as the drawn line would bend.
 DENSIFY_DEGREES = 1.0
 
-#: Highest latitude a vertex keeps. A vertex on a pole has no longitude, and
-#: pygplates' DateLineWrapper turns a ring through one into its complement; a
+#: Highest latitude a vertex keeps. A vertex on a pole has no longitude; a
 #: drawn polar edge becomes a circle 0.01 deg (about 1 km) around the pole.
 POLAR_LIMIT = 89.99
 
 LAYERS = ("plates", "motion", "continents")
 
-SCRIPT = "build_tectonics.py"
-
 
 #: A body's phases are <id>/tectonics/phase-1, phase-2, ...: each one a
-#: drawing, its GPlates input and its reconstruction, and the next one starts
+#: drawing, its reconstruction input and its snapshots, and the next one starts
 #: from the previous one's present (`map next-phase`).
 PHASE = "phase-"
 
@@ -103,11 +101,10 @@ def reconstruction(directory: Path, body_id: str) -> Path | None:
 class TectonicsService:
     """Plate reconstructions of a map project's bodies."""
 
-    def prepare(self, directory: Path, python: str | None = None) -> list:
-        """Write the GPlates input of every body that has plates drawn, and
-        return their ids; with `python` (one that has pygplates and shapely)
-        also run each body's build_tectonics.py. A project with nothing drawn
-        yet is a warning, not an error: setup.sh runs this on every project."""
+    def prepare(self, directory: Path) -> list:
+        """Reconstruct the latest phase of every body that has plates drawn,
+        and return their ids. A project with nothing drawn yet is a warning,
+        not an error: setup.sh runs this on every project."""
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
@@ -133,15 +130,7 @@ class TectonicsService:
                 directory,
             )
         for body_id in prepared:
-            script = phases(directory, body_id)[-1] / "gplates" / SCRIPT
-            if python:
-                subprocess.run([python, str(script), "--overwrite"], check=True)
-            else:
-                sh.logger.info(
-                    "Reconstruct with a Python that has pygplates (or set "
-                    "GPLATES_PYTHON): python %s --overwrite",
-                    script,
-                )
+            orogen.reconstruction.build(phases(directory, body_id)[-1], overwrite=True)
         return prepared
 
     def next_phase(self, directory: Path) -> list:
@@ -168,7 +157,7 @@ class TectonicsService:
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
                 "no body's latest tectonics phase has been reconstructed; run "
-                "`shamash map tectonics` with GPLATES_PYTHON set first",
+                "`shamash map tectonics` first",
             )
         return started
 
@@ -277,7 +266,6 @@ class TectonicsService:
             )
             + "\n",
         )
-        shutil.copyfile(sh.services.cartography.APPS / "gplates" / SCRIPT, out / SCRIPT)
 
 
 def plate_ids(path: Path, features: list) -> dict:

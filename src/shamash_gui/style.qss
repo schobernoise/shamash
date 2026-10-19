@@ -1,0 +1,253 @@
+QWidget {
+    background-color: #000000;
+    color: #f2c318;
+    selection-background-color: #f2c318;
+    selection-color: #000000;
+}
+
+QWidget#window {
+    border: 3px solid #f2c318;
+}
+
+QFrame#title-bar {
+    background-color: #f2c318;
+}
+
+QFrame#title-bar QPushButton#window-button {
+    background-color: #f2c318;
+    color: #000000;
+    border: 2px solid #000000;
+    padding: 0;
+    min-width: 22px;
+    max-width: 22px;
+    min-height: 22px;
+    max-height: 22px;
+}
+
+QFrame#title-bar QPushButton#window-button:hover {
+    background-color: #000000;
+    color: #f2c318;
+}
+
+QFrame#title-bar QLabel {
+    background-color: #f2c318;
+    color: #000000;
+}
+
+QLabel#title {
+    font-size: 20px;
+}
+
+QFrame#panel {
+    border: 3px solid #f2c318;
+}
+
+QFrame#panel-bar {
+    border: none;
+    border-bottom: 3px solid #f2c318;
+}
+
+QLabel#heading,
+QLabel#panel-title {
+    background-color: #f2c318;
+    color: #000000;
+    padding: 2px 6px;
+    font-size: 16px;
+}
+
+QLabel#changed-marker {
+    color: #f2c318;
+    background-color: #000000;
+    padding: 0 4px;
+}
+
+QLabel[state="ok"] {
+    color: #f2c318;
+}
+
+QLabel[state="bad"] {
+    color: #000000;
+    background-color: #f2c318;
+    padding: 0 4px;
+}
+
+QLabel[state="missing"] {
+    color: #8a7414;
+}
+
+QLabel#caveat {
+    color: #8a7414;
+}
+
+QFrame#app-card {
+    border: 2px solid #8a7414;
+    background-color: #14120a;
+}
+
+QFrame#app-card QLabel,
+QFrame#app-card QPushButton,
+QFrame#app-card QComboBox {
+    background-color: #14120a;
+}
+
+QFrame#app-card QLabel[state="bad"] {
+    color: #000000;
+    background-color: #f2c318;
+}
+
+QPushButton {
+    background-color: #2b2710;
+    color: #f2c318;
+    border: 2px solid #f2c318;
+    padding: 4px 8px;
+}
+
+QFrame#app-card QPushButton {
+    padding: 2px 2px;
+}
+
+QPushButton:hover {
+    background-color: #4a4218;
+}
+
+QPushButton:pressed {
+    background-color: #f2c318;
+    color: #000000;
+}
+
+QPushButton:disabled {
+    background-color: #14120a;
+    color: #5c5220;
+    border-color: #5c5220;
+}
+
+QPushButton#menu {
+    text-align: left;
+    padding: 6px 10px;
+    min-height: 40px;
+    font-size: 15px;
+}
+
+QPushButton#back {
+    border-width: 1px;
+}
+
+QLineEdit,
+QComboBox,
+QPlainTextEdit,
+QTextEdit {
+    background-color: #000000;
+    color: #f2c318;
+    border: 1px solid #8a7414;
+    padding: 2px 4px;
+}
+
+QLineEdit:focus,
+QComboBox:focus {
+    border-color: #f2c318;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #000000;
+    color: #f2c318;
+    border: 1px solid #f2c318;
+    selection-background-color: #f2c318;
+    selection-color: #000000;
+}
+
+QPlainTextEdit#log {
+    border: none;
+    background-color: #14120a;
+}
+
+QScrollArea {
+    border: none;
+}
+
+QScrollBar:vertical {
+    background-color: #000000;
+    width: 10px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background-color: #8a7414;
+    min-height: 20px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background-color: #f2c318;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line {
+    height: 0;
+}
+
+QScrollBar::add-page,
+QScrollBar::sub-page {
+    background: none;
+}
+
+QCheckBox::indicator,
+QRadioButton::indicator {
+    border: 1px solid #f2c318;
+    background-color: #000000;
+    width: 10px;
+    height: 10px;
+}
+
+QCheckBox::indicator:checked,
+QRadioButton::indicator:checked {
+    background-color: #f2c318;
+}
+
+QToolTip {
+    background-color: #f2c318;
+    color: #000000;
+    border: none;
+}
+
+QProgressBar#progress {
+    border: none;
+    border-bottom: 3px solid #f2c318;
+    background-color: #14120a;
+    color: #f2c318;
+    text-align: center;
+    min-height: 18px;
+    max-height: 18px;
+}
+
+QProgressBar#progress::chunk {
+    background-color: #5c5220;
+}
+
+QLabel#stale {
+    color: #000000;
+    background-color: #f2c318;
+    padding: 0 4px;
+}
+
+QTextBrowser#about {
+    border: none;
+}
+
+QSlider#setting {
+    min-height: 16px;
+}
+
+QSlider#setting::groove:horizontal {
+    height: 2px;
+    background-color: #f2c318;
+    margin: 0 4px;
+}
+
+QSlider#setting::handle:horizontal {
+    background-color: #f2c318;
+    width: 8px;
+    margin: -7px 0;
+}
+
+QSlider#setting::handle:horizontal:hover {
+    background-color: #ffffff;
+}

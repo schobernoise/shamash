@@ -1,0 +1,78 @@
+from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+
+import shamash as sh
+
+from shamash_gui.jobs import in_project
+from shamash_gui.widgets import BodyChooser, SettingsForm, back_button
+
+
+def phase_state(project, body_id: str) -> dict:
+    latest = sh.services.tectonics.phases(project.directory, body_id)[-1]
+    return {
+        "phase": latest.name,
+        "drawn": (latest / "plates.gpkg").is_file(),
+        "seeded": (latest / "seed").is_dir(),
+        "reconstructed": (latest / "reconstructed" / "plates_0Ma.geojson").is_file(),
+        "next ready": (latest / "next" / "plates.geojson").is_file(),
+    }
+
+
+class TectonicsPage(QWidget):
+    def __init__(self, main):
+        super().__init__()
+        self.main = main
+        self.state = {}
+        self.body = BodyChooser()
+        self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
+        self.phase_label = QLabel(wordWrap=True, objectName="phase")
+        self.settings = SettingsForm("tectonics")
+        self.generate_button = QPushButton("generate plate layout", clicked=self.generate)
+        self.reconstruct_button = QPushButton("reconstruct latest phase", clicked=self.reconstruct)
+        self.next_button = QPushButton("start next phase", clicked=self.next_phase)
+        layout = QVBoxLayout(self)
+        layout.addWidget(back_button(main))
+        layout.addWidget(QLabel("Simulate Tectonics", objectName="heading"))
+        for widget in (self.body, self.phase_label, self.settings):
+            layout.addWidget(widget)
+        for widget in (self.generate_button, self.reconstruct_button, self.next_button):
+            layout.addWidget(widget)
+        layout.addStretch()
+
+    def show_project(self, project) -> None:
+        self.body.show_bodies(project.bodies)
+        body_id = self.body.currentText()
+        if not body_id:
+            return
+        try:
+            self.state = phase_state(project, body_id)
+        except sh.core.exceptions.MapProjectError as error:
+            self.state = {}
+            self.phase_label.setText(str(error))
+        else:
+            flags = "  ".join("{} {}".format(k, "✓" if v else "·") for k, v in self.state.items() if k != "phase")
+            self.phase_label.setText("{}\n{}".format(self.state["phase"], flags))
+        self.settings.show_settings(project, body_id)
+        idle = not self.main.busy
+        self.generate_button.setEnabled(idle)
+        self.reconstruct_button.setEnabled(idle)
+        self.next_button.setEnabled(idle and self.state.get("reconstructed", False) and self.state.get("next ready", False))
+
+    def generate(self) -> None:
+        replacing = self.state.get("drawn") or self.state.get("seeded")
+        if replacing and not self.main.confirm(
+            "Replace phase 1?",
+            "This generates new plates for every body with Tectonics and replaces "
+            "phase 1 (a drawn plates.gpkg is kept as plates.gpkg.bak). Go on?",
+        ):
+            return
+        service = sh.services.TectonicsService()
+        directory = self.main.project.directory
+        self.main.run_job("generate plates", in_project(directory, lambda d: service.generate(d, bool(replacing))))
+
+    def reconstruct(self) -> None:
+        directory = self.main.project.directory
+        self.main.run_job("reconstruct", in_project(directory, sh.services.TectonicsService().prepare))
+
+    def next_phase(self) -> None:
+        directory = self.main.project.directory
+        self.main.run_job("next phase", in_project(directory, sh.services.TectonicsService().next_phase))

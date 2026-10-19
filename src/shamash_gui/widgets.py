@@ -1,0 +1,184 @@
+import html
+import math
+import time
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QLayout,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
+import shamash as sh
+from shamash.cli import number
+
+
+LOG_LINES = 1000
+SLIDER_STEPS = 1000
+SLIDER_SPANS = {
+    ("tectonics", "duration"): (10.0, 1000.0, "log"),
+    ("tectonics", "step"): (1.0, 50.0, "linear"),
+    ("tectonics", "resolution"): (0.5, 5.0, "linear"),
+    ("terrain", "resolution"): (0.05, 1.0, "linear"),
+    ("climate", "resolution"): (0.25, 5.0, "linear"),
+    ("hydrology", "river_discharge"): (10.0, 5000.0, "log"),
+    ("erosion", "duration"): (0.0, 10.0, "linear"),
+    ("erosion", "erodibility"): (0.1, 10.0, "log"),
+    ("erosion", "deposition"): (0.0, 3.0, "linear"),
+    ("erosion", "glacial"): (0.0, 5.0, "linear"),
+    ("erosion", "steps"): (1.0, 50.0, "linear"),
+    ("networks", "cities"): (1.0, 1000.0, "log"),
+    ("networks", "largest"): (1e4, 1e8, "log"),
+    ("networks", "zipf"): (0.5, 2.0, "linear"),
+    ("networks", "spacing"): (0.0, 1000.0, "linear"),
+    ("networks", "navigable"): (50.0, 10000.0, "log"),
+    ("camera", "lat"): (-90.0, 90.0, "linear"),
+    ("camera", "lon"): (-180.0, 180.0, "linear"),
+    ("camera", "distance"): (1.2, 20.0, "log"),
+    ("observer", "lat"): (-90.0, 90.0, "linear"),
+    ("observer", "lon"): (-180.0, 180.0, "linear"),
+    ("observer", "azimuth"): (0.0, 360.0, "linear"),
+}
+ALERT_STYLE = "background-color:#f2c318;color:#000000"
+
+
+class LogView(QPlainTextEdit):
+    def __init__(self):
+        super().__init__(readOnly=True, objectName="log", maximumBlockCount=LOG_LINES)
+
+    def add(self, level: str, message: str) -> None:
+        text = html.escape("{} {}".format(time.strftime("%H:%M:%S"), message))
+        if level in ("ERROR", "CRITICAL"):
+            self.appendHtml('<span style="{}">{}</span>'.format(ALERT_STYLE, text))
+        else:
+            self.appendHtml(("! " if level == "WARNING" else "") + text)
+        self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+
+
+def scrolled(content: QWidget) -> QScrollArea:
+    scroll = QScrollArea(
+        widgetResizable=True,
+        frameShape=QScrollArea.Shape.NoFrame,
+        horizontalScrollBarPolicy=Qt.ScrollBarPolicy.ScrollBarAlwaysOff,
+    )
+    scroll.setWidget(content)
+    return scroll
+
+
+def set_state(widget: QWidget, state: str) -> None:
+    widget.setProperty("state", state)
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+
+
+def back_button(main, to: str = "home") -> QPushButton:
+    return QPushButton("← back", objectName="back", clicked=lambda: main.show_page(to))
+
+
+def refill(combo: QComboBox, items: list) -> None:
+    selected = combo.currentText()
+    combo.blockSignals(True)
+    combo.clear()
+    combo.addItems(items)
+    if selected in items:
+        combo.setCurrentText(selected)
+    combo.blockSignals(False)
+
+
+class BodyChooser(QComboBox):
+    def show_bodies(self, bodies: list) -> None:
+        refill(self, bodies)
+
+
+def slider_position(value: float, span: tuple) -> int:
+    low, high, scale = span
+    value = min(max(value, low), high)
+    share = (
+        math.log(value / low) / math.log(high / low) if scale == "log" else (value - low) / (high - low)
+    )
+    return round(share * SLIDER_STEPS)
+
+
+def slider_value(position: int, span: tuple, whole: bool) -> float:
+    low, high, scale = span
+    share = position / SLIDER_STEPS
+    value = low * (high / low) ** share if scale == "log" else low + (high - low) * share
+    return round(value) if whole else float("{:.3g}".format(value))
+
+
+def shown(value) -> str:
+    return str(int(value)) if isinstance(value, float) and value.is_integer() and abs(value) >= 1e5 else str(value)
+
+
+class SettingsForm(QWidget):
+    def __init__(self, section: str):
+        super().__init__()
+        self.section = section
+        self.defaults = sh.services.cartography.PLACEMENTS[section]
+        self.edits = {key: QLineEdit() for key in self.defaults}
+        self.sliders = {
+            key: QSlider(Qt.Orientation.Horizontal, maximum=SLIDER_STEPS, objectName="setting")
+            for key in self.defaults
+            if (section, key) in SLIDER_SPANS
+        }
+        self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
+        self.directory, self.body_id, self.current = None, None, None
+        layout = QFormLayout(self)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        for key, edit in self.edits.items():
+            if key not in self.sliders:
+                layout.addRow(key, edit)
+                continue
+            field = QWidget()
+            stacked = QVBoxLayout(field)
+            stacked.setContentsMargins(0, 0, 0, 0)
+            stacked.addWidget(edit)
+            stacked.addWidget(self.sliders[key])
+            layout.addRow(key, field)
+            self.sliders[key].valueChanged.connect(lambda position, key=key: self.slid(key, position))
+            edit.textEdited.connect(lambda text, key=key: self.typed(key, text))
+        layout.addRow(self.save_button)
+
+    def show_settings(self, project, body_id: str) -> None:
+        entry = project.manifest["bodies"].get(body_id, {}) if project.is_project else {}
+        values = sh.services.cartography.placement(entry, self.section, self.defaults)
+        if (project.directory, body_id, values) == (self.directory, self.body_id, self.current):
+            return
+        self.directory, self.body_id, self.current = project.directory, body_id, values
+        for key, edit in self.edits.items():
+            edit.setText(shown(values[key]))
+            self.typed(key, edit.text())
+
+    def slid(self, key: str, position: int) -> None:
+        whole = isinstance(self.defaults[key], int)
+        self.edits[key].setText(shown(slider_value(position, SLIDER_SPANS[(self.section, key)], whole)))
+
+    def typed(self, key: str, text: str) -> None:
+        if key not in self.sliders:
+            return
+        try:
+            value = float(number(text))
+        except ValueError:
+            return
+        slider = self.sliders[key]
+        slider.blockSignals(True)
+        slider.setValue(slider_position(value, SLIDER_SPANS[(self.section, key)]))
+        slider.blockSignals(False)
+
+    def save(self) -> None:
+        try:
+            typed = {key: number(edit.text()) for key, edit in self.edits.items()}
+            changed = {key: value for key, value in typed.items() if value != self.current[key]}
+            if not changed:
+                sh.logger.info("%s settings unchanged", self.section)
+                return
+            sh.services.cartography.set_body_settings(self.directory, self.body_id, self.section, changed)
+        except (ValueError, sh.core.exceptions.MapProjectError) as error:
+            sh.logger.error("%s", error)

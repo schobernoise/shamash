@@ -1,0 +1,63 @@
+from pathlib import Path
+
+import shamash as sh
+
+EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError)
+SEED_WORLD_NOTICE = (
+    "This project uses the built-in seed world, which lives inside shamash and "
+    "can't be edited. Start a new world (sample Earth gives you an editable "
+    "copy of it) to get a world file of your own."
+)
+
+
+def save(world_path: Path, change) -> None:
+    with sh.god.scope():
+        sh.services.Worldloader().load(world_path)
+        change(sh.services.EditService())
+        world_file = sh.services.WorldFile(world_path)
+        world_file.sync(sh.god.world)
+        world_file.save()
+
+
+def preview(world_path: Path, change, read):
+    with sh.god.scope():
+        sh.services.Worldloader().load(world_path)
+        change(sh.services.EditService())
+        return read()
+
+
+def apply_typed(changes: dict):
+    def change(service) -> None:
+        for entity_id, values in changes.items():
+            if values:
+                service.set_fields(entity_id, values)
+
+    return change
+
+
+def computed_values(entity) -> list:
+    loader = sh.services.Worldloader()
+    rows = []
+    for name, value, error in entity.iter_computed_properties():
+        if error is None:
+            dumped = loader._dump_value(entity, value, sh.utils.property_units(type(entity), name))
+            rows.append((name, shown(dumped)))
+    return rows
+
+
+def shown(dumped) -> str:
+    if isinstance(dumped, dict) and "value" in dumped and "unit" in dumped:
+        return "{} {}".format(shown(dumped["value"]), dumped["unit"])
+    if isinstance(dumped, float):
+        return "{:.6g}".format(dumped)
+    if isinstance(dumped, list):
+        return " / ".join(shown(item) for item in dumped)
+    if isinstance(dumped, dict):
+        return ", ".join("{}={}".format(key, shown(value)) for key, value in dumped.items())
+    return "" if dumped is None else str(dumped)
+
+
+def entities(world_path: Path) -> list:
+    with sh.god.scope():
+        sh.services.Worldloader().load(world_path)
+        return [(entity._id, type(entity).__name__) for entity in sh.god.world.values()]

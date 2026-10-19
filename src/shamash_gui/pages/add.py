@@ -1,0 +1,124 @@
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+import shamash as sh
+
+from shamash_gui import edits
+from shamash_gui.edits import EDIT_ERRORS, SEED_WORLD_NOTICE
+from shamash_gui.widgets import back_button, refill
+
+NO_PARENT = "(none)"
+
+
+def parent_choices(type_name: str, listing: list) -> list:
+    cls = sh.models.ENTITY_TYPES[type_name]
+    legal = {
+        legal_type
+        for field in sh.utils.parent_fields(cls)
+        if "Orbit" not in sh.services.legal_parent_types(field)
+        for legal_type in sh.services.legal_parent_types(field)
+    }
+    return [entity_id for entity_id, t in listing if t in legal] if legal else [NO_PARENT]
+
+
+def dialog_ask(owner: QWidget):
+    def ask(questions: list) -> dict:
+        dialog = QDialog(owner, windowTitle="shamash needs to know")
+        form = QFormLayout(dialog)
+        inputs = {}
+        for question in questions:
+            if question.get("options"):
+                widget = QComboBox()
+                for value, label in question["options"].items():
+                    widget.addItem(label, value)
+            else:
+                widget = QLineEdit("" if question.get("default") is None else str(question["default"]))
+            form.addRow(QLabel(question["question"], wordWrap=True))
+            form.addRow(widget)
+            inputs[question["name"]] = widget
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return sh.services.refuse_to_ask(questions)
+        return {
+            name: widget.currentData() if isinstance(widget, QComboBox) else widget.text()
+            for name, widget in inputs.items()
+        }
+
+    return ask
+
+
+class AddPage(QWidget):
+    def __init__(self, main):
+        super().__init__()
+        self.main = main
+        self.listing = []
+        self.ask = dialog_ask(self)
+        self.notice = QLabel(wordWrap=True)
+        self.entity_type = QComboBox()
+        self.entity_type.addItems(sorted(sh.models.ENTITY_TYPES))
+        self.entity_type.currentTextChanged.connect(lambda _: self.show_parents())
+        self.parent = QComboBox()
+        self.entity_id = QLineEdit(placeholderText="id (default: the next free <type>_<n>)")
+        self.create_button = QPushButton("create", clicked=self.create)
+        layout = QVBoxLayout(self)
+        layout.addWidget(back_button(main, "objects"))
+        layout.addWidget(QLabel("Object Manager: add object", objectName="heading"))
+        layout.addWidget(self.notice)
+        for label, widget in (("type", self.entity_type), ("on", self.parent), ("id", self.entity_id)):
+            layout.addWidget(QLabel(label))
+            layout.addWidget(widget)
+        layout.addWidget(QLabel("Required fields and choices are asked next.", wordWrap=True))
+        layout.addWidget(self.create_button)
+        layout.addStretch()
+
+    def show_project(self, project) -> None:
+        editable = project.world is not None
+        self.notice.setText("" if editable else SEED_WORLD_NOTICE)
+        self.create_button.setEnabled(editable and not self.main.busy)
+        self.listing = edits.entities(project.world) if editable else []
+        self.show_parents()
+
+    def show_parents(self) -> None:
+        refill(self.parent, parent_choices(self.entity_type.currentText(), self.listing))
+
+    def preset(self, entity_type: str | None = None, parent: str | None = None) -> None:
+        if entity_type:
+            self.entity_type.setCurrentText(entity_type)
+        if parent:
+            self.parent.setCurrentText(parent)
+
+    def create(self) -> None:
+        parent = self.parent.currentText()
+        created = []
+
+        def change(service) -> None:
+            created.append(
+                sh.services.CreateService(ask=self.ask).create(
+                    self.entity_type.currentText(),
+                    None if parent in ("", NO_PARENT) else parent,
+                    values={},
+                    entity_id=self.entity_id.text().strip() or None,
+                )
+            )
+
+        try:
+            edits.save(self.main.project.world, change)
+        except EDIT_ERRORS as error:
+            sh.logger.error("%s", error)
+            return
+        self.entity_id.clear()
+        self.main.pages["objects"].select(created[0]._id)
+        self.main.show_page("objects")
+        self.main.world_edited()

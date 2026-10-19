@@ -1,0 +1,201 @@
+import re
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+import shamash as sh
+
+from shamash_gui import jobs
+from shamash_gui import project as projects
+from shamash_gui.jobs import Job
+from shamash_gui.pages import MENU, PAGES
+from shamash_gui.widgets import LogView
+
+LOG_HEIGHT = 130
+TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
+TITLE_LOGO_SIZE = 28
+STEP = re.compile(r"^\[(\d+)/(\d+)\] (.+)$")
+REBUILD = "rebuild layers and QGIS"
+
+
+class TitleBar(QFrame):
+    def __init__(self):
+        super().__init__(objectName="title-bar")
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().windowHandle().startSystemMove()
+
+
+class Window(QWidget):
+    def __init__(self, directory: Path):
+        super().__init__(
+            objectName="window",
+            windowFlags=Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.FramelessWindowHint,
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setWindowTitle("shamash")
+        self.setFixedSize(450, 800)
+        self.job = None
+        self.after_job = None
+        self.rebuild_after = False
+        self.started = 0.0
+        self.inkscapes = {}
+        self.programs = {}
+        self.rebuilt = set()
+        self.menu = MENU
+        self.project = projects.load(directory.resolve())
+        self.watcher = projects.ProjectWatcher()
+        self.watcher.changed.connect(self.reload_project)
+        self.project_name = QLabel(objectName="project-name")
+        self.changed_marker = QLabel(objectName="changed-marker")
+        self.log_view = LogView()
+        self.log_view.setFixedHeight(LOG_HEIGHT)
+        self.job_state = QLabel(objectName="job-state")
+        self.progress = QProgressBar(objectName="progress", textVisible=True, maximum=1)
+        self.progress.setFormat("idle")
+        self.clock = QTimer(interval=1000, timeout=self.show_job_state)
+        self.stack = QStackedWidget()
+        self.pages = {name: page(self) for name, page in PAGES.items()}
+        for page in self.pages.values():
+            self.stack.addWidget(page)
+        title_bar = TitleBar()
+        header = QHBoxLayout(title_bar)
+        logo = QLabel(objectName="title-logo")
+        logo.setPixmap(QIcon(str(TITLE_LOGO)).pixmap(TITLE_LOGO_SIZE, TITLE_LOGO_SIZE))
+        header.addWidget(logo)
+        header.addWidget(QLabel("shamash", objectName="title"))
+        header.addStretch()
+        header.addWidget(self.changed_marker)
+        header.addWidget(self.project_name)
+        header.addWidget(QPushButton("_", objectName="window-button", toolTip="minimise", clicked=self.showMinimized))
+        header.addWidget(QPushButton("×", objectName="window-button", toolTip="close", clicked=self.close))
+        panel = QFrame(objectName="panel")
+        QVBoxLayout(panel).addWidget(self.stack)
+        log_panel = QFrame(objectName="panel")
+        log_bar = QFrame(objectName="panel-bar")
+        bar = QHBoxLayout(log_bar)
+        bar.addWidget(QLabel("log", objectName="panel-title"))
+        bar.addStretch()
+        bar.addWidget(self.job_state)
+        footer = QVBoxLayout(log_panel)
+        footer.setContentsMargins(0, 0, 0, 0)
+        footer.setSpacing(0)
+        footer.addWidget(log_bar)
+        footer.addWidget(self.progress)
+        footer.addWidget(self.log_view)
+        layout = QVBoxLayout(self)
+        layout.addWidget(title_bar)
+        layout.addWidget(panel, 1)
+        layout.addWidget(log_panel)
+        self.show_project(self.project)
+
+    @property
+    def busy(self) -> bool:
+        return self.job is not None
+
+    def closeEvent(self, event) -> None:
+        if self.busy:
+            sh.logger.warning("still running %s; close shamash when it is done", self.job.description)
+            event.ignore()
+
+    def open_directory(self, directory: Path) -> None:
+        self.show_project(projects.load(directory.resolve()))
+
+    def reload_project(self) -> None:
+        self.show_project(projects.load(self.project.directory))
+
+    def show_project(self, project: projects.Project) -> None:
+        self.project = project
+        self.watcher.watch(project)
+        self.project_name.setText(project.directory.name)
+        self.changed_marker.setText("◐" if project.stale else "")
+        self.changed_marker.setToolTip(
+            "\n".join("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale)
+        )
+        self.show_job_state()
+        for page in self.pages.values():
+            page.show_project(project)
+
+    def show_page(self, name: str) -> None:
+        self.stack.setCurrentWidget(self.pages[name])
+
+    def show_job_state(self) -> None:
+        if not self.busy:
+            self.job_state.setText("● idle")
+            return
+        self.job_state.setText("◌ {} {:.0f} s".format(self.job.description, time.monotonic() - self.started))
+
+    def log(self, level: str, message: str) -> None:
+        self.log_view.add(level, message)
+        step = STEP.match(message)
+        if step and self.busy:
+            number, total, label = int(step[1]), int(step[2]), step[3]
+            self.progress.setRange(0, total)
+            self.progress.setValue(number - 1)
+            self.progress.setFormat("[{}/{}] {}".format(number, total, label))
+
+    def run_job(self, description: str, action, then=None, rebuild: bool = True) -> None:
+        self.job = Job(description, action)
+        self.after_job = then
+        self.rebuild_after = rebuild and self.project.is_project
+        self.started = time.monotonic()
+        self.progress.setRange(0, 0)
+        self.progress.setFormat(description)
+        self.job.finished.connect(self.job_over)
+        self.job.start()
+        self.clock.start()
+        self.show_project(self.project)
+
+    def job_over(self) -> None:
+        self.job.wait()
+        succeeded, then, description = self.job.ok, self.after_job, self.job.description
+        rebuild = self.rebuild_after and succeeded
+        self.job, self.after_job = None, None
+        self.clock.stop()
+        self.progress.setRange(0, 1)
+        self.progress.setValue(1 if succeeded else 0)
+        self.progress.setFormat("{}: {}".format("done" if succeeded else "failed", description))
+        if succeeded and description == REBUILD:
+            self.rebuilt = {name for name, process in self.programs.items() if process.poll() is None}
+        self.reload_project()
+        if rebuild:
+            self.rebuild(then)
+        elif succeeded and then:
+            then()
+
+    def world_edited(self) -> None:
+        self.reload_project()
+        self.rebuild()
+
+    def rebuild(self, then=None) -> None:
+        if not self.project.is_project:
+            return
+        self.run_job(REBUILD, jobs.rebuild(self.project.directory), then=then, rebuild=False)
+
+    def confirm(self, title: str, question: str) -> bool:
+        return QMessageBox.question(self, title, question) == QMessageBox.StandardButton.Yes
+
+    def confirm_svg_rewrite(self) -> bool:
+        open_svgs = [svg for svg, process in self.inkscapes.items() if process.poll() is None]
+        if not open_svgs:
+            return True
+        names = ", ".join(str(svg.relative_to(self.project.directory)) for svg in open_svgs)
+        return self.confirm(
+            "Inkscape is open",
+            "Save and close {} in Inkscape first: this rewrites it, and Inkscape "
+            "would overwrite the change when it saves. Go on anyway?".format(names),
+        )

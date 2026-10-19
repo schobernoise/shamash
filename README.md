@@ -12,7 +12,7 @@ calls it in-process.
 Plain Python with numpy and shapely; it never imports GDAL, QGIS or pygplates:
 
 ```bash
-uv pip install --python ~/Dev/projects/shamash/shamash-core/venv/bin/python -e ~/Dev/projects/shamash-orogen
+uv pip install --python ~/Dev/projects/shamash/shamash-core/venv/bin/python -e ~/Dev/projects/shamash/shamash-orogen
 ```
 
 ## Algorithms

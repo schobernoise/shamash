@@ -31,6 +31,15 @@ class Grid:
         shapely.prepare(geometry)
         return shapely.contains_xy(geometry, *self.centres())
 
+    def cell_boxes(self, cells: numpy.ndarray) -> numpy.ndarray:
+        rows, cols = numpy.divmod(cells, self.width)
+        return shapely.box(
+            -180 + self.resolution * cols,
+            90 - self.resolution * (rows + 1),
+            -180 + self.resolution * (cols + 1),
+            90 - self.resolution * rows,
+        )
+
     def at(self, values: numpy.ndarray, lon: float, lat: float):
         column = min(int((lon + 180) / self.resolution), self.width - 1)
         row = min(int((90 - lat) / self.resolution), self.height - 1)
@@ -61,25 +70,24 @@ class Grid:
         self._write_png(path, numpy.clip(grey, 0, 255).astype(numpy.uint8), 8)
 
     def _write_png(self, path: Path, grey: numpy.ndarray, depth: int):
-        rows = grey.reshape(self.height, -1)
-        raw = b"".join(b"\x00" + row.tobytes() for row in rows)
+        write_png(path, grey.reshape(self.height, -1), self.width, depth, 0)
 
-        def chunk(kind, data):
-            return (
-                struct.pack(">I", len(data))
-                + kind
-                + data
-                + struct.pack(">I", zlib.crc32(kind + data))
-            )
+    def cell_areas(self, radius: float) -> numpy.ndarray:
+        edges = numpy.radians(90 - self.resolution * numpy.arange(self.height + 1))
+        band = numpy.sin(edges[:-1]) - numpy.sin(edges[1:])
+        return (radius**2 * numpy.radians(self.resolution) * band)[:, None]
 
-        header = struct.pack(">IIBBBBB", self.width, self.height, depth, 0, 0, 0, 0)
-        path.write_bytes(
-            b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", header)
-            + chunk(b"IDAT", zlib.compress(raw, 6))
-            + chunk(b"IEND", b"")
-        )
-        print("wrote", path)
+    def neighbour(self, dr: int, dc: int) -> numpy.ndarray:
+        rows, cols = numpy.divmod(numpy.arange(self.width * self.height), self.width)
+        rows, cols = rows + dr, cols + dc
+        over = (rows < 0) | (rows >= self.height)
+        rows = numpy.clip(rows, 0, self.height - 1)
+        cols = numpy.where(over, cols + self.width // 2, cols) % self.width
+        return rows * self.width + cols
+
+    def step_length(self, dr: int, dc: int) -> numpy.ndarray:
+        lat = numpy.radians(90 - self.resolution * (numpy.arange(self.height) + 0.5))
+        return numpy.hypot(dc * numpy.cos(lat), dr)[:, None]
 
     def write(self, path: Path, values: numpy.ndarray, crs_wkt: str | None = None):
         header = (
@@ -94,6 +102,45 @@ class Grid:
         if crs_wkt:
             path.with_suffix(".prj").write_text(crs_wkt, encoding="utf-8")
         print("wrote", path)
+
+
+def write_png(path: Path, rows: numpy.ndarray, width: int, depth: int, colour: int):
+    raw = b"".join(b"\x00" + row.tobytes() for row in rows)
+
+    def chunk(kind, data):
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    header = struct.pack(">IIBBBBB", width, len(rows), depth, colour, 0, 0, 0)
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )
+    print("wrote", path)
+
+
+def write_rgba(path: Path, rgba: numpy.ndarray):
+    write_png(
+        path, rgba.reshape(rgba.shape[0], -1).astype(numpy.uint8), rgba.shape[1], 8, 6
+    )
+
+
+def read_asc(path: Path) -> tuple:
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    header = {
+        key.lower(): float(value) for key, value in (line.split() for line in lines[:6])
+    }
+    values = numpy.loadtxt(lines[6:])
+    return (
+        numpy.where(values == header["nodata_value"], numpy.nan, values),
+        header["cellsize"],
+    )
 
 
 def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
@@ -113,6 +160,19 @@ def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
         raise ValueError("{}: filtered rows; write_png16 writes none".format(path))
     grey = raw[:, 1:].copy().view(">u2").astype(float)
     return low + grey / 65535 * (high - low)
+
+
+def box_mean(values: numpy.ndarray, half: int) -> numpy.ndarray:
+    for axis, mode in ((1, "wrap"), (0, "edge")):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (half + 1, half)
+        summed = numpy.cumsum(numpy.pad(values, pad, mode=mode), axis=axis)
+        ahead = numpy.take(summed, numpy.arange(2 * half + 1, summed.shape[axis]), axis)
+        behind = numpy.take(
+            summed, numpy.arange(0, summed.shape[axis] - 2 * half - 1), axis
+        )
+        values = (ahead - behind) / (2 * half + 1)
+    return values
 
 
 def great_circle(lon1, lat1, lon2, lat2, radius_km):

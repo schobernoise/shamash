@@ -9,11 +9,18 @@ from orogen import (
     boundaries,
     climate,
     dem,
+    deserts,
+    erosion,
     history,
+    hydrology,
+    lights,
+    networks,
     orogeny,
     phase,
+    plates,
     reconstruction,
     seafloor,
+    settlements,
 )
 from orogen.grid import Grid, read_png16
 
@@ -74,6 +81,134 @@ def run_climate(args, grid, crs):
     print(json.dumps(summary))
 
 
+def run_hydrology(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit(
+            "hydrology needs --planet, the climate/planet.json beside the climate it reads"
+        )
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    heights = read_png16(args.phase, *args.range)
+    summary = hydrology.build(
+        heights,
+        args.planet.parent,
+        planet,
+        Grid(180 / heights.shape[0]),
+        args.out,
+        args.map_width,
+        args.river_discharge,
+        crs,
+    )
+    print(json.dumps(summary))
+
+
+def run_erosion(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit(
+            "erosion needs --planet, the climate/planet.json beside the climate it reads"
+        )
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    heights = read_png16(args.phase, *args.range)
+    settings = {
+        "duration": args.duration,
+        "erodibility": args.erodibility,
+        "deposition": args.deposition,
+        "glacial": args.glacial,
+        "steps": args.steps,
+    }
+    aoi = None if args.aoi is None else polygons(args.aoi)
+    summary = erosion.build(
+        heights,
+        args.planet.parent,
+        planet,
+        Grid(180 / heights.shape[0]),
+        args.out,
+        settings,
+        tuple(args.range),
+        aoi,
+    )
+    print(json.dumps(summary))
+
+
+def polygons(path: Path) -> list:
+    found = []
+    for feature in json.loads(path.read_text(encoding="utf-8"))["features"]:
+        geometry = feature["geometry"]
+        if geometry["type"] == "Polygon":
+            found.append(geometry["coordinates"])
+        elif geometry["type"] == "MultiPolygon":
+            found.extend(geometry["coordinates"])
+        else:
+            raise SystemExit("{}: {} is not a polygon".format(path, geometry["type"]))
+    return found
+
+
+def run_deserts(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit(
+            "deserts needs --planet, the climate/planet.json beside the climate it reads"
+        )
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    heights = read_png16(args.phase, *args.range)
+    summary = deserts.build(
+        heights, args.planet.parent, planet, Grid(180 / heights.shape[0]), args.out
+    )
+    print(json.dumps(summary))
+
+
+def run_settlements(args, grid, crs):
+    if args.planet is None or args.input is None:
+        raise SystemExit(
+            "settlements needs --planet, the climate/planet.json beside the climate "
+            "it reads, and --input, the networks/input.json shamash-core writes"
+        )
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    given = json.loads(args.input.read_text(encoding="utf-8"))
+    summary = settlements.build(
+        read_png16(args.phase, *args.range),
+        args.planet.parent,
+        planet,
+        args.out,
+        given["settings"],
+        given["fixed"],
+        given["rivers"] and Path(given["rivers"]),
+        given["lakes"] and Path(given["lakes"]),
+        given["objects"],
+    )
+    print(json.dumps(summary))
+
+
+def run_networks(args, grid, crs):
+    if args.planet is None or args.input is None:
+        raise SystemExit(
+            "networks needs --planet and --input, as settlements does, and the "
+            "cities.geojson settlements wrote into OUT"
+        )
+    summary = networks.build(
+        read_png16(args.phase, *args.range),
+        args.planet.parent,
+        json.loads(args.planet.read_text(encoding="utf-8")),
+        args.out,
+        json.loads(args.input.read_text(encoding="utf-8")),
+    )
+    print(json.dumps(summary))
+
+
+def run_lights(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit("lights needs --planet, for the body's radius")
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    print(json.dumps(lights.build(args.phase, args.map_width, planet["radius"])))
+
+
+def run_plates(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit("plates needs --planet, the plates.json shamash-core writes")
+    planet = json.loads(args.planet.read_text(encoding="utf-8"))
+    result = plates.generate(planet, grid, args.seed)
+    plates.write(result, args.phase, args.phase, grid, crs)
+    print(json.dumps(plates.summary(result)))
+
+
 def run_reconstruct(args, grid, crs):
     reconstruction.build(args.phase, overwrite=args.overwrite)
 
@@ -81,6 +216,13 @@ def run_reconstruct(args, grid, crs):
 VERBS = {
     "reconstruct": run_reconstruct,
     "climate": run_climate,
+    "hydrology": run_hydrology,
+    "erosion": run_erosion,
+    "deserts": run_deserts,
+    "settlements": run_settlements,
+    "networks": run_networks,
+    "lights": run_lights,
+    "plates": run_plates,
     "seafloor": run_seafloor,
     "history": run_history,
     "boundaries": run_boundaries,
@@ -95,14 +237,19 @@ def parse_args(argv=None) -> argparse.Namespace:
         description="One verb per algorithm, each reading a shamash-core "
         "tectonics phase directory and writing ESRI ASCII grids into OUT. "
         "reconstruct writes the phase's own snapshots instead, so takes no "
-        "OUT; climate reads a dem.png and --planet planet.json instead of a "
-        "phase.",
+        "OUT; climate, hydrology, erosion, deserts, settlements and networks read a "
+        "dem.png and "
+        "--planet planet.json instead of a phase; lights reads the networks "
+        "directory settlements and networks wrote; plates generates a phase-1 seed into the directory given, from "
+        "--planet plates.json.",
     )
     parser.add_argument("verb", choices=VERBS)
     parser.add_argument(
         "phase",
         type=Path,
-        help="<body>/tectonics/phase-N; for climate, the dem.png to read",
+        help="<body>/tectonics/phase-N; for climate, hydrology, erosion, deserts "
+        "and settlements, the dem.png to read; for lights, the networks directory; "
+        "for plates, the directory to write",
     )
     parser.add_argument("out", type=Path, nargs="?", help="every verb but reconstruct")
     parser.add_argument("--resolution", type=float, default=0.5, help="degrees")
@@ -136,12 +283,53 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="climate: the body's parameters, climate/planet.json from shamash-core",
     )
     parser.add_argument(
+        "--map-width",
+        type=int,
+        default=10000,
+        help="hydrology: px of the map water.png is drawn for",
+    )
+    parser.add_argument(
+        "--river-discharge",
+        type=float,
+        default=50.0,
+        help="hydrology: m3/s from which a channel is a river",
+    )
+    parser.add_argument("--duration", type=float, default=2.0, help="erosion: Myr")
+    parser.add_argument(
+        "--erodibility", type=float, default=1.0, help="erosion: times the calibrated K"
+    )
+    parser.add_argument(
+        "--deposition",
+        type=float,
+        default=1.0,
+        help="erosion: G, the deposition coefficient",
+    )
+    parser.add_argument(
+        "--glacial",
+        type=float,
+        default=2.0,
+        help="erosion: glacial over fluvial erodibility",
+    )
+    parser.add_argument("--steps", type=int, default=10, help="erosion: time steps")
+    parser.add_argument(
+        "--aoi",
+        type=Path,
+        help="erosion: a GeoJSON of lon/lat polygons; only they erode, tapered "
+        "inwards over {:g} km".format(erosion.AOI_TAPER),
+    )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        help="settlements and networks: networks/input.json (settings, fixed "
+        "cities, rivers, lakes)",
+    )
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="reconstruct replaces the phase's snapshots",
     )
     args = parser.parse_args(argv)
-    if args.out is None and args.verb != "reconstruct":
+    if args.out is None and args.verb not in ("reconstruct", "plates", "lights"):
         parser.error("{} writes into OUT; give one".format(args.verb))
     return args
 

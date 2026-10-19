@@ -1,5 +1,7 @@
 import numpy
 
+from orogen.grid import box_mean
+
 REACH = 1500.0
 
 BLUR = 50.0
@@ -61,19 +63,7 @@ def relief(samples, grid, radius_km) -> numpy.ndarray:
 def blurred(values, grid, radius_km) -> numpy.ndarray:
     cell_km = radius_km * numpy.radians(grid.resolution)
     half = max(1, round(BLUR / cell_km / 2))
-    for _ in range(2):
-        for axis, mode in ((1, "wrap"), (0, "edge")):
-            pad = [(0, 0), (0, 0)]
-            pad[axis] = (half + 1, half)
-            summed = numpy.cumsum(numpy.pad(values, pad, mode=mode), axis=axis)
-            ahead = numpy.take(
-                summed, numpy.arange(2 * half + 1, summed.shape[axis]), axis
-            )
-            behind = numpy.take(
-                summed, numpy.arange(0, summed.shape[axis] - 2 * half - 1), axis
-            )
-            values = (ahead - behind) / (2 * half + 1)
-    return values
+    return box_mean(box_mean(values, half), half)
 
 
 def nearest(samples, grid, radius_km) -> tuple:

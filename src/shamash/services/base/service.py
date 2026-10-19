@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import shamash as sh
@@ -7,6 +8,15 @@ class BaseService:
     @staticmethod
     def default_world_path() -> Path:
         return Path(__file__).resolve().parents[2] / "data" / "default.yml"
+
+    @staticmethod
+    def new_world(path: Path, empty: bool = False) -> None:
+        if empty:
+            Path(path).write_text("world:\n  entities: []\n", encoding="utf-8")
+            sh.logger.info("Wrote %s, an empty world", path)
+            return
+        shutil.copyfile(BaseService.default_world_path(), path)
+        sh.logger.info("Wrote %s, a copy of the seed world", path)
 
     def run(
         self,

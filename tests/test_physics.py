@@ -76,6 +76,44 @@ class EarthReferenceValues(unittest.TestCase):
                 sh.god.summons("earth").surface_temperature[0], 289.3, delta=0.1
             )
 
+    def test_tectonics(self):
+        with computed():
+            t = sh.god.summons("earth_tectonics")
+            checks = {
+                "mantle depth (km)": (t.mantle_depth / 1000, 2881, 1),
+                "temperature contrast (K)": (t.mantle_temperature_contrast, 1292, 1),
+                "Rayleigh number": (t.rayleigh_number / 1e7, 4.052, 0.001),
+                "heat flux (mW/m2)": (t.surface_heat_flux * 1000, 59.7, 0.1),
+                "plate speed (mm/yr)": (
+                    u.convert(t.plate_speed, u.VelocityUnit.M_S, u.VelocityUnit.MM_YR),
+                    49.3,
+                    0.1,
+                ),
+            }
+            for name, (actual, expected, delta) in checks.items():
+                with self.subTest(value=name):
+                    self.assertAlmostEqual(actual, expected, delta=delta)
+            self.assertEqual(t.convection_degree, 5)
+            self.assertEqual(t.tectonic_regime, "mobile lid")
+
+    def test_a_dry_or_small_planet_has_a_stagnant_lid(self):
+        for label, data in (
+            ("dry, like Venus", seed_world(Tectonics={"yield_stress": 4e8})),
+            (
+                "small, like Mars",
+                seed_world(
+                    Planet={
+                        "mass": {"value": 0.107, "unit": "MEarth"},
+                        "density": {"value": 3933, "unit": "kg/m³"},
+                    }
+                ),
+            ),
+        ):
+            with self.subTest(planet=label), computed(data):
+                self.assertEqual(
+                    sh.god.summons("earth_tectonics").tectonic_regime, "stagnant lid"
+                )
+
     def test_flux_pairs_run_perihelion_first(self):
         with computed():
             earth = sh.god.summons("earth")

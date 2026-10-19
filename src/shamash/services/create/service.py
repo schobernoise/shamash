@@ -153,7 +153,7 @@ class CreateService:
             check_parent("Orbit", field, parent)
         entity_id = entity_id or self._free_id("Orbit")
         if "semi_major_axis" in values:
-            axis = self._coerce(
+            axis = coerce(
                 self._field(sh.models.Orbit, "semi_major_axis"),
                 values["semi_major_axis"],
                 ("Orbit", entity_id, "semi_major_axis"),
@@ -232,9 +232,7 @@ class CreateService:
         for name in sorted(set(sh.utils.required_fields(cls)) | set(values)):
             field = fields[name]
             if name in values:
-                kwargs[name] = self._coerce(
-                    field, values[name], (type_name, entity_id, name)
-                )
+                kwargs[name] = coerce(field, values[name], (type_name, entity_id, name))
             else:
                 kwargs[name] = self._ask_field(cls, type_name, entity_id, name)
         return kwargs
@@ -258,25 +256,7 @@ class CreateService:
                 }
             ]
         )[name]
-        return self._coerce(field, answer, (type_name, entity_id, name))
-
-    @staticmethod
-    def _coerce(field, answer, context):
-        loader = sh.services.Worldloader()
-        if not isinstance(answer, str):
-            return loader.resolve_value(answer, field, context)
-        if field.type is dict:
-            return dict(_species(part, context) for part in answer.split(",") if part)
-        if not _is_numeric(field):
-            return answer
-        number, sep, symbol = answer.partition(":")
-        try:
-            number = float(number)
-        except ValueError:
-            raise sh.core.exceptions.InvalidValueError(*context, answer) from None
-        if not sep:
-            return loader.resolve_value(number, field, context)
-        return loader.resolve_value({"value": number, "unit": symbol}, field, context)
+        return coerce(field, answer, (type_name, entity_id, name))
 
     def _link_backrefs(self, cls, entity, values: dict) -> None:
         for field in sh.utils.parent_fields(cls):
@@ -291,6 +271,24 @@ class CreateService:
         target = getattr(parent, name, None)
         if isinstance(target, list) and entity_id not in target:
             target.append(entity_id)
+
+
+def coerce(field, answer, context):
+    loader = sh.services.Worldloader()
+    if not isinstance(answer, str):
+        return loader.resolve_value(answer, field, context)
+    if field.type is dict:
+        return dict(_species(part, context) for part in answer.split(",") if part)
+    if not _is_numeric(field):
+        return answer
+    number, sep, symbol = answer.partition(":")
+    try:
+        number = float(number)
+    except ValueError:
+        raise sh.core.exceptions.InvalidValueError(*context, answer) from None
+    if not sep:
+        return loader.resolve_value(number, field, context)
+    return loader.resolve_value({"value": number, "unit": symbol}, field, context)
 
 
 def _is_numeric(field) -> bool:

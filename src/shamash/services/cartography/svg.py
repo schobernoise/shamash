@@ -160,6 +160,25 @@ def polygon_path(polygons) -> str:
     )
 
 
+def circle_path(circles) -> str:
+    return " ".join(
+        "M{},{} a{r},{r} 0 1,0 {d},0 a{r},{r} 0 1,0 -{d},0 Z".format(
+            _num(lon + 180 - radius), _num(90 - lat), r=_num(radius), d=_num(2 * radius)
+        )
+        for lon, lat, radius in circles
+    )
+
+
+def line_path(lines) -> str:
+    return " ".join(
+        "M"
+        + " L".join(
+            "{},{}".format(_num(lon + 180), _num(90 - lat)) for lon, lat in line
+        )
+        for line in lines
+    )
+
+
 def lines(
     layer: ET.Element, d: str, stroke: str, width: float, dash: tuple = ()
 ) -> None:

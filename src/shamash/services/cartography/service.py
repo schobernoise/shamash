@@ -11,6 +11,7 @@ import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import ruamel.yaml
 import yaml
 
 import shamash as sh
@@ -27,7 +28,11 @@ PROJECTIONS = (
 
 MANIFEST = "map.yml"
 EXPORT_SCRIPT = "export.sh"
-SETUP_SCRIPT = "setup.sh"
+BUILD_SCRIPT = "build.sh"
+OLD_BUILD_SCRIPT = "setup.sh"
+SCRIPT_HEADER = (
+    "# Written by `shamash map init` and `map refresh`; rerun either to regenerate."
+)
 
 ELEVATION_RANGE = (-11200.0, 9200.0)
 
@@ -35,11 +40,41 @@ CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
 
 OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 
-TECTONICS = {"duration": 200.0, "step": 10.0}
+TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
 
 TERRAIN = {"resolution": 0.1, "seed": 0}
 
 CLIMATE = {"resolution": 1.0}
+
+HYDROLOGY = {"river_discharge": 50.0}
+
+EROSION = {
+    "duration": 0.0,
+    "erodibility": 1.0,
+    "deposition": 1.0,
+    "glacial": 2.0,
+    "steps": 10,
+}
+
+CITY_RADIUS = (0.12, 0.6)
+OBJECT_SIZE = 0.15
+
+ROAD_STYLES = (
+    ("lane", "fill:none;stroke:#2a5a9a;stroke-width:0.05;stroke-dasharray:0.3,0.2"),
+    ("track", "fill:none;stroke:#8a6a4a;stroke-width:0.04"),
+    ("road", "fill:none;stroke:#a0522d;stroke-width:0.08"),
+    ("highway", "fill:none;stroke:#8a2a1a;stroke-width:0.14"),
+)
+
+NETWORKS = {
+    "cities": 100,
+    "largest": 1000000.0,
+    "zipf": 1.0,
+    "spacing": 300.0,
+    "seed": 0,
+    "navigable": 500.0,
+    "sea_lanes": 1,
+}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
@@ -243,9 +278,14 @@ class CartographyService:
         major: float = 30.0,
         minor: float = 10.0,
     ) -> None:
-        if directory.exists() and any(directory.iterdir()):
+        own_world = [Path(world_path).resolve()] if world_path else []
+        if directory.exists() and [
+            entry.resolve() for entry in directory.iterdir()
+        ] not in ([], own_world):
             raise sh.core.exceptions.MapProjectError(
-                str(directory), "not empty; map init only starts a new project"
+                str(directory),
+                "not empty; map init only starts a new project (a folder may hold "
+                "nothing but the world file it maps)",
             )
         body = self._surface(entity_id)
         widths = {entity_id: width}
@@ -274,6 +314,10 @@ class CartographyService:
                 "tectonics": dict(TECTONICS),
                 "terrain": dict(TERRAIN),
                 "climate": dict(CLIMATE),
+                "hydrology": dict(HYDROLOGY),
+                "erosion": dict(EROSION),
+                "networks": dict(NETWORKS),
+                "objects": {},
             }
             for body_id, body_width in widths.items()
         }
@@ -378,8 +422,29 @@ class CartographyService:
                         _qgis_phase(directory, phase)
                         for phase in sh.services.tectonics.phases(directory, body_id)
                     ],
-                    "terrain": "../{}/terrain/dem.png".format(body_id),
+                    "terrain": "../{}".format(
+                        sh.services.terrain.current_dem(
+                            directory, body_id, manifest["bodies"][body_id]
+                        )
+                        .relative_to(directory)
+                        .as_posix()
+                    ),
+                    "erosion": "../{}/erosion".format(body_id),
+                    "aoi": "../{}".format(
+                        sh.services.erosion.aoi_path(directory, body_id)
+                        .relative_to(directory)
+                        .as_posix()
+                    ),
+                    "deserts": "../{}/deserts".format(body_id),
+                    "networks": "../{}/networks".format(body_id),
+                    "fixed_cities": "../{}".format(
+                        sh.services.networks.fixed_cities_path(directory, body_id)
+                        .relative_to(directory)
+                        .as_posix()
+                    ),
                     "climate": "../{}/climate".format(body_id),
+                    "hydrology": "../{}/hydrology".format(body_id),
+                    "convection": "../{}/tectonics/convection".format(body_id),
                     "elevation": snapped_elevation(
                         body_id, manifest["bodies"][body_id]["elevation"]
                     )[0],
@@ -422,45 +487,81 @@ class CartographyService:
 
     def _write_scripts(self, directory: Path, manifest: dict) -> None:
         self._write_export_script(directory, manifest)
-        self._write_setup_script(directory)
+        self._write_build_script(directory)
 
-    def _write_setup_script(self, directory: Path) -> None:
-        shamash = "{} -m shamash".format(shlex.quote(sys.executable))
+    def _write_build_script(self, directory: Path) -> None:
+        shamash = shlex.quote(os.environ.get("SHAMASH_EXECUTABLE") or sys.executable)
+        if "SHAMASH_EXECUTABLE" not in os.environ and not getattr(sys, "frozen", False):
+            shamash += " -m shamash"
+        steps = [
+            ("reconstruct the tectonics", '"${SHAMASH[@]}" map tectonics .'),
+            ("redraw shamash's layers", '"${SHAMASH[@]}" map refresh .'),
+            ("build the terrain", '"${SHAMASH[@]}" map terrain .'),
+            ("simulate the climate", '"${SHAMASH[@]}" map climate .'),
+            ("erode", '"${SHAMASH[@]}" map erosion .'),
+            ("route rivers and lakes", '"${SHAMASH[@]}" map hydrology .'),
+            ("find sand seas", '"${SHAMASH[@]}" map deserts .'),
+            ("place cities and roads", '"${SHAMASH[@]}" map networks .'),
+            ("export the PNGs from Inkscape", "./{}".format(EXPORT_SCRIPT)),
+            ("georeference the PNGs", '"${SHAMASH[@]}" map georeference .'),
+            ("write the QGIS inputs", '"${SHAMASH[@]}" map qgis .'),
+            (
+                "build the QGIS projects",
+                'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py '
+                "--overwrite",
+            ),
+            ("write the Blender inputs", '"${SHAMASH[@]}" map blender .'),
+            (
+                "build the Blender scene",
+                '"$BLENDER" -b --python-exit-code 1 -P blender/build_scene.py -- '
+                "--overwrite",
+            ),
+        ]
         _write_script(
-            directory / SETUP_SCRIPT,
+            directory / BUILD_SCRIPT,
             [
                 "#!/usr/bin/env bash",
-                "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
-                "# Regenerates everything derived from map.yml and the SVGs: grid layers,",
-                "# export.sh, the PNGs, their georeferencing, the QGIS projects and the",
-                "# Blender scene. Save and close the SVGs in Inkscape first. The .qgz and",
-                "# scene.blend are rebuilt from scratch: keep your own work in separate files.",
-                "# Plates drawn in the latest <id>/tectonics/phase-N/plates.gpkg are",
-                "# reconstructed first, and the terrain and its climate are built from them.",
+                SCRIPT_HEADER,
+                "# Regenerates everything derived from the world, map.yml and the SVGs:",
+                "# the tectonics, terrain, climate, rivers, sand seas and cities, export.sh,",
+                "# the PNGs, their georeferencing, the QGIS projects and the Blender scene.",
+                "# Save and close the SVGs in Inkscape first. The .qgz and scene.blend are",
+                "# rebuilt from scratch: keep your own work in separate files. Every step",
+                "# first prints [step/steps] and what it does.",
                 "set -euo pipefail",
                 'cd "$(dirname "$0")"',
                 "SHAMASH=({})".format(shamash),
                 'QGIS_PYTHON="${QGIS_PYTHON:-python3}"',
                 'BLENDER="${BLENDER:-blender}"',
                 "",
-                '"${SHAMASH[@]}" map tectonics .',
-                '"${SHAMASH[@]}" map refresh .',
-                '"${SHAMASH[@]}" map terrain .',
-                '"${SHAMASH[@]}" map climate .',
-                "./{}".format(EXPORT_SCRIPT),
-                '"${SHAMASH[@]}" map georeference .',
-                '"${SHAMASH[@]}" map qgis .',
-                'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py --overwrite',
-                '"${SHAMASH[@]}" map blender .',
-                '"$BLENDER" -b --python-exit-code 1 -P blender/build_scene.py -- --overwrite',
+            ]
+            + [
+                line
+                for number, (label, command) in enumerate(steps, 1)
+                for line in (
+                    'echo "[{}/{}] {}"'.format(number, len(steps), label),
+                    command,
+                )
             ],
         )
+        old = directory / OLD_BUILD_SCRIPT
+        if not old.is_file():
+            return
+        if old.read_text(encoding="utf-8").splitlines()[1:2] == [SCRIPT_HEADER]:
+            old.unlink()
+            sh.logger.info("Removed %s: %s replaces it", old, BUILD_SCRIPT)
+        else:
+            sh.logger.warning(
+                "%s is not one shamash wrote, so it was left; %s is the build script now",
+                old,
+                BUILD_SCRIPT,
+            )
 
     def _write_export_script(self, directory: Path, manifest: dict) -> None:
         channels = sh.services.svg.CHANNELS
         lines = [
             "#!/usr/bin/env bash",
-            "# Written by `shamash map init` and `map refresh`; rerun either to regenerate.",
+            SCRIPT_HEADER,
             "# Exports each body's map.png (no grid, no channels) and one PNG per",
             "# channel, from Inkscape. Then: shamash map georeference, map qgis, map blender.",
             "set -euo pipefail",
@@ -511,10 +612,14 @@ class CartographyService:
     ):
         tracks = self._ground_tracks(body_id, width)
         tectonics = self._tectonics(directory, body_id, width)
+        deserts = self._deserts(directory, body_id, width)
+        networks = self._networks(directory, body_id, width)
         return (
             [self._grid(body_id, width, major, minor)]
             + ([tracks] if tracks else [])
             + ([tectonics] if tectonics else [])
+            + ([deserts] if deserts else [])
+            + ([networks] if networks else [])
         )
 
     def _tectonics(self, directory: Path, body_id: str, width: int):
@@ -556,6 +661,136 @@ class CartographyService:
             )
             layer.append(sublayer)
         return layer if len(layer) else None
+
+    def _deserts(self, directory: Path, body_id: str, width: int):
+        found = sh.services.deserts.deserts_directory(directory, body_id)
+        if not (found / "ergs.geojson").is_file():
+            return None
+        layer = sh.services.svg.owned_layer("shamash-deserts", "shamash: deserts")
+        for kind, style, path_data in (
+            (
+                "ergs",
+                "fill:#e0b860;fill-opacity:0.35;stroke:#a07830;stroke-width:0.05",
+                sh.services.svg.polygon_path,
+            ),
+            (
+                "crests",
+                "fill:none;stroke:#7a5520;stroke-width:0.04",
+                sh.services.svg.line_path,
+            ),
+        ):
+            features = json.loads(
+                (found / "{}.geojson".format(kind)).read_text(encoding="utf-8")
+            )["features"]
+            parts = [
+                part
+                for feature in features
+                for part in (
+                    sh.services.tectonics.gpkg.polygons(feature["geometry"])
+                    if kind == "ergs"
+                    else feature["geometry"]["coordinates"]
+                )
+            ]
+            sublayer = sh.services.svg.owned_layer(
+                "shamash-deserts-" + kind,
+                "sand seas" if kind == "ergs" else "dune crests",
+            )
+            sh.services.svg.degree_path(
+                sublayer,
+                "shamash-deserts-{}-path".format(kind),
+                path_data(parts),
+                width,
+                style,
+            )
+            layer.append(sublayer)
+        return layer
+
+    def _networks(self, directory: Path, body_id: str, width: int):
+        path = sh.services.networks.networks_directory(directory, body_id) / (
+            "cities.geojson"
+        )
+        if not path.is_file():
+            return None
+        features = json.loads(path.read_text(encoding="utf-8"))["features"]
+        largest = max((f["properties"]["population"] for f in features), default=1)
+        layer = sh.services.svg.owned_layer("shamash-networks", "shamash: networks")
+        roads = path.with_name("roads.geojson")
+        found = (
+            json.loads(roads.read_text(encoding="utf-8"))["features"]
+            if roads.is_file()
+            else []
+        )
+        for name, style in ROAD_STYLES:
+            lines = [
+                line
+                for feature in found
+                if feature["properties"]["class"] == name
+                for line in (
+                    [feature["geometry"]["coordinates"]]
+                    if feature["geometry"]["type"] == "LineString"
+                    else feature["geometry"]["coordinates"]
+                )
+            ]
+            if not lines:
+                continue
+            roads_layer = sh.services.svg.owned_layer(
+                "shamash-networks-" + name, name + "s"
+            )
+            sh.services.svg.degree_path(
+                roads_layer,
+                "shamash-networks-{}-path".format(name),
+                sh.services.svg.line_path(lines),
+                width,
+                style,
+            )
+            layer.append(roads_layer)
+        sublayer = sh.services.svg.owned_layer("shamash-networks-cities", "cities")
+        sh.services.svg.degree_path(
+            sublayer,
+            "shamash-networks-cities-path",
+            sh.services.svg.circle_path(
+                (
+                    *f["geometry"]["coordinates"],
+                    CITY_RADIUS[0]
+                    + (CITY_RADIUS[1] - CITY_RADIUS[0])
+                    * (f["properties"]["population"] / largest) ** 0.5,
+                )
+                for f in features
+            ),
+            width,
+            "fill:#f0e0c0;fill-opacity:0.8;stroke:#402010;stroke-width:0.04",
+        )
+        layer.append(sublayer)
+        placed = path.with_name("objects.geojson")
+        points = (
+            [
+                feature["geometry"]["coordinates"]
+                for feature in json.loads(placed.read_text(encoding="utf-8"))[
+                    "features"
+                ]
+            ]
+            if placed.is_file()
+            else []
+        )
+        if points:
+            marks = sh.services.svg.owned_layer("shamash-networks-objects", "objects")
+            size = OBJECT_SIZE
+            sh.services.svg.degree_path(
+                marks,
+                "shamash-networks-objects-path",
+                sh.services.svg.line_path(
+                    line
+                    for lon, lat in points
+                    for line in (
+                        [(lon - size, lat - size), (lon + size, lat + size)],
+                        [(lon - size, lat + size), (lon + size, lat - size)],
+                    )
+                ),
+                width,
+                "fill:none;stroke:#402010;stroke-width:0.05",
+            )
+            layer.append(marks)
+        return layer
 
     def _ground_tracks(self, body_id: str, width: int):
         body = sh.god.summons(body_id)
@@ -813,6 +1048,10 @@ def read_manifest(directory: Path) -> dict:
     manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         manifest = {}
+    return checked_manifest(path, manifest)
+
+
+def checked_manifest(path: Path, manifest: dict) -> dict:
     missing = [
         key for key in ("world", "body", "grid", "bodies") if key not in manifest
     ]
@@ -835,6 +1074,51 @@ def read_manifest(directory: Path) -> dict:
         _check_placement(path, body_id, body, "tectonics", TECTONICS)
         _check_placement(path, body_id, body, "terrain", TERRAIN)
         _check_placement(path, body_id, body, "climate", CLIMATE)
+        _check_placement(path, body_id, body, "hydrology", HYDROLOGY)
+        _check_placement(path, body_id, body, "erosion", EROSION)
+        _check_placement(path, body_id, body, "networks", NETWORKS)
+        _check_objects(path, body_id, body.get("objects") or {})
+        networks = placement(body, "networks", NETWORKS)
+        if (
+            networks["cities"] < 1
+            or networks["cities"] != int(networks["cities"])
+            or networks["largest"] <= 0
+            or networks["zipf"] <= 0
+            or networks["spacing"] < 0
+            or networks["seed"] != int(networks["seed"])
+            or networks["navigable"] <= 0
+            or networks["sea_lanes"] not in (0, 1)
+        ):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.networks takes a whole number of cities >= 1, the largest "
+                "city's population > 0, a zipf exponent > 0, spacing >= 0 (km around "
+                "the largest city), a whole-number seed, navigable > 0 (m3/s from "
+                "which a river carries boats) and sea_lanes 0 or 1 (got {!r})".format(
+                    body_id, networks
+                ),
+            )
+        erosion = placement(body, "erosion", EROSION)
+        if (
+            erosion["duration"] < 0
+            or erosion["erodibility"] <= 0
+            or erosion["deposition"] < 0
+            or erosion["glacial"] < 0
+            or erosion["steps"] < 1
+            or erosion["steps"] != int(erosion["steps"])
+        ):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.erosion takes duration >= 0 (Myr, 0 is off), erodibility > 0, "
+                "deposition >= 0, glacial >= 0 and a whole number of steps >= 1 "
+                "(got {!r})".format(body_id, erosion),
+            )
+        if placement(body, "hydrology", HYDROLOGY)["river_discharge"] <= 0:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.hydrology.river_discharge is in m3/s and must be more "
+                "than 0".format(body_id),
+            )
         if not 0 < placement(body, "climate", CLIMATE)["resolution"] <= 5:
             raise sh.core.exceptions.MapProjectError(
                 str(path),
@@ -848,6 +1132,12 @@ def read_manifest(directory: Path) -> dict:
                 "and at most 1".format(body_id),
             )
         timeline = placement(body, "tectonics", TECTONICS)
+        if not 0 < timeline["resolution"] <= 5:
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.tectonics.resolution is in degrees per cell, more than 0 "
+                "and at most 5".format(body_id),
+            )
         if not 0 < timeline["step"] <= timeline["duration"]:
             raise sh.core.exceptions.MapProjectError(
                 str(path),
@@ -861,6 +1151,51 @@ def read_manifest(directory: Path) -> dict:
                 "must be more than 1".format(body_id),
             )
     return manifest
+
+
+PLACEMENTS = {
+    "camera": CAMERA,
+    "observer": OBSERVER,
+    "tectonics": TECTONICS,
+    "terrain": TERRAIN,
+    "climate": CLIMATE,
+    "hydrology": HYDROLOGY,
+    "erosion": EROSION,
+    "networks": NETWORKS,
+}
+
+
+def set_body_settings(
+    directory: Path, body_id: str, section: str, values: dict
+) -> None:
+    if section not in PLACEMENTS:
+        raise ValueError(
+            "map set takes {}, not {!r}".format(", ".join(PLACEMENTS), section)
+        )
+    path = directory / MANIFEST
+    read_manifest(directory)
+    round_trip = ruamel.yaml.YAML()
+    round_trip.representer.add_representer(
+        type(None),
+        lambda representer, _: representer.represent_scalar(
+            "tag:yaml.org,2002:null", "null"
+        ),
+    )
+    document = round_trip.load(path.read_text(encoding="utf-8"))
+    if body_id not in document["bodies"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "lists no body {!r}".format(body_id)
+        )
+    body = document["bodies"][body_id]
+    if section not in body:
+        body[section] = {}
+    body[section].update(values)
+    checked_manifest(path, document)
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8") as stream:
+        round_trip.dump(document, stream)
+    os.replace(temporary, path)
+    sh.logger.info("Set bodies.%s.%s %s in %s", body_id, section, values, path)
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:
@@ -883,6 +1218,52 @@ def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: d
                 body_id, key, ", ".join(defaults), given
             ),
         )
+
+
+def _check_objects(path: Path, body_id: str, recipes) -> None:
+    import orogen.suitability
+
+    def refuse(problem: str):
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "bodies.{}.objects: {}".format(body_id, problem)
+        )
+
+    if not isinstance(recipes, dict):
+        refuse(
+            "needs a mapping of kinds, e.g. mines: {count: 30, spacing: 150, weights: {steep: 1}}"
+        )
+    for kind, recipe in recipes.items():
+        if not isinstance(recipe, dict) or set(recipe) != {
+            "count",
+            "spacing",
+            "weights",
+        }:
+            refuse("{} needs exactly count, spacing (km) and weights".format(kind))
+        count, spacing, weights = recipe["count"], recipe["spacing"], recipe["weights"]
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            refuse("{}.count must be a whole number of at least 1".format(kind))
+        if (
+            not isinstance(spacing, (int, float))
+            or isinstance(spacing, bool)
+            or spacing < 0
+        ):
+            refuse("{}.spacing is in km and must be at least 0".format(kind))
+        if not isinstance(weights, dict) or not weights:
+            refuse("{}.weights needs at least one factor".format(kind))
+        unknown = set(weights) - set(orogen.suitability.FACTORS)
+        if unknown:
+            refuse(
+                "{} weighs unknown factors {}; known: {}".format(
+                    kind,
+                    ", ".join(sorted(unknown)),
+                    ", ".join(orogen.suitability.FACTORS),
+                )
+            )
+        if not all(
+            isinstance(w, (int, float)) and not isinstance(w, bool)
+            for w in weights.values()
+        ):
+            refuse("{}.weights must be numbers".format(kind))
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:

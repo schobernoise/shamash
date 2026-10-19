@@ -120,3 +120,8 @@ world:
       name: Terran Magnetosphere
       description: The magnetic cavity shielding our home planet.
       parent_moon_or_planet: earth
+    - type: Tectonics
+      id: earth_tectonics
+      name: Terran Tectonics
+      description: The convecting mantle that moves our home planet's plates.
+      parent_moon_or_planet: earth

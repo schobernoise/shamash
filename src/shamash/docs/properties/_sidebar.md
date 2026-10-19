@@ -145,6 +145,23 @@
   - [stellar_wind_density](/properties/Magnetosphere/stellar_wind_density.md)
   - [stellar_wind_pressure](/properties/Magnetosphere/stellar_wind_pressure.md)
 
+- Tectonics
+  - [description](/properties/Tectonics/description.md)
+  - [name](/properties/Tectonics/name.md)
+  - [parent_moon_or_planet](/properties/Tectonics/parent_moon_or_planet.md)
+  - [continental_fraction](/properties/Tectonics/continental_fraction.md)
+  - [mantle_viscosity](/properties/Tectonics/mantle_viscosity.md)
+  - [radiogenic_abundance](/properties/Tectonics/radiogenic_abundance.md)
+  - [yield_stress](/properties/Tectonics/yield_stress.md)
+  - [convection_degree](/properties/Tectonics/convection_degree.md)
+  - [mantle_depth](/properties/Tectonics/mantle_depth.md)
+  - [mantle_temperature_contrast](/properties/Tectonics/mantle_temperature_contrast.md)
+  - [plate_speed](/properties/Tectonics/plate_speed.md)
+  - [radiogenic_heating](/properties/Tectonics/radiogenic_heating.md)
+  - [rayleigh_number](/properties/Tectonics/rayleigh_number.md)
+  - [surface_heat_flux](/properties/Tectonics/surface_heat_flux.md)
+  - [tectonic_regime](/properties/Tectonics/tectonic_regime.md)
+
 - Settings
   - [default_first_moon_orbit_radius](/properties/Settings/default_first_moon_orbit_radius.md)
   - [default_laplace_resonance_ratio](/properties/Settings/default_laplace_resonance_ratio.md)

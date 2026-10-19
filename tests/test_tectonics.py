@@ -13,10 +13,12 @@ from pathlib import Path
 import shapely
 import yaml
 from naturedynamics.geophysics import plate_kinematics as pk
+from orogen import plates as generated
 from orogen import rotation, tiling
+from orogen.grid import Grid
 
 import shamash as sh
-from tests.worlds import computed, quiet_logging
+from tests.worlds import computed, quiet_logging, seed_world
 
 FIXTURE = Path(__file__).resolve().parent / "data" / "plates.gpkg"
 
@@ -516,6 +518,106 @@ class Prepare(SeedProject, unittest.TestCase):
             any(g.get("id") == "shamash-tectonics" for g in moon),
             "nothing reconstructed there",
         )
+
+
+class Generate(SeedProject, unittest.TestCase):
+    EARTH = {
+        "radius": 6.371e6,
+        "degree": 5,
+        "plate_speed": 49.3,
+        "continental_fraction": 0.3,
+        "duration": 200.0,
+        "regime": "mobile lid",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.result = generated.generate(cls.EARTH, Grid(4.0), 0)
+
+    def setUp(self):
+        super().setUp()
+        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        manifest["bodies"]["earth"]["tectonics"]["resolution"] = 4.0
+        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+
+    def generate(self, data=None, overwrite=False):
+        with computed(data), contextlib.redirect_stdout(io.StringIO()):
+            return sh.services.TectonicsService().generate(self.project, overwrite)
+
+    def test_the_seed_holds_plates_arrows_and_continents(self):
+        self.assertEqual(self.generate(), ["earth"])
+        seed = self.phase() / "seed"
+        read = lambda name: json.loads((seed / (name + ".geojson")).read_text())
+        plates = {f["properties"]["PLATEID1"] for f in read("plates")["features"]}
+        arrows = [f["properties"]["PLATEID1"] for f in read("motion")["features"]]
+        self.assertGreater(len(plates), 10)
+        self.assertEqual(sorted(arrows), sorted(plates), "one arrow per plate")
+        self.assertTrue(read("continents")["features"])
+        self.assertEqual(json.loads((seed / "plates.json").read_text())["degree"], 5)
+        convection = self.project / "earth" / "tectonics" / "convection"
+        self.assertTrue((convection / "convection.asc").is_file())
+        self.assertTrue((convection / "flow.geojson").is_file())
+
+    def test_a_drawing_is_only_replaced_when_asked(self):
+        self.draw()
+        with self.assertRaises(sh.core.exceptions.MapProjectError):
+            self.generate()
+        self.generate(overwrite=True)
+        self.assertTrue((self.phase() / "plates.gpkg.bak").is_file())
+        self.assertFalse((self.phase() / "plates.gpkg").exists())
+        with self.assertRaises(sh.core.exceptions.MapProjectError):
+            self.generate()
+
+    def test_map_tectonics_reads_the_seed_without_qgis(self):
+        self.generate()
+        seed = self.phase() / "seed"
+        tectonics = sh.services.tectonics.service
+        plates = tectonics.plate_ids(seed, tectonics.seed_layer(seed, "plates"))
+        motions = tectonics.plate_motions(
+            seed, plates, tectonics.seed_layer(seed, "motion")
+        )
+        self.assertEqual(sorted(motions), sorted(plates))
+
+    def test_a_stagnant_lid_is_one_plate_that_stands_still(self):
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logs:
+            self.generate(seed_world(Tectonics={"yield_stress": 4e8}))
+        self.assertIn("stagnant lid", logs.output[0])
+        seed = self.phase() / "seed"
+        self.assertEqual(
+            len(json.loads((seed / "plates.geojson").read_text())["features"]), 1
+        )
+        self.assertEqual(
+            json.loads((seed / "motion.geojson").read_text())["features"], []
+        )
+
+    def test_the_plates_tile_the_globe(self):
+        result = self.result
+        shapes = [shapely.union_all(parts) for _, parts in result["plates"]]
+        total = sum(tiling.surface_fraction(shape) for shape in shapes)
+        covered = tiling.surface_fraction(shapely.union_all(shapes))
+        self.assertAlmostEqual(covered, 1.0, delta=1e-3)
+        self.assertAlmostEqual(total, covered, delta=1e-3, msg="no overlap")
+
+    def test_an_arrow_on_its_poles_equator_gives_back_the_fitted_rotation(self):
+        result = self.result
+        seconds = self.EARTH["duration"] * generated.SECONDS_PER_MYR
+        exact = [(k, line) for k, line, on_equator in result["motion"] if on_equator]
+        self.assertGreater(len(exact), 5)
+        for plate_id, line in exact:
+            with self.subTest(plate=plate_id):
+                (lon0, lat0), (lon1, lat1) = line[0], line[-1]
+                pole, angle = pk.euler_pole_from_arc(ll(lat0, lon0), ll(lat1, lon1))
+                spin = result["spins"][plate_id - generated.FIRST_PLATE_ID]
+                for got, want in zip(pole, spin * seconds / angle):
+                    self.assertAlmostEqual(got, want, places=9)
+
+    def test_arrows_follow_their_great_circle_across_the_antimeridian(self):
+        for plate_id, line, _ in self.result["motion"]:
+            with self.subTest(plate=plate_id):
+                self.assertTrue(-180 <= line[0][0] <= 180)
+                steps = [abs(b[0] - a[0]) for a, b in zip(line, line[1:])]
+                self.assertLess(max(steps), 180)
 
 
 class Terrain(SeedProject, unittest.TestCase):

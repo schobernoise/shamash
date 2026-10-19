@@ -12,22 +12,35 @@ _EXPORTS = {
     "CelestialService": ("shamash.services.celestial.service", "CelestialService"),
     "ClimateService": ("shamash.services.climate.service", "ClimateService"),
     "CreateService": ("shamash.services.create.service", "CreateService"),
+    "DesertService": ("shamash.services.deserts.service", "DesertService"),
+    "EditService": ("shamash.services.edit.service", "EditService"),
+    "ErosionService": ("shamash.services.erosion.service", "ErosionService"),
+    "HydrologyService": ("shamash.services.hydrology.service", "HydrologyService"),
+    "NetworkService": ("shamash.services.networks.service", "NetworkService"),
     "InteractionService": (
         "shamash.services.interaction.service",
         "InteractionService",
     ),
     "SceneService": ("shamash.services.scene.service", "SceneService"),
+    "SolveService": ("shamash.services.solve.service", "SolveService"),
     "TectonicsService": ("shamash.services.tectonics.service", "TectonicsService"),
     "TerrainService": ("shamash.services.terrain.service", "TerrainService"),
     "check_parent": ("shamash.services.create.service", "check_parent"),
+    "coerce": ("shamash.services.create.service", "coerce"),
+    "legal_parent_types": ("shamash.services.create.service", "legal_parent_types"),
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
+    "WorldFile": ("shamash.services.world.file", "WorldFile"),
     "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
     "tectonics": ("shamash.services.tectonics", None),
     "climate": ("shamash.services.climate", None),
     "terrain": ("shamash.services.terrain", None),
+    "hydrology": ("shamash.services.hydrology", None),
+    "erosion": ("shamash.services.erosion", None),
+    "deserts": ("shamash.services.deserts", None),
+    "networks": ("shamash.services.networks", None),
 }
 
 
@@ -51,13 +64,25 @@ if TYPE_CHECKING:
     from shamash.services import cartography
     from shamash.services.celestial.service import CelestialService
     from shamash.services.climate.service import ClimateService
-    from shamash.services.create.service import CreateService, check_parent
+    from shamash.services.create.service import (
+        CreateService,
+        check_parent,
+        coerce,
+        legal_parent_types,
+    )
+    from shamash.services.edit.service import EditService
+    from shamash.services.world.file import WorldFile
     from shamash.services.interaction.service import InteractionService, refuse_to_ask
     from shamash.services.scene.service import SceneService
+    from shamash.services.solve.service import SolveService
     from shamash.services.tectonics.service import TectonicsService
     from shamash.services.terrain.service import TerrainService
     from shamash.services import tectonics
-    from shamash.services import climate, terrain
+    from shamash.services import climate, deserts, erosion, hydrology, networks, terrain
+    from shamash.services.networks.service import NetworkService
+    from shamash.services.deserts.service import DesertService
+    from shamash.services.erosion.service import ErosionService
+    from shamash.services.hydrology.service import HydrologyService
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
     from shamash.services.cartography import svg

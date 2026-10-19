@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import orogen.grid
+import orogen.hydrology
+
+import shamash as sh
+
+IMAGE_ID = "shamash-hydrology"
+
+
+def hydrology_directory(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "hydrology"
+
+
+class HydrologyService:
+
+    def build(self, directory: Path) -> list:
+        manifest = sh.services.cartography.read_manifest(directory)
+        built = []
+        for body_id, entry in manifest["bodies"].items():
+            dem = sh.services.terrain.current_dem(directory, body_id, entry)
+            climate = sh.services.climate.climate_directory(directory, body_id)
+            if dem.is_file() and (climate / "planet.json").is_file():
+                self._build_body(directory, body_id, entry, dem, climate)
+                built.append(body_id)
+        if not built:
+            sh.logger.warning(
+                "%s: no body has both a DEM and a climate; run `shamash map terrain` "
+                "and `shamash map climate` first",
+                directory,
+            )
+        return built
+
+    def _build_body(self, directory, body_id, entry, dem, climate) -> None:
+        settings = sh.services.cartography.placement(
+            entry, "hydrology", sh.services.cartography.HYDROLOGY
+        )
+        elevation = json.loads(dem.with_name("dem.json").read_text())["elevation"]
+        planet = json.loads((climate / "planet.json").read_text())
+        heights = orogen.grid.read_png16(dem, *elevation)
+        sh.logger.info("%s: routing water over %s", body_id, dem)
+        summary = orogen.hydrology.build(
+            heights,
+            climate,
+            planet,
+            orogen.grid.Grid(180 / heights.shape[0]),
+            hydrology_directory(directory, body_id),
+            entry["width"],
+            float(settings["river_discharge"]),
+            sh.services.CartographyService().crs(body_id, "geographic"),
+        )
+        sh.logger.info(
+            "%s: %d river stretches up to Strahler order %d, the largest %.0f m3/s "
+            "at its mouth; %d lakes, %d terminal lakes, %d salt flats",
+            body_id,
+            summary["rivers"],
+            summary["highest_order"],
+            summary["largest_discharge"],
+            summary["lakes"],
+            summary["terminal_lakes"],
+            summary["salt_flats"],
+        )
+        self._link(directory, body_id, entry["width"])
+
+    def _link(self, directory, body_id, width) -> None:
+        path = directory / body_id / "map.svg"
+        document = sh.services.svg.read(path)
+        channel = sh.services.svg.channel(document, "water")
+        if channel is None:
+            raise sh.core.exceptions.MapProjectError(
+                str(path), "has no water channel; run `shamash map refresh` first"
+            )
+        sh.services.svg.put_image(channel, IMAGE_ID, "hydrology/water.png", width)
+        shutil.copy2(path, path.with_name("map.svg.bak"))
+        sh.services.svg.write(document, path)
+        sh.logger.info("Linked rivers and lakes into the water channel of %s", path)

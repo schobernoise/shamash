@@ -26,7 +26,7 @@ class ClimateService:
         manifest = sh.services.cartography.read_manifest(directory)
         built = []
         for body_id, entry in manifest["bodies"].items():
-            dem = sh.services.terrain.terrain_directory(directory, body_id) / "dem.png"
+            dem = sh.services.terrain.current_dem(directory, body_id, entry)
             if not dem.is_file():
                 continue
             body = sh.god.summons(body_id)

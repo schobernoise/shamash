@@ -72,29 +72,30 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `new PATH` | copy the seed world to PATH, to edit into your own. Asks before overwriting unless `-y` |
 | `create TYPE [PARENT]` | add a Star, Planet, Moon, Orbit, Atmosphere, Biosphere or Magnetosphere to the world in `-w` (or write the result to `-e`). Asks for required fields; `--set mass=1.0:MSol` gives one (values are SI unless a unit follows the colon), `--answer strategy=add` settles a choice. With no terminal and something left to ask, it fails and names what is missing |
 | `crs BODY` | print the body's coordinate reference system (WKT2, a sphere of its radius) for QGIS, GDAL or PROJ. Projections: geographic, equirectangular, north-polar, south-polar, sinusoidal, mollweide, transverse-mercator. PROJ takes any sphere of 6,330–6,423 km for Earth |
-| `map init BODY DIR` | start a map project in DIR for BODY and its moons: one equirectangular Inkscape template per body (a sample Earth and Moon from public data with the seed world), `map.yml`, `export.sh` and `setup.sh` |
+| `map init BODY DIR` | start a map project in DIR for BODY and its moons: one equirectangular Inkscape template per body (a sample Earth and Moon from public data with the seed world), `map.yml`, `export.sh` and `build.sh` |
 | `map ACTION [DIR]` | one step on an existing map project, DIR or the current directory; see below. The project's `map.yml` names its world, so `-w` is refused |
 
 **Map actions**, in the order a project uses them:
 
 | Action | Reads | Writes |
 |---|---|---|
-| `refresh` | the world, map.yml | shamash's locked layers in every `map.svg` (grid, tropics, moon tracks, tectonics guide), missing channel layers, `export.sh`, `setup.sh`; `map.svg.bak` first. Run after changing the world or updating shamash |
+| `refresh` | the world, map.yml | shamash's locked layers in every `map.svg` (grid, tropics, moon tracks, tectonics guide), missing channel layers, `export.sh`, `build.sh`; `map.svg.bak` first. Run after changing the world or updating shamash |
 | `georeference` | the PNGs `export.sh` wrote | `.pgw` + `.aux.xml` beside each, so GDAL and QGIS place them on the body's sphere; the height map in metres |
 | `qgis` | | `qgis/project.json` + `build_project.py`; run that with QGIS's Python for one `.qgz` per body |
 | `blender` | | `blender/scene.json` + `build_scene.py`; run that with `blender -b --python-exit-code 1 -P` for `scene.blend` |
+| `plates` | each body's `Tectonics` | `phase-1/seed/`: plates, arrows and continents generated from mantle convection, which QGIS turns into the drawing; `--overwrite` replaces one |
 | `tectonics` | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr |
 | `next-phase` | the latest phase's end | `phase-N+1/seed/`, which QGIS turns into the next drawing |
 | `terrain` | the latest reconstructed phase | `<body>/terrain/dem.png`, linked under the height channel |
 | `climate` | `dem.png`, the world | `<body>/climate/`: temperatures, precipitation, Köppen-Geiger classes, winds, ocean currents |
 
-`setup.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
+`build.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
 
 **Files** in a map project
 
 ```
 map.yml               the world, the bodies, their template sizes, elevation ranges and settings
-export.sh, setup.sh   written by shamash; export.sh needs Inkscape
+export.sh, build.sh   written by shamash; export.sh needs Inkscape
 <body>/map.svg        the template you paint; map.png and one PNG per channel beside it after export
 <body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
 <body>/terrain/       dem.png
@@ -102,7 +103,7 @@ export.sh, setup.sh   written by shamash; export.sh needs Inkscape
 qgis/, blender/       the data and scripts for QGIS and Blender
 ```
 
-**Environment**: `QGIS_PYTHON` and `BLENDER` tell `setup.sh` where QGIS's Python and Blender are (default `python3`, `blender`).
+**Environment**: `QGIS_PYTHON` and `BLENDER` tell `build.sh` where QGIS's Python and Blender are (default `python3`, `blender`).
 
 **Exit status**: 0 on success, 1 on any error, with the reason on stderr.
 
@@ -115,7 +116,7 @@ shamash new my-world.yml
 shamash create Planet sol -w my-world.yml --answer strategy=add
 shamash crs earth --projection north-polar > earth-north.wkt
 shamash map init earth earth-map -w my-world.yml
-cd earth-map && ./setup.sh
+cd earth-map && ./build.sh
 ```
 
 ### As a library
@@ -167,6 +168,19 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.6.0
+
+Generated plate tectonics (not tagged yet).
+
+- [x] A `Tectonics` model: a body's mantle convection from its size, core,
+  age and radiogenic heat, by boundary-layer scaling anchored on Earth
+  (Rayleigh number, heat flux, plate speed, convection degree), and whether
+  its lithosphere breaks into plates (mobile lid) or holds (stagnant lid)
+- [x] `shamash map plates`: phase 1's plates, arrows and continents
+  generated from it through shamash-orogen, editable in QGIS like a drawing
+- [x] Requires naturedynamics 1.4 (`geophysics/convection.py`) and
+  shamash-orogen 0.3 (`plates.py`)
+
 ### 2026.5.1
 
 - [x] The tectonics, terrain and climate code carries no comments and no
@@ -211,7 +225,7 @@ Tectonics, terrain and climate, and the 2026.4.1 work that was never tagged on i
 - [x] The seed world's map project starts from a sample Earth and Moon (NASA,
   NOAA, Natural Earth), linked into the templates and credited in
   `ATTRIBUTION.md`; `scripts/build_sample_data.sh` rebuilds it
-- [x] `setup.sh` beside `map.yml` regenerates every derived file in one go, through
+- [x] `build.sh` beside `map.yml` regenerates every derived file in one go, through
   the same shamash that wrote it
 - [x] A planet's template shows each moon's ground track, the path of the
   point directly beneath it over the Blender loop, on a locked layer
@@ -441,7 +455,7 @@ Finally, first working version finished, shamash.
 
 - [ ] Relief and ocean floor carried from one tectonics phase to the next
 - [ ] Climate: monsoons
-- [ ] A Windows-native counterpart to `setup.sh`/`export.sh`
+- [ ] A Windows-native counterpart to `build.sh`/`export.sh`
 - [ ] Add Habitable Zone Shift Factor for planets, to shift habitable zone bonds,
   - regarding how many greenhouse gases exist
   - Axial Tilt

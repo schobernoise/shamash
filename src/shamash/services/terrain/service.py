@@ -16,6 +16,21 @@ def terrain_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "terrain"
 
 
+def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
+    terrain = terrain_directory(directory, body_id) / "dem.png"
+    eroded = directory / body_id / "erosion" / "dem.png"
+    erosion = sh.services.cartography.placement(
+        entry, "erosion", sh.services.cartography.EROSION
+    )
+    if (
+        erosion["duration"] > 0
+        and eroded.is_file()
+        and (not terrain.is_file() or eroded.stat().st_mtime > terrain.stat().st_mtime)
+    ):
+        return eroded
+    return terrain
+
+
 class TerrainService:
 
     def build(self, directory: Path) -> list:

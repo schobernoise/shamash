@@ -125,3 +125,35 @@ class InvalidValueError(InvalidWorldDataError):
                 **(details or {}),
             },
         )
+
+
+class TargetUnreachableError(sh.core.exceptions.AppError):
+    def __init__(
+        self,
+        field: str,
+        bounds: tuple,
+        reachable: tuple,
+        target: float,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = (
+            "{} between {:.6g} and {:.6g} gives a mean of {:.1f} to {:.1f} C, "
+            "not {:.1f} C; widen --between or free another field.".format(
+                field,
+                *bounds,
+                *(t - 273.15 for t in sorted(reachable)),
+                target - 273.15,
+            )
+        )
+        super().__init__(
+            message=message,
+            error_code="TARGET_UNREACHABLE",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 6,
+            details={
+                "field": field,
+                "bounds": list(bounds),
+                "reachable": sorted(reachable),
+                "target": target,
+                **(details or {}),
+            },
+        )

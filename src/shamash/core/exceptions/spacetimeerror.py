@@ -324,3 +324,25 @@ class InvalidProjectionError(sh.core.exceptions.AppError):
                 **(details or {}),
             },
         )
+
+
+class EntityHasDependentsError(sh.core.exceptions.AppError):
+    def __init__(
+        self,
+        entity_id: str,
+        dependents: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        message = "'{}' is the parent of {}; delete those first, or delete with --cascade.".format(
+            entity_id, ", ".join(dependents)
+        )
+        super().__init__(
+            message=message,
+            error_code="ENTITY_HAS_DEPENDENTS",
+            status_code=sh.utils.enums.ErrorCategory.SPACE_TIME + 14,
+            details={
+                "entity_id": entity_id,
+                "dependents": dependents,
+                **(details or {}),
+            },
+        )

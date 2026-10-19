@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import shutil
 from pathlib import Path
 from typing import Sequence
 
@@ -57,11 +56,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     new = verbs.add_parser(
         "new",
-        help="Start a world file from the seed world.",
+        help="Start a world file from the seed world, or empty.",
         description="Copy the seed world (Sol, Earth and the Moon) to PATH, "
-        "to edit into your own world and pass to other commands with -w.",
+        "to edit into your own world and pass to other commands with -w; with "
+        "--empty, write a world with no entities to build up with create.",
     )
     new.add_argument("path", metavar="PATH", type=Path)
+    new.add_argument(
+        "--empty", action="store_true", help="Start with no entities at all."
+    )
     new.add_argument(
         "-y", "--yes", action="store_true", help="Overwrite PATH without asking."
     )
@@ -113,6 +116,75 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Overwrite the destination file without asking.",
     )
     add_common_args(create, suppress=True)
+
+    set_verb = verbs.add_parser(
+        "set",
+        help="Change fields of an entity in a world file.",
+        description="Set fields of ENTITY_ID in the world file -w, in place. "
+        "Values are SI unless given a unit, as in --set mass=1.0:MSol; an "
+        "empty value unsets an optional field. Only the changed fields are "
+        "rewritten, in the unit the file already uses for them.",
+    )
+    set_verb.add_argument("entity_id", metavar="ENTITY_ID", help="the entity to change")
+    set_verb.add_argument(
+        "--set",
+        dest="values",
+        action="append",
+        required=True,
+        metavar="KEY=VALUE",
+        help="a field to set. Repeatable.",
+    )
+    add_common_args(set_verb, suppress=True)
+
+    delete = verbs.add_parser(
+        "delete",
+        help="Delete an entity from a world file.",
+        description="Delete ENTITY_ID from the world file -w, in place, and "
+        "take it out of its parents' lists (a planet's moons, a star's "
+        "planets and orbits). Refuses while other entities hang off it.",
+    )
+    delete.add_argument("entity_id", metavar="ENTITY_ID", help="the entity to delete")
+    delete.add_argument(
+        "--cascade",
+        action="store_true",
+        help="also delete everything that hangs off it, deepest first",
+    )
+    add_common_args(delete, suppress=True)
+
+    solve_verb = verbs.add_parser(
+        "solve",
+        help="Solve one field so a planet reaches a mean temperature.",
+        description="Move one field until PLANET's mean surface temperature (the "
+        "mean of its perihelion and aphelion values, at sea level) is the "
+        "target, by bisection, and write the result into -w in place.",
+    )
+    solve_verb.add_argument(
+        "entity_id", metavar="PLANET", help="the planet to solve for"
+    )
+    solve_verb.add_argument(
+        "--mean-temperature",
+        required=True,
+        metavar="VALUE:UNIT",
+        help="the target, as in 27:C, 300:K or 80:F",
+    )
+    solve_verb.add_argument(
+        "--free",
+        required=True,
+        choices=sorted(sh.services.SolveService.FREE),
+        help="the field that moves: the planet's greenhouse_effect or "
+        "albedo_bond, its orbit's semi_major_axis, or its star's mass",
+    )
+    solve_verb.add_argument(
+        "--between",
+        metavar="LOW:HIGH",
+        help="bounds for the free field, in SI (default: a range per field)",
+    )
+    solve_verb.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="report the solution without writing it",
+    )
+    add_common_args(solve_verb, suppress=True)
 
     crs = verbs.add_parser(
         "crs",
@@ -188,7 +260,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Bring the templates up to date with the world and this shamash.",
         description="Redraw the layers shamash owns in every template (grid, "
         "tropics, moon tracks, the tectonics guide), add any channel layer a "
-        "template lacks, and rewrite export.sh and setup.sh. Run it after "
+        "template lacks, and rewrite export.sh and build.sh. Run it after "
         "changing the world (axial_tilt, a moon's orbit) or updating shamash. "
         "Each SVG is copied to map.svg.bak first; your layers are left alone.",
     )
@@ -255,6 +327,31 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_common_args(blender, suppress=True)
+
+    generate = actions.add_parser(
+        "plates",
+        help="Generate the plates, their motion and continents from the planet.",
+        description="For each body whose world has a Tectonics entity, generate "
+        "phase-1's plates, one arrow per plate and its continents from the "
+        "mantle's convection (shamash-orogen), into <id>/tectonics/phase-1/seed/; "
+        "`map qgis` and qgis/build_project.py then turn them into plates.gpkg to "
+        "edit. tectonics.seed and tectonics.resolution in map.yml choose the "
+        "layout and its grid. Refuses where phase-1 is drawn or seeded already.",
+    )
+    generate.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    generate.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace phase-1's drawing (kept as plates.gpkg.bak) or seed",
+    )
+    add_common_args(generate, suppress=True)
 
     tectonics = actions.add_parser(
         "tectonics",
@@ -335,6 +432,124 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_common_args(climate, suppress=True)
+
+    erosion = actions.add_parser(
+        "erosion",
+        help="Carve each body's terrain by rivers and glaciers, depositing the sediment.",
+        description="For each body whose map.yml erosion.duration is above 0 (Myr), "
+        "erode its terrain/dem.png with shamash-orogen: stream power with "
+        "deposition (Yuan et al. 2019) for rivers and glaciers (Hergarten 2021), "
+        "driven by the climate's runoff and temperature. Writes <id>/erosion/, "
+        "links the eroded DEM into the height channel, and rebuilds the climate on "
+        "it. Polygons drawn in <id>/erosion/aoi.gpkg (QGIS's erosion group) limit "
+        "it to them, tapered inwards; none means everywhere. Off (duration 0) by "
+        "default; build.sh runs it after map climate.",
+    )
+    erosion.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(erosion, suppress=True)
+
+    hydrology = actions.add_parser(
+        "hydrology",
+        help="Route water over each body's elevation map: rivers and lakes.",
+        description="For each body with a DEM (`map terrain`) and a climate (`map "
+        "climate`), run shamash-orogen's hydrology: depressions filled by "
+        "Priority-Flood, D8 flow, runoff from the climate by the Budyko curve, "
+        "lakes from a water balance (spilling, terminal, or salt flats) and "
+        "rivers from hydrology.river_discharge m3/s on in map.yml. Writes "
+        "<id>/hydrology/ and links its water.png into the bottom of the water "
+        "channel, under what is painted there.",
+    )
+    hydrology.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(hydrology, suppress=True)
+
+    deserts = actions.add_parser(
+        "deserts",
+        help="Find each body's sand seas and the dunes its winds would build.",
+        description="For each body with a DEM and a climate, run shamash-orogen's "
+        "deserts: sand seas where the climate is BWh or BWk on gentle ground lower "
+        "than its surroundings, their dune type from the drift-potential ratio of "
+        "the solstice winds (Fryberger & Dean 1979) and crests along the trend of "
+        "most bedform-normal transport (Rubin & Hunter 1987). Writes <id>/deserts/ "
+        "and redraws the owned layers, among them the locked guide layer "
+        "'shamash: deserts'.",
+    )
+    deserts.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(deserts, suppress=True)
+
+    networks = actions.add_parser(
+        "networks",
+        help="Place each body's cities by how well their land would feed them.",
+        description="For each body with a DEM and a climate, run shamash-orogen's "
+        "settlements on a 0.25 deg grid: suitability from a cultivable climate "
+        "(growing degree days and moisture, after Ramankutty et al. 2002), the "
+        "coast, rivers, lakes and gentle ground; Zipf city sizes (networks.cities, "
+        ".largest, .zipf in map.yml), placed largest first by weighted chance, each "
+        "keeping a market radius that grows with its size (networks.spacing km "
+        "for the largest). Cities drawn in <id>/networks/cities.gpkg (QGIS's "
+        "networks group) are kept. Writes <id>/networks/ and redraws the owned "
+        "layers, among them the locked guide layer 'shamash: networks'.",
+    )
+    networks.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_common_args(networks, suppress=True)
+
+    set_settings = actions.add_parser(
+        "set",
+        help="Change a body's settings in map.yml.",
+        description="Set numbers in a body's tectonics, terrain, climate, camera "
+        "or observer settings in map.yml, checked as every map action checks "
+        "them. Only the keys given change; the rest of the file, comments "
+        "included, stays as it was.",
+    )
+    set_settings.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    set_settings.add_argument(
+        "--body",
+        metavar="ID",
+        help="the body whose settings change (default: map.yml's body)",
+    )
+    set_settings.add_argument(
+        "--set",
+        dest="values",
+        action="append",
+        required=True,
+        metavar="SECTION.KEY=VALUE",
+        help="a number to set, as in --set terrain.resolution=0.2. Repeatable.",
+    )
+    add_common_args(set_settings, suppress=True)
     args = parser.parse_args(argv)
     args.helped = args.verb is None and not (
         args.export or args.print_world or args.worldfile
@@ -367,11 +582,10 @@ def new_world(args: argparse.Namespace) -> None:
     flags = world_output_flags(args) + (["-w"] if args.worldfile else [])
     if flags:
         raise ValueError(
-            "new copies the seed world to PATH and takes no {}".format(", ".join(flags))
+            "new writes a world to PATH and takes no {}".format(", ".join(flags))
         )
     confirm_overwrite(args.path, args.yes, sh.services.InteractionService({}))
-    shutil.copyfile(sh.services.BaseService.default_world_path(), args.path)
-    sh.logger.info("Wrote %s, a copy of the seed world", args.path)
+    sh.services.BaseService.new_world(args.path, args.empty)
 
 
 def create(args: argparse.Namespace) -> None:
@@ -392,13 +606,75 @@ def create(args: argparse.Namespace) -> None:
             values=parse_values(args.values),
             entity_id=args.entity_id,
         )
-        text = loader.dumps(fmt=args.format)
+        if args.format == "yaml":
+            world_file = sh.services.WorldFile(input_path)
+            world_file.sync(sh.god.world)
+            world_file.check()
+            text = world_file.text
+        else:
+            text = loader.dumps(fmt=args.format)
 
     confirm_overwrite(destination, args.yes, interaction)
     Path(destination).write_text(text, encoding="utf-8")
     sh.logger.info("Wrote %s", destination)
     if args.print_world:
         sh.utils.helpers.print_highlighted(text, args.format)
+
+
+def edit_in_place(args: argparse.Namespace, edit) -> None:
+    flags = world_output_flags(args)
+    if flags:
+        raise ValueError(
+            "{} edits -w in place and takes no {}".format(args.verb, ", ".join(flags))
+        )
+    if not args.worldfile:
+        raise ValueError("{} needs -w, the world file to change".format(args.verb))
+    with sh.god.scope():
+        sh.services.Worldloader().load(args.worldfile)
+        edit(sh.services.EditService())
+        world_file = sh.services.WorldFile(args.worldfile)
+        world_file.sync(sh.god.world)
+        world_file.save()
+
+
+def set_fields(args: argparse.Namespace) -> None:
+    values = parse_values(args.values)
+    edit_in_place(args, lambda service: service.set_fields(args.entity_id, values))
+
+
+def delete_entity(args: argparse.Namespace) -> None:
+    def delete(service) -> None:
+        deleted = service.delete(args.entity_id, cascade=args.cascade)
+        sh.logger.info("Deleted %s", ", ".join(deleted))
+
+    edit_in_place(args, delete)
+
+
+def temperature(text: str) -> float:
+    number, _, symbol = text.partition(":")
+    unit = sh.utils.units.unit_from_symbol(symbol or "K")
+    if not isinstance(unit, sh.utils.units.TemperatureUnit):
+        raise ValueError(
+            "--mean-temperature takes a temperature unit, not {!r}".format(symbol)
+        )
+    return sh.utils.units.to_si(float(number), unit)
+
+
+def solve(args: argparse.Namespace) -> None:
+    target = temperature(args.mean_temperature)
+    bounds = tuple(float(x) for x in args.between.split(":")) if args.between else None
+
+    def change(service) -> None:
+        sh.services.SolveService().solve(args.entity_id, target, args.free, bounds)
+
+    if not args.dry_run:
+        edit_in_place(args, change)
+        return
+    with sh.god.scope():
+        sh.services.Worldloader().load(
+            args.worldfile or sh.services.BaseService.default_world_path()
+        )
+        change(None)
 
 
 def confirm_overwrite(destination, yes: bool, interaction) -> None:
@@ -479,6 +755,27 @@ def in_project_world(action):
     return run_action
 
 
+def number(text: str):
+    try:
+        return int(text)
+    except ValueError:
+        return float(text)
+
+
+def map_set(args: argparse.Namespace) -> None:
+    body_id = args.body or sh.services.cartography.read_manifest(args.directory)["body"]
+    sections = {}
+    for name, value in parse_values(args.values).items():
+        section, dot, key = name.partition(".")
+        if not dot:
+            raise ValueError("--set expects SECTION.KEY=VALUE, got {!r}".format(name))
+        sections.setdefault(section, {})[key] = number(value)
+    for section, values in sections.items():
+        sh.services.cartography.set_body_settings(
+            args.directory, body_id, section, values
+        )
+
+
 MAP_ACTIONS = {
     "init": map_init,
     "refresh": in_project_world(
@@ -504,9 +801,27 @@ MAP_ACTIONS = {
     "climate": in_project_world(
         lambda directory: sh.services.ClimateService().build(directory)
     ),
+    "erosion": in_project_world(
+        lambda directory: sh.services.ErosionService().build(directory)
+    ),
+    "hydrology": in_project_world(
+        lambda directory: sh.services.HydrologyService().build(directory)
+    ),
+    "deserts": in_project_world(
+        lambda directory: sh.services.DesertService().build(directory)
+    ),
+    "networks": in_project_world(
+        lambda directory: sh.services.NetworkService().build(directory)
+    ),
+    "plates": lambda args: in_project_world(
+        lambda directory: sh.services.TectonicsService().generate(
+            directory, args.overwrite
+        )
+    )(args),
     "next-phase": in_project_world(
         lambda directory: sh.services.TectonicsService().next_phase(directory)
     ),
+    "set": map_set,
 }
 
 
@@ -521,7 +836,15 @@ def map_verb(args: argparse.Namespace) -> None:
     MAP_ACTIONS[args.map_action](args)
 
 
-VERBS = {"new": new_world, "create": create, "crs": crs, "map": map_verb}
+VERBS = {
+    "new": new_world,
+    "create": create,
+    "set": set_fields,
+    "delete": delete_entity,
+    "solve": solve,
+    "crs": crs,
+    "map": map_verb,
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

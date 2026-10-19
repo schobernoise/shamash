@@ -6,6 +6,8 @@ import shutil
 from pathlib import Path
 
 from naturedynamics.geophysics import plate_kinematics
+import orogen.grid
+import orogen.plates
 import orogen.reconstruction
 
 import shamash as sh
@@ -58,19 +60,23 @@ class TectonicsService:
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
-            gpkg = phases(directory, body_id)[-1] / "plates.gpkg"
-            if not gpkg.is_file():
+            latest = phases(directory, body_id)[-1]
+            if (latest / "plates.gpkg").is_file():
+                source, read = (
+                    latest / "plates.gpkg",
+                    sh.services.tectonics.gpkg.read_layer,
+                )
+            elif (latest / "seed" / "motion.geojson").is_file():
+                source, read = latest / "seed", seed_layer
+            else:
                 continue
-            if not any(
-                f["geometry"]
-                for f in sh.services.tectonics.gpkg.read_layer(gpkg, "plates")
-            ):
-                sh.logger.info("%s: no plates drawn in %s, skipped", body_id, gpkg)
+            if not any(f["geometry"] for f in read(source, "plates")):
+                sh.logger.info("%s: no plates drawn in %s, skipped", body_id, source)
                 continue
             timeline = sh.services.cartography.placement(
                 entry, "tectonics", sh.services.cartography.TECTONICS
             )
-            self._prepare_body(directory, body_id, gpkg, timeline)
+            self._prepare_body(directory, body_id, source, read, timeline)
             prepared.append(body_id)
         if not prepared:
             sh.logger.warning(
@@ -82,6 +88,99 @@ class TectonicsService:
         for body_id in prepared:
             orogen.reconstruction.build(phases(directory, body_id)[-1], overwrite=True)
         return prepared
+
+    def generate(self, directory: Path, overwrite: bool = False) -> list:
+        manifest = sh.services.cartography.read_manifest(directory)
+        generated = []
+        for body_id, entry in manifest["bodies"].items():
+            tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
+            if tectonics is None:
+                continue
+            self._generate_body(directory, body_id, entry, tectonics, overwrite)
+            generated.append(body_id)
+        if not generated:
+            sh.logger.warning(
+                "%s: no body has a Tectonics entity in its world; add one with "
+                "`shamash create Tectonics <body id> -w <world file>`",
+                directory,
+            )
+        return generated
+
+    def _generate_body(self, directory, body_id, entry, tectonics, overwrite) -> None:
+        found = phases(directory, body_id)
+        if len(found) > 1:
+            raise sh.core.exceptions.MapProjectError(
+                str(found[-1]),
+                "plates are generated for phase-1 only, and later phases exist",
+            )
+        first = found[0]
+        drawn, seed = first / "plates.gpkg", first / "seed"
+        is_drawn = drawn.is_file() and any(
+            f["geometry"]
+            for f in sh.services.tectonics.gpkg.read_layer(drawn, "plates")
+        )
+        if (is_drawn or seed.exists()) and not overwrite:
+            raise sh.core.exceptions.MapProjectError(
+                str(first),
+                "phase-1 is drawn or seeded already; pass --overwrite to replace "
+                "it (a drawn plates.gpkg is kept as plates.gpkg.bak)",
+            )
+        if drawn.is_file():
+            if is_drawn:
+                shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))
+            else:
+                drawn.unlink()
+        if seed.exists():
+            shutil.rmtree(seed)
+        settings = sh.services.cartography.placement(
+            entry, "tectonics", sh.services.cartography.TECTONICS
+        )
+        planet = {
+            "radius": sh.god.summons(body_id).radius,
+            "degree": tectonics.convection_degree,
+            "plate_speed": sh.utils.units.convert(
+                tectonics.plate_speed,
+                sh.utils.units.VelocityUnit.M_S,
+                sh.utils.units.VelocityUnit.MM_YR,
+            ),
+            "continental_fraction": tectonics.continental_fraction,
+            "duration": float(settings["duration"]),
+            "regime": tectonics.tectonic_regime,
+        }
+        if planet["regime"] != "mobile lid":
+            sh.logger.warning(
+                "%s has a %s: its lithosphere is one plate that does not move",
+                body_id,
+                planet["regime"],
+            )
+        seed.mkdir(parents=True)
+        (seed / "plates.json").write_text(json.dumps(planet) + "\n", encoding="utf-8")
+        grid = orogen.grid.Grid(float(settings["resolution"]))
+        result = orogen.plates.generate(planet, grid, int(settings["seed"]))
+        orogen.plates.write(
+            result,
+            seed,
+            tectonics_directory(directory, body_id) / "convection",
+            grid,
+            sh.services.CartographyService().crs(body_id, "geographic"),
+        )
+        summary = orogen.plates.summary(result)
+        sh.logger.info(
+            "%s: %d plates (%d large, the largest %.0f%% of the surface), %d "
+            "continents on %.0f%% of it, convection degree %d, %.0f mm/yr; %d "
+            "arrows start at their plate's centre, the plate spinning about a "
+            "pole inside itself; draw them into QGIS with `shamash map qgis` and "
+            "qgis/build_project.py",
+            body_id,
+            summary["plates"],
+            summary["big_plates"],
+            100 * summary["largest_share"],
+            summary["continents"],
+            100 * summary["continental_share"],
+            planet["degree"],
+            planet["plate_speed"],
+            summary["arrows_off_their_equator"],
+        )
 
     def next_phase(self, directory: Path) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
@@ -106,10 +205,9 @@ class TectonicsService:
             )
         return started
 
-    def _prepare_body(self, directory, body_id, gpkg, timeline) -> None:
+    def _prepare_body(self, directory, body_id, gpkg, read, timeline) -> None:
         body = sh.god.summons(body_id)
         name = body.name or body_id
-        read = sh.services.tectonics.gpkg.read_layer
         plates = plate_ids(gpkg, read(gpkg, "plates"))
         motions = plate_motions(gpkg, plates, read(gpkg, "motion"))
         continents = [f for f in read(gpkg, "continents") if f["geometry"] is not None]
@@ -210,6 +308,25 @@ class TectonicsService:
             )
             + "\n",
         )
+
+
+def seed_layer(seed: Path, name: str) -> list:
+    columns = {"PLATEID1": "plate_id", "NAME": "name"}
+    features = json.loads((seed / (name + ".geojson")).read_text(encoding="utf-8"))[
+        "features"
+    ]
+    return [
+        {
+            "fid": fid,
+            "geometry": feature["geometry"],
+            "properties": {
+                columns[key]: value
+                for key, value in feature["properties"].items()
+                if key in columns
+            },
+        }
+        for fid, feature in enumerate(features, 1)
+    ]
 
 
 def plate_ids(path: Path, features: list) -> dict:

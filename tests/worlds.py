@@ -3,6 +3,9 @@ from __future__ import annotations
 import contextlib
 import copy
 import logging
+import sqlite3
+import struct
+from pathlib import Path
 
 import yaml
 
@@ -65,3 +68,43 @@ def clean_process_world(test) -> None:
 def quiet_logging(test) -> None:
     logging.disable(logging.CRITICAL)
     test.addCleanup(logging.disable, logging.NOTSET)
+
+
+def polygon_wkb(rings: list) -> bytes:
+    return struct.pack("<BII", 1, 3, len(rings)) + b"".join(
+        struct.pack("<I", len(ring))
+        + struct.pack("<%dd" % (2 * len(ring)), *sum(ring, []))
+        for ring in rings
+    )
+
+
+def point_wkb(lon: float, lat: float) -> bytes:
+    return struct.pack("<BIdd", 1, 1, lon, lat)
+
+
+def write_gpkg(path: Path, layer: str, rows: list, columns: tuple = ()) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE gpkg_geometry_columns (table_name TEXT, column_name TEXT)"
+    )
+    connection.execute("INSERT INTO gpkg_geometry_columns VALUES (?, 'geom')", (layer,))
+    connection.execute(
+        'CREATE TABLE "{}" (fid INTEGER PRIMARY KEY, geom BLOB{})'.format(
+            layer, "".join(", {}".format(column) for column in columns)
+        )
+    )
+    for wkb, values in rows:
+        connection.execute(
+            'INSERT INTO "{}" (geom{}) VALUES (?{})'.format(
+                layer,
+                "".join(", {}".format(column) for column in columns),
+                ", ?" * len(columns),
+            ),
+            (
+                b"GP\x00\x01" + struct.pack("<i", 4326) + wkb,
+                *(values.get(c) for c in columns),
+            ),
+        )
+    connection.commit()
+    connection.close()

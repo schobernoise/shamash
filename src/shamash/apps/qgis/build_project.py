@@ -8,6 +8,7 @@ from qgis.core import (
     QgsApplication,
     QgsArrowSymbolLayer,
     QgsBilinearRasterResampler,
+    QgsCategorizedSymbolRenderer,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransformContext,
     QgsField,
@@ -17,15 +18,22 @@ from qgis.core import (
     QgsFillSymbol,
     QgsHillshadeRenderer,
     QgsLineSymbol,
+    QgsMarkerLineSymbolLayer,
+    QgsMarkerSymbol,
     QgsMultiBandColorRenderer,
+    QgsPalLayerSettings,
     QgsPalettedRasterRenderer,
     QgsProject,
+    QgsProperty,
     QgsRasterLayer,
     QgsRasterShader,
+    QgsRendererCategory,
     QgsSingleBandPseudoColorRenderer,
+    QgsSymbolLayer,
     QgsUserProfileManager,
     QgsVectorFileWriter,
     QgsVectorLayer,
+    QgsVectorLayerSimpleLabeling,
 )
 from qgis.PyQt.QtCore import QCoreApplication, QStandardPaths
 
@@ -33,10 +41,12 @@ try:
     from qgis.PyQt.QtCore import QMetaType
 
     INT, STRING = QMetaType.Type.Int, QMetaType.Type.QString
+    DOUBLE = QMetaType.Type.Double
 except (ImportError, AttributeError):
     from qgis.PyQt.QtCore import QVariant
 
     INT, STRING = QVariant.Int, QVariant.String
+    DOUBLE = QVariant.Double
 
 from qgis.PyQt.QtGui import QColor
 
@@ -48,7 +58,22 @@ TECTONIC_LAYERS = (
     ("continents", Qgis.WkbType.MultiPolygon, (("name", STRING),)),
 )
 
+AOI_LAYERS = (("aoi", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
+
+CITY_LAYERS = (
+    ("cities", Qgis.WkbType.Point, (("name", STRING), ("population", DOUBLE))),
+)
+
 STYLES = {
+    "aoi": (
+        QgsFillSymbol,
+        {
+            "color": "230,120,30,40",
+            "outline_color": "230,120,30",
+            "outline_width": "0.6",
+            "outline_style": "dash",
+        },
+    ),
     "plates": (
         QgsFillSymbol,
         {"color": "0,0,0,0", "outline_color": "200,40,40", "outline_width": "0.8"},
@@ -103,8 +128,14 @@ def basemap(body, crs):
 def create_plates_gpkg(path, seed, crs):
     if path.exists():
         return
+    create_gpkg(path, TECTONIC_LAYERS, crs)
+    if seed.is_dir():
+        fill_from_seed(path, seed)
+
+
+def create_gpkg(path, layers, crs):
     path.parent.mkdir(parents=True, exist_ok=True)
-    for index, (name, geometry, columns) in enumerate(TECTONIC_LAYERS):
+    for index, (name, geometry, columns) in enumerate(layers):
         fields = QgsFields()
         for column, kind in columns:
             fields.append(QgsField(column, kind))
@@ -121,16 +152,17 @@ def create_plates_gpkg(path, seed, crs):
         if writer.hasError():
             raise RuntimeError("{}: {}".format(path, writer.errorMessage()))
         del writer
-    if seed.is_dir():
-        fill_from_seed(path, seed)
     print("created", path)
 
 
 def fill_from_seed(path, seed):
     for name, columns in (
         ("plates", {"plate_id": "PLATEID1", "name": "NAME"}),
+        ("motion", {"plate_id": "PLATEID1"}),
         ("continents", {"name": "NAME"}),
     ):
+        if name == "motion" and not (seed / "motion.geojson").is_file():
+            continue
         source = QgsVectorLayer(str(seed / (name + ".geojson")), name, "ogr")
         target = QgsVectorLayer("{}|layername={}".format(path, name), name, "ogr")
         if not (source.isValid() and target.isValid()):
@@ -153,15 +185,15 @@ def styled(layer, style):
 
 
 def motion_symbol():
-    symbol = QgsLineSymbol()
-    arrow = QgsArrowSymbolLayer()
-    arrow.setIsCurved(False)
-    arrow.setArrowWidth(0.8)
-    arrow.setArrowStartWidth(0.8)
-    arrow.setHeadLength(3.0)
-    arrow.setHeadThickness(2.0)
-    arrow.subSymbol().setColor(QColor(200, 40, 40))
-    symbol.changeSymbolLayer(0, arrow)
+    symbol = QgsLineSymbol.createSimple({"color": "200,40,40", "width": "0.8"})
+    head = QgsMarkerLineSymbolLayer()
+    head.setPlacements(Qgis.MarkerLinePlacement.LastVertex)
+    head.setSubSymbol(
+        QgsMarkerSymbol.createSimple(
+            {"name": "filled_arrowhead", "color": "200,40,40", "size": "4"}
+        )
+    )
+    symbol.appendSymbolLayer(head)
     return symbol
 
 
@@ -201,6 +233,27 @@ def add_terrain(project, body):
     for layer in (shade, colour):
         project.addMapLayer(layer, False)
         group.addLayer(layer)
+
+
+def add_convection(project, body, crs):
+    folder = (HERE / body["convection"]).resolve()
+    if not (folder / "convection.asc").is_file():
+        return
+    group = project.layerTreeRoot().insertGroup(0, "convection")
+    flow = QgsVectorLayer(str(folder / "flow.geojson"), "mantle flow", "ogr")
+    flow.setCrs(crs)
+    flow.renderer().setSymbol(wind_symbol(QColor(120, 40, 20)))
+    potential = pseudocolour(
+        climate_raster(
+            folder / "convection.asc", "convection: rising (red) to sinking (blue)", crs
+        ),
+        ((-2.5, "#2b4c9b"), (0, "#f2f0e8"), (2.5, "#b2302a")),
+    )
+    for layer in (flow, potential):
+        project.addMapLayer(layer, False)
+        group.addLayer(layer)
+    group.setItemVisibilityChecked(False)
+    group.setExpanded(False)
 
 
 def add_climate(project, body, crs):
@@ -265,6 +318,234 @@ def add_climate(project, body, crs):
         project.addMapLayer(layer, False)
         node = group.addLayer(layer)
         node.setItemVisibilityChecked(layer is koppen)
+
+
+def add_erosion(project, body, crs):
+    if not (HERE / body["climate"]).resolve().joinpath("planet.json").is_file():
+        return
+    folder = (HERE / body["erosion"]).resolve()
+    aoi = (HERE / body["aoi"]).resolve()
+    if not aoi.exists():
+        create_gpkg(aoi, AOI_LAYERS, crs)
+    group = project.layerTreeRoot().insertGroup(0, "erosion")
+    drawn = QgsVectorLayer(
+        "{}|layername=aoi".format(aoi),
+        "{} erosion area (empty: everywhere)".format(body["name"]),
+        "ogr",
+    )
+    if not drawn.isValid():
+        raise RuntimeError("{}: no layer aoi".format(aoi))
+    styled(drawn, "aoi")
+    project.addMapLayer(drawn, False)
+    group.addLayer(drawn)
+    change = folder / "change.png"
+    if not change.is_file() or not (folder / "erosion.json").is_file():
+        return
+    reach = json.loads((folder / "erosion.json").read_text(encoding="utf-8"))[
+        "change_range"
+    ][1]
+    layer = QgsRasterLayer(
+        str(change), "{} erosion and deposition, m".format(body["name"])
+    )
+    if not layer.isValid():
+        raise RuntimeError("{}: QGIS cannot read it".format(change))
+    pseudocolour(
+        layer,
+        (
+            (-reach, "#b2182b"),
+            (-reach / 10, "#ef8a62"),
+            (0, "#f7f7f7"),
+            (reach / 10, "#67a9cf"),
+            (reach, "#2166ac"),
+        ),
+    )
+    project.addMapLayer(layer, False)
+    group.addLayer(layer).setItemVisibilityChecked(False)
+
+
+ROAD_SYMBOLS = (
+    ("highway", "138,42,26", "1.0", "solid"),
+    ("road", "160,82,45", "0.6", "solid"),
+    ("track", "138,106,74", "0.3", "solid"),
+    ("lane", "42,90,154", "0.4", "dash"),
+)
+
+DUNE_COLOURS = (
+    ("transverse", "224,184,96,110"),
+    ("linear", "214,150,70,110"),
+    ("star", "190,110,60,110"),
+)
+
+
+def add_deserts(project, body, crs):
+    folder = (HERE / body["deserts"]).resolve()
+    if not (folder / "ergs.geojson").is_file():
+        return
+    group = project.layerTreeRoot().insertGroup(0, "deserts")
+    ergs = QgsVectorLayer(str(folder / "ergs.geojson"), "sand seas by dune type", "ogr")
+    ergs.setCrs(crs)
+    ergs.setRenderer(
+        QgsCategorizedSymbolRenderer(
+            "dune_type",
+            [
+                QgsRendererCategory(
+                    kind,
+                    QgsFillSymbol.createSimple(
+                        {
+                            "color": colour,
+                            "outline_color": "140,100,40",
+                            "outline_width": "0.3",
+                        }
+                    ),
+                    kind,
+                )
+                for kind, colour in DUNE_COLOURS
+            ],
+        )
+    )
+    crests = QgsVectorLayer(str(folder / "crests.geojson"), "dune crests", "ogr")
+    crests.setCrs(crs)
+    crests.renderer().setSymbol(
+        QgsLineSymbol.createSimple({"color": "120,80,30", "width": "0.2"})
+    )
+    for layer in (crests, ergs):
+        if not layer.isValid():
+            raise RuntimeError("{}: QGIS cannot read it".format(layer.source()))
+        project.addMapLayer(layer, False)
+        group.addLayer(layer)
+
+
+LAKE_COLOURS = (
+    ("lake", "46,92,160"),
+    ("terminal lake", "86,140,190"),
+    ("salt flat", "236,226,200"),
+)
+STROKE_WIDTH = getattr(QgsSymbolLayer, "PropertyStrokeWidth", None)
+MARKER_SIZE = getattr(QgsSymbolLayer, "PropertySize", None)
+
+
+def add_hydrology(project, body, crs):
+    folder = (HERE / body["hydrology"]).resolve()
+    if not (folder / "rivers.geojson").is_file():
+        return
+    group = project.layerTreeRoot().insertGroup(0, "hydrology")
+    lakes = QgsVectorLayer(str(folder / "lakes.geojson"), "lakes", "ogr")
+    lakes.setCrs(crs)
+    lakes.setRenderer(
+        QgsCategorizedSymbolRenderer(
+            "kind",
+            [
+                QgsRendererCategory(
+                    kind,
+                    QgsFillSymbol.createSimple(
+                        {"color": colour, "outline_style": "no"}
+                    ),
+                    kind,
+                )
+                for kind, colour in LAKE_COLOURS
+            ],
+        )
+    )
+    rivers = QgsVectorLayer(str(folder / "rivers.geojson"), "rivers", "ogr")
+    rivers.setCrs(crs)
+    symbol = QgsLineSymbol.createSimple({"color": "46,92,160", "capstyle": "round"})
+    width = (
+        STROKE_WIDTH
+        if STROKE_WIDTH is not None
+        else QgsSymbolLayer.Property.StrokeWidth
+    )
+    symbol.symbolLayer(0).setDataDefinedProperty(
+        width, QgsProperty.fromExpression('0.12 * "order"')
+    )
+    rivers.renderer().setSymbol(symbol)
+    for layer in (rivers, lakes):
+        project.addMapLayer(layer, False)
+        group.addLayer(layer)
+
+
+def add_networks(project, body, crs):
+    if not (HERE / body["climate"]).resolve().joinpath("planet.json").is_file():
+        return
+    folder = (HERE / body["networks"]).resolve()
+    fixed = (HERE / body["fixed_cities"]).resolve()
+    if not fixed.exists():
+        create_gpkg(fixed, CITY_LAYERS, crs)
+    group = project.layerTreeRoot().insertGroup(0, "networks")
+    drawn = QgsVectorLayer(
+        "{}|layername=cities".format(fixed),
+        "{} fixed cities (name, population)".format(body["name"]),
+        "ogr",
+    )
+    if not drawn.isValid():
+        raise RuntimeError("{}: no layer cities".format(fixed))
+    drawn.renderer().setSymbol(
+        QgsMarkerSymbol.createSimple(
+            {"name": "star", "color": "230,120,30", "size": "4"}
+        )
+    )
+    project.addMapLayer(drawn, False)
+    group.addLayer(drawn)
+    if not (folder / "cities.geojson").is_file():
+        return
+    cities = QgsVectorLayer(str(folder / "cities.geojson"), "cities", "ogr")
+    cities.setCrs(crs)
+    symbol = QgsMarkerSymbol.createSimple(
+        {"name": "circle", "color": "240,224,192", "outline_color": "64,32,16"}
+    )
+    size = MARKER_SIZE if MARKER_SIZE is not None else QgsSymbolLayer.Property.Size
+    symbol.symbolLayer(0).setDataDefinedProperty(
+        size, QgsProperty.fromExpression('1 + 6 * sqrt("population" / 1000000)')
+    )
+    cities.renderer().setSymbol(symbol)
+    labels = QgsPalLayerSettings()
+    labels.fieldName = 'coalesce("name", \'city \' || "rank")'
+    labels.isExpression = True
+    cities.setLabeling(QgsVectorLayerSimpleLabeling(labels))
+    cities.setLabelsEnabled(True)
+    suitability = QgsRasterLayer(
+        str(folder / "suitability.png"), "where cities would thrive"
+    )
+    layers = [cities]
+    if (folder / "roads.geojson").is_file():
+        roads = QgsVectorLayer(
+            str(folder / "roads.geojson"), "roads and sea lanes", "ogr"
+        )
+        roads.setCrs(crs)
+        roads.setRenderer(
+            QgsCategorizedSymbolRenderer(
+                "class",
+                [
+                    QgsRendererCategory(
+                        name,
+                        QgsLineSymbol.createSimple(
+                            {"color": colour, "width": width, "line_style": style}
+                        ),
+                        name,
+                    )
+                    for name, colour, width, style in ROAD_SYMBOLS
+                ],
+            )
+        )
+        layers.append(roads)
+    placed = folder / "objects.geojson"
+    if placed.is_file() and json.loads(placed.read_text(encoding="utf-8"))["features"]:
+        objects = QgsVectorLayer(str(placed), "objects", "ogr")
+        objects.setCrs(crs)
+        objects.renderer().setSymbol(
+            QgsMarkerSymbol.createSimple(
+                {"name": "triangle", "color": "64,32,16", "size": "2.5"}
+            )
+        )
+        kinds = QgsPalLayerSettings()
+        kinds.fieldName = "kind"
+        objects.setLabeling(QgsVectorLayerSimpleLabeling(kinds))
+        objects.setLabelsEnabled(True)
+        layers.append(objects)
+    for layer in layers + [suitability]:
+        if not layer.isValid():
+            raise RuntimeError("{}: QGIS cannot read it".format(layer.source()))
+        project.addMapLayer(layer, False)
+        group.addLayer(layer).setItemVisibilityChecked(layer is not suitability)
 
 
 def climate_raster(path, title, crs):
@@ -374,6 +655,16 @@ def build(overwrite):
         geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
         if "climate" in body:
             add_climate(project, body, geographic)
+        if "erosion" in body:
+            add_erosion(project, body, geographic)
+        if "hydrology" in body:
+            add_hydrology(project, body, geographic)
+        if "deserts" in body:
+            add_deserts(project, body, geographic)
+        if "networks" in body:
+            add_networks(project, body, geographic)
+        if "convection" in body:
+            add_convection(project, body, geographic)
         for index, phase in enumerate(phases):
             create_plates_gpkg(
                 (HERE / phase["gpkg"]).resolve(),

@@ -14,7 +14,7 @@ my-world.yml ─> map init ─> QGIS: draw plates ─> map tectonics ─> map te
                          export.sh ─> map georeference ─> QGIS project, Blender scene
 ```
 
-shamash never runs Inkscape, QGIS or Blender itself. It writes data plus a small script for each application, and you run the script. That keeps shamash free of three heavy dependencies, and you can read every script before it touches anything. `setup.sh` in every project runs the whole chain in one go; the steps below show what it does, one at a time.
+shamash never runs Inkscape, QGIS or Blender itself. It writes data plus a small script for each application, and you run the script. That keeps shamash free of three heavy dependencies, and you can read every script before it touches anything. `build.sh` in every project runs the whole chain in one go; the steps below show what it does, one at a time.
 
 ## What you need
 
@@ -32,11 +32,11 @@ With the seed world, `map init` starts from real data: NASA's Blue Marble for Ma
 
 ```bash
 shamash map init earth earth-sample
-./earth-sample/setup.sh
+./earth-sample/build.sh
 blender earth-sample/blender/scene.blend
 ```
 
-`earth-sample/ATTRIBUTION.md` credits each source. Nothing is drawn in its tectonics, so `setup.sh` skips plates, terrain and climate with a warning each; everything else works. For your own world, start at step 1.
+`earth-sample/ATTRIBUTION.md` credits each source. Nothing is drawn in its tectonics, so `build.sh` skips plates, terrain and climate with a warning each; everything else works. For your own world, start at step 1.
 
 ## 1. A world
 
@@ -70,7 +70,7 @@ cd earth-map
 earth-map/
   map.yml             which world, which bodies, their sizes, elevation ranges and settings
   export.sh           exports everything QGIS and Blender read, through Inkscape
-  setup.sh            runs every step below in order
+  build.sh            runs every step below in order
   earth/map.svg       10000 x 5000 px; earth_moon_1/map.svg, 4096 x 2048 px, for each moon
 ```
 
@@ -81,12 +81,23 @@ Every template is **equirectangular**: longitude −180° to +180° left to righ
 Run the whole chain once, so QGIS has a project to draw in:
 
 ```bash
-./setup.sh
+./build.sh
 ```
 
 It warns that nothing is drawn yet and that `map.png` is blank, and builds `qgis/earth.qgz` anyway. GDAL also prints `ERROR 1: map.png, band 1: Failed to compute statistics, no valid pixels found`, three lines per body: that is QGIS looking at the empty map, and harmless.
 
 ## 3. Draw the tectonic plates
+
+**Or generate them.** `shamash map plates` makes phase 1 from the planet's `Tectonics`: plates broken out of a mantle convection flow, one arrow per plate over the timeline, and continents gathered over the sinking mantle. The seed world has Earth's; `shamash create Tectonics earth -w my-world.yml` adds one to yours, with Earth's mantle as the default. Then rebuild, and QGIS opens with the three layers below already filled, to edit like a drawing:
+
+```bash
+shamash map plates
+./build.sh
+```
+
+`tectonics: {seed: 0, resolution: 1.0}` in `map.yml` picks the layout and the grid it is computed on, in degrees. `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning. A small plate that spins about a pole inside itself gets an arrow from its centre: that moves the plate but loses the spin, and `map plates` says how many there are.
+
+To draw them by hand instead:
 
 Open `qgis/earth.qgz`. The group **tectonics phase-1 / drawn** has three layers in `earth/tectonics/phase-1/plates.gpkg`, on the planet's own latitude and longitude:
 
@@ -222,7 +233,7 @@ shamash map qgis
 QT_QPA_PLATFORM=offscreen python3 qgis/build_project.py --overwrite
 ```
 
-The second line needs QGIS's Python: on Arch the system `python3`, elsewhere the one bundled with QGIS (set `QGIS_PYTHON` for `setup.sh`). From QGIS's Python console: `p = "/abs/path/qgis/build_project.py"; exec(open(p).read(), {"__file__": p})`.
+The second line needs QGIS's Python: on Arch the system `python3`, elsewhere the one bundled with QGIS (set `QGIS_PYTHON` for `build.sh`). From QGIS's Python console: `p = "/abs/path/qgis/build_project.py"; exec(open(p).read(), {"__file__": p})`.
 
 It writes `qgis/earth.qgz` and one per moon: a planet and its moon are different spheres. Each has the body's `map.png` as a basemap on its own CRS, and the tectonics, terrain and climate groups. Your drawn plates live in `plates.gpkg`, not in the `.qgz`, so rebuilding never loses them. Every projection shamash knows is saved as a user-defined CRS in your QGIS profile: geographic, equirectangular (seam at 180° or at 0°), north and south polar, sinusoidal, Mollweide and transverse Mercator.
 
@@ -253,10 +264,10 @@ Rebuilding `scene.blend` starts from scratch; keep your own Blender work in a se
 | a painted layer | `./export.sh`: QGIS and Blender read the PNGs, so reopening shows it (Blender: *Image → Reload*) |
 | a channel, exported for the first time | `shamash map georeference`, then `shamash map blender` and the Blender script |
 | plates or arrows | `shamash map tectonics`, `map refresh` (the guide layer), `map terrain`, `map climate` |
-| the world (tilt, star, day length, a moon) | `./setup.sh` |
-| shamash itself, after an update | `shamash map refresh`, then `./setup.sh` |
+| the world (tilt, star, day length, a moon) | `./build.sh` |
+| shamash itself, after an update | `shamash map refresh`, then `./build.sh` |
 
-`./setup.sh` runs, in order: `map tectonics`, `map refresh`, `map terrain`, `map climate`, `export.sh`, `map georeference`, `map qgis` with its script, `map blender` with its script. It rebuilds the `.qgz` files and `scene.blend` from scratch, and uses the same shamash that created the project.
+`./build.sh` runs, in order: `map tectonics`, `map refresh`, `map terrain`, `map climate`, `export.sh`, `map georeference`, `map qgis` with its script, `map blender` with its script. It rebuilds the `.qgz` files and `scene.blend` from scratch, and uses the same shamash that created the project.
 
 ## When something looks wrong
 

@@ -16,6 +16,7 @@ _EXPORTS = {
     "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
     "Biosphere": ("shamash.models.planetary.biosphere", "Biosphere"),
     "Magnetosphere": ("shamash.models.planetary.magnetosphere", "Magnetosphere"),
+    "Tectonics": ("shamash.models.planetary.tectonics", "Tectonics"),
 }
 
 _ENTITY_TYPE_NAMES = (
@@ -26,6 +27,7 @@ _ENTITY_TYPE_NAMES = (
     "Atmosphere",
     "Biosphere",
     "Magnetosphere",
+    "Tectonics",
 )
 
 
@@ -55,6 +57,7 @@ if TYPE_CHECKING:
     from shamash.models.planetary.athmosphere import Atmosphere
     from shamash.models.planetary.biosphere import Biosphere
     from shamash.models.planetary.magnetosphere import Magnetosphere
+    from shamash.models.planetary.tectonics import Tectonics
 
     ENTITY_TYPES: dict[str, type]
 
@@ -75,4 +78,5 @@ __all__ = [
     "Atmosphere",
     "Biosphere",
     "Magnetosphere",
+    "Tectonics",
 ]

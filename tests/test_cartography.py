@@ -572,9 +572,9 @@ class MapProject(unittest.TestCase):
             if command == "L":
                 self.assertLess(abs(float(x1) - float(x0)), 10000 / 2)
 
-    def test_setup_regenerates_everything_through_the_python_that_wrote_it(self):
+    def test_build_regenerates_everything_through_the_python_that_wrote_it(self):
         project = self.init()
-        script = project / sh.services.cartography.SETUP_SCRIPT
+        script = project / sh.services.cartography.BUILD_SCRIPT
         self.assertTrue(os.access(script, os.X_OK))
         self.assertNotIn(b"\r", script.read_bytes())
         text = script.read_text()
@@ -602,6 +602,57 @@ class MapProject(unittest.TestCase):
         self.assertNotEqual(
             script.stat().st_ino, inode, "replaced, not rewritten in place"
         )
+
+    def test_every_build_step_announces_itself_in_order(self):
+        text = (self.init() / sh.services.cartography.BUILD_SCRIPT).read_text()
+        markers = re.findall(r'^echo "\[(\d+)/(\d+)\] (.+)"$', text, re.MULTILINE)
+        total = len(markers)
+        self.assertGreater(total, 10)
+        self.assertEqual(
+            [(int(i), int(n)) for i, n, _ in markers],
+            [(i, total) for i in range(1, total + 1)],
+        )
+        lines = text.splitlines()
+        for number, line in enumerate(lines):
+            if line.startswith('echo "['):
+                self.assertFalse(lines[number + 1].startswith("echo"))
+
+    def test_an_old_setup_script_shamash_wrote_is_replaced_and_a_foreign_one_kept(
+        self,
+    ):
+        project = self.init()
+        header = sh.services.cartography.SCRIPT_HEADER
+        old = project / "setup.sh"
+        old.write_text("#!/usr/bin/env bash\n{}\necho old\n".format(header))
+        with computed():
+            sh.services.CartographyService().refresh(project)
+        self.assertFalse(old.exists())
+        old.write_text("#!/usr/bin/env bash\necho mine\n")
+        with computed():
+            sh.services.CartographyService().refresh(project)
+        self.assertEqual(old.read_text(), "#!/usr/bin/env bash\necho mine\n")
+
+    def test_a_map_may_start_beside_its_own_world_file_and_nothing_else(self):
+        folder = self.tmp / "vesta"
+        folder.mkdir()
+        world = folder / "world.yml"
+        sh.services.BaseService.new_world(world)
+        with computed():
+            sh.services.CartographyService().init_project(
+                "earth", folder, world_path=world
+            )
+        self.assertTrue((folder / sh.services.cartography.MANIFEST).is_file())
+        other = self.tmp / "other"
+        other.mkdir()
+        (other / "notes.txt").write_text("mine")
+        sh.services.BaseService.new_world(other / "world.yml")
+        with (
+            computed(),
+            self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not empty"),
+        ):
+            sh.services.CartographyService().init_project(
+                "earth", other, world_path=other / "world.yml"
+            )
 
     def test_sea_level_falls_on_a_grey_step(self):
         snap = sh.services.cartography.snapped_elevation

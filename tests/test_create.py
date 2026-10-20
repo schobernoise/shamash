@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import unittest
 from unittest import mock
 
@@ -167,6 +169,22 @@ class Refusals(unittest.TestCase):
             service.ask(
                 [{"name": "strategy", "question": "?", "options": {"add": "add"}}]
             )
+
+    def test_stdin_from_the_null_device_is_not_a_terminal(self):
+        probe = (
+            "import shamash as sh\n"
+            "try:\n"
+            "    sh.services.InteractionService().ask([{'name': 'n', 'question': '?'}])\n"
+            "except sh.core.exceptions.AdditionalInputRequiredError:\n"
+            "    print('refused')\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.stdout.strip(), "refused", result.stderr)
 
     def test_a_pre_answered_run_needs_no_terminal(self):
         with mock.patch("sys.stdin.isatty", return_value=False):

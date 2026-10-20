@@ -1,11 +1,25 @@
 from __future__ import annotations
 
+import os
 import sys
 
 from rich.console import Console
 from rich.prompt import Prompt
 
 import shamash as sh
+
+
+def stdin_is_terminal() -> bool:
+    if not sys.stdin.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    import ctypes
+    import msvcrt
+
+    handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    mode = ctypes.c_ulong()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
 
 
 def refuse_to_ask(questions: list) -> dict:
@@ -19,7 +33,7 @@ class InteractionService:
 
     def ask(self, questions: list) -> dict:
         pending = [q for q in questions if q["name"] not in self.answers]
-        if pending and not sys.stdin.isatty():
+        if pending and not stdin_is_terminal():
             refuse_to_ask(pending)
         return {q["name"]: self._answer(q) for q in questions}
 

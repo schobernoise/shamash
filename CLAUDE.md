@@ -49,12 +49,8 @@ make format                                # black over src and tests
 
 **Windows, 2026-10-19 (`main`, frozen `shamash.exe` from shamash-gui):** the CLI story, `map init` and all of `build.sh` work. Found:
 - **Windows will not replace an open file.** `build.sh`'s `map refresh` rewrote `build.sh` under the running bash and failed with `PermissionError: [WinError 5]`. Fixed in `_write_script` (see Map projects).
-- **`sys.stdin.isatty()` is True for `NUL`** on Windows, because NUL is a character device. A run with stdin from NUL, or a child started with `stdin=subprocess.DEVNULL`, therefore gets a prompt and dies with `EOFError` instead of `AdditionalInputRequiredError`. A pipe behaves. `InteractionService.ask` needs a better terminal test on Windows. Not fixed.
-- **272 tests, 2 fail on Windows only:**
-  - `test_tectonics.Prepare.test_a_drawing_outside_a_phase_is_refused_with_where_it_goes` matches `phase-1/plates.gpkg` against a message holding a `\` path.
-  - `test_world_edits.Edits.test_a_parent_with_dependents_is_refused_and_names_them` calls `read_text()` without `encoding=`, so cp1252 garbles `kg/m³`.
-  
-  The suite takes ~80 s there.
+- **`sys.stdin.isatty()` is True for `NUL`** on Windows, because NUL is a character device. A run with stdin from NUL, or a child started with `stdin=subprocess.DEVNULL`, got a prompt and died with `EOFError` instead of `AdditionalInputRequiredError`. Fixed 2026-10-20: see `stdin_is_terminal` under Creating entities.
+- **Two tests failed on Windows only**, both fixed 2026-10-20: `test_tectonics...test_a_drawing_outside_a_phase_is_refused_with_where_it_goes` matched `phase-1/plates.gpkg` against a message holding a native `\` path (it now builds the expected path with `Path`), and `test_world_edits` read the file without `encoding=`, so cp1252 garbled `kg/m³`. The suite (273 tests) passes there and takes ~60–80 s.
 
 **One console script**, `shamash` (`cli:main`). The HTTP one, `shamash-api`, left with the API for shamash-server.
 
@@ -476,6 +472,8 @@ Because `naturedynamics` is a separate repo, changes there need their own commit
 `backref` on the same field names the parent list the new id joins. **`Planet.moons` is the one that is not cosmetic** — `max_total_tidal_forces` sums over it, so a moon missing from it is a planet reporting a tidal force that is quietly too low (measured: 2.94118848e-05 → 2.94118853e-05 on adding one). `CelestialService.create_single_orbit` never maintained these; going through `CreateService` fixes that.
 
 **A service never prompts. It calls `self.ask(questions)` and something else decides who answers.** `cli.py` injects `InteractionService(...).ask`; everything else gets the default `refuse_to_ask`, which raises `AdditionalInputRequiredError` carrying the questions — a 422 under the API, a loud exit in a pipeline. This is not stylistic: a service that read stdin would block a uvicorn worker forever, since shamash-server's `POST /v1/world:create-orbit` runs the same code. The question shape is `{name, question, options?, default?}` with `options` an ordered `value -> label` map; answers come back as **strings**, because `ask` collects text and the caller that built the question from field metadata is the one that knows how to coerce it.
+
+**What counts as a terminal is `stdin_is_terminal()`, not `sys.stdin.isatty()`.** On Windows `isatty()` is True for any character device, `NUL` included, so a run with stdin from NUL (or a child given `stdin=subprocess.DEVNULL`) prompted and died with `EOFError`. There it also asks the console for its mode (`GetConsoleMode` on the handle from `msvcrt.get_osfhandle`), which only a real console answers; elsewhere `isatty()` alone decides, as before. It still calls `isatty()` first, so the suite's `sys.stdin.isatty` patches keep working on both. `test_stdin_from_the_null_device_is_not_a_terminal` runs a child with stdin from the null device; mutation-probed: reverting to a bare `isatty()` fails it on Windows (on Linux `/dev/null` was never a tty, so it passes either way). A child given `CREATE_NEW_CONSOLE` still reads as a terminal.
 
 `InteractionService(answers=...)` pre-seeds replies (`--answer strategy=add`), and **the terminal check is per unanswered question, not up front** — a fully pre-answered run has nothing to ask and must work with no terminal at all. A pre-seeded answer is validated against the menu it skipped (`InvalidAnswerError`), or `--answer strategy=bogus` would reach `create_single_orbit` and die as a bare `ValueError`, i.e. a 500.
 

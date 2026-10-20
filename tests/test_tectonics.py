@@ -3,6 +3,7 @@ import io
 import json
 import logging
 import math
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -452,7 +453,8 @@ class Prepare(SeedProject, unittest.TestCase):
         legacy.parent.mkdir(parents=True)
         shutil.copyfile(FIXTURE, legacy)
         with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError, "phase-1/plates.gpkg"
+            sh.core.exceptions.MapProjectError,
+            re.escape(str(Path("phase-1") / "plates.gpkg")),
         ):
             self.prepare()
 

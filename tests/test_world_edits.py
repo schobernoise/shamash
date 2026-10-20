@@ -57,20 +57,20 @@ class Edits(unittest.TestCase):
             changed,
             ["-        value: 1.0", "+        value: {}".format(_scalar(in_sol))],
         )
-        self.assertIn("unit: MSol", self.path.read_text())
+        self.assertIn("unit: MSol", self.path.read_text(encoding="utf-8"))
 
     def test_hand_wrapped_prose_survives_an_edit(self):
         self.edit(lambda s: s.set_fields("earth", {"albedo_bond": "0.31"}))
         self.assertIn(
             "this whole seed world\n        hangs off, wrapped by hand.",
-            self.path.read_text(),
+            self.path.read_text(encoding="utf-8"),
         )
 
     def test_a_parent_with_dependents_is_refused_and_names_them(self):
         with self.assertRaises(sh.core.exceptions.EntityHasDependentsError) as caught:
             self.edit(lambda s: s.delete("earth"))
         self.assertIn("earth_moon_1", caught.exception.details["dependents"])
-        self.assertEqual(self.path.read_text(), WRAPPED)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), WRAPPED)
 
     def test_deleting_a_moon_removes_its_block_and_backref(self):
         self.edit(lambda s: s.delete("earth_moon_1"))

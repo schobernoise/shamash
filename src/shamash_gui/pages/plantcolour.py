@@ -1,13 +1,13 @@
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
-from shamash_gui.edits import EDIT_ERRORS, SEED_WORLD_NOTICE
-from shamash_gui.widgets import back_button, refill
+from shamash_gui.edits import EDIT_ERRORS
+from shamash_gui.widgets import back_button, refill, scrolled
 
 FEEDS = {
     "star": ("mass", "current_age"),
@@ -45,8 +45,7 @@ class PlantColourPage(QWidget):
             form.edited.connect(self.debounce.start)
             holder_layout.addWidget(QLabel(role))
             holder_layout.addWidget(form)
-        scroll = QScrollArea(widgetResizable=True)
-        scroll.setWidget(holder)
+        scroll = scrolled(holder)
         self.save_button = QPushButton("save", clicked=self.save)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
@@ -61,8 +60,8 @@ class PlantColourPage(QWidget):
         return self.main.project.world
 
     def show_project(self, project) -> None:
-        editable = project.world is not None
-        self.notice.setText("" if editable else SEED_WORLD_NOTICE)
+        editable = project.editable
+        self.notice.setText(edits.notice(project))
         self.save_button.setEnabled(editable and not self.main.busy)
         if not editable:
             return

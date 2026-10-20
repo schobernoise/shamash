@@ -2,7 +2,8 @@ import html
 import math
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -47,6 +49,9 @@ SLIDER_SPANS = {
     ("observer", "azimuth"): (0.0, 360.0, "linear"),
 }
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
+DISABLED_COLOUR = "#5c5220"
+ICON_PIXEL_RATIO = 2.0
+CHOOSER_CHARACTERS = 8
 
 
 class LogView(QPlainTextEdit):
@@ -67,9 +72,24 @@ def scrolled(content: QWidget) -> QScrollArea:
         widgetResizable=True,
         frameShape=QScrollArea.Shape.NoFrame,
         horizontalScrollBarPolicy=Qt.ScrollBarPolicy.ScrollBarAlwaysOff,
+        verticalScrollBarPolicy=Qt.ScrollBarPolicy.ScrollBarAlwaysOn,
     )
+    content.setSizePolicy(QSizePolicy.Policy.Ignored, content.sizePolicy().verticalPolicy())
     scroll.setWidget(content)
     return scroll
+
+
+def tinted_icon(path, size: int) -> QIcon:
+    normal = QIcon(str(path)).pixmap(QSize(size, size), ICON_PIXEL_RATIO)
+    disabled = QPixmap(normal)
+    painter = QPainter(disabled)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(disabled.rect(), QColor(DISABLED_COLOUR))
+    painter.end()
+    icon = QIcon()
+    icon.addPixmap(normal, QIcon.Mode.Normal)
+    icon.addPixmap(disabled, QIcon.Mode.Disabled)
+    return icon
 
 
 def breakable(path) -> str:
@@ -97,6 +117,13 @@ def refill(combo: QComboBox, items: list) -> None:
 
 
 class BodyChooser(QComboBox):
+    def __init__(self, **kwargs):
+        super().__init__(
+            sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
+            minimumContentsLength=CHOOSER_CHARACTERS,
+            **kwargs,
+        )
+
     def show_bodies(self, bodies: list) -> None:
         refill(self, bodies)
 
@@ -135,6 +162,7 @@ class SettingsForm(QWidget):
         self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
         self.directory, self.body_id, self.current = None, None, None
         layout = QFormLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         for key, edit in self.edits.items():
             if key not in self.sliders:

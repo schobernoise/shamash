@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPlainTextEdit,
     QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -14,8 +13,8 @@ import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
-from shamash_gui.edits import EDIT_ERRORS, SEED_WORLD_NOTICE
-from shamash_gui.widgets import back_button, refill
+from shamash_gui.edits import EDIT_ERRORS
+from shamash_gui.widgets import back_button, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -37,8 +36,7 @@ class ObjectsPage(QWidget):
         self.new_button = QPushButton("add object…", clicked=self.add_object)
         self.type_filter.currentTextChanged.connect(lambda _: self.show_entities())
         self.entity.currentTextChanged.connect(lambda _: self.show_selected())
-        scroll = QScrollArea(widgetResizable=True)
-        scroll.setWidget(self.form)
+        scroll = scrolled(self.form)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
@@ -58,8 +56,8 @@ class ObjectsPage(QWidget):
         return self.main.project.world
 
     def show_project(self, project) -> None:
-        editable = project.world is not None
-        self.notice.setText("" if editable else SEED_WORLD_NOTICE)
+        editable = project.editable
+        self.notice.setText(edits.notice(project))
         self.show_listing(edits.entities(project.world) if editable else [])
         if editable and not self.listing:
             self.notice.setText("The world is empty: add a star first.")

@@ -1,14 +1,13 @@
 from pathlib import Path
 
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.project import STALE_REASONS
-from shamash_gui.widgets import BodyChooser, breakable, scrolled, set_state
+from shamash_gui.widgets import BodyChooser, breakable, scrolled, set_state, tinted_icon
 
 WORLD_PAGES = {"objects", "about"}
 ICONS = Path(__file__).resolve().parent.parent / "icons"
@@ -57,7 +56,7 @@ class HomePage(QWidget):
             name: QPushButton(
                 title.replace("&", "&&"),
                 objectName="menu",
-                icon=QIcon(str(ICONS / "{}.svg".format(name))),
+                icon=tinted_icon(ICONS / "{}.svg".format(name), MENU_ICON_SIZE),
                 iconSize=QSize(MENU_ICON_SIZE, MENU_ICON_SIZE),
                 clicked=lambda _=False, name=name: main.show_page(name),
             )

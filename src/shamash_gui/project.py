@@ -1,3 +1,4 @@
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,11 @@ class Project:
     manifest: dict | None = None
     world: Path | None = None
     error: str | None = None
+    world_error: str | None = None
+
+    @property
+    def editable(self) -> bool:
+        return self.world is not None and self.world_error is None
 
     @property
     def is_project(self) -> bool:
@@ -67,6 +73,21 @@ def newer(source: Path, derived: Path) -> bool:
 
 
 def load(directory: Path) -> Project:
+    return checked(unchecked(directory))
+
+
+def checked(project: Project) -> Project:
+    if project.world is None:
+        return project
+    try:
+        with sh.god.scope():
+            sh.services.Worldloader().load(project.world)
+    except (sh.core.exceptions.AppError, ValueError, OSError) as error:
+        return dataclasses.replace(project, world_error=str(error))
+    return project
+
+
+def unchecked(directory: Path) -> Project:
     if not (directory / sh.services.cartography.MANIFEST).is_file():
         world = directory / WORLD_FILE
         if world.is_file():

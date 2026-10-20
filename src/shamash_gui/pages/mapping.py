@@ -47,7 +47,7 @@ class MappingPage(QWidget):
         layout.addStretch()
 
     def show_project(self, project) -> None:
-        bodies = mappable(project.world) if project.state == "world" else []
+        bodies = mappable(project.world) if project.state == "world" and project.editable else []
         refill(self.body, bodies)
         self.notice.setText(
             "" if bodies else "Nothing to map yet: add a planet or moon in the Object Manager."

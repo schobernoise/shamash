@@ -24,7 +24,7 @@ from shamash_gui.jobs import Job
 from shamash_gui.pages import MENU, PAGES
 from shamash_gui.widgets import LogView
 
-LOG_HEIGHT = 130
+LOG_HEIGHT = 90
 TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
 TITLE_LOGO_SIZE = 28
 STEP = re.compile(r"^\[(\d+)/(\d+)\] (.+)$")

@@ -102,7 +102,6 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
 2. **Releases.** PyPI has naturedynamics 1.3, orogen 0.2.0 and core 2026.5.1; everything since is unreleased. Planned order: naturedynamics 1.4, then orogen 0.3, then core 2026.6.0, bumping core's pins (`naturedynamics>=1.3`, `shamash-orogen>=0.2`) in the release commit, since core now needs the new orogen modules. Ask before every tag, push and publish. Core's CLAUDE.md has the release procedure (codeberg receives tagged releases only).
 3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
 4. **Known rough edges:**
-   - Climate page lock rows clip their unit ("ASol") under the scrollbar.
    - Every sand-sea dune comes out transverse: climate.py's winds have one direction per circulation cell.
    - Earth's city placement is only as right as the modelled climate: India is empty (no monsoon) and the wet tropics are over-settled.
    - orogen's `plates.cell_boxes` still builds inexact edges (rescued by `make_valid`), left alone so generated plates don't change.
@@ -170,6 +169,28 @@ Fixed in the GUI the same day. Verified offscreen and with a full build from the
   - Simulate Tectonics needed 503 px of 496 and was the one form page not in `scrolled()`, so its form overlapped the buttons. It scrolls now, like Networks and Climate.
   - Measured on every page offscreen (`page.minimumSizeHint()` against `page.height()`): no page overflows.
 - **"Erosion, Rivers & Deserts"** showed without its `&` in the menu: Qt reads a single `&` as a mnemonic. The menu buttons escape it as `&&`; `MENU` keeps the plain title.
+
+### General fixes (2026-10-20)
+
+From Fabian's screenshots of the main menu and of the climate page at 450 px. Verified offscreen on Windows (every page measured, the create flow driven with scripted answers, a broken world opened) and with the rebuilt `.exe`.
+
+- **Nothing runs past the right edge.** `scrolled()` gives its content a horizontal size policy of `Ignored`, so `QScrollArea` sizes it to the viewport and never to its minimum width, and turns the vertical scrollbar always on, so every page has one fixed column width whether it scrolls or not.
+  - Before, the home page's three app cards needed 441 px in a 396 px viewport, and the climate lock grid 477 px. With horizontal scrolling off, the rest was simply cut: the menu cards' right borders, the climate inputs, buttons and help text.
+  - A content that may not grow needs children that can shrink. `BodyChooser` sizes to `CHOOSER_CHARACTERS` (8) rather than to its longest body id, and the lock grid's "global mean °C (locked)" label wraps.
+  - The Object Manager and Plant Colour scroll through `scrolled()` too, instead of their own `QScrollArea`.
+  - Checked by walking every visible widget of every page and comparing its right edge with its viewport's (or page's) width: none overflows.
+- **More room:** body font 12 → 10 pt (`app.FONT_SIZE`), the log 9 pt, the log panel 130 → 90 px (`LOG_HEIGHT`), and the menu cards 15 → 13 px.
+- **One button width.** Buttons span the content column, which is now the same width everywhere. `SettingsForm` has no margins, so its "save … settings" button is no longer indented against the page's other buttons.
+- **Disabled icons take the disabled text colour.** Qt's own disabled mode lightens a pixmap, which turned the yellow icons white. `widgets.tinted_icon` renders the SVG at 2× and adds a Disabled pixmap filled with `DISABLED_COLOUR` (`#5c5220`, the QSS disabled colour) through `CompositionMode_SourceIn`.
+- **Create asks in the world file's units.** Core asks in SI ("Star mass (kg)"), so a typed 5 meant 5 kg: test-project's star came out at 2.5e-21 MSol. `pages/add.py`'s `in_export_units` wraps the dialog:
+  - it finds the asked field on the type being created, or `semi_major_axis` on the Orbit that a Planet or Moon creates on the chosen parent (the only field core asks of another type);
+  - it asks in that field's `export_unit`, shows the field description under the question, and answers `value:unit`, which core's `coerce` checks through `resolve_value` like `--set` does;
+  - a callable export unit (the Orbit's ASol around a star, km around a planet) is resolved against a stand-in whose parent fields name the chosen parent; the dialog runs inside `edits.save`'s `god.scope()`, so the parent can be summoned;
+  - an answer that already has a colon is passed through.
+  
+  It stays in the GUI so core's question shape does not change; putting the export unit into core's question would serve the CLI too.
+- **Create switched to the object already; a failed save did not reach the log.** On Windows `WorldFile.save`'s `os.replace` failed once with `WinError 5` on a just-written world file. `PermissionError` was not in `EDIT_ERRORS`, so it left the Qt slot, and in the windowed `.exe` an uncaught exception goes nowhere: the create screen stayed with an empty log. `EDIT_ERRORS` includes `OSError` now, core retries the replace, and `app.log_uncaught` (`sys.excepthook`) puts any uncaught exception into the log panel as "uncaught <type>: <message>" and still prints the traceback.
+- **A world that does not load no longer stops the window.** Core now refuses an albedo or emissivity out of range, which makes test-project's world (albedo_bond 123123) unloadable, and the pages loaded the world in `show_project`, so the window could not even open. `project.load` tries the world once and records `world_error`; `Project.editable` is false then, the world pages show `edits.notice` (the error and "edit world file"), and the home page's edit button stays on so it can be fixed. Core logs the error itself when it is raised.
 
 Open, in the GUI:
 - **Generate plates deletes the drawn (empty) `plates.gpkg` even when it fails**: phase-1 went from "drawn ✓" to "drawn -".

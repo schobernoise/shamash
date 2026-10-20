@@ -1,3 +1,6 @@
+import dataclasses
+from types import SimpleNamespace
+
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -13,7 +16,7 @@ from PySide6.QtWidgets import (
 import shamash as sh
 
 from shamash_gui import edits
-from shamash_gui.edits import EDIT_ERRORS, SEED_WORLD_NOTICE
+from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.widgets import back_button, refill
 
 NO_PARENT = "(none)"
@@ -30,6 +33,46 @@ def parent_choices(type_name: str, listing: list) -> list:
     return [entity_id for entity_id, t in listing if t in legal] if legal else [NO_PARENT]
 
 
+def asked_field(type_name: str, name: str):
+    for cls in (sh.models.ENTITY_TYPES[type_name], sh.models.Orbit):
+        for field in dataclasses.fields(cls):
+            if field.name == name:
+                return cls, field
+    return None, None
+
+
+def export_symbol(cls, field, parent):
+    units = sh.utils.field_units(field)
+    if units is None:
+        return None
+    si_unit, export_unit = units
+    if callable(export_unit):
+        stand_in = SimpleNamespace(**{f.name: parent for f in sh.utils.parent_fields(cls)})
+        export_unit = export_unit(stand_in)
+    return (export_unit or si_unit).value
+
+
+def in_export_units(ask, type_name: str, parent):
+    def ask_converted(questions: list) -> dict:
+        symbols, shown = {}, []
+        for question in questions:
+            cls, field = (None, None) if question.get("options") else asked_field(type_name, question["name"])
+            if field is None:
+                shown.append(question)
+                continue
+            symbol = export_symbol(cls, field, parent)
+            symbols[question["name"]] = symbol
+            label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
+            shown.append(dict(question, question=label, hint=sh.utils.field_description(field)))
+        answers = ask(shown)
+        return {
+            name: "{}:{}".format(text, symbols[name]) if symbols.get(name) and text.strip() and ":" not in text else text
+            for name, text in answers.items()
+        }
+
+    return ask_converted
+
+
 def dialog_ask(owner: QWidget):
     def ask(questions: list) -> dict:
         dialog = QDialog(owner, windowTitle="shamash needs to know")
@@ -43,6 +86,8 @@ def dialog_ask(owner: QWidget):
             else:
                 widget = QLineEdit("" if question.get("default") is None else str(question["default"]))
             form.addRow(QLabel(question["question"], wordWrap=True))
+            if question.get("hint"):
+                form.addRow(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
             form.addRow(widget)
             inputs[question["name"]] = widget
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -84,8 +129,8 @@ class AddPage(QWidget):
         layout.addStretch()
 
     def show_project(self, project) -> None:
-        editable = project.world is not None
-        self.notice.setText("" if editable else SEED_WORLD_NOTICE)
+        editable = project.editable
+        self.notice.setText(edits.notice(project))
         self.create_button.setEnabled(editable and not self.main.busy)
         self.listing = edits.entities(project.world) if editable else []
         self.show_parents()
@@ -101,13 +146,16 @@ class AddPage(QWidget):
 
     def create(self) -> None:
         parent = self.parent.currentText()
+        parent = None if parent in ("", NO_PARENT) else parent
+        entity_type = self.entity_type.currentText()
+        ask = in_export_units(self.ask, entity_type, parent)
         created = []
 
         def change(service) -> None:
             created.append(
-                sh.services.CreateService(ask=self.ask).create(
-                    self.entity_type.currentText(),
-                    None if parent in ("", NO_PARENT) else parent,
+                sh.services.CreateService(ask=ask).create(
+                    entity_type,
+                    parent,
                     values={},
                     entity_id=self.entity_id.text().strip() or None,
                 )

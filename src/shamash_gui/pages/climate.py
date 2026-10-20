@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 import shamash as sh
 
 from shamash_gui import edits
-from shamash_gui.edits import EDIT_ERRORS, SEED_WORLD_NOTICE
+from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import displayed, field_named
 from shamash_gui.jobs import in_project
 from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
@@ -61,7 +61,7 @@ class ClimatePage(QWidget):
         self.free = QButtonGroup(exclusive=True)
         self.free.buttonToggled.connect(lambda *_: self.mark_free())
         lock = QGridLayout()
-        lock.addWidget(QLabel("global mean °C (locked)"), 0, 0)
+        lock.addWidget(QLabel("global mean °C (locked)", wordWrap=True), 0, 0)
         lock.addWidget(self.target, 0, 1)
         for row, name in enumerate(sh.services.SolveService.FREE, start=1):
             radio = QRadioButton(name, checked=row == 1)
@@ -104,8 +104,8 @@ class ClimatePage(QWidget):
             return
         self.settings.show_settings(project, body_id)
         self.show_koppen(sh.services.climate.climate_directory(project.directory, body_id))
-        editable = project.world is not None
-        self.notice.setText("" if editable else SEED_WORLD_NOTICE)
+        editable = project.editable
+        self.notice.setText(edits.notice(project))
         self.save_button.setEnabled(editable and not self.main.busy)
         self.climate_button.setEnabled(not self.main.busy)
         if editable:

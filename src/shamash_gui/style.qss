@@ -125,7 +125,7 @@ QPushButton#menu {
     text-align: left;
     padding: 6px 10px;
     min-height: 40px;
-    font-size: 15px;
+    font-size: 13px;
 }
 
 QPushButton#back {
@@ -158,6 +158,7 @@ QComboBox QAbstractItemView {
 QPlainTextEdit#log {
     border: none;
     background-color: #14120a;
+    font-size: 9pt;
 }
 
 QScrollArea {

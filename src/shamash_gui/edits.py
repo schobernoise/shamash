@@ -2,12 +2,20 @@ from pathlib import Path
 
 import shamash as sh
 
-EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError)
+EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError, OSError)
 SEED_WORLD_NOTICE = (
     "This project uses the built-in seed world, which lives inside shamash and "
     "can't be edited. Start a new world (sample Earth gives you an editable "
     "copy of it) to get a world file of your own."
 )
+
+
+def notice(project) -> str:
+    if project.world is None:
+        return SEED_WORLD_NOTICE
+    if project.world_error:
+        return "The world file does not load, fix it with edit world file: {}".format(project.world_error)
+    return ""
 
 
 def save(world_path: Path, change) -> None:

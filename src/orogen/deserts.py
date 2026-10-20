@@ -7,7 +7,15 @@ import numpy
 import shapely
 
 from orogen import plates, runoff, tiling
-from orogen.grid import Grid, box_mean, read_asc
+from orogen.grid import (
+    Grid,
+    area_shape,
+    box_mean,
+    equal_area_km2,
+    on_one_side,
+    previous_features,
+    read_asc,
+)
 
 ARID_CLASSES = ("BWh", "BWk")
 ERG_SLOPE = 1.5
@@ -168,22 +176,60 @@ def features(ergs, starts, vectors) -> tuple:
     )
 
 
-def build(heights, climate_dir: Path, planet: dict, grid: Grid, out: Path) -> dict:
+def kept_outside(out: Path, area: list, radius: float, outlined, hatched) -> tuple:
+    shape = area_shape(area)
+    if not (out / "ergs.geojson").is_file():
+        print("no earlier sand seas in", out, "so nothing outside the area")
+    old_ergs = on_one_side(previous_features(out / "ergs.geojson"), shape, False)
+    old_crests = on_one_side(previous_features(out / "crests.geojson"), shape, False)
+    after = max((f["properties"]["erg"] for f, _ in old_ergs), default=0)
+    new_ergs = on_one_side(outlined["features"], shape, True)
+    new_crests = on_one_side(hatched["features"], shape, True)
+    for feature, _ in new_ergs + new_crests:
+        feature["properties"] = {
+            **feature["properties"],
+            "erg": feature["properties"]["erg"] + after,
+        }
+    for feature, clipped in old_ergs + new_ergs:
+        if clipped:
+            km2 = equal_area_km2(shapely.geometry.shape(feature["geometry"]), radius)
+            feature["properties"] = {
+                **feature["properties"],
+                "area_km2": round(km2),
+            }
+    return (
+        {"type": "FeatureCollection", "features": [f for f, _ in old_ergs + new_ergs]},
+        {
+            "type": "FeatureCollection",
+            "features": [f for f, _ in old_crests + new_crests],
+        },
+    )
+
+
+def build(
+    heights, climate_dir: Path, planet: dict, grid: Grid, out: Path, area=None
+) -> dict:
     started = time.perf_counter()
     radius = planet["radius"]
     desert = arid(heights, climate_dir, grid)
     ergs = outlines(sandy(heights, desert, grid, radius), grid, radius)
     starts, vectors = drift(climate_dir)
     outlined, hatched = features(ergs, starts, vectors)
+    if area is not None:
+        outlined, hatched = kept_outside(out, area, radius, outlined, hatched)
     out.mkdir(parents=True, exist_ok=True)
     (out / "ergs.geojson").write_text(json.dumps(outlined), encoding="utf-8")
     (out / "crests.geojson").write_text(json.dumps(hatched), encoding="utf-8")
-    area = numpy.broadcast_to(grid.cell_areas(radius / 1000), heights.shape)
-    arid_km2 = float(area[desert].sum())
-    erg_km2 = sum(km2 for _, km2 in ergs)
+    area_km2 = numpy.broadcast_to(grid.cell_areas(radius / 1000), heights.shape)
+    arid_km2 = float(area_km2[desert].sum())
+    erg_km2 = (
+        sum(km2 for _, km2 in ergs)
+        if area is None
+        else sum(f["properties"]["area_km2"] for f in outlined["features"])
+    )
     kinds = [feature["properties"]["dune_type"] for feature in outlined["features"]]
     summary = {
-        "ergs": len(ergs),
+        "ergs": len(outlined["features"]),
         "arid_km2": round(arid_km2),
         "erg_km2": round(erg_km2),
         "erg_share_of_arid": round(erg_km2 / arid_km2, 3) if arid_km2 else 0.0,

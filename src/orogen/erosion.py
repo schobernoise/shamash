@@ -4,10 +4,9 @@ import time
 from pathlib import Path
 
 import numpy
-import shapely
 
 from orogen import climate, depressions, drainage, hydrology, lakes, runoff
-from orogen.grid import Grid, box_mean, great_circle
+from orogen.grid import Grid, great_circle
 
 FLUVIAL_ERODIBILITY = 1e-7
 AREA_EXPONENT = 0.5
@@ -15,7 +14,6 @@ GLACIER_BAND = 500.0
 HILLSLOPE_DIFFUSIVITY = 25.0
 ITERATIONS = 3
 LOWEST_LAND = 0.5
-AOI_TAPER = 50.0
 SECONDS_PER_YEAR = 365.25 * 86400
 
 
@@ -57,14 +55,6 @@ def hillslope(
     along = climate.cyclic(-sideways.T, (1 + 2 * sideways).T, -sideways.T)
     smoothed = along(across(numpy.where(sea, 0.0, z)).T).T
     return numpy.where(sea, z, numpy.maximum(smoothed, LOWEST_LAND))
-
-
-def aoi_weight(aoi: list, grid: Grid, radius: float) -> numpy.ndarray:
-    shape = shapely.union_all([shapely.Polygon(rings[0], rings[1:]) for rings in aoi])
-    inside = grid.rasterise(shape).astype(float)
-    cell_km = radius / 1000 * math.radians(grid.resolution)
-    half = max(1, round(AOI_TAPER / cell_km))
-    return numpy.clip(2 * box_mean(inside, half) - 1, 0, 1)
 
 
 def step(
@@ -181,7 +171,7 @@ def erode(
         "warmest": found["temperature_warmest_c"],
         "height": heights.ravel().copy(),
     }
-    weight = None if aoi is None else aoi_weight(aoi, grid, planet["radius"])
+    weight = None if aoi is None else grid.area_weight(aoi, planet["radius"])
     steps = max(1, int(settings["steps"]))
     dt = settings["duration"] * 1e6 / steps
     z, exported, overflowed, glaciated, unsettled = heights.copy(), 0.0, 0.0, 0.0, 0.0

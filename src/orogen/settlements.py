@@ -5,9 +5,17 @@ import zlib
 from pathlib import Path
 
 import numpy
+import shapely
 
 from orogen import suitability
-from orogen.grid import Grid, great_circle, write_png
+from orogen.grid import (
+    Grid,
+    area_shape,
+    great_circle,
+    on_one_side,
+    previous_features,
+    write_png,
+)
 
 NETWORK_RESOLUTION = 0.25
 CITY_RECIPE = {"fertile": 3.0, "coast": 0.5, "river": 0.5, "flat": 0.5, "lake": 0.25}
@@ -54,7 +62,9 @@ def drawn(available, lon, lat, rng) -> tuple | None:
     return float(lon.flat[best]), float(lat.flat[best])
 
 
-def place(score, grid: Grid, radius: float, settings: dict, fixed: list) -> tuple:
+def place(
+    score, grid: Grid, radius: float, settings: dict, fixed: list, around=()
+) -> tuple:
     radius_km = radius / 1000
     rng = numpy.random.default_rng(int(settings["seed"]))
     lon, lat = grid.centres()
@@ -64,6 +74,9 @@ def place(score, grid: Grid, radius: float, settings: dict, fixed: list) -> tupl
             "{} fixed cities, but networks.cities is {}".format(len(fixed), len(sizes))
         )
     available = score.reshape(grid.height, grid.width).copy()
+    for city in around:
+        km = market_radius(city["population"], sizes[0], settings["spacing"])
+        exclude(available, grid, city["lon"], city["lat"], radius_km, km)
     pinned, remaining = ranked(sizes, fixed)
     cities = []
     for city, population in pinned + [(None, p) for p in remaining]:
@@ -81,7 +94,14 @@ def place(score, grid: Grid, radius: float, settings: dict, fixed: list) -> tupl
 
 
 def place_objects(
-    found: dict, grid: Grid, radius: float, recipes: dict, seed: int, cities: list
+    found: dict,
+    grid: Grid,
+    radius: float,
+    recipes: dict,
+    seed: int,
+    cities: list,
+    inside=None,
+    around=(),
 ) -> list:
     near = suitability.proximity(
         numpy.array([city["lon"] for city in cities]),
@@ -95,7 +115,19 @@ def place_objects(
     for kind, recipe in sorted(recipes.items()):
         rng = numpy.random.default_rng([seed, zlib.crc32(kind.encode())])
         available = suitability.score({**found, "city": near}, recipe["weights"])
+        if inside is not None:
+            available = numpy.where(inside, available, 0.0)
         available = available.reshape(grid.height, grid.width)
+        for item in around:
+            if item["kind"] == kind:
+                exclude(
+                    available,
+                    grid,
+                    item["lon"],
+                    item["lat"],
+                    radius / 1000,
+                    recipe["spacing"],
+                )
         for _ in range(int(recipe["count"])):
             point = drawn(available, lon, lat, rng)
             if point is None:
@@ -103,6 +135,46 @@ def place_objects(
             placed.append({"kind": kind, "lon": point[0], "lat": point[1]})
             exclude(available, grid, *point, radius / 1000, recipe["spacing"])
     return placed
+
+
+def outside(out: Path, area, fixed: list) -> dict:
+    if area is None:
+        return {"inside": None, "fixed": fixed, "cities": [], "objects": []}
+    shape = area_shape(area)
+    if not (out / "cities.geojson").is_file():
+        print("no earlier cities in", out, "so nothing outside the area")
+    cities = [
+        {
+            "lon": feature["geometry"]["coordinates"][0],
+            "lat": feature["geometry"]["coordinates"][1],
+            "name": feature["properties"]["name"],
+            "population": float(feature["properties"]["population"]),
+            "fixed": feature["properties"]["fixed"],
+        }
+        for feature, _ in on_one_side(
+            previous_features(out / "cities.geojson"), shape, False
+        )
+    ]
+    shapely.prepare(shape)
+    there = {(c["lon"], c["lat"]) for c in cities if c["fixed"]}
+    placed = [
+        c
+        for c in fixed
+        if shape.covers(shapely.Point(c["lon"], c["lat"]))
+        or (c["lon"], c["lat"]) not in there
+    ]
+    objects = [
+        {
+            "kind": feature["properties"]["kind"],
+            "lon": feature["geometry"]["coordinates"][0],
+            "lat": feature["geometry"]["coordinates"][1],
+        }
+        for feature, _ in on_one_side(
+            previous_features(out / "objects.geojson"), shape, False
+        )
+    ]
+    inside = Grid(NETWORK_RESOLUTION).rasterise(shape).ravel()
+    return {"inside": inside, "fixed": placed, "cities": cities, "objects": objects}
 
 
 def objects_geojson(placed: list) -> dict:
@@ -158,6 +230,7 @@ def build(
     rivers: Path | None = None,
     lakes: Path | None = None,
     objects: dict | None = None,
+    area=None,
 ) -> dict:
     started = time.perf_counter()
     grid = Grid(NETWORK_RESOLUTION)
@@ -165,12 +238,28 @@ def build(
         suitability.coarsened(heights, grid), climate_dir, planet, grid, rivers, lakes
     )
     score = suitability.score(found, CITY_RECIPE)
-    cities, unplaced = place(score, grid, planet["radius"], settings, list(fixed))
+    kept = outside(out, area, list(fixed))
+    cities, unplaced = place(
+        score if area is None else numpy.where(kept["inside"], score, 0.0),
+        grid,
+        planet["radius"],
+        settings,
+        kept["fixed"],
+        kept["cities"],
+    )
+    cities = sorted(kept["cities"] + cities, key=lambda city: -city["population"])
     collection = geojson(cities, found, grid)
     out.mkdir(parents=True, exist_ok=True)
     (out / "cities.geojson").write_text(json.dumps(collection), encoding="utf-8")
-    placed = place_objects(
-        found, grid, planet["radius"], objects or {}, int(settings["seed"]), cities
+    placed = kept["objects"] + place_objects(
+        found,
+        grid,
+        planet["radius"],
+        objects or {},
+        int(settings["seed"]),
+        cities,
+        kept["inside"],
+        kept["objects"],
     )
     (out / "objects.geojson").write_text(
         json.dumps(objects_geojson(placed)), encoding="utf-8"

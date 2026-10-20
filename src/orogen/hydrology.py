@@ -6,7 +6,16 @@ import numpy
 import shapely
 
 from orogen import depressions, drainage, lakes, rivers, runoff
-from orogen.grid import Grid, read_asc, write_rgba
+from orogen.grid import (
+    Grid,
+    area_shape,
+    equal_area_km2,
+    on_one_side,
+    previous_features,
+    read_asc,
+    read_rgba,
+    write_rgba,
+)
 
 WATER_RGB = (46, 92, 160)
 RIVER_RADIUS = 1.0
@@ -52,6 +61,7 @@ def build(
     map_width: int,
     river_discharge: float,
     crs=None,
+    area=None,
 ) -> dict:
     timings, started = {}, time.perf_counter()
 
@@ -86,24 +96,33 @@ def build(
     order = rivers.strahler(channel, receiver, found)
     lines = rivers.segments(channel, receiver, order, balanced["flow"], grid)
     lap("rivers")
+    found = {
+        "rivers": rivers.geojson(lines),
+        "lakes": lake_features(
+            kind, label.ravel(), balanced["level"], grid, planet["radius"]
+        ),
+        "image": water_image(kind, lines, grid, map_width, threshold),
+        "runoff": coarse_runoff(water["runoff_mm"], land, climate_dir, grid),
+    }
+    if area is not None:
+        found = kept_outside(out, area, planet["radius"], found)
+        lap("area")
     out.mkdir(parents=True, exist_ok=True)
     (out / "rivers.geojson").write_text(
-        json.dumps(rivers.geojson(lines)) + "\n", encoding="utf-8"
+        json.dumps(found["rivers"]) + "\n", encoding="utf-8"
     )
     print("wrote", out / "rivers.geojson")
-    lake_shapes = lake_features(
-        kind, label.ravel(), balanced["level"], grid, planet["radius"]
-    )
+    lake_shapes = found["lakes"]
     (out / "lakes.geojson").write_text(json.dumps(lake_shapes) + "\n", encoding="utf-8")
     print("wrote", out / "lakes.geojson")
-    write_coarse_runoff(
-        out / "runoff_mm.asc", water["runoff_mm"], land, climate_dir, grid, crs
-    )
-    write_rgba(out / "water.png", water_image(kind, lines, grid, map_width, threshold))
+    coarse, mean = found["runoff"]
+    coarse.write(out / "runoff_mm.asc", mean, crs)
+    write_rgba(out / "water.png", found["image"])
     lap("write")
+    orders = [f["properties"]["order"] for f in found["rivers"]["features"]]
     summary = {
-        "rivers": len(lines),
-        "highest_order": int(order.max()),
+        "rivers": len(lines) if area is None else len(orders),
+        "highest_order": int(order.max()) if area is None else max(orders, default=0),
         "largest_discharge": round(
             float(balanced["flow"][~land.ravel()].max()) / rivers.SECONDS_PER_YEAR, 1
         ),
@@ -153,9 +172,7 @@ def lake_features(kind, label, level, grid: Grid, radius: float) -> dict:
     return {"type": "FeatureCollection", "features": features}
 
 
-def write_coarse_runoff(
-    path: Path, runoff_mm, land, climate_dir, grid: Grid, crs
-) -> None:
+def coarse_runoff(runoff_mm, land, climate_dir, grid: Grid) -> tuple:
     coarse = Grid(read_asc(climate_dir / "precipitation_mm.asc")[1])
     index = runoff.coarse_index(grid, coarse)
     weight = numpy.broadcast_to(grid.cell_areas(1.0), land.shape).ravel() * land.ravel()
@@ -163,7 +180,45 @@ def write_coarse_runoff(
     covered = numpy.bincount(index, weight, coarse.width * coarse.height)
     with numpy.errstate(invalid="ignore", divide="ignore"):
         mean = numpy.where(covered > 0, total / covered, numpy.nan)
-    coarse.write(path, mean.reshape(coarse.height, coarse.width), crs)
+    return coarse, mean.reshape(coarse.height, coarse.width)
+
+
+def kept_outside(out: Path, area: list, radius: float, found: dict) -> dict:
+    shape = area_shape(area)
+    if not (out / "rivers.geojson").is_file():
+        print("no earlier hydrology in", out, "so nothing outside the area")
+    merged = {}
+    for name in ("rivers", "lakes"):
+        features = []
+        for feature, clipped in on_one_side(
+            previous_features(out / "{}.geojson".format(name)), shape, False
+        ) + on_one_side(found[name]["features"], shape, True):
+            if clipped and "area_km2" in feature["properties"]:
+                km2 = equal_area_km2(
+                    shapely.geometry.shape(feature["geometry"]), radius
+                )
+                feature["properties"] = {
+                    **feature["properties"],
+                    "area_km2": round(km2),
+                }
+            features.append(feature)
+        merged[name] = {"type": "FeatureCollection", "features": features}
+    image = found["image"]
+    pixels = Grid(360 / image.shape[1]).rasterise(shape)
+    before = (
+        read_rgba(out / "water.png")
+        if (out / "water.png").is_file()
+        else numpy.zeros_like(image)
+    )
+    merged["image"] = numpy.where(pixels[..., None], image, before)
+    coarse, mean = found["runoff"]
+    earlier = (
+        read_asc(out / "runoff_mm.asc")[0]
+        if (out / "runoff_mm.asc").is_file()
+        else numpy.full_like(mean, numpy.nan)
+    )
+    merged["runoff"] = (coarse, numpy.where(coarse.rasterise(shape), mean, earlier))
+    return merged
 
 
 def water_image(kind, lines, grid: Grid, width: int, threshold: float) -> numpy.ndarray:

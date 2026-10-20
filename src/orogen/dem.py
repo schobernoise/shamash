@@ -3,6 +3,7 @@ import json
 import numpy
 
 from orogen import boundaries, noise, orogeny, phase, seafloor
+from orogen.grid import read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
 
@@ -67,6 +68,34 @@ def rings(geometry):
         yield from polygon.interiors
 
 
+def previous(out, grid, elevation) -> dict:
+    described = out / "dem.json"
+    if not described.is_file():
+        raise ValueError(
+            "{}: no DEM to keep outside the area; build the terrain everywhere "
+            "first".format(out)
+        )
+    found = json.loads(described.read_text(encoding="utf-8"))
+    if (found["resolution"], list(found["elevation"])) != (
+        grid.resolution,
+        list(elevation),
+    ):
+        raise ValueError(
+            "{}: the DEM there is {} deg over {} m, not {} deg over {} m; build the "
+            "terrain everywhere first".format(
+                out,
+                found["resolution"],
+                found["elevation"],
+                grid.resolution,
+                list(elevation),
+            )
+        )
+    return {
+        "heights": read_png16(out / "dem.png", *elevation),
+        "grey": read_png8(out / "dem_8bit.png"),
+    }
+
+
 def build(
     directory,
     out,
@@ -77,13 +106,25 @@ def build(
     initial_age=seafloor.INITIAL_AGE,
     asc=False,
     crs=None,
+    area=None,
 ):
+    kept = None if area is None else previous(out, grid, elevation)
     heights = compose(directory, grid, gravity, elevation, seed, initial_age)
+    grey = grid.png8_grey(heights, *elevation)
+    if area is not None:
+        weight = grid.area_weight(area, phase.settings(directory)["radius"])
+        inside = weight > 0
+        heights = numpy.where(
+            inside,
+            kept["heights"] + weight * (heights - kept["heights"]),
+            kept["heights"],
+        )
+        grey = numpy.where(inside, grid.png8_grey(heights, *elevation), kept["grey"])
     out.mkdir(parents=True, exist_ok=True)
     if asc:
         grid.write(out / "dem.asc", heights, crs)
     grid.write_png16(out / "dem.png", heights, *elevation)
-    grid.write_png8(out / "dem_8bit.png", heights, *elevation)
+    grid.write_grey8(out / "dem_8bit.png", grey)
     (out / "dem.json").write_text(
         json.dumps({"resolution": grid.resolution, "elevation": list(elevation)})
         + "\n",

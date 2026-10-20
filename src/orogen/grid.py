@@ -1,3 +1,4 @@
+import json
 import math
 import struct
 import zlib
@@ -6,8 +7,10 @@ from pathlib import Path
 
 import numpy
 import shapely
+import shapely.geometry
 
 NODATA = -9999.0
+AREA_TAPER = 50.0
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,12 @@ class Grid:
     def rasterise(self, geometry) -> numpy.ndarray:
         shapely.prepare(geometry)
         return shapely.contains_xy(geometry, *self.centres())
+
+    def area_weight(self, polygons: list, radius: float) -> numpy.ndarray:
+        inside = self.rasterise(area_shape(polygons)).astype(float)
+        cell_km = radius / 1000 * math.radians(self.resolution)
+        half = max(1, round(AREA_TAPER / cell_km))
+        return numpy.clip(2 * box_mean(inside, half) - 1, 0, 1)
 
     def cell_boxes(self, cells: numpy.ndarray) -> numpy.ndarray:
         rows, cols = numpy.divmod(cells, self.width)
@@ -65,9 +74,15 @@ class Grid:
         self._write_png(path, grey.astype(">u2"), 16)
 
     def write_png8(self, path: Path, values: numpy.ndarray, low: float, high: float):
+        self.write_grey8(path, self.png8_grey(values, low, high))
+
+    def png8_grey(self, values: numpy.ndarray, low: float, high: float):
         step = (numpy.clip(values, low, high) - low) / (high - low) * 255
         grey = numpy.where(values > 0, numpy.ceil(step), numpy.floor(step))
-        self._write_png(path, numpy.clip(grey, 0, 255).astype(numpy.uint8), 8)
+        return numpy.clip(grey, 0, 255).astype(numpy.uint8)
+
+    def write_grey8(self, path: Path, grey: numpy.ndarray):
+        self._write_png(path, grey, 8)
 
     def _write_png(self, path: Path, grey: numpy.ndarray, depth: int):
         write_png(path, grey.reshape(self.height, -1), self.width, depth, 0)
@@ -143,23 +158,89 @@ def read_asc(path: Path) -> tuple:
     )
 
 
-def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
+def read_png_rows(path: Path, depth: int, colour: int) -> numpy.ndarray:
     data, i, idat = Path(path).read_bytes(), 8, b""
     while i < len(data):
         length = struct.unpack(">I", data[i : i + 4])[0]
         kind, body = data[i + 4 : i + 8], data[i + 8 : i + 8 + length]
         if kind == b"IHDR":
-            width, height, depth, colour = struct.unpack(">IIBB", body[:10])
-            if (depth, colour) != (16, 0):
-                raise ValueError("{}: not a 16-bit grey PNG".format(path))
+            height, found = struct.unpack(">I", body[4:8])[0], tuple(body[8:10])
+            if found != (depth, colour):
+                raise ValueError(
+                    "{}: not a {}-bit PNG of colour type {}".format(path, depth, colour)
+                )
         if kind == b"IDAT":
             idat += body
         i += 12 + length
     raw = numpy.frombuffer(zlib.decompress(idat), numpy.uint8).reshape(height, -1)
     if raw[:, 0].any():
-        raise ValueError("{}: filtered rows; write_png16 writes none".format(path))
-    grey = raw[:, 1:].copy().view(">u2").astype(float)
+        raise ValueError("{}: filtered rows; write_png writes none".format(path))
+    return raw[:, 1:].copy()
+
+
+def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
+    grey = read_png_rows(path, 16, 0).view(">u2").astype(float)
     return low + grey / 65535 * (high - low)
+
+
+def read_png8(path: Path) -> numpy.ndarray:
+    return read_png_rows(path, 8, 0)
+
+
+def read_rgba(path: Path) -> numpy.ndarray:
+    rows = read_png_rows(path, 8, 6)
+    return rows.reshape(rows.shape[0], -1, 4)
+
+
+def area_shape(polygons: list):
+    return shapely.union_all(
+        [shapely.Polygon(rings[0], rings[1:]) for rings in polygons]
+    )
+
+
+def equal_area_km2(geometry, radius: float) -> float:
+    projected = shapely.transform(
+        geometry,
+        lambda xy: numpy.column_stack(
+            [numpy.radians(xy[:, 0]), numpy.sin(numpy.radians(xy[:, 1]))]
+        )
+        * radius,
+    )
+    return float(projected.area) / 1e6
+
+
+def on_one_side(features: list, shape, inside: bool) -> list:
+    shapely.prepare(shape)
+    kept = []
+    for feature in features:
+        geometry = shapely.geometry.shape(feature["geometry"])
+        if not shape.intersects(geometry) or shape.touches(geometry):
+            if not inside:
+                kept.append((feature, False))
+            continue
+        if shape.covers(geometry):
+            if inside:
+                kept.append((feature, False))
+            continue
+        part = geometry.intersection(shape) if inside else geometry.difference(shape)
+        kind = geometry.geom_type.removeprefix("Multi")
+        pieces = [
+            piece
+            for piece in shapely.get_parts(part)
+            if piece.geom_type == kind and not piece.is_empty
+        ]
+        if pieces:
+            joined = pieces[0] if len(pieces) == 1 else shapely.union_all(pieces)
+            kept.append(
+                ({**feature, "geometry": shapely.geometry.mapping(joined)}, True)
+            )
+    return kept
+
+
+def previous_features(path: Path) -> list:
+    if not path.is_file():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))["features"]
 
 
 def box_mean(values: numpy.ndarray, half: int) -> numpy.ndarray:

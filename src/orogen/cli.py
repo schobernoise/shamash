@@ -22,7 +22,7 @@ from orogen import (
     seafloor,
     settlements,
 )
-from orogen.grid import Grid, read_png16
+from orogen.grid import AREA_TAPER, Grid, read_png16
 
 
 def run_seafloor(args, grid, crs):
@@ -63,6 +63,7 @@ def run_dem(args, grid, crs):
         args.initial_age,
         args.asc,
         crs,
+        aoi(args),
     )
     print(
         "elevation {:.0f}..{:.0f} m, land {:.1%} of cells".format(
@@ -97,6 +98,7 @@ def run_hydrology(args, grid, crs):
         args.map_width,
         args.river_discharge,
         crs,
+        aoi(args),
     )
     print(json.dumps(summary))
 
@@ -115,7 +117,6 @@ def run_erosion(args, grid, crs):
         "glacial": args.glacial,
         "steps": args.steps,
     }
-    aoi = None if args.aoi is None else polygons(args.aoi)
     summary = erosion.build(
         heights,
         args.planet.parent,
@@ -124,9 +125,13 @@ def run_erosion(args, grid, crs):
         args.out,
         settings,
         tuple(args.range),
-        aoi,
+        aoi(args),
     )
     print(json.dumps(summary))
+
+
+def aoi(args) -> list | None:
+    return None if args.aoi is None else polygons(args.aoi)
 
 
 def polygons(path: Path) -> list:
@@ -150,7 +155,12 @@ def run_deserts(args, grid, crs):
     planet = json.loads(args.planet.read_text(encoding="utf-8"))
     heights = read_png16(args.phase, *args.range)
     summary = deserts.build(
-        heights, args.planet.parent, planet, Grid(180 / heights.shape[0]), args.out
+        heights,
+        args.planet.parent,
+        planet,
+        Grid(180 / heights.shape[0]),
+        args.out,
+        aoi(args),
     )
     print(json.dumps(summary))
 
@@ -173,6 +183,7 @@ def run_settlements(args, grid, crs):
         given["rivers"] and Path(given["rivers"]),
         given["lakes"] and Path(given["lakes"]),
         given["objects"],
+        given.get("area"),
     )
     print(json.dumps(summary))
 
@@ -314,8 +325,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--aoi",
         type=Path,
-        help="erosion: a GeoJSON of lon/lat polygons; only they erode, tapered "
-        "inwards over {:g} km".format(erosion.AOI_TAPER),
+        help="dem, erosion, hydrology, deserts: a GeoJSON of lon/lat polygons, the "
+        "area to work in; erosion and dem change only there, tapered inwards over "
+        "{:g} km, and hydrology and deserts keep OUT's earlier results outside "
+        "it".format(AREA_TAPER),
     )
     parser.add_argument(
         "--input",

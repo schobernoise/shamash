@@ -7,7 +7,7 @@ collection of such algorithms.
 
 ## Status (2026-10-19)
 
-On `main`, unreleased since 0.2.0 (PyPI): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`. shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../shamash-gui/CLAUDE.md` has the cross-repo handoff.
+On `main`, unreleased since 0.2.0 (PyPI): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../shamash-gui/CLAUDE.md` has the cross-repo handoff.
 
 ## Structure
 
@@ -356,9 +356,11 @@ calibrating it on ea (2 Myr, 10 steps) established:
   1.4 km.
 - **An area of interest** (2026-10-19, `aoi`: polygons in GeoJSON coordinate
   form, `[[shell, *holes], ...]`, so shamash-core passes what it reads from
-  a GeoPackage without importing shapely) limits erosion to itself. Each
-  step's change is weighted by `aoi_weight`, clip(2 box_mean(inside) - 1, 0,
-  1) over `AOI_TAPER` (50 km at the equator): exactly 0 everywhere outside
+  a GeoPackage without importing shapely) limits erosion to itself. Since
+  2026-10-20 it is one feature of the body's areas.gpkg, chosen by fid (see
+  *Areas* below). Each step's change is weighted by `Grid.area_weight`,
+  clip(2 box_mean(inside) - 1, 0, 1) over `grid.AREA_TAPER` (50 km at the
+  equator; it was `erosion.AOI_TAPER`): exactly 0 everywhere outside
   the polygons, so the rest of the DEM is bit-identical (checked on ea with a
   polygon QGIS wrote), ramping to 1 inside the edge. Per step, not once at
   the end, so rivers entering the area see the uneroded ground outside it.
@@ -538,6 +540,64 @@ each edge's traffic and class (exponent 2 on cost, a later convention; Zipf 1946
   at alpha 140-160, and Blender's night side shows them, but at the scene's
   daylight exposure only the larger ones (core's `NIGHT_FRACTION` 0.05).
 
+## Areas (2026-10-20)
+
+Fabian's request: every per-body algorithm runs either globally (the default,
+byte-identical to before) or inside one feature of shamash-core's
+`<id>/areas.gpkg`, chosen by fid. Core reads the polygon and passes it on as
+`area` (GeoJSON coordinate form, like erosion's `aoi`); `area=None` takes
+exactly the old code path. Two meanings, decided with Fabian:
+
+- **Change only inside, keep the rest bit-identical**: `dem.build` and
+  `erosion` (unchanged, only the weight moved to `grid.py`). The terrain is
+  composed globally as before (it comes from the plates, and composing part of
+  it would not be cheaper), then blended into the DEM already in `out` with
+  `Grid.area_weight`, the taper erosion uses. With no DEM there, or one at
+  another resolution or elevation range, `previous` refuses: there is nothing
+  to keep. **The 8-bit twin is kept by its own grey values outside the area,
+  not recomputed**: recomputing it from the 16-bit heights read back moves a
+  cell whose height lay just above an 8-bit step down to the step itself
+  (16-bit quantisation), and `png8_grey`'s ceil/floor then gives the other
+  grey. The 16-bit file round-trips exactly (grey / 65535 and back is the same
+  integer), so it needs no such care. `write_png8` was split into `png8_grey`
+  and `write_grey8` for this; the global output is unchanged.
+- **Compute everywhere, replace the results inside, keep the earlier run's
+  outside**: `hydrology`, `deserts`, `settlements` (and through it the roads and
+  lights, which read the merged cities). Catchments, winds and routes cross any
+  border, so nothing is computed locally; the area decides what is kept. This
+  lets a continent get its own settings run by run. No earlier run in `out` is
+  a printed note and nothing outside (core logs a WARNING).
+  - Vector layers go through `grid.on_one_side`: a feature wholly on the
+    wanted side is kept untouched (so a kept feature is byte-identical in the
+    GeoJSON), one across the border is cut with shapely, one only touching
+    the border counts as outside. Without the touching rule, a half kept by
+    one area run was cut again by the next, re-noded with its ring starting
+    elsewhere (a mutation probe catches it). Cut lakes and ergs get their
+    `area_km2` recomputed on the sphere by `equal_area_km2` (Lambert's
+    cylindrical equal-area projection, exact for cell-edge polygons).
+  - Rasters (water.png, runoff_mm.asc) are merged by cell centres inside the
+    polygon, on their own grid. Rasterising at the map's width is the slow
+    part: 0.7 s at 3600 px, 4.9 s at 10 000 px for a rectangle (measured on
+    Windows).
+  - Ergs keep their numbers; new ones are numbered after the highest kept, and
+    their crests follow. deserts.json's `erg_km2` sums the merged ergs while
+    `arid_km2` stays global.
+  - `settlements`: cities and objects outside the area are kept, new ones are
+    drawn only inside (the score is 0 outside) and keep the market radius of
+    every kept city (`place(around=)`) and the spacing of every kept object of
+    their kind. A fixed city (cities.gpkg) is placed when it lies inside or
+    the earlier run did not have it, so one added outside since is not lost
+    and one kept is not doubled. The area gets its own Zipf series (`cities`,
+    `largest`), so ranks are renumbered over the merged list. A fixed city
+    moved in cities.gpkg outside the area stays at its old place too until a
+    global run.
+- **Not climate**: an energy balance and moisture transport are global, so a
+  regional climate does not make sense. It is rebuilt globally on the changed
+  DEM.
+
+The CLI's `--aoi` now reaches dem, hydrology and deserts too; settlements reads
+`area` from input.json, which core writes only when an area is set.
+
 ## Details by module
 
 Recovered from the comments and docstrings stripped on 2026-10-16, verbatim: what each module does, what each constant means (with its unit), what each function returns. Sources are cited as comments where they are used. Add a new note under the module it is about.
@@ -679,7 +739,8 @@ Functions:
 
 - `coast_distance()`: km from each cell to the nearest coast, points every 0.1 deg along it; infinite beyond COAST_REACH.
 - `rings()`: Every exterior and interior ring of a (multi)polygon.
-- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights.
+- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*).
+- `previous()`: the heights and 8-bit greys of the DEM in out, refused when there is none or it has another resolution or elevation range.
 
 ### `grid.py`
 
@@ -694,9 +755,16 @@ Functions:
 - `at()`: The value of the cell holding (lon, lat).
 - `nearest()`: For every cell, the nearest of a set of points: (cell indices into the flattened grid, point indices, km on the sphere), cells beyond reach_km left out. Points are repeated 360 deg east and west so a cell finds one across the antimeridian; the nearest is picked in the lon/lat plane, its distance then measured on the sphere.
 - `write_png16()`: values as a 16-bit greyscale PNG, low as black and high as white.
-- `write_png8()`: values as an 8-bit greyscale PNG, low as black and high as white, rounded away from sea level: up above 0 m, down at or below, so no land turns to sea or sea to land. The 8-bit form a drawing program reproduces exactly; Inkscape rounds a 16-bit one with a bias.
+- `write_png8()`: `png8_grey()` written by `write_grey8()`: values as an 8-bit greyscale PNG, low as black and high as white, rounded away from sea level: up above 0 m, down at or below, so no land turns to sea or sea to land. The 8-bit form a drawing program reproduces exactly; Inkscape rounds a 16-bit one with a bias.
 - `write()`: values as an ESRI ASCII grid, NaN as NODATA, with the CRS beside it in a .prj when given.
 - `read_png16()`: The values a Grid wrote with write_png16, black as low and white as high. Only that form is read: 16-bit grey, unfiltered rows.
+- `read_png_rows()`: the raw bytes of an unfiltered PNG of one bit depth and colour type (what `write_png` writes), refusing any other; `read_png8()` and `read_rgba()` are it for 8-bit grey and RGBA.
+- `AREA_TAPER`: km (at the equator) over which an area ramps from nothing at its edge to everything inside (erosion, terrain).
+- `area_weight()`: 0..1 per cell of an area (polygons in GeoJSON coordinate form), exactly 0 everywhere outside it, 1 from `AREA_TAPER` inside its edge.
+- `area_shape()`: the union of such polygons as one shapely geometry.
+- `equal_area_km2()`: km2 of a lon/lat geometry on a sphere of radius m, through Lambert's cylindrical equal-area projection.
+- `on_one_side()`: (feature, cut) for every GeoJSON feature inside (or outside) a shape: untouched when wholly on that side (touching the border counts as outside), cut when across it, left out otherwise.
+- `previous_features()`: the features of a GeoJSON file, none when it does not exist.
 - `great_circle()`: km between points, by the haversine formula.
 - `cell_areas()`: m2 of a cell in each row on a sphere of the radius, as a column to broadcast; they sum to 4 pi r^2.
 - `cell_boxes()`: shapely boxes of the cells at flat indices, every edge computed from integer indices so neighbours share theirs exactly and `coverage_union_all` joins them.
@@ -784,9 +852,10 @@ Constants:
 Functions:
 
 - `water_balance()`: per cell runoff (mm), land runoff, open-water balance and evaporative demand (m3 a year).
-- `build()`: everything written into out: rivers.geojson, lakes.geojson (kind, level m, area km2), runoff_mm.asc on the climate's grid, water.png (RGBA, lakes and rivers, at the map's width) and hydrology.json; returns the summary with timings.
+- `build()`: everything written into out: rivers.geojson, lakes.geojson (kind, level m, area km2), runoff_mm.asc on the climate's grid, water.png (RGBA, lakes and rivers, at the map's width) and hydrology.json; returns the summary with timings. With an `area`, `kept_outside` merges them with the earlier run in out.
+- `kept_outside()`: the new rivers, lakes, water image and runoff inside the area and the earlier run's outside it (see *Areas*).
 - `lake_features()`: one polygon per lake, a union of its `Grid.cell_boxes` (only those cells are boxed: all 6.5 M at 0.1 deg would not fit).
-- `write_coarse_runoff()`: area-weighted mean runoff over the land of each climate cell.
+- `coarse_runoff()`: (the climate's grid, the area-weighted mean runoff over the land of each of its cells); it was `write_coarse_runoff`, split so an area can merge it before it is written.
 - `water_image()`, `stamp()`: lakes by nearest cell, rivers as discs every half pixel along each segment.
 
 ### `erosion.py`
@@ -799,15 +868,13 @@ Constants:
 - `HILLSLOPE_DIFFUSIVITY`: m2/yr, the sub-grid smoothing; see above.
 - `ITERATIONS`: Gauss-Seidel passes per step.
 - `LOWEST_LAND`: m land is held at, so it never becomes sea.
-- `AOI_TAPER`: km (at the equator) over which an area of interest ramps from no erosion at its edge to full erosion inside.
 
 Functions:
 
-- `aoi_weight()`: 0..1 per cell of an area of interest (polygons in GeoJSON coordinate form), 0 everywhere outside it.
 - `receiver_distance()`: m from each cell to its receiver, on the sphere.
 - `hillslope()`: linear diffusion, implicit across latitude then cyclic along longitude, with climate.py's `factored` and `cyclic`; the sea held at 0 m.
 - `step()`: one time step: flood, Rho8 receivers, discharge and ice flux as areas (A_w: runoff over the body's mean; A_i: ice production p min(-T_warmest / (lapse GLACIER_BAND), 1) accumulated with `drainage.accumulate_clamped`), the Gauss-Seidel solve, lake deposition, diffusion. Returns the heights, sediment exported, lake overflow, the last pass's largest move and the glaciated share.
-- `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `aoi_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
+- `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `Grid.area_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
 - `build()`: erode() written into out: dem.png, dem_8bit.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
 
 ### `deserts.py`
@@ -835,7 +902,8 @@ Functions:
 - `winds_over()`: the vectors of the arrows inside a sand sea, else of the nearest arrow point.
 - `regime()`: (RDP/DP, crest trend 0..179 deg, dune type) of a set of vectors.
 - `crests()`: lines along the trend every `CREST_SPACING`, or small crosses for star dunes, clipped to the sand sea, as a MultiLineString; the trend is drawn in the lon/lat plane, stretched by 1/cos(latitude) so it reads true on an equirectangular map.
-- `build()`: ergs.geojson (`erg`, `dune_type`, `crest_azimuth`, `rdp_dp`, `area_km2`), crests.geojson and deserts.json into out; returns the summary.
+- `build()`: ergs.geojson (`erg`, `dune_type`, `crest_azimuth`, `rdp_dp`, `area_km2`), crests.geojson and deserts.json into out; returns the summary. With an `area`, `kept_outside` merges them with the earlier run in out.
+- `kept_outside()`: the new ergs and crests inside the area, numbered after the highest kept, and the earlier run's outside it.
 
 ### `suitability.py`
 
@@ -877,11 +945,12 @@ Functions:
 - `ranked()`: fixed cities paired with populations (their own, taking the nearest rank, else the largest remaining) and the remaining sizes.
 - `market_radius()`: km a city keeps others out of.
 - `exclude()`: zeroes the score within km of a point, on the sphere.
-- `place()`: (cities largest first, how many found no room).
+- `place()`: (cities largest first, how many found no room). `around`: cities already there, whose market radius is excluded first.
 - `geojson()`: cities with name, population, rank, port, fixed.
 - `drawn()`: one cell by weighted chance (score^`CONCENTRATION`), as (lon, lat), or None when nothing is left.
-- `place_objects()`, `objects_geojson()`: objects of every recipe kind, and their GeoJSON (`kind`).
-- `build()`: cities.geojson, objects.geojson, suitability.png (8-bit, the city score) and settlements.json (with placed objects per kind) into out.
+- `place_objects()`, `objects_geojson()`: objects of every recipe kind, and their GeoJSON (`kind`). `inside`: a cell mask outside which nothing is placed; `around`: objects already there, whose kind's spacing is excluded first.
+- `outside()`: for an area, the cell mask inside it, the fixed cities to place, and the earlier run's cities and objects outside it; for none, nothing kept.
+- `build()`: cities.geojson, objects.geojson, suitability.png (8-bit, the city score) and settlements.json (with placed objects per kind) into out. With an `area`, new cities and objects only inside it, the earlier ones outside kept.
 
 ### `networks.py`
 

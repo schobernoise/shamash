@@ -148,12 +148,42 @@ def shown(value) -> str:
     return str(int(value)) if isinstance(value, float) and value.is_integer() and abs(value) >= 1e5 else str(value)
 
 
+def drawn_areas(directory, body_id: str):
+    try:
+        return tuple((f["fid"], f["name"]) for f in sh.services.areas.area_features(directory, body_id))
+    except (sh.core.exceptions.MapProjectError, ValueError) as error:
+        sh.logger.error("%s", error)
+        return ()
+
+
+def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
+    chooser.blockSignals(True)
+    chooser.clear()
+    chooser.addItem("everywhere", 0)
+    for fid, name in areas:
+        chooser.addItem("{} {}".format(fid, name) if name else str(fid), fid)
+    if chosen and chosen not in [fid for fid, _ in areas]:
+        chooser.addItem("{} (not drawn)".format(chosen), chosen)
+    chooser.setCurrentIndex(chooser.findData(chosen))
+    chooser.setToolTip("draw areas in QGIS's areas layer; they are labelled by fid")
+    chooser.blockSignals(False)
+
+
 class SettingsForm(QWidget):
     def __init__(self, section: str):
         super().__init__()
         self.section = section
         self.defaults = sh.services.cartography.PLACEMENTS[section]
-        self.edits = {key: QLineEdit() for key in self.defaults}
+        self.edits = {key: QLineEdit() for key in self.defaults if key != "area"}
+        self.area = (
+            QComboBox(
+                sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
+                minimumContentsLength=CHOOSER_CHARACTERS,
+            )
+            if "area" in self.defaults
+            else None
+        )
+        self.areas = None
         self.sliders = {
             key: QSlider(Qt.Orientation.Horizontal, maximum=SLIDER_STEPS, objectName="setting")
             for key in self.defaults
@@ -176,17 +206,22 @@ class SettingsForm(QWidget):
             layout.addRow(key, field)
             self.sliders[key].valueChanged.connect(lambda position, key=key: self.slid(key, position))
             edit.textEdited.connect(lambda text, key=key: self.typed(key, text))
+        if self.area is not None:
+            layout.addRow("area", self.area)
         layout.addRow(self.save_button)
 
     def show_settings(self, project, body_id: str) -> None:
         entry = project.manifest["bodies"].get(body_id, {}) if project.is_project else {}
         values = sh.services.cartography.placement(entry, self.section, self.defaults)
-        if (project.directory, body_id, values) == (self.directory, self.body_id, self.current):
+        areas = drawn_areas(project.directory, body_id) if self.area is not None else None
+        if (project.directory, body_id, values, areas) == (self.directory, self.body_id, self.current, self.areas):
             return
-        self.directory, self.body_id, self.current = project.directory, body_id, values
+        self.directory, self.body_id, self.current, self.areas = project.directory, body_id, values, areas
         for key, edit in self.edits.items():
             edit.setText(shown(values[key]))
             self.typed(key, edit.text())
+        if self.area is not None:
+            show_areas(self.area, areas, int(values["area"]))
 
     def slid(self, key: str, position: int) -> None:
         whole = isinstance(self.defaults[key], int)
@@ -207,6 +242,8 @@ class SettingsForm(QWidget):
     def save(self) -> None:
         try:
             typed = {key: number(edit.text()) for key, edit in self.edits.items()}
+            if self.area is not None:
+                typed["area"] = self.area.currentData()
             changed = {key: value for key, value in typed.items() if value != self.current[key]}
             if not changed:
                 sh.logger.info("%s settings unchanged", self.section)

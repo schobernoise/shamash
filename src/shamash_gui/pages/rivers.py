@@ -15,13 +15,13 @@ class RiversPage(QWidget):
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.erosion_label = QLabel(wordWrap=True)
-        self.aoi_label = QLabel(wordWrap=True)
         self.erosion_settings = SettingsForm("erosion")
         self.erosion_button = QPushButton("erode", clicked=self.erode)
         self.water_label = QLabel(wordWrap=True)
         self.water_settings = SettingsForm("hydrology")
         self.water_button = QPushButton("build rivers and lakes", clicked=self.build_water)
         self.deserts_label = QLabel(wordWrap=True)
+        self.deserts_settings = SettingsForm("deserts")
         self.deserts_button = QPushButton("find sand seas", clicked=self.find_deserts)
         content = QWidget()
         scroll = scrolled(content)
@@ -32,7 +32,7 @@ class RiversPage(QWidget):
         layout = QVBoxLayout(content)
         layout.addWidget(self.body)
         layout.addWidget(QLabel("Erosion", objectName="heading"))
-        for widget in (self.erosion_label, self.aoi_label, self.erosion_settings, self.erosion_button):
+        for widget in (self.erosion_label, self.erosion_settings, self.erosion_button):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Rivers and lakes", objectName="heading"))
@@ -40,7 +40,7 @@ class RiversPage(QWidget):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Deserts", objectName="heading"))
-        for widget in (self.deserts_label, self.deserts_button):
+        for widget in (self.deserts_label, self.deserts_settings, self.deserts_button):
             layout.addWidget(widget)
         layout.addStretch()
 
@@ -50,13 +50,13 @@ class RiversPage(QWidget):
         if not body_id:
             return
         self.erosion_label.setText(erosion_status(project, body_id))
-        self.aoi_label.setText(aoi_status(project.directory, body_id))
         self.erosion_settings.show_settings(project, body_id)
         self.erosion_button.setEnabled(not self.main.busy)
         self.water_label.setText(water_status(project.directory, body_id))
         self.water_settings.show_settings(project, body_id)
         self.water_button.setEnabled(not self.main.busy)
         self.deserts_label.setText(deserts_status(project.directory, body_id))
+        self.deserts_settings.show_settings(project, body_id)
         self.deserts_button.setEnabled(not self.main.busy)
 
     def erode(self) -> None:
@@ -102,13 +102,6 @@ def erosion_status(project, body_id: str) -> str:
         found["eroded_km3"], found["deposited_km3"], found["deepest_incision_m"],
         100 * found["glaciated_share"], found["seconds"],
     )
-
-
-def aoi_status(directory, body_id: str) -> str:
-    polygons = sh.services.erosion.aoi_polygons(directory, body_id)
-    if not polygons:
-        return "erodes everywhere; draw polygons in QGIS's erosion group to limit it"
-    return "erodes inside {} polygon(s) drawn in QGIS, tapered at their edges".format(len(polygons))
 
 
 def deserts_status(directory, body_id: str) -> str:

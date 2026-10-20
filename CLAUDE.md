@@ -192,6 +192,14 @@ From Fabian's screenshots of the main menu and of the climate page at 450 px. Ve
 - **Create switched to the object already; a failed save did not reach the log.** On Windows `WorldFile.save`'s `os.replace` failed once with `WinError 5` on a just-written world file. `PermissionError` was not in `EDIT_ERRORS`, so it left the Qt slot, and in the windowed `.exe` an uncaught exception goes nowhere: the create screen stayed with an empty log. `EDIT_ERRORS` includes `OSError` now, core retries the replace, and `app.log_uncaught` (`sys.excepthook`) puts any uncaught exception into the log panel as "uncaught <type>: <message>" and still prints the traceback.
 - **A world that does not load no longer stops the window.** Core now refuses an albedo or emissivity out of range, which makes test-project's world (albedo_bond 123123) unloadable, and the pages loaded the world in `show_project`, so the window could not even open. `project.load` tries the world once and records `world_error`; `Project.editable` is false then, the world pages show `edits.notice` (the error and "edit world file"), and the home page's edit button stays on so it can be fixed. Core logs the error itself when it is raised.
 
+### Areas (2026-10-20)
+
+Terrain, erosion, hydrology, deserts and networks can run inside one feature of `<id>/areas.gpkg` (core's CLAUDE.md, **Areas**). In the GUI:
+- `SettingsForm` shows a chooser for a section's `area` key instead of a number field: "everywhere" (0), then each drawn feature as `fid name`, and a chosen fid that is no longer drawn as "fid (not drawn)" so it is not silently changed. It saves through `set_body_settings` like the other keys. `drawn_areas` reads the file each time the page is shown, and the form's no-change check includes the features, so a polygon drawn in QGIS shows up when the watcher reloads the project. An unreadable areas.gpkg is logged as an error and offers only "everywhere".
+- So the topography, erosion, rivers and networks forms got it with no page change; the *Erosion, Rivers & Deserts* page gained a deserts form (its only setting), and lost the AOI polygon count.
+- `Project.watched` watches areas.gpkg instead of erosion/aoi.gpkg.
+- Verified offscreen on Windows on the sample-Earth project with two areas drawn: the three forms list "everywhere, 1 Africa, 2 Asia", choosing Asia and saving writes `deserts: {area: 2}`, and the reloaded form shows it; screenshot with the theme at 450 px, nothing clipped.
+
 Open, in the GUI:
 - **Generate plates deletes the drawn (empty) `plates.gpkg` even when it fails**: phase-1 went from "drawn ✓" to "drawn -".
 - **The home page said "world changed"** after a full build that followed the last world edit. Not investigated.

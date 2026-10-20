@@ -54,7 +54,7 @@ class Project:
     @property
     def watched(self) -> list:
         svgs = [self.svg(body_id) for body_id in self.bodies]
-        areas = [sh.services.erosion.aoi_path(self.directory, body_id) for body_id in self.bodies]
+        areas = [sh.services.areas.areas_path(self.directory, body_id) for body_id in self.bodies]
         cities = [sh.services.networks.fixed_cities_path(self.directory, body_id) for body_id in self.bodies]
         return [self.directory / sh.services.cartography.MANIFEST, *svgs, *areas, *cities] + ([self.world] if self.world else [])
 

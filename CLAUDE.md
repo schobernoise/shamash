@@ -223,18 +223,20 @@ byte.
   a 3x3 linear system, plus a ridge term (`SPIN_PENALTY`) on spin about the
   plate's centre, which a small plate's flow barely constrains. The field is
   scaled to an area-weighted mean of `plate_speed`, then capped at
-  `FASTEST_TURN` and 160/duration deg/Myr so one arrow can carry each
-  rotation (`arrows` refuses over 170 deg). On Earth 13 of 53 are capped,
-  and the mean lands at 46.2 mm/yr for 49.3 asked.
-- **Arrows are rotations core can read back.** Core takes an arrow's first
-  and last vertex as a rotation about start x end. That is w only if the
-  start lies on w's equator: `arrow_start` takes the point of that equator on
-  the plate nearest its centre (exact, to 1e-15 rad), else the centre itself
-  (24 exact, 29 from the centre on Earth, all microplates whose pole lies
-  inside them; the boundary ends up a median 4 deg, at most 13.5, from the
-  fitted rotation over 200 Myr). The arrow is drawn along its great circle
-  every `ARROW_STEP` with unwrapped longitude, so it may run past +-180 but
-  never jumps across the map.
+  `FASTEST_TURN` and 160/duration deg/Myr (kept from when one arrow had
+  to carry each rotation, which refused over 170 deg). On Earth 13 of 53
+  are capped, and the mean lands at 46.2 mm/yr for 49.3 asked.
+- **Motion is written as attributes of each plate** (2026-10-20; it was one
+  arrow per plate): `plate_motion` turns each fitted w (rad/s, times
+  `SECONDS_PER_MYR`) into `direction`, `speed` and `spin` at the plate's
+  centre through `motion.attributes`, and `write` puts them on the plate's
+  feature in seed/plates.geojson; there is no motion.geojson any more. That
+  is exact for every plate: w comes back to 1e-15. An arrow was a rotation
+  about start x end, exact only when it started on w's equator, which missed
+  the plate for 29 of Earth's 53 (all microplates whose pole lies inside
+  them): their rotation was off by a median 72%. shamash-core's CLAUDE.md
+  (*Plate motion*) has why direction, speed and spin, and the migration of
+  old arrows.
 - **Continents** (Gurnis 1988, https://doi.org/10.1038/332695a0: they gather
   over downwellings): finer noise minus `CONTINENT_BIAS` x phi, thresholded
   at the area quantile that gives `continental_fraction`, blobs under
@@ -250,9 +252,8 @@ byte.
   tutorial's hand drawing: 24.3%), and the DEM has 41.8% land against
   29.3% continent; where the difference comes from is not yet checked.
 - **Known rough edges**: coastlines are ragged (5 octaves, no smoothing
-  beyond `SMOOTHING_CELLS`), plate edges keep some of the grid's staircase,
-  and arrows longer than ~90 deg cross much of the map, which is honest
-  (Earth's plates move ~90 deg in 200 Myr) but busy.
+  beyond `SMOOTHING_CELLS`), and plate edges keep some of the grid's
+  staircase.
 
 ## Hydrology (2026-10-18, `hydrology.py`)
 
@@ -1113,7 +1114,7 @@ Functions:
 
 Phase-1 plates, their motion and continents, generated from a convection
 flow field; see *Generated plates* above. `generate` returns plates as
-(plate id, shapely parts), motion as (plate id, [(lon, lat), ...], exact),
+(plate id, shapely parts), motion as {plate id: {direction, speed, spin}},
 continents as lists of parts, the potential phi, the flow in m/s and the
 fitted spins in rad/s keyed by label.
 
@@ -1143,7 +1144,6 @@ Constants:
   flow's) and octaves.
 - `MIN_CONTINENT_SHARE`: surface share under which a continent is dropped.
 - `SMOOTHING_CELLS`: simplification tolerance, in cells.
-- `ARROW_STEP`: degrees between an arrow's vertices.
 - `FIRST_PLATE_ID`: 101, as shamash-core numbers drawn plates.
 - `SECONDS_PER_MYR`: Julian years.
 
@@ -1158,14 +1158,16 @@ Functions:
   plate-building passes.
 - `fitted_rotations()`, `rigid_fit()`, `speed_scale()`: the rotations and
   the speed scaling.
-- `arrows()`, `great_circle()`, `arrow_start()`: the motion lines.
+- `rings()`, `plate_motion()`: a plate's parts as coordinate rings, and
+  {plate id: its direction, speed and spin} from the fitted rotations.
 - `plate_polygons()`, `continents()`, `cell_boxes()`: the shapes.
-- `write()`: `seed/{plates,continents,motion}.geojson` with `PLATEID1`, and
+- `write()`: `seed/{plates,continents}.geojson` with `PLATEID1` (plates
+  with their `direction`, `speed` and `spin`), and
   `convection.asc` plus `flow.geojson` (the flow as 5-deg arrows, through
   `climate.arrows`).
 - `summary()`: counts and shares for the log line.
 
-Reconstruct one tectonics phase: the plates and continents drawn at `duration` Ma, each plate turned about its Euler pole at a constant rate until the present (0 Ma), where its arrow ends.
+Reconstruct one tectonics phase: the plates and continents drawn at `duration` Ma, each plate turned about its Euler pole at a constant rate until the present (0 Ma).
 
 Its input is what `shamash map tectonics` writes into <phase>/gplates/: tectonics.json (duration, step, every plate's pole and total angle), plates.geojson and continents.geojson (lon/lat, densified to 1 deg). It splits each continent along the plates it lies on, resolves the slivers of imperfect snapping, and writes:
 
@@ -1192,6 +1194,26 @@ Functions:
 
 - `next_state()`: The present as the drawing of a next phase: (plates, continents, seafloor). Plates are made disjoint, the one carrying more continent keeping an overlap, and grown over the gaps between them (`ridged`); continents that touch are merged into one landmass each, under the name of their largest part. seafloor is the share of the surface the gaps covered.
 - `ridged()`: Plates grown over the gaps between them, each gap shared out along its ridge. Returns ({key: polygons}, the share of the surface the gaps covered). Distances are taken in the lon/lat plane, so a ridge near a pole is skewed towards it, and a gap cut by the antimeridian is shared out on each side separately.
+
+### `motion.py`
+
+A plate's motion as shamash shows it in QGIS, and back: `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above) at the plate's centre. The one definition shamash-core and `plates.py` both use, so the centre cannot differ between them.
+
+Constants:
+
+- `DENSIFY_DEGREES`: longest edge, degrees, rings are split to before their vector area is summed (edges are straight in the lon/lat plane they were drawn in).
+- `METRES_PER_MYR_PER_MM_PER_YEAR`: 1000.
+- `KEYS`: the three attribute names, in order.
+
+Functions:
+
+- `unit()`: unit vectors of lon/lat in degrees.
+- `densified()`, `shoelace()`: a ring split to `DENSIFY_DEGREES`, and its signed area in the lon/lat plane (positive anticlockwise).
+- `vector_area()`: half the sum of r_i x r_i+1 around a ring: by Stokes on the sphere, the integral of r dA over the region it encloses.
+- `centre()`: the plate's centre, the normalised vector area of its polygons (GeoJSON coordinate form, exterior then holes), each ring oriented by its shoelace sign and holes subtracted; refuses a plate with no area.
+- `east_north()`: east and north unit vectors at a point (east along y at a pole).
+- `attributes()`: {direction, speed, spin} of a rotation vector omega (rad/Myr) at a centre on a sphere of the radius: v = omega x c (Cox & Hart 1986), spin = omega . c.
+- `omega()`: the rotation vector back from the three: (speed / R)(c x heading) + spin c.
 
 ### `rotation.py`
 

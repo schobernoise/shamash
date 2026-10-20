@@ -6,7 +6,7 @@ import numpy
 import shapely
 from shapely.geometry import MultiPolygon, mapping
 
-from orogen import climate, noise, rotation, tiling
+from orogen import climate, motion, noise, rotation, tiling
 from orogen.grid import Grid
 
 DEGREE_TO_FREQUENCY = 0.3
@@ -29,7 +29,6 @@ CONTINENT_FREQUENCY = 2.0
 CONTINENT_OCTAVES = 5
 MIN_CONTINENT_SHARE = 5e-4
 SMOOTHING_CELLS = 0.8
-ARROW_STEP = 2.0
 FIRST_PLATE_ID = 101
 SECONDS_PER_MYR = 1e6 * 31557600.0
 NEIGHBOURS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
@@ -70,12 +69,13 @@ def generate(planet: dict, grid: Grid, seed: int) -> dict:
     }
     if planet["regime"] != "mobile lid":
         spins = {}
+    polygons = plate_polygons(labels, grid)
     return {
-        "plates": plate_polygons(labels, grid),
+        "plates": polygons,
         "big_plates": big,
         "capped": int(capped) if planet["regime"] == "mobile lid" else 0,
         "spins": spins,
-        "motion": arrows(spins, labels, grid, planet["duration"]),
+        "motion": plate_motion(spins, polygons, planet["radius"]),
         "continents": continents(potential, grid, weights, planet, seed),
         "potential": potential,
         "flow": flow * scale * planet["radius"],
@@ -336,66 +336,23 @@ def speed_scale(spins, labels, grid: Grid, weights, planet) -> float:
     return target / mean if mean > 0 else 0.0
 
 
-def arrows(spins, labels, grid: Grid, duration) -> list:
-    r, cells = cell_vectors(grid), labels.ravel()
-    out = []
-    for k, spin in spins.items():
-        rate = float(numpy.linalg.norm(spin))
-        if rate == 0:
-            continue
-        angle = math.degrees(rate * duration * SECONDS_PER_MYR)
-        if angle > 170:
-            raise ValueError(
-                "plate {} turns {:.0f} deg in {:g} Myr, more than one arrow can "
-                "express; shorten tectonics.duration".format(
-                    FIRST_PLATE_ID + k, angle, duration
-                )
-            )
-        pole = spin / rate
-        start, exact = arrow_start(pole, r[cells == k])
-        pole_lon, pole_lat = rotation.lonlat(pole[None, :])
-        end = rotation.matrix(float(pole_lat[0]), float(pole_lon[0]), angle) @ start
-        lon, lat = rotation.lonlat(great_circle(start, end))
-        lon = numpy.unwrap(lon, period=360)
-        out.append(
-            (
-                FIRST_PLATE_ID + k,
-                [(float(x), float(y)) for x, y in zip(lon, lat)],
-                exact,
-            )
+def rings(parts) -> list:
+    return [
+        [list(part.exterior.coords), *(list(hole.coords) for hole in part.interiors)]
+        for part in parts
+    ]
+
+
+def plate_motion(spins, polygons, radius: float) -> dict:
+    return {
+        plate_id: motion.attributes(
+            spins[plate_id - FIRST_PLATE_ID] * SECONDS_PER_MYR,
+            motion.centre(rings(parts)),
+            radius,
         )
-    return out
-
-
-def great_circle(start, end) -> numpy.ndarray:
-    arc = math.acos(float(numpy.clip(start @ end, -1, 1)))
-    steps = max(1, math.ceil(math.degrees(arc) / ARROW_STEP))
-    across = end - (start @ end) * start
-    norm = numpy.linalg.norm(across)
-    if norm < 1e-12:
-        return numpy.stack([start, end])
-    along = numpy.linspace(0, arc, steps + 1)[:, None]
-    return numpy.cos(along) * start + numpy.sin(along) * across / norm
-
-
-def arrow_start(pole, plate) -> numpy.ndarray:
-    across = numpy.cross(
-        pole, [0.0, 0.0, 1.0] if abs(pole[2]) < 0.9 else [1.0, 0.0, 0.0]
-    )
-    across /= numpy.linalg.norm(across)
-    turn = numpy.linspace(0, 2 * math.pi, 720, endpoint=False)[:, None]
-    equator = numpy.cos(turn) * across + numpy.sin(turn) * numpy.cross(pole, across)
-    centre = plate.mean(axis=0)
-    centre /= numpy.linalg.norm(centre)
-    nearest_cell = (equator @ plate.T).max(axis=1)
-    on_plate = nearest_cell > math.cos(math.radians(1.0))
-    closeness = equator @ centre
-    if on_plate.any():
-        return (
-            equator[numpy.flatnonzero(on_plate)[numpy.argmax(closeness[on_plate])]],
-            True,
-        )
-    return centre, False
+        for plate_id, parts in polygons
+        if parts and plate_id - FIRST_PLATE_ID in spins
+    }
 
 
 def cell_boxes(grid: Grid) -> numpy.ndarray:
@@ -457,7 +414,7 @@ def write(result, seed_dir: Path, convection_dir: Path, grid: Grid, crs=None) ->
     plates = [
         {
             "type": "Feature",
-            "properties": {"PLATEID1": k, "NAME": None},
+            "properties": {"PLATEID1": k, "NAME": None, **result["motion"].get(k, {})},
             "geometry": mapping(MultiPolygon(parts)),
         }
         for k, parts in result["plates"]
@@ -472,19 +429,7 @@ def write(result, seed_dir: Path, convection_dir: Path, grid: Grid, crs=None) ->
         for parts in result["continents"]
         if parts
     ]
-    motion = [
-        {
-            "type": "Feature",
-            "properties": {"PLATEID1": k},
-            "geometry": {"type": "LineString", "coordinates": line},
-        }
-        for k, line, _ in result["motion"]
-    ]
-    for name, features in (
-        ("plates", plates),
-        ("continents", lands),
-        ("motion", motion),
-    ):
+    for name, features in (("plates", plates), ("continents", lands)):
         (seed_dir / (name + ".geojson")).write_text(
             json.dumps({"type": "FeatureCollection", "features": features}),
             encoding="utf-8",
@@ -511,7 +456,6 @@ def summary(result, weights=None) -> dict:
         "plates": len(areas),
         "big_plates": result["big_plates"],
         "capped": result["capped"],
-        "arrows_off_their_equator": sum(not exact for _, _, exact in result["motion"]),
         "largest_share": round(areas[0], 3) if areas else 0.0,
         "over_4_percent": sum(a > 0.04 for a in areas),
         "continents": len(result["continents"]),

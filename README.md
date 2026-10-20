@@ -170,16 +170,38 @@ the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
 ### 2026.6.0
 
-Generated plate tectonics (not tagged yet).
+Generated plates, world editing, hydrology, erosion, deserts and networks:
+everything shamash-gui drives.
 
 - [x] A `Tectonics` model: a body's mantle convection from its size, core,
   age and radiogenic heat, by boundary-layer scaling anchored on Earth
   (Rayleigh number, heat flux, plate speed, convection degree), and whether
   its lithosphere breaks into plates (mobile lid) or holds (stagnant lid)
-- [x] `shamash map plates`: phase 1's plates, arrows and continents
-  generated from it through shamash-orogen, editable in QGIS like a drawing
+- [x] `shamash map plates`: phase 1's plates and continents generated from
+  it through shamash-orogen, editable in QGIS like a drawing
+- [x] Plate motion as `direction`, `speed` and `spin` on each plate instead
+  of arrows; old drawings with arrows migrate once
+- [x] World files edited in place: `set`, `delete` (with `--cascade`),
+  `solve` (one input moved until a planet's mean temperature is a target)
+  and `new --empty`, text-patched so hand-written files keep their layout
+- [x] Fields may declare a range: `albedo_bond` is 0 to 1,
+  `greenhouse_effect` above 0 and at most 1
+- [x] `shamash map set`: a body's settings in map.yml, comments kept
+- [x] `shamash map hydrology`: lakes, salt flats and Strahler-ordered rivers
+  from the DEM and the climate, linked into the water channel
+- [x] `shamash map erosion` (opt-in): rivers and glaciers carving the
+  terrain, the climate rebuilt on the result
+- [x] `shamash map deserts`: sand seas and dune crests in arid climates
+- [x] `shamash map networks`: cities by suitability and Zipf sizes, fixed
+  cities drawn in QGIS, roads and sea lanes, objects by recipe, night lights
+- [x] Terrain, erosion, hydrology, deserts and networks can run inside one
+  feature of `<id>/areas.gpkg` (`area` in map.yml, `--area` for one run)
+- [x] `setup.sh` becomes `build.sh`, every step announcing itself as
+  `[i/n]`
+- [x] Windows: an unchanged `build.sh` is not rewritten under the running
+  bash, a world file held open is retried, stdin from NUL is no terminal
 - [x] Requires naturedynamics 1.4 (`geophysics/convection.py`) and
-  shamash-orogen 0.3 (`plates.py`)
+  shamash-orogen 0.3
 
 ### 2026.5.1
 

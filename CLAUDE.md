@@ -22,7 +22,7 @@ The project is early-stage and under active restructuring — expect stub method
 
 ## Status (2026-10-19)
 
-Everything up to here is on `main`, unreleased since 2026.5.1: generated plates and the `Tectonics` model, world editing (`set`, `delete`, `solve`, `new --empty`), hydrology, erosion with an AOI, sand seas, cities, roads, sea lanes, objects and night lights (`map networks`), `build.sh` replacing `setup.sh`, and (2026-10-20) running terrain, erosion, hydrology, deserts and networks inside one area (see **Areas**). shamash-gui drives all of it. Its CLAUDE.md (`../shamash-gui/CLAUDE.md`) holds the handoff, with the open items and the Windows build checklist. The next release goes naturedynamics 1.4, then orogen 0.3, then core 2026.6.0, raising this repo's pins (`naturedynamics>=1.3`, `shamash-orogen>=0.2`) in the release commit: core now imports orogen modules that 0.2.0 lacks. Ask before every tag, push and publish.
+Released as 2026.6.0 (2026-10-20): generated plates and the `Tectonics` model, world editing (`set`, `delete`, `solve`, `new --empty`), hydrology, erosion with an AOI, sand seas, cities, roads, sea lanes, objects and night lights (`map networks`), `build.sh` replacing `setup.sh`, and (2026-10-20) running terrain, erosion, hydrology, deserts and networks inside one area (see **Areas**). shamash-gui drives all of it. Its CLAUDE.md (`../shamash-gui/CLAUDE.md`) holds the handoff, with the open items and the Windows build checklist. It requires naturedynamics 1.4 and shamash-orogen 0.3, released the same day: core imports orogen modules that 0.2.0 lacks. Ask before every tag, push and publish.
 
 ## Setup and commands
 

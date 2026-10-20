@@ -1,5 +1,5 @@
 pyyaml
 ruamel.yaml>=0.18
 rich
-naturedynamics>=1.3
-shamash-orogen>=0.2
+naturedynamics>=1.4
+shamash-orogen>=0.3

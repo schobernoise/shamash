@@ -14,11 +14,6 @@ export interface paths {
         /**
          * Liveness
          * @description Confirm the process is up and can answer.
-         *
-         *     Deliberately does no work: it does not load the seed world or touch
-         *     the registry, because a liveness probe that computes a world would
-         *     report a slow dependency as a dead process and get the container
-         *     restarted.
          */
         get: operations["healthz_healthz_get"];
         put?: never;
@@ -40,15 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Compute a world
-         * @description Send a world, get it back computed. The `-w` flag over HTTP.
-         *
-         *     Nothing is stored: the world exists for the length of the request and
-         *     the response is the whole result. A request may carry only the fields
-         *     an entity cannot be derived without (`GET /v1/schema/entities` says
-         *     which); everything else is computed. Send YAML with
-         *     `Content-Type: application/yaml` — a world file works as-is — and ask
-         *     for it back with `Accept: application/yaml`, which returns exactly
-         *     what `shamash -p` writes.
+         * @description Send a world, get it back computed.
          */
         post: operations["compute_world_v1_world_compute_post"];
         delete?: never;
@@ -67,10 +54,6 @@ export interface paths {
         /**
          * Compute the seed world
          * @description The example world that ships with the package, computed.
-         *
-         *     Sol, Earth, its moon, atmosphere, biosphere and magnetosphere — enough
-         *     for a frontend to render something real before anyone has typed a
-         *     number, and a worked example of the payload `world:compute` expects.
          */
         get: operations["default_world_v1_world_default_get"];
         put?: never;
@@ -93,12 +76,6 @@ export interface paths {
         /**
          * Create one orbit in a world
          * @description Send a world, get it back with one orbit created around `parent_id`.
-         *
-         *     World in, world out -- like `world:compute`, nothing is stored. This
-         *     exists as its own action rather than something the client assembles
-         *     itself because deciding what to do about a parent that already has
-         *     orbit(s) is real business logic (see `CelestialService.create_single_orbit`),
-         *     not just picking field defaults.
          */
         post: operations["create_orbit_v1_world_create_orbit_post"];
         delete?: never;
@@ -119,11 +96,6 @@ export interface paths {
         /**
          * A coordinate reference system for a body's surface
          * @description Send a world, get back the CRS of one body in it.
-         *
-         *     Read-only -- like `world:compute`, nothing is stored, and the world is
-         *     not echoed back. PROJ guesses the celestial body from the radius and
-         *     takes a sphere of roughly 6,330-6,423 km for Earth, so a world that
-         *     size will transform to WGS 84 without complaint.
          */
         post: operations["world_crs_v1_world_crs_post"];
         delete?: never;
@@ -142,17 +114,6 @@ export interface paths {
         /**
          * What each entity type accepts and returns
          * @description The per-type schema, derived from the models themselves.
-         *
-         *     Not written down anywhere: generated from the dataclass fields and
-         *     `@PropertyMeta` annotations at request time, so it cannot drift from
-         *     what the loader accepts. `fields` are what a request may set,
-         *     `required` marks the ones an entity cannot be derived without, and
-         *     `computed` are the properties that come back and cannot be set. Enough
-         *     to build a form from.
-         *
-         *     Sync, unlike the world endpoints: this reads class metadata and
-         *     constructs nothing, so there is no body to negotiate and no work to
-         *     move off the event loop.
          */
         get: operations["entity_schema_v1_schema_entities_get"];
         put?: never;
@@ -172,9 +133,7 @@ export interface paths {
         };
         /**
          * What the Settings page can edit
-         * @description The Settings.Config schema, derived from the dataclass itself --
-         *     same reasoning as `entity_schema`: a form renders straight from this,
-         *     so a new setting needs nothing added here.
+         * @description The Settings.Config schema, derived from the dataclass itself.
          */
         get: operations["config_schema_v1_schema_config_get"];
         put?: never;
@@ -197,12 +156,6 @@ export interface paths {
         /**
          * Update the live simulation settings
          * @description Merge `{config: {...}}` into the live settings and persist them.
-         *
-         *     A merge, not a strict replace: unknown keys are ignored and omitted
-         *     ones keep their current value, the same tolerance `_build_entity`
-         *     already extends to a world payload. Trivial file I/O (a few bytes), so
-         *     this stays on the event loop -- unlike the ~18ms world compute, there
-         *     is nothing here worth a `run_in_threadpool` trip for.
          */
         put: operations["put_settings_v1_settings_put"];
         post?: never;
@@ -219,10 +172,6 @@ export interface components {
         /**
          * ConfigEnvelope
          * @description The `{config: ...}` wrapper `GET`/`PUT /v1/settings` use.
-         *
-         *     Loosely typed for the same reason `Entity` is: `Settings.Config`'s
-         *     fields are the source of truth, and `GET /v1/schema/config` derives
-         *     the real per-field schema from them at request time.
          */
         ConfigEnvelope: {
             /** Config */
@@ -232,8 +181,7 @@ export interface components {
         };
         /**
          * CrsEnvelope
-         * @description What `POST /v1/world:crs` answers with, unless `text/plain` is asked
-         *     for -- then the WKT alone, exactly as `shamash crs` prints it.
+         * @description What `POST /v1/world:crs` answers with, unless `text/plain` is asked for.
          */
         CrsEnvelope: {
             /** Entity Id */
@@ -254,17 +202,6 @@ export interface components {
         /**
          * Entity
          * @description One body, orbit or envelope in a world.
-         *
-         *     Only `type` and `id` are fixed. `type` names a model class — the
-         *     loadable set is `Star`, `Planet`, `Moon`, `Orbit`, `Atmosphere`,
-         *     `Biosphere`, `Magnetosphere` — and `id` is how other entities refer to
-         *     this one (`Planet.parent_star`, `Moon.parent_planet`), so it has to be
-         *     stable and unique within the payload.
-         *
-         *     Everything else is that type's own fields, as a plain number already in
-         *     SI, a dimensionless value, or a `Quantity`. A response carries the
-         *     computed properties too. `GET /v1/schema/entities` is the authority on
-         *     what a given type accepts.
          */
         Entity: {
             /**
@@ -325,17 +262,6 @@ export interface components {
         /**
          * Quantity
          * @description A dimensional value plus the unit it is written in.
-         *
-         *     The alternative to a bare number in a world file: `mass: 1.989e+30` is
-         *     kilograms because the field says so, while `{value: 1.0, unit: MSol}`
-         *     says it itself. The loader converts to SI on the way in and back to the
-         *     field's preferred unit on the way out, so a response is written in the
-         *     units a person would choose, not in the units the physics runs on.
-         *
-         *     `unit` is a symbol from `naturedynamics.utils.units` — `MSol`, `km`,
-         *     `Gyr`, `deg` — and is checked against the dimension the field declares,
-         *     so `{value: 1.0, unit: km}` on a mass is rejected rather than quietly
-         *     loaded as a kilogram.
          */
         Quantity: {
             /** Value */
@@ -345,11 +271,7 @@ export interface components {
         };
         /**
          * World
-         * @description A named collection of entities. There is no container class behind
-         *     this — entities are registered in a flat registry and reference each
-         *     other by id — so `entities` is a list, not a mapping keyed by type.
-         *     Two stars in one world would collide as mapping keys, which is exactly
-         *     the bug the list shape fixed.
+         * @description A named collection of entities.
          */
         World: {
             /**
@@ -368,9 +290,6 @@ export interface components {
         /**
          * WorldEnvelope
          * @description The top-level `{world: ...}` wrapper, in both directions.
-         *
-         *     A response is the same shape as a request, which is what lets a
-         *     computed world be edited and posted straight back.
          * @example {
          *       "world": {
          *         "description": "One star, one planet.",

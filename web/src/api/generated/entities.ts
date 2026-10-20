@@ -81,6 +81,13 @@ export const ENTITY_SCHEMA = {
         "export_unit": null
       },
       {
+        "name": "scale_height",
+        "description": "Height over which pressure falls by a factor of e, at (perihelion, aphelion) surface temperature: RT/(Mg). Earth ≈ 8.5 km. Most of the air, and the visible glow at the limb, lies within a few of them.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "km"
+      },
+      {
         "name": "sky_color",
         "description": "Colour of the daytime sky from the ground: single-scattered starlight (Rayleigh only -- no ozone, aerosols, or sunset), von Kries adapted to the local star. Earth: #788CC4. A denser column washes it toward white; a redder star still tilts it bluewards relative to itself.",
         "dimension": null,
@@ -321,6 +328,14 @@ export const ENTITY_SCHEMA = {
         "export_unit": null
       },
       {
+        "name": "height_observer",
+        "required": false,
+        "description": "Eye height of an observer standing on this moon, for the view from its surface in a Blender scene. Optional: without one the observer stands as tall as on the parent planet.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "m"
+      },
+      {
         "name": "parent_orbit",
         "required": true,
         "description": "Id of this moon's Orbit around parent_planet.",
@@ -490,6 +505,14 @@ export const ENTITY_SCHEMA = {
         "export_unit": "deg"
       },
       {
+        "name": "raan",
+        "required": false,
+        "description": "Longitude of the ascending node, 0-360°: where a tilted orbit rises through the primary world's orbital plane, measured from the vernal equinox direction. Only matters once inclination is above 0°; a Blender scene treats an unset one as 0°.",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg"
+      },
+      {
         "name": "parent_celestial_object",
         "required": true,
         "description": "Id of the Star or Planet this orbit circles. Decides both the export unit (ASol around a Star, km around a Planet) and, on create, which collision rules apply.",
@@ -630,6 +653,14 @@ export const ENTITY_SCHEMA = {
         "name": "subsolar_longitude",
         "required": true,
         "description": "Longitude of the subsolar point (where the star sits directly overhead) at the vernal equinox, 0-360°. Free choice within that range -- it fixes where the planet's orbit sits in 3D space, together with longitude_of_periapsis, without needing to mean anything else on its own.",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg"
+      },
+      {
+        "name": "axial_tilt",
+        "required": false,
+        "description": "Obliquity: the angle between the rotation axis and the orbit's pole, 0-180°. Earth ≈ 23.44°; above 90° the planet spins backwards (Venus ≈ 177°). Sets the tropics and polar circles, and how strong the seasons are.",
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg"
@@ -791,6 +822,13 @@ export const ENTITY_SCHEMA = {
         "export_unit": "m/s²/m"
       },
       {
+        "name": "polar_circle_latitude",
+        "description": "Latitude of the polar circles, north and south: poleward of it the star stays up for a whole day at midsummer and down at midwinter. 90° - tropic_latitude. Earth ≈ 66.56°.",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg"
+      },
+      {
         "name": "radius",
         "description": "Radius, from mass and density (sphere volume). Computed, not an input -- the opposite direction from the original spreadsheet, see Planet.density.",
         "dimension": "length",
@@ -824,6 +862,13 @@ export const ENTITY_SCHEMA = {
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K"
+      },
+      {
+        "name": "tropic_latitude",
+        "description": "Latitude of the tropics, north and south: the furthest from the equator the star is ever directly overhead. Equals axial_tilt, folded to 0-90° for a planet that spins backwards. Earth ≈ 23.44°.",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg"
       }
     ]
   },
@@ -981,13 +1026,131 @@ export const ENTITY_SCHEMA = {
         "export_unit": "K"
       }
     ]
+  },
+  "Tectonics": {
+    "fields": [
+      {
+        "name": "name",
+        "required": false,
+        "description": "A human-readable label, shown alongside the id in the app. Optional -- the id is what other entities actually reference.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "description",
+        "required": false,
+        "description": "Free-text notes about this entity. Not read by any calculation.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "parent_moon_or_planet",
+        "required": true,
+        "description": "Id of the body whose mantle this describes. Needs the body's core (core_mass_fraction, core_density) for the mantle's depth and density, and its star for its age.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "mantle_viscosity",
+        "required": false,
+        "description": "Mean viscosity of the convecting mantle. Earth's is about 1e21 Pa·s; a hotter or wetter mantle is runnier, and convects faster.",
+        "dimension": "identity",
+        "si_unit": "Pa·s",
+        "export_unit": "Pa·s"
+      },
+      {
+        "name": "radiogenic_abundance",
+        "required": false,
+        "description": "Uranium, thorium and potassium the body formed with, relative to Earth's: the heat that drives its mantle.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "yield_stress",
+        "required": false,
+        "description": "Stress at which the lithosphere breaks into plates. Earth's, weakened by water, is taken as 100 MPa; a dry lithosphere like Venus' is stronger and holds as one lid.",
+        "dimension": "pressure",
+        "si_unit": "Pa",
+        "export_unit": "MPa"
+      },
+      {
+        "name": "continental_fraction",
+        "required": false,
+        "description": "Share of the surface that is continent, standing above the sea in the generated terrain. Earth: about 0.3 (0.4 with the drowned continental shelves).",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      }
+    ],
+    "computed": [
+      {
+        "name": "convection_degree",
+        "description": "Spherical-harmonic degree of the convection cells: how many rising-and-sinking pairs fit around the globe, for cells 1.5 times as wide as the mantle is deep. Earth: 5.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "mantle_depth",
+        "description": "Depth of the convecting mantle, from the surface to the core. Earth: 2890 km.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "km"
+      },
+      {
+        "name": "mantle_temperature_contrast",
+        "description": "Temperature difference that drives the convection, where carrying the radiogenic heat out balances making it. Scaled from Earth's 1300 K.",
+        "dimension": "temperature",
+        "si_unit": "K",
+        "export_unit": "K"
+      },
+      {
+        "name": "plate_speed",
+        "description": "Typical speed of the plates, scaled from Earth's 50 mm/yr as the boundary-layer speed (κ/d)·Ra^(2/3).",
+        "dimension": "velocity",
+        "si_unit": "m/s",
+        "export_unit": "mm/yr"
+      },
+      {
+        "name": "radiogenic_heating",
+        "description": "Heat the mantle's uranium, thorium and potassium make per kg at the body's age (its star's). Earth today: 5.0e-12 W/kg, 20 TW in all.",
+        "dimension": "identity",
+        "si_unit": "W/kg",
+        "export_unit": "W/kg"
+      },
+      {
+        "name": "rayleigh_number",
+        "description": "How vigorously the mantle convects: buoyancy against viscosity and diffusion. Earth's is about 4e7; convection stops below about 1e3.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      },
+      {
+        "name": "surface_heat_flux",
+        "description": "Heat flowing out of the mantle through the surface, by boundary-layer scaling. Earth: about 60 mW/m², against a measured ~70 from the mantle.",
+        "dimension": "identity",
+        "si_unit": "W/m²",
+        "export_unit": "W/m²"
+      },
+      {
+        "name": "tectonic_regime",
+        "description": "'mobile lid' where the convection's stress breaks the lithosphere into plates, 'stagnant lid' where the lithosphere holds as one shell over it, as on Mars and Venus.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null
+      }
+    ]
   }
 } as const;
 
 export type EntityType = keyof typeof ENTITY_SCHEMA;
 
 /** Every loadable type, in a stable order for tab and menu rendering. */
-export const ENTITY_TYPES = ["Atmosphere", "Biosphere", "Magnetosphere", "Moon", "Orbit", "Planet", "Star"] as const;
+export const ENTITY_TYPES = ["Atmosphere", "Biosphere", "Magnetosphere", "Moon", "Orbit", "Planet", "Star", "Tectonics"] as const;
 
 /** The names a request may set on this type. */
 export type FieldName<T extends EntityType> =

@@ -7,7 +7,7 @@ collection of such algorithms.
 
 ## Status (2026-10-19)
 
-On `main`, unreleased since 0.2.0 (PyPI): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../shamash-gui/CLAUDE.md` has the cross-repo handoff.
+Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../shamash-gui/CLAUDE.md` has the cross-repo handoff.
 
 ## Structure
 

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamash-orogen"
-version = "0.2.0"
-description = "Algorithms that turn a plate-tectonic history into terrain: seafloor age and depth, collision history, and from there a global DEM."
+version = "0.3.0"
+description = "Algorithms that turn a planet's plate tectonics into a map: terrain, climate, hydrology, erosion, sand seas, settlements and networks."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

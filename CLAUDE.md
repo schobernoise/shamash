@@ -100,7 +100,7 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
 ## Open
 
 1. **Windows rough edges** (next): the build and the whole story work on Windows (2026-10-19). What is left is listed under "Windows build" as Open, and in core's CLAUDE.md "On Windows" (stdin from NUL, two non-portable tests).
-2. **Releases.** PyPI has naturedynamics 1.3, orogen 0.2.0 and core 2026.5.1; everything since is unreleased. Planned order: naturedynamics 1.4, then orogen 0.3, then core 2026.6.0, bumping core's pins (`naturedynamics>=1.3`, `shamash-orogen>=0.2`) in the release commit, since core now needs the new orogen modules. Ask before every tag, push and publish. Core's CLAUDE.md has the release procedure (codeberg receives tagged releases only).
+2. **Releases.** naturedynamics 1.4, orogen 0.3.0 and core 2026.6.0 went to PyPI on 2026-10-20. The GUI is not on PyPI: a release is a tag on origin and a Forgejo release on dev.fs.or.at with both OSes' executables and the `licenses` folder attached, built from the siblings checked out at their release tags. Forgejo's ssh is git only ("Forgejo does not provide shell access"), so the release itself is made in the web UI or through the API with a token. Ask before every tag, push and publish.
 3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
 4. **Known rough edges:**
    - Every sand-sea dune comes out transverse: climate.py's winds have one direction per circulation cell.

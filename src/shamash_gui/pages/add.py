@@ -20,6 +20,8 @@ from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.widgets import back_button, refill
 
 NO_PARENT = "(none)"
+MAPPING_FORMAT = "Type it as name=number pairs, separated by commas."
+MAPPING_EXAMPLE = "o_2=20.95, co_2=0.04"
 
 
 def parent_choices(type_name: str, listing: list) -> list:
@@ -63,7 +65,11 @@ def in_export_units(ask, type_name: str, parent):
             symbol = export_symbol(cls, field, parent)
             symbols[question["name"]] = symbol
             label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
-            shown.append(dict(question, question=label, hint=sh.utils.field_description(field)))
+            hint = sh.utils.field_description(field)
+            typed = {"hint": hint}
+            if field.type is dict:
+                typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
+            shown.append(dict(question, question=label, **typed))
         answers = ask(shown)
         return {
             name: "{}:{}".format(text, symbols[name]) if symbols.get(name) and text.strip() and ":" not in text else text
@@ -84,7 +90,10 @@ def dialog_ask(owner: QWidget):
                 for value, label in question["options"].items():
                     widget.addItem(label, value)
             else:
-                widget = QLineEdit("" if question.get("default") is None else str(question["default"]))
+                widget = QLineEdit(
+                    "" if question.get("default") is None else str(question["default"]),
+                    placeholderText=question.get("placeholder", ""),
+                )
             form.addRow(QLabel(question["question"], wordWrap=True))
             if question.get("hint"):
                 form.addRow(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
@@ -94,6 +103,8 @@ def dialog_ask(owner: QWidget):
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
+        width = owner.window().width()
+        dialog.setFixedSize(width, form.totalHeightForWidth(width))
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return sh.services.refuse_to_ask(questions)
         return {

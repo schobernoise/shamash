@@ -206,6 +206,11 @@ Open, in the GUI:
 - Object Manager:
   - add object defaults to Atmosphere on an empty world
   - add child… does not preselect the selected entity as parent
-  - the ask dialog gives no format for `atm_composition` (`o_2=20.95,co_2=0.04`; `{o_2: 20.95, …}` fails as "expected a number")
   - the field list shows four rows at a time
-- In QGIS, long red lines cross the whole map, probably a layer drawn the long way round over ±180°. Not Windows-specific, not investigated.
+- **In QGIS's seam view (`equirectangular-180`), every plate edge crossing 0° is drawn the long way**, as a red line across the whole map: QGIS does not split a line at the view's own antimeridian (qgis/QGIS#30902). The data is right: rendered through PyQGIS on a generated Earth, the default view is clean, and no GeoJSON output has an edge wider than 180° except the polar closures. In Mollweide the plates' edges along ±180° and the poles have only their end points, so QGIS draws chords across the map; densifying them to 1° in `build_project.py`'s `fill_from_seed` (core) would fix that view.
+
+### Create dialog (2026-10-20)
+
+- **`atm_composition` is asked with its typed format.** Core's description gives the world file's form (`{o_2: 20.95, …}`), which `coerce` refuses as "expected a number"; it reads `o_2=20.95,co_2=0.04`. `in_export_units` puts `MAPPING_FORMAT` before the description of any dict field and `MAPPING_EXAMPLE` as the input's placeholder.
+- **The dialog is the window's width and as tall as its wrapped text.** A top-level QDialog is sized from its labels' size hints, not their height for the width they get: the longer hint got 60 px of the 75 it needed and lost its first and last lines, and the dialog came out 533 px wide. `dialog_ask` sets `setFixedSize(width, form.totalHeightForWidth(width))` with the main window's width. A fixed width alone, `ensurePolished()` or a QVBoxLayout did not help.
+- Verified offscreen: an Atmosphere created on a planet through the add page, both dialogs at 450 px with every label at its full height, and the composition written as a mapping.

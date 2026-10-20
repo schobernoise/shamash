@@ -1,3 +1,5 @@
+import os
+
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
@@ -18,6 +20,9 @@ def setup_environment() -> dict:
     for variable, program in (("QGIS_PYTHON", launchers.qgis_python()), ("BLENDER", launchers.find("blender"))):
         if program:
             env[variable] = program
+    inkscape = launchers.find("inkscape")
+    if inkscape:
+        env["PATH"] = os.pathsep.join((os.path.dirname(inkscape), env.get("PATH", "")))
     return env
 
 

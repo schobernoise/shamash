@@ -51,7 +51,13 @@ def relog(line: str) -> None:
 
 def run_streamed(command: list, cwd: Path, env: dict) -> None:
     process = subprocess.Popen(
-        command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        command,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        creationflags=launchers.NO_WINDOW,
     )
     for line in process.stdout:
         relog(line.rstrip())

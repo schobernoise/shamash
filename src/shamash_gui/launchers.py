@@ -13,6 +13,7 @@ WINDOWS_INSTALLS = {
     "bash": r"C:\Program Files\Git\bin\bash.exe",
     "python-qgis": r"C:\Program Files\QGIS *\bin\python-qgis.bat",
 }
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
 def host_environment() -> dict:
@@ -27,11 +28,11 @@ def host_environment() -> dict:
 
 
 def find(program: str) -> str | None:
-    found = shutil.which(program)
-    if found or sys.platform != "win32" or program not in WINDOWS_INSTALLS:
-        return found
-    installs = sorted(glob.glob(WINDOWS_INSTALLS[program]))
-    return installs[-1] if installs else None
+    if sys.platform == "win32" and program in WINDOWS_INSTALLS:
+        installs = sorted(glob.glob(WINDOWS_INSTALLS[program]))
+        if installs:
+            return installs[-1]
+    return shutil.which(program)
 
 
 def qgis_python() -> str | None:
@@ -58,7 +59,11 @@ def launch(program: str, *arguments, cwd: Path | None = None) -> subprocess.Pope
     if executable is None:
         raise FileNotFoundError("{} not found; install it or put it on PATH".format(program))
     return subprocess.Popen(
-        [executable, *map(str, arguments)], cwd=cwd, env=host_environment(), start_new_session=True
+        [executable, *map(str, arguments)],
+        cwd=cwd,
+        env=host_environment(),
+        start_new_session=True,
+        creationflags=NO_WINDOW,
     )
 
 

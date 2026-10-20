@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 import shamash as sh
 
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, back_button
+from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
 
 
 def phase_state(project, body_id: str) -> dict:
@@ -29,9 +29,12 @@ class TectonicsPage(QWidget):
         self.generate_button = QPushButton("generate plate layout", clicked=self.generate)
         self.reconstruct_button = QPushButton("reconstruct latest phase", clicked=self.reconstruct)
         self.next_button = QPushButton("start next phase", clicked=self.next_phase)
-        layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main))
-        layout.addWidget(QLabel("Simulate Tectonics", objectName="heading"))
+        content = QWidget()
+        outer = QVBoxLayout(self)
+        outer.addWidget(back_button(main))
+        outer.addWidget(QLabel("Simulate Tectonics", objectName="heading"))
+        outer.addWidget(scrolled(content), 1)
+        layout = QVBoxLayout(content)
         for widget in (self.body, self.phase_label, self.settings):
             layout.addWidget(widget)
         for widget in (self.generate_button, self.reconstruct_button, self.next_button):

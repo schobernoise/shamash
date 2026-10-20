@@ -24,7 +24,10 @@ class LogRelay(QObject, logging.Handler):
         logging.Handler.__init__(self, logging.INFO)
 
     def emit(self, record):
-        self.line.emit(record.levelname, record.getMessage())
+        message = record.getMessage()
+        if record.exc_info:
+            message = "{}: {}".format(message, record.exc_info[1])
+        self.line.emit(record.levelname, message)
 
 
 def use_bundled_font(app: QApplication) -> None:

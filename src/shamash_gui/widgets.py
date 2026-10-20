@@ -72,6 +72,10 @@ def scrolled(content: QWidget) -> QScrollArea:
     return scroll
 
 
+def breakable(path) -> str:
+    return str(path).replace("\\", "\\\u200b").replace("/", "/\u200b")
+
+
 def set_state(widget: QWidget, state: str) -> None:
     widget.setProperty("state", state)
     widget.style().unpolish(widget)

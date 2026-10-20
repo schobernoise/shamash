@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QPushButton, QRadi
 import shamash as sh
 
 from shamash_gui.project import WORLD_FILE
-from shamash_gui.widgets import back_button
+from shamash_gui.widgets import back_button, breakable
 
 
 class InitPage(QWidget):
@@ -67,7 +67,7 @@ class InitPage(QWidget):
         target = self.target()
         ready = not occupied or (bool(self.subfolder.text().strip()) and not target.exists())
         self.target_label.setText(
-            "World goes to {}".format(target / WORLD_FILE) if ready else "This folder is not empty: name a new subfolder"
+            "World goes to {}".format(breakable(target / WORLD_FILE)) if ready else "This folder is not empty: name a new subfolder"
         )
         self.create_button.setEnabled(ready and not self.main.busy)
 

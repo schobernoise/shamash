@@ -98,7 +98,7 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
 
 ## Open
 
-1. **Windows build and test** (next): see below.
+1. **Windows rough edges** (next): the build and the whole story work on Windows (2026-10-19). What is left is listed under "Windows build" as Open, and in core's CLAUDE.md "On Windows" (stdin from NUL, two non-portable tests).
 2. **Releases.** PyPI has naturedynamics 1.3, orogen 0.2.0 and core 2026.5.1; everything since is unreleased. Planned order: naturedynamics 1.4, then orogen 0.3, then core 2026.6.0, bumping core's pins (`naturedynamics>=1.3`, `shamash-orogen>=0.2`) in the release commit, since core now needs the new orogen modules. Ask before every tag, push and publish. Core's CLAUDE.md has the release procedure (codeberg receives tagged releases only).
 3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
 4. **Known rough edges:**
@@ -122,17 +122,14 @@ powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1
 
 It builds a fresh `build\venv` (Python 3.14 via uv), installs the four checkouts non-editable (naturedynamics' editable finder hides it from PyInstaller) and writes `dist\shamash.exe` and `dist\shamash-gui.exe`.
 
-The script has only been parse-checked (pwsh in a container) and never run on Windows. Expect first-run fixes:
-- paths
-- `--add-data` separators: the spec uses `os.path.join` and `SPECPATH`
-- the `.ico`: `packaging/shamash.ico`, passed as `EXE(icon=…)`
+It ran unchanged on Windows 11 on 2026-10-19 (48 MB and 77 MB, no PyInstaller warnings); paths, `--add-data` and the `.ico` needed no fixes. One trap is not the script's: run from inside the Claude desktop app, whose MSIX packaging redirects `%APPDATA%`, uv cannot create or check its `cpython-3.14-…` minor-version junction ("Missing expected target directory for Python minor version link"), and `uv python install --reinstall` fails the same way. `$env:UV_PYTHON_INSTALL_DIR` pointed outside `%APPDATA%` gets round it; a normal terminal does not need it.
 
-Then check, in this order, and look at the output rather than assuming:
+The checklist below, in this order (look at the output rather than assuming):
 
-1. `dist\shamash.exe --version`, then the world-first story by CLI:
+1. The world-first story by CLI (there is no `--version`; the first log line names the version):
    - `shamash.exe new world.yml --empty`
    - `shamash.exe create Star --id sun --set mass=1:MSol --set current_age=4.6:Gyr -w world.yml -y`
-   - add a planet the same way, or use the GUI
+   - `shamash.exe create Orbit sun --set semi_major_axis=1:ASol -w world.yml -y`, then `create Planet sun --answer orbit=orbit_1 --set …` with mass, density, albedo_bond, greenhouse_effect, height_observer, rotation_period and subsolar_longitude
    - `shamash.exe map init <planet> . -w world.yml`
 2. **`dist\shamash-gui.exe`:**
    - The window icon and the `.exe` icon show the logo.
@@ -144,9 +141,42 @@ Then check, in this order, and look at the output rather than assuming:
    - Draw Networks, and its automatic rebuild of the QGIS projects
 4. **Opening QGIS, Inkscape and Blender from the home cards.** The `LD_LIBRARY_PATH` restore is Linux-only. On Windows, check that the programs start with their own DLLs.
 
-Core's CLAUDE.md "On Windows" section has earlier Windows findings:
-- `unittest discover` instead of `make`
-- `as_posix()` paths in tests
-- `sqlite3` connections need an explicit close or Windows can't delete the file
+Core's CLAUDE.md "On Windows" section has the core-side Windows findings.
 
-Record what you find here and in core's CLAUDE.md.
+### What the first Windows run found (2026-10-19)
+
+All four checks passed with one core fix and one workaround. The empty folder went through a star, a planet, an atmosphere and Tectonics, a mapped body, generated plates, a full build (about 20 min, almost all of it the terrain), Draw Networks with its rebuild, and QGIS 4.2.2, Inkscape and Blender 5.1 opened from the home cards with their own DLLs.
+
+Verified:
+- the window and `.exe` icons show the logo
+- the IBM 3270 font and the menu icons render
+- the title bar drags the window
+- always-on-top holds over a maximised QGIS
+- `python-qgis.bat` is found: the newest of several QGIS installs, by `sorted(glob)`
+
+Fixed in core: `build.sh`'s own `map refresh` rewrote `build.sh` while Git Bash held it open. Windows refuses `os.replace` over an open file (`PermissionError: [WinError 5]`), so Generate World Map stopped at step 2 and left `build.sh.tmp` behind. `_write_script` now leaves an unchanged script alone and removes its `.tmp` when the replace fails (core's CLAUDE.md, Map projects).
+
+Fixed in the GUI the same day. Verified offscreen and with a full build from the rebuilt `.exe`, which took 168 s with the terrain at 1°. The home cards were checked through `launchers.launch` from the source tree, the same call the cards make:
+- **Console windows.** Every console program the GUI started opened a terminal window: bash for `build.sh`, `python-qgis.bat`, and `blender.exe` and `inkscape.com` from the home cards. Windows gives a console program started by a windowed one a console of its own. `run_streamed` and `launch` now pass `launchers.NO_WINDOW` (`subprocess.CREATE_NO_WINDOW` on win32, 0 elsewhere). A full build then opened no console at all.
+- **Inkscape for `export.sh`.** `export.sh` needs `inkscape` on PATH, and `setup_environment` only set `QGIS_PYTHON` and `BLENDER`, so without Inkscape's `bin` on PATH the build stopped at step 9 with "inkscape not found". `setup_environment` now puts the folder of `launchers.find("inkscape")` first on PATH.
+- **`find` prefers the installs on win32.** `WINDOWS_INSTALLS` is globbed before `shutil.which`, for two reasons:
+  - `which` follows PATHEXT, which lists `.COM` first, so with Inkscape on PATH a home card started `inkscape.COM`, the console wrapper;
+  - the first bash on PATH was MSYS2's (`C:\msys64\usr\bin\bash.exe`), not Git's.
+  
+  PATH stays the fallback for a program installed elsewhere.
+- **A failed job shows its reason.** `LogRelay.emit` sent only `record.getMessage()`, so `sh.logger.exception("%s failed")` read "generate plates failed" and the exception never reached the panel; core logs `MissingModelDataError` at DEBUG. It now appends `record.exc_info[1]`: "generate plates failed: [MISSING_MODEL_DATA] 'terra' is missing core data…". Not Windows-specific.
+- **Clipping at 450 px.**
+  - A path has no spaces to wrap at, so the home page's path label alone was 387 px wide in a 376 px viewport. The whole page then ran under the scrollbar, the Blender card included. `widgets.breakable` puts a zero-width space after every `\` and `/` (the 3270 font has the glyph), for the home page's path and the New World page's target.
+  - Simulate Tectonics needed 503 px of 496 and was the one form page not in `scrolled()`, so its form overlapped the buttons. It scrolls now, like Networks and Climate.
+  - Measured on every page offscreen (`page.minimumSizeHint()` against `page.height()`): no page overflows.
+- **"Erosion, Rivers & Deserts"** showed without its `&` in the menu: Qt reads a single `&` as a mnemonic. The menu buttons escape it as `&&`; `MENU` keeps the plain title.
+
+Open, in the GUI:
+- **Generate plates deletes the drawn (empty) `plates.gpkg` even when it fails**: phase-1 went from "drawn ✓" to "drawn -".
+- **The home page said "world changed"** after a full build that followed the last world edit. Not investigated.
+- Object Manager:
+  - add object defaults to Atmosphere on an empty world
+  - add child… does not preselect the selected entity as parent
+  - the ask dialog gives no format for `atm_composition` (`o_2=20.95,co_2=0.04`; `{o_2: 20.95, …}` fails as "expected a number")
+  - the field list shows four rows at a time
+- In QGIS, long red lines cross the whole map, probably a layer drawn the long way round over ±180°. Not Windows-specific, not investigated.

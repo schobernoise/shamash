@@ -8,7 +8,7 @@ import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.project import STALE_REASONS
-from shamash_gui.widgets import BodyChooser, scrolled, set_state
+from shamash_gui.widgets import BodyChooser, breakable, scrolled, set_state
 
 WORLD_PAGES = {"objects", "about"}
 ICONS = Path(__file__).resolve().parent.parent / "icons"
@@ -55,7 +55,7 @@ class HomePage(QWidget):
         )
         self.menu_buttons = {
             name: QPushButton(
-                title,
+                title.replace("&", "&&"),
                 objectName="menu",
                 icon=QIcon(str(ICONS / "{}.svg".format(name))),
                 iconSize=QSize(MENU_ICON_SIZE, MENU_ICON_SIZE),
@@ -81,7 +81,7 @@ class HomePage(QWidget):
         layout.addStretch()
 
     def show_project(self, project) -> None:
-        self.path_label.setText("Path: {}".format(project.directory))
+        self.path_label.setText("Path: {}".format(breakable(project.directory)))
         self.indicator.setText(
             {
                 "mapped": "● mapped: {}".format(", ".join(project.bodies)),

@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "A small floating window that drives shamash-core while you edit the world in Inkscape, QGIS and Blender."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*"]
 dependencies = [
     "shamash-core>=2026.5.1",
     "pyside6-essentials>=6.12",

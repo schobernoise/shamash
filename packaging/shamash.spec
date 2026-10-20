@@ -5,6 +5,7 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 import shamash
 
 APPS = os.path.join(os.path.dirname(shamash.__file__), "apps")
+REPO = os.path.dirname(SPECPATH)
 DATAS = (
     collect_data_files("shamash")
     + collect_data_files("shamash_gui")
@@ -13,6 +14,8 @@ DATAS = (
     + copy_metadata("shamash-orogen")
     + copy_metadata("naturedynamics")
     + [(APPS, "shamash/apps")]
+    + [(os.path.join(REPO, name), ".") for name in ("LICENSE", "THIRD_PARTY.md")]
+    + [(os.path.join(REPO, "licenses"), "licenses")]
 )
 EXCLUDES = ["scipy", "matplotlib", "PIL", "PySide6.QtDBus", "PySide6.QtNetwork"]
 DROPPED_PLUGINS = ("platformthemes/libqgtk3", "platformthemes/libqxdgdesktopportal")

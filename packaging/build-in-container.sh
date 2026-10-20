@@ -9,6 +9,31 @@ copy_source() {
         --exclude=__pycache__ -cf - . | tar -C "/build/src/$2" -xf -
 }
 
+bundled_libraries() {
+    /build/venv/bin/python - "$@" <<'EOF'
+import sys
+from PyInstaller.archive.readers import CArchiveReader
+names = {name for exe in sys.argv[1:] for name in CArchiveReader(exe).toc if "/" not in name and ".so" in name}
+print("\n".join(sorted(names)))
+EOF
+}
+
+collect_licences() {
+    rm -rf /out/licenses
+    mkdir -p /out/licenses/ubuntu
+    cp /build/src/shamash-gui/LICENSE /build/src/shamash-gui/THIRD_PARTY.md /out/
+    cp /build/src/shamash-gui/licenses/*.txt /out/licenses/
+    /build/venv/bin/python /build/src/shamash-gui/packaging/collect_licences.py /out/licenses/python
+    bundled_libraries /out/shamash-gui /out/shamash | while read -r library; do
+        if owner=$(dpkg -S "*/$library" 2>/dev/null); then
+            package=${owner%%:*}
+            cp "/usr/share/doc/$package/copyright" "/out/licenses/ubuntu/$package.copyright"
+        else
+            echo "not from an Ubuntu package: $library"
+        fi
+    done
+}
+
 copy_source /src/naturedynamics naturedynamics
 copy_source /src/shamash/shamash-orogen shamash-orogen
 copy_source /src/shamash/shamash-core shamash-core
@@ -20,3 +45,4 @@ uv pip install -q --python /build/venv/bin/python \
 
 /build/venv/bin/pyinstaller --noconfirm --log-level WARN --distpath /out --workpath /build/work \
     /build/src/shamash-gui/packaging/shamash.spec
+collect_licences

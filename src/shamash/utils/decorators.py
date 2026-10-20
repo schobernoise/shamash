@@ -8,6 +8,9 @@ REQUIRED_KEY = "required"
 DESCRIPTION_KEY = "description"
 PARENT_NEEDS_KEY = "parent_needs"
 BACKREF_KEY = "backref"
+MINIMUM_KEY = "minimum"
+EXCLUSIVE_MINIMUM_KEY = "exclusive_minimum"
+MAXIMUM_KEY = "maximum"
 
 
 def PropertyMeta(si_unit, export_unit, description=None):
@@ -57,6 +60,14 @@ def property_description(cls, name):
 
 def field_description(field):
     return field.metadata.get(DESCRIPTION_KEY)
+
+
+def field_bounds(field) -> tuple:
+    return (
+        field.metadata.get(MINIMUM_KEY),
+        field.metadata.get(EXCLUSIVE_MINIMUM_KEY),
+        field.metadata.get(MAXIMUM_KEY),
+    )
 
 
 def dimension_name(unit) -> str:

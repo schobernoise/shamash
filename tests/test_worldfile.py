@@ -134,6 +134,14 @@ class MalformedWorlds(unittest.TestCase):
             "world:\n  entities:\n  - {type: Star, id: s, mass: true, current_age: 1}\n",
             "InvalidValueError",
         ),
+        "a bond albedo above 1": (
+            "world:\n  entities:\n  - {type: Moon, id: m, albedo_bond: 123123}\n",
+            "ValueOutOfRangeError",
+        ),
+        "text where a bounded fraction belongs": (
+            "world:\n  entities:\n  - {type: Moon, id: m, albedo_bond: dark}\n",
+            "InvalidValueError",
+        ),
     }
 
     def setUp(self):

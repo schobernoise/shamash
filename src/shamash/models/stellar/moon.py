@@ -33,6 +33,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     albedo_bond: float = field(
         metadata={
             "required": True,
+            "minimum": 0.0,
+            "maximum": 1.0,
             "description": "Bond albedo: fraction of incoming light "
             "reflected, 0 to 1. Feeds brightness/absolute_magnitude "
             "(reflected light) -- unlike a Planet, a Moon has no "

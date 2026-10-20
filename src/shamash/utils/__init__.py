@@ -19,6 +19,7 @@ _EXPORTS = {
     "parent_fields": ("shamash.utils.decorators", "parent_fields"),
     "provides": ("shamash.utils.decorators", "provides"),
     "field_description": ("shamash.utils.decorators", "field_description"),
+    "field_bounds": ("shamash.utils.decorators", "field_bounds"),
     "missing_required_fields": (
         "shamash.utils.decorators",
         "missing_required_fields",
@@ -56,6 +57,7 @@ if TYPE_CHECKING:
         field_parent_needs,
         field_units,
         field_description,
+        field_bounds,
         parent_fields,
         provides,
         missing_required_fields,
@@ -79,6 +81,7 @@ __all__ = [
     "enums",
     "field_units",
     "field_description",
+    "field_bounds",
     "helpers",
     "logger",
     "missing_required_fields",

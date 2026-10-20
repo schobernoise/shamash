@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import math
 import os
+import time
 from pathlib import Path
 
 import yaml
@@ -11,6 +12,8 @@ from ruamel.yaml.util import load_yaml_guess_indent
 import shamash as sh
 
 SIGNIFICANT_DIGITS = 12
+REPLACE_ATTEMPTS = 10
+REPLACE_PAUSE = 0.1
 
 
 class WorldFile:
@@ -37,9 +40,6 @@ class WorldFile:
         for entity_id, index in in_file.items():
             if entity_id not in world:
                 edits.append((*self._entity_span(index), []))
-        for entity_id, entity in world.items():
-            if entity_id in in_file:
-                edits += self._field_edits(in_file[entity_id], entity)
         new = [
             entity for entity_id, entity in world.items() if entity_id not in in_file
         ]
@@ -48,6 +48,9 @@ class WorldFile:
                 index for entity_id, index in in_file.items() if entity_id in world
             ]
             edits.append(self._new_entities(new, max(surviving, default=-1)))
+        for entity_id, entity in world.items():
+            if entity_id in in_file:
+                edits += self._field_edits(in_file[entity_id], entity)
         for start, end, lines in sorted(edits, key=lambda e: e[0], reverse=True):
             self.lines[start:end] = lines
         self.text = "\n".join(self.lines) + "\n"
@@ -62,7 +65,15 @@ class WorldFile:
         target = Path(path or self.path)
         temporary = target.with_name(target.name + ".tmp")
         temporary.write_text(self.text, encoding="utf-8")
-        os.replace(temporary, target)
+        for attempt in range(REPLACE_ATTEMPTS):
+            try:
+                os.replace(temporary, target)
+                break
+            except PermissionError:
+                if attempt == REPLACE_ATTEMPTS - 1:
+                    temporary.unlink(missing_ok=True)
+                    raise
+                time.sleep(REPLACE_PAUSE)
         sh.logger.info("Wrote %s", target)
 
     def _field_edits(self, index: int, entity) -> list:

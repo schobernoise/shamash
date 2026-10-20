@@ -36,6 +36,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     albedo_bond: float = field(
         metadata={
             "required": True,
+            "minimum": 0.0,
+            "maximum": 1.0,
             "description": "Bond albedo: fraction of incoming starlight "
             "reflected, 0 (absorbs everything) to 1 (reflects everything). "
             "Earth = 0.306.",
@@ -44,6 +46,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     greenhouse_effect: float = field(
         metadata={
             "required": True,
+            "exclusive_minimum": 0.0,
+            "maximum": 1.0,
             "description": "Effective emissivity for the greenhouse effect "
             "-- lower is warmer. 1.0 = bare blackbody, no greenhouse "
             "warming. Earth = 0.615.",

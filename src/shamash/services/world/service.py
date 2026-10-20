@@ -114,6 +114,7 @@ class Worldloader:
 
         if not (isinstance(value, dict) and "value" in value and "unit" in value):
             self._check_number(value, si_unit, context)
+            self._check_bounds(value, field, context)
             return value
 
         symbol = value["unit"]
@@ -126,7 +127,9 @@ class Worldloader:
                 *context, symbol, expected=sh.utils.dimension_name(si_unit)
             )
         self._check_number(value["value"], si_unit, context)
-        return sh.utils.units.to_si(value["value"], unit)
+        resolved = sh.utils.units.to_si(value["value"], unit)
+        self._check_bounds(resolved, field, context)
+        return resolved
 
     @staticmethod
     def _check_number(value, si_unit, context) -> None:
@@ -134,6 +137,23 @@ class Worldloader:
             return
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise sh.core.exceptions.InvalidValueError(*context, value)
+
+    @staticmethod
+    def _check_bounds(value, field, context) -> None:
+        if field is None or value is None:
+            return
+        bounds = sh.utils.field_bounds(field)
+        if bounds == (None, None, None):
+            return
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise sh.core.exceptions.InvalidValueError(*context, value)
+        minimum, exclusive_minimum, maximum = bounds
+        if (
+            (minimum is not None and value < minimum)
+            or (exclusive_minimum is not None and value <= exclusive_minimum)
+            or (maximum is not None and value > maximum)
+        ):
+            raise sh.core.exceptions.ValueOutOfRangeError(*context, value, bounds)
 
     def to_dict(self, world: dict | None = None) -> dict:
         world = sh.god.world if world is None else world

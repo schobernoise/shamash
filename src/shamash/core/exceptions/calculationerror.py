@@ -127,6 +127,49 @@ class InvalidValueError(InvalidWorldDataError):
         )
 
 
+class ValueOutOfRangeError(InvalidWorldDataError):
+    def __init__(
+        self,
+        entity_type: str,
+        entity_id: str,
+        field_name: str,
+        value: float,
+        bounds: tuple,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        minimum, exclusive_minimum, maximum = bounds
+        allowed = " and ".join(
+            limit
+            for limit in (
+                None if minimum is None else "at least {:g}".format(minimum),
+                (
+                    None
+                    if exclusive_minimum is None
+                    else "above {:g}".format(exclusive_minimum)
+                ),
+                None if maximum is None else "at most {:g}".format(maximum),
+            )
+            if limit
+        )
+        super().__init__(
+            message="{} '{}' field '{}': {:g} is out of range, it must be {}.".format(
+                entity_type, entity_id, field_name, value, allowed
+            ),
+            error_code="VALUE_OUT_OF_RANGE",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 7,
+            details={
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "field": field_name,
+                "value": value,
+                "minimum": minimum,
+                "exclusive_minimum": exclusive_minimum,
+                "maximum": maximum,
+                **(details or {}),
+            },
+        )
+
+
 class TargetUnreachableError(sh.core.exceptions.AppError):
     def __init__(
         self,

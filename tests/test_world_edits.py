@@ -1,5 +1,7 @@
 import difflib
+import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -106,6 +108,23 @@ class Edits(unittest.TestCase):
             world = sh.services.Worldloader().load(self.path)
             self.assertIn("moon_2", world["earth"].moons)
 
+    def test_set_refuses_values_out_of_range_and_keeps_the_file(self):
+        for values in (
+            {"albedo_bond": "123123"},
+            {"albedo_bond": "-0.1"},
+            {"greenhouse_effect": "0"},
+            {"greenhouse_effect": "2"},
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(sh.core.exceptions.ValueOutOfRangeError):
+                    self.edit(lambda s: s.set_fields("earth", values))
+                self.assertEqual(self.path.read_text(encoding="utf-8"), WRAPPED)
+        changed = self.edit(lambda s: s.set_fields("earth", {"greenhouse_effect": "1"}))
+        self.assertEqual(
+            changed,
+            ["-      greenhouse_effect: 0.615", "+      greenhouse_effect: 1.0"],
+        )
+
     def test_set_refuses_parent_and_unknown_fields(self):
         for values in ({"parent_planet": "earth"}, {"moons": "x"}, {"nonsense": "1"}):
             with self.subTest(values=values):
@@ -144,6 +163,61 @@ class EmptyWorld(unittest.TestCase):
             self.assertEqual(list(sh.god.world), ["vesta_star"])
         text = self.edit(lambda: sh.services.EditService().delete("vesta_star"))
         self.assertEqual(text, "world:\n  entities: []\n")
+
+    def test_a_backref_added_to_the_last_entity_stays_in_its_block(self):
+        values = {"mass": "0.9:MSol", "current_age": "4.0:Gyr"}
+        self.edit(
+            lambda: sh.services.CreateService().create(
+                "Star", values=values, entity_id="vesta_star"
+            )
+        )
+        orbit = {"semi_major_axis": "1:ASol"}
+        self.edit(
+            lambda: sh.services.CreateService().create(
+                "Orbit", "vesta_star", values=orbit, entity_id="vesta_orbit"
+            )
+        )
+        with sh.god.scope():
+            world = sh.services.Worldloader().load(self.path)
+            self.assertEqual(world["vesta_star"].orbits, ["vesta_orbit"])
+        star, orbit_block = self.path.read_text(encoding="utf-8").split("- type: Orbit")
+        self.assertIn("orbits:", star)
+        self.assertNotIn("orbits:", orbit_block)
+
+
+@unittest.skipUnless(
+    sys.platform == "win32", "only Windows refuses to replace an open file"
+)
+class HeldOpen(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "world.yml"
+        self.path.write_text(SEED_TEXT, encoding="utf-8")
+
+    def save_while_held(self, seconds: float) -> None:
+        with sh.god.scope():
+            sh.services.Worldloader().load(self.path)
+            sh.services.EditService().set_fields("earth", {"albedo_bond": "0.31"})
+            world_file = sh.services.WorldFile(self.path)
+            world_file.sync(sh.god.world)
+            held = open(self.path, encoding="utf-8")
+            timer = threading.Timer(seconds, held.close)
+            timer.start()
+            self.addCleanup(timer.cancel)
+            self.addCleanup(held.close)
+            world_file.save()
+
+    def test_a_file_held_for_a_moment_is_written_once_it_is_free(self):
+        self.save_while_held(0.3)
+        self.assertIn("albedo_bond: 0.31", self.path.read_text(encoding="utf-8"))
+
+    def test_a_file_held_for_good_fails_and_leaves_no_temporary(self):
+        with self.assertRaises(PermissionError):
+            self.save_while_held(30)
+        self.assertFalse(self.path.with_name("world.yml.tmp").exists())
+        self.assertEqual(self.path.read_text(encoding="utf-8"), SEED_TEXT)
 
 
 class Numbers(unittest.TestCase):

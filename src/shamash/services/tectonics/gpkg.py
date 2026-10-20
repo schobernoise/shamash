@@ -8,6 +8,8 @@ import shamash as sh
 
 ENVELOPE_BYTES = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}
 
+RTREE_FUNCTIONS = ("ST_IsEmpty", "ST_MinX", "ST_MaxX", "ST_MinY", "ST_MaxY")
+
 WKB_TYPES = {
     1: "Point",
     2: "LineString",
@@ -53,6 +55,65 @@ def read_layer(path: Path, layer: str) -> list:
         ) from error
     finally:
         connection.close()
+
+
+def has_layer(path: Path, layer: str) -> bool:
+    connection = sqlite3.connect("file:{}?mode=ro".format(path.as_posix()), uri=True)
+    try:
+        return (
+            connection.execute(
+                "SELECT 1 FROM gpkg_geometry_columns WHERE table_name = ?", (layer,)
+            ).fetchone()
+            is not None
+        )
+    except sqlite3.DatabaseError as error:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "not a GeoPackage ({})".format(error)
+        ) from error
+    finally:
+        connection.close()
+
+
+def write_values(path: Path, layer: str, values: dict) -> None:
+    connection = sqlite3.connect(path)
+    for function in RTREE_FUNCTIONS:
+        connection.create_function(function, 1, _geometry_untouched)
+    try:
+        with connection:
+            info = connection.execute(f'PRAGMA table_info("{layer}")').fetchall()
+            if not info:
+                raise sh.core.exceptions.MapProjectError(
+                    str(path), "no layer {!r}".format(layer)
+                )
+            key = next((c[1] for c in info if c[5]), info[0][1])
+            present = {c[1] for c in info}
+            for column in sorted({c for row in values.values() for c in row}):
+                if column not in present:
+                    connection.execute(
+                        f'ALTER TABLE "{layer}" ADD COLUMN "{column}" REAL'
+                    )
+            for fid, row in values.items():
+                for column, value in row.items():
+                    connection.execute(
+                        f'UPDATE "{layer}" SET "{column}" = ? WHERE "{key}" = ?',
+                        (value, fid),
+                    )
+    except sqlite3.DatabaseError as error:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "cannot write {} ({})".format(layer, error)
+        ) from error
+    finally:
+        connection.close()
+    sh.logger.info(
+        "Wrote %s to %s in %s",
+        ", ".join(sorted({c for r in values.values() for c in r})),
+        layer,
+        path,
+    )
+
+
+def _geometry_untouched(blob):
+    raise ValueError("only attribute columns are written, never a geometry or a fid")
 
 
 def geometry(blob: bytes) -> dict | None:

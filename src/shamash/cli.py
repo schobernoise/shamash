@@ -332,7 +332,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "plates",
         help="Generate the plates, their motion and continents from the planet.",
         description="For each body whose world has a Tectonics entity, generate "
-        "phase-1's plates, one arrow per plate and its continents from the "
+        "phase-1's plates, each with its motion, and its continents from the "
         "mantle's convection (shamash-orogen), into <id>/tectonics/phase-1/seed/; "
         "`map qgis` and qgis/build_project.py then turn them into plates.gpkg to "
         "edit. tectonics.seed and tectonics.resolution in map.yml choose the "
@@ -357,8 +357,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "tectonics",
         help="Reconstruct the plates drawn in QGIS, in the latest tectonics phase.",
         description="Read the plates.gpkg of each body's latest tectonics phase "
-        "(plates, one motion arrow per moving plate, continents), turn each "
-        "arrow into a rotation about an Euler pole over the body's "
+        "(plates, each moving by its direction, speed and spin, and continents), "
+        "turn each plate's motion into a rotation about an Euler pole over the body's "
         "tectonics.duration in map.yml, write the phase's gplates/ "
         "(tectonics.json, rotations.rot, the plates and continents as GeoJSON) "
         "and reconstruct it with shamash-orogen: reconstructed/ every "
@@ -379,9 +379,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Start a new tectonics phase from the end of the latest one.",
         description="For each body whose latest phase (<id>/tectonics/phase-N) "
         "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
-        "as its seed: plates made disjoint, collided continents merged. "
-        "qgis/build_project.py turns the seed into the new phase's plates.gpkg, "
-        "where the next arrows are drawn.",
+        "as its seed: plates made disjoint, collided continents merged, each "
+        "plate still turning as it did. qgis/build_project.py turns the seed "
+        "into the new phase's plates.gpkg, where its motion can be changed.",
     )
     next_phase.add_argument(
         "directory",

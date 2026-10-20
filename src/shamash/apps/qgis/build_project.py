@@ -52,10 +52,24 @@ from qgis.PyQt.QtGui import QColor
 
 HERE = Path(__file__).resolve().parent
 
+MOTION_COLUMNS = (("direction", DOUBLE), ("speed", DOUBLE), ("spin", DOUBLE))
+
 TECTONIC_LAYERS = (
-    ("plates", Qgis.WkbType.MultiPolygon, (("plate_id", INT), ("name", STRING))),
-    ("motion", Qgis.WkbType.LineString, (("plate_id", INT),)),
+    (
+        "plates",
+        Qgis.WkbType.MultiPolygon,
+        (("plate_id", INT), ("name", STRING)) + MOTION_COLUMNS,
+    ),
     ("continents", Qgis.WkbType.MultiPolygon, (("name", STRING),)),
+)
+
+OLD_MOTION_LAYER = ("motion", Qgis.WkbType.LineString, (("plate_id", INT),))
+
+MOTION_LABEL = (
+    'if(coalesce("speed", 0) > 0 or coalesce("spin", 0) <> 0, '
+    "format_number(coalesce(\"speed\", 0), 0) || ' mm/yr ' || "
+    "lpad(format_number(coalesce(\"direction\", 0), 0), 3, '0') || '\u00b0' || "
+    "if(coalesce(\"spin\", 0) <> 0, ' \u21ba' || format_number(\"spin\", 2), ''), '')"
 )
 
 AREA_LAYERS = (("areas", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
@@ -127,10 +141,25 @@ def basemap(body, crs):
 
 def create_plates_gpkg(path, seed, crs):
     if path.exists():
+        add_motion_columns(path)
         return
-    create_gpkg(path, TECTONIC_LAYERS, crs)
+    old_seed = (seed / "motion.geojson").is_file()
+    create_gpkg(path, TECTONIC_LAYERS + ((OLD_MOTION_LAYER,) if old_seed else ()), crs)
     if seed.is_dir():
         fill_from_seed(path, seed)
+
+
+def add_motion_columns(path):
+    plates = QgsVectorLayer("{}|layername=plates".format(path), "plates", "ogr")
+    if not plates.isValid():
+        raise RuntimeError("{}: no layer plates".format(path))
+    names = plates.fields().names()
+    missing = [QgsField(c, kind) for c, kind in MOTION_COLUMNS if c not in names]
+    if not missing:
+        return
+    if not plates.dataProvider().addAttributes(missing):
+        raise RuntimeError("{}: could not add {}".format(path, missing))
+    print("added", ", ".join(f.name() for f in missing), "to", path)
 
 
 def create_gpkg(path, layers, crs):
@@ -157,7 +186,14 @@ def create_gpkg(path, layers, crs):
 
 def fill_from_seed(path, seed):
     for name, columns in (
-        ("plates", {"plate_id": "PLATEID1", "name": "NAME"}),
+        (
+            "plates",
+            {
+                "plate_id": "PLATEID1",
+                "name": "NAME",
+                **{column: column for column, _ in MOTION_COLUMNS},
+            },
+        ),
         ("motion", {"plate_id": "PLATEID1"}),
         ("continents", {"name": "NAME"}),
     ):
@@ -172,7 +208,8 @@ def fill_from_seed(path, seed):
             feature = QgsFeature(target.fields())
             feature.setGeometry(item.geometry())
             for column, key in columns.items():
-                feature[column] = item[key]
+                if key in source.fields().names():
+                    feature[column] = item[key]
             features.append(feature)
         if not target.dataProvider().addFeatures(features):
             raise RuntimeError("{}: could not write {}".format(path, name))
@@ -618,6 +655,16 @@ def add_phase(project, body, phase, crs, latest):
                 node.setItemVisibilityChecked(time == "0Ma")
             group.setExpanded(False)
     drawn = phase_group.insertGroup(0, "drawn")
+    old_motion = QgsVectorLayer(
+        "{}|layername=motion".format(gpkg),
+        "{} motion (old arrows, no longer read)".format(body["name"]),
+        "ogr",
+    )
+    if old_motion.isValid():
+        old_motion.renderer().setSymbol(motion_symbol())
+        old_motion.setReadOnly(True)
+        project.addMapLayer(old_motion, False)
+        drawn.addLayer(old_motion).setItemVisibilityChecked(False)
     for name, _, _ in reversed(TECTONIC_LAYERS):
         layer = QgsVectorLayer(
             "{}|layername={}".format(gpkg, name),
@@ -626,10 +673,21 @@ def add_phase(project, body, phase, crs, latest):
         )
         if not layer.isValid():
             raise RuntimeError("{}: no layer {}".format(gpkg, name))
-        if name == "motion":
-            layer.renderer().setSymbol(motion_symbol())
-        else:
-            styled(layer, name)
+        styled(layer, name)
+        if name == "plates":
+            labels = QgsPalLayerSettings()
+            labels.fieldName = MOTION_LABEL
+            labels.isExpression = True
+            text = labels.format()
+            text.setSize(7)
+            halo = text.buffer()
+            halo.setEnabled(True)
+            halo.setSize(0.7)
+            halo.setColor(QColor("white"))
+            text.setBuffer(halo)
+            labels.setFormat(text)
+            layer.setLabeling(QgsVectorLayerSimpleLabeling(labels))
+            layer.setLabelsEnabled(True)
         layer.setReadOnly(not latest)
         project.addMapLayer(layer, False)
         drawn.addLayer(layer)

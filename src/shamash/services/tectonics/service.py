@@ -6,7 +6,9 @@ import shutil
 from pathlib import Path
 
 from naturedynamics.geophysics import plate_kinematics
+import numpy
 import orogen.grid
+import orogen.motion
 import orogen.plates
 import orogen.reconstruction
 
@@ -66,7 +68,7 @@ class TectonicsService:
                     latest / "plates.gpkg",
                     sh.services.tectonics.gpkg.read_layer,
                 )
-            elif (latest / "seed" / "motion.geojson").is_file():
+            elif (latest / "seed" / "plates.geojson").is_file():
                 source, read = latest / "seed", seed_layer
             else:
                 continue
@@ -167,10 +169,9 @@ class TectonicsService:
         summary = orogen.plates.summary(result)
         sh.logger.info(
             "%s: %d plates (%d large, the largest %.0f%% of the surface), %d "
-            "continents on %.0f%% of it, convection degree %d, %.0f mm/yr; %d "
-            "arrows start at their plate's centre, the plate spinning about a "
-            "pole inside itself; draw them into QGIS with `shamash map qgis` and "
-            "qgis/build_project.py",
+            "continents on %.0f%% of it, convection degree %d, %.0f mm/yr, each "
+            "plate's motion as its direction, speed and spin; draw them into QGIS "
+            "with `shamash map qgis` and qgis/build_project.py",
             body_id,
             summary["plates"],
             summary["big_plates"],
@@ -179,7 +180,6 @@ class TectonicsService:
             100 * summary["continental_share"],
             planet["degree"],
             planet["plate_speed"],
-            summary["arrows_off_their_equator"],
         )
 
     def next_phase(self, directory: Path) -> list:
@@ -195,6 +195,7 @@ class TectonicsService:
             )
             following.mkdir()
             shutil.copytree(present, following / "seed")
+            carry_motion(latest, following / "seed" / "plates.geojson")
             sh.logger.info("%s: started %s from %s", body_id, following, present)
             started.append(following)
         if not started:
@@ -209,9 +210,11 @@ class TectonicsService:
         body = sh.god.summons(body_id)
         name = body.name or body_id
         plates = plate_ids(gpkg, read(gpkg, "plates"))
-        motions = plate_motions(gpkg, plates, read(gpkg, "motion"))
-        continents = [f for f in read(gpkg, "continents") if f["geometry"] is not None]
         duration = float(timeline["duration"])
+        motions = plate_motions(
+            gpkg, plates, legacy_arrows(gpkg, read), body.radius, duration
+        )
+        continents = [f for f in read(gpkg, "continents") if f["geometry"] is not None]
 
         out = gpkg.parent / "gplates"
         out.mkdir(parents=True, exist_ok=True)
@@ -311,7 +314,11 @@ class TectonicsService:
 
 
 def seed_layer(seed: Path, name: str) -> list:
-    columns = {"PLATEID1": "plate_id", "NAME": "name"}
+    columns = {
+        "PLATEID1": "plate_id",
+        "NAME": "name",
+        **{key: key for key in orogen.motion.KEYS},
+    }
     features = json.loads((seed / (name + ".geojson")).read_text(encoding="utf-8"))[
         "features"
     ]
@@ -352,11 +359,14 @@ def plate_ids(path: Path, features: list) -> dict:
             plate_id, next_id = next_id, next_id + 1
         name = feature["properties"].get("name")
         plate = plates.setdefault(
-            int(plate_id), {"name": name, "polygons": [], "fids": []}
+            int(plate_id), {"name": name, "polygons": [], "fids": [], "motion": {}}
         )
         plate["name"] = plate["name"] or name
         plate["polygons"] += _on_sphere(feature["geometry"])
         plate["fids"].append(feature["fid"])
+        given = {key: feature["properties"].get(key) for key in orogen.motion.KEYS}
+        if any(value is not None for value in given.values()):
+            plate["motion"][feature["fid"]] = given
     if not plates:
         raise sh.core.exceptions.PlateDrawingError(
             str(path), "plates: nothing drawn yet"
@@ -364,11 +374,96 @@ def plate_ids(path: Path, features: list) -> dict:
     return plates
 
 
-def plate_motions(path: Path, plates: dict, features: list) -> dict:
-    motions, arrows, problems = {}, {}, []
-    for feature in features:
-        if feature["geometry"] is None:
+def legacy_arrows(source: Path, read) -> list:
+    if source.is_dir():
+        if not (source / "motion.geojson").is_file():
+            return []
+    elif not sh.services.tectonics.gpkg.has_layer(source, "motion"):
+        return []
+    return [f for f in read(source, "motion") if f["geometry"] is not None]
+
+
+def plate_motions(
+    path: Path, plates: dict, arrows: list, radius: float, duration: float
+) -> dict:
+    motions, problems = {}, []
+    for plate_id, plate in plates.items():
+        try:
+            given = _given_motion(plate)
+        except ValueError as error:
+            problems.append("plate {}: {}".format(_plate(plates, plate_id), error))
             continue
+        if given is not None:
+            motions[plate_id] = orogen.motion.omega(*given, plate_centre(plate), radius)
+    converted = {}
+    for plate_id, (pole, angle) in _arrow_motions(plates, arrows, problems).items():
+        if plate_id in motions or plates[plate_id]["motion"]:
+            continue
+        omega = numpy.zeros(3) if pole is None else numpy.array(pole) * angle / duration
+        motions[plate_id] = omega
+        converted[plate_id] = orogen.motion.attributes(
+            omega, plate_centre(plates[plate_id]), radius
+        )
+    if problems:
+        raise sh.core.exceptions.PlateDrawingError(
+            str(path),
+            "{} problem(s) in the drawing:\n  ".format(len(problems))
+            + "\n  ".join(problems),
+        )
+    if arrows:
+        sh.logger.warning(
+            "%s: the motion layer's arrows are no longer read; plates carry their "
+            "motion as direction, speed and spin%s",
+            path,
+            (
+                " ({} arrow(s) turned into those attributes)".format(len(converted))
+                if converted
+                else ""
+            ),
+        )
+    if converted:
+        _store_motion(path, plates, converted)
+    return {
+        plate_id: (
+            omega / numpy.linalg.norm(omega),
+            float(numpy.linalg.norm(omega)) * duration,
+        )
+        for plate_id, omega in motions.items()
+        if numpy.linalg.norm(omega) > 0
+    }
+
+
+def _given_motion(plate: dict):
+    given = list(plate["motion"].values())
+    if not given:
+        return None
+    if any(other != given[0] for other in given[1:]):
+        raise ValueError(
+            "its features (fids {}) give different direction, speed or spin".format(
+                ", ".join(map(str, plate["motion"]))
+            )
+        )
+    direction, speed, spin = (given[0][key] for key in orogen.motion.KEYS)
+    try:
+        speed = 0.0 if speed is None else float(speed)
+        spin = 0.0 if spin is None else float(spin)
+        direction = None if direction is None else float(direction)
+    except (TypeError, ValueError):
+        raise ValueError("direction, speed and spin must be numbers") from None
+    if speed < 0:
+        raise ValueError("speed is {:g} mm/yr; it cannot be negative".format(speed))
+    if speed > 0 and direction is None:
+        raise ValueError("it moves at {:g} mm/yr but has no direction".format(speed))
+    return direction or 0.0, speed, spin
+
+
+def plate_centre(plate: dict):
+    return orogen.motion.centre(plate["polygons"])
+
+
+def _arrow_motions(plates: dict, features: list, problems: list) -> dict:
+    motions, arrows = {}, {}
+    for feature in features:
         try:
             plate_id, motion = _arrow(plates, feature)
         except ValueError as error:
@@ -383,13 +478,59 @@ def plate_motions(path: Path, plates: dict, features: list) -> dict:
         for plate_id, fids in arrows.items()
         if len(fids) > 1
     ]
-    if problems:
-        raise sh.core.exceptions.PlateDrawingError(
-            str(path),
-            "{} problem(s) in the drawing:\n  ".format(len(problems))
-            + "\n  ".join(problems),
-        )
     return motions
+
+
+def _store_motion(path: Path, plates: dict, converted: dict) -> None:
+    if path.is_dir():
+        seed = path / "plates.geojson"
+        collection = json.loads(seed.read_text(encoding="utf-8"))
+        for feature in collection["features"]:
+            feature["properties"].update(
+                converted.get(feature["properties"].get("PLATEID1"), {})
+            )
+        _write(seed, json.dumps(collection))
+        return
+    sh.services.tectonics.gpkg.write_values(
+        path,
+        "plates",
+        {
+            fid: values
+            for plate_id, values in converted.items()
+            for fid in plates[plate_id]["fids"]
+        },
+    )
+
+
+def carry_motion(phase: Path, seed: Path) -> None:
+    reconstructed = json.loads(
+        (phase / "gplates" / "tectonics.json").read_text(encoding="utf-8")
+    )
+    duration, radius = reconstructed["duration"], reconstructed["radius"]
+    spins = {
+        plate["plate_id"]: orogen.motion.unit(
+            plate["pole"]["lon"], plate["pole"]["lat"]
+        )
+        * math.radians(plate["angle"])
+        / duration
+        for plate in reconstructed["plates"]
+    }
+    collection = json.loads(seed.read_text(encoding="utf-8"))
+    shapes = {}
+    for feature in collection["features"]:
+        shapes.setdefault(feature["properties"]["PLATEID1"], []).extend(
+            _on_sphere(feature["geometry"])
+        )
+    carried = {
+        plate_id: orogen.motion.attributes(
+            spins[plate_id], orogen.motion.centre(polygons), radius
+        )
+        for plate_id, polygons in shapes.items()
+        if plate_id in spins
+    }
+    for feature in collection["features"]:
+        feature["properties"].update(carried.get(feature["properties"]["PLATEID1"], {}))
+    _write(seed, json.dumps(collection))
 
 
 def _arrow(plates: dict, feature: dict) -> tuple:

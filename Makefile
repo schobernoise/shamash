@@ -1,4 +1,4 @@
-.PHONY: venv install run test format
+.PHONY: venv install run test format web-install web-dev web-build gen
 
 venv:
 	uv venv --python 3.14 venv
@@ -15,3 +15,15 @@ test:
 
 format:
 	venv/bin/python -m black src tests
+
+web-install:
+	npm --prefix web install
+
+web-dev:
+	npm --prefix web run dev
+
+web-build:
+	npm --prefix web run build
+
+gen:
+	npm --prefix web run gen

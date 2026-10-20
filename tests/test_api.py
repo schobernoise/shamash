@@ -149,20 +149,6 @@ class Failures(unittest.TestCase):
     def setUp(self):
         quiet_logging(self)
 
-    def test_a_500_still_carries_its_cors_header(self):
-        client = TestClient(srv.create_app(), raise_server_exceptions=False)
-        with mock.patch.object(
-            sh.services.Worldloader, "to_dict", side_effect=RuntimeError("boom")
-        ):
-            response = client.get(
-                "/v1/world/default", headers={"Origin": "http://localhost:5173"}
-            )
-        self.assertEqual(response.status_code, 500)
-        self.assertEqual(
-            response.headers.get("access-control-allow-origin"),
-            "http://localhost:5173",
-        )
-
     def test_an_unexpected_error_says_nothing_about_itself(self):
         client = TestClient(srv.create_app(), raise_server_exceptions=False)
         with mock.patch.object(

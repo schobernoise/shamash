@@ -8,8 +8,7 @@ import shamash as sh
 import shamash_server as srv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -69,6 +68,8 @@ def create_app() -> FastAPI:
         title=srv.config.DISTRIBUTION,
         description="The shamash-core engine over HTTP: world in, computed world out.",
         version=srv.settings.version,
+        docs_url="/v1/api-docs",
+        redoc_url="/v1/redoc",
     )
 
     @app.middleware("http")
@@ -79,14 +80,6 @@ def create_app() -> FastAPI:
             if isinstance(exc, sh.core.exceptions.AppError):
                 return _handle_app_error(request, exc)
             return _handle_unexpected(request, exc)
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=srv.settings.cors_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
-    )
 
     app.add_exception_handler(sh.core.exceptions.AppError, _handle_app_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
@@ -99,7 +92,30 @@ def create_app() -> FastAPI:
         StaticFiles(directory=Path(sh.__file__).parent / "docs" / "properties"),
         name="property-docs",
     )
+    if srv.settings.web_root:
+        _serve_web(app, Path(srv.settings.web_root).resolve())
     return app
+
+
+def _serve_web(app: FastAPI, root: Path) -> None:
+    index = root / "index.html"
+    if not index.is_file():
+        raise FileNotFoundError(
+            "SHAMASH_WEB_ROOT={} holds no index.html: build the web app "
+            "(make web-build) or unset it".format(root)
+        )
+    app.mount("/docs", StaticFiles(directory=root / "docs", html=True), name="web-docs")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def web_app(path: str) -> Response:
+        if path.startswith("v1/"):
+            raise StarletteHTTPException(404)
+        if path == "docs":
+            return RedirectResponse("/docs/")
+        file = (root / path).resolve()
+        if file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(index)
 
 
 app = create_app()

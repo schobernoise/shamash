@@ -1,3 +1,10 @@
+FROM node:20-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM python:3.12-slim AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,8 +21,10 @@ RUN python -m venv /venv \
 
 FROM python:3.12-slim AS runtime
 COPY --from=build /venv /venv
+COPY --from=web /web/dist /srv/web
 ENV PATH="/venv/bin:${PATH}"
 ENV SHAMASH_API_HOST=0.0.0.0
+ENV SHAMASH_WEB_ROOT=/srv/web
 WORKDIR /app
 
 EXPOSE 8000

@@ -42,11 +42,13 @@ OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 
 TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
 
-TERRAIN = {"resolution": 0.1, "seed": 0}
+TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0}
 
 CLIMATE = {"resolution": 1.0}
 
-HYDROLOGY = {"river_discharge": 50.0}
+HYDROLOGY = {"river_discharge": 50.0, "area": 0}
+
+DESERTS = {"area": 0}
 
 EROSION = {
     "duration": 0.0,
@@ -54,6 +56,7 @@ EROSION = {
     "deposition": 1.0,
     "glacial": 2.0,
     "steps": 10,
+    "area": 0,
 }
 
 CITY_RADIUS = (0.12, 0.6)
@@ -74,6 +77,7 @@ NETWORKS = {
     "seed": 0,
     "navigable": 500.0,
     "sea_lanes": 1,
+    "area": 0,
 }
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
@@ -316,6 +320,7 @@ class CartographyService:
                 "climate": dict(CLIMATE),
                 "hydrology": dict(HYDROLOGY),
                 "erosion": dict(EROSION),
+                "deserts": dict(DESERTS),
                 "networks": dict(NETWORKS),
                 "objects": {},
             }
@@ -430,8 +435,8 @@ class CartographyService:
                         .as_posix()
                     ),
                     "erosion": "../{}/erosion".format(body_id),
-                    "aoi": "../{}".format(
-                        sh.services.erosion.aoi_path(directory, body_id)
+                    "areas": "../{}".format(
+                        sh.services.areas.areas_path(directory, body_id)
                         .relative_to(directory)
                         .as_posix()
                     ),
@@ -1084,7 +1089,16 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
         _check_placement(path, body_id, body, "climate", CLIMATE)
         _check_placement(path, body_id, body, "hydrology", HYDROLOGY)
         _check_placement(path, body_id, body, "erosion", EROSION)
+        _check_placement(path, body_id, body, "deserts", DESERTS)
         _check_placement(path, body_id, body, "networks", NETWORKS)
+        for section in AREA_SECTIONS:
+            fid = placement(body, section, PLACEMENTS[section])["area"]
+            if fid < 0 or fid != int(fid):
+                raise sh.core.exceptions.MapProjectError(
+                    str(path),
+                    "bodies.{}.{}.area is the fid of a feature in {}/areas.gpkg, or 0 "
+                    "for everywhere (got {!r})".format(body_id, section, body_id, fid),
+                )
         _check_objects(path, body_id, body.get("objects") or {})
         networks = placement(body, "networks", NETWORKS)
         if (
@@ -1169,8 +1183,13 @@ PLACEMENTS = {
     "climate": CLIMATE,
     "hydrology": HYDROLOGY,
     "erosion": EROSION,
+    "deserts": DESERTS,
     "networks": NETWORKS,
 }
+
+AREA_SECTIONS = tuple(
+    name for name, defaults in PLACEMENTS.items() if "area" in defaults
+)
 
 
 def set_body_settings(

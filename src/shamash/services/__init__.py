@@ -39,6 +39,7 @@ _EXPORTS = {
     "terrain": ("shamash.services.terrain", None),
     "hydrology": ("shamash.services.hydrology", None),
     "erosion": ("shamash.services.erosion", None),
+    "areas": ("shamash.services.areas", None),
     "deserts": ("shamash.services.deserts", None),
     "networks": ("shamash.services.networks", None),
 }
@@ -78,7 +79,15 @@ if TYPE_CHECKING:
     from shamash.services.tectonics.service import TectonicsService
     from shamash.services.terrain.service import TerrainService
     from shamash.services import tectonics
-    from shamash.services import climate, deserts, erosion, hydrology, networks, terrain
+    from shamash.services import (
+        areas,
+        climate,
+        deserts,
+        erosion,
+        hydrology,
+        networks,
+        terrain,
+    )
     from shamash.services.networks.service import NetworkService
     from shamash.services.deserts.service import DesertService
     from shamash.services.erosion.service import ErosionService

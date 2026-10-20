@@ -53,14 +53,15 @@ def fixed_cities(directory: Path, body_id: str) -> list:
 
 class NetworkService:
 
-    def build(self, directory: Path) -> list:
+    def build(self, directory: Path, areas=None) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         built = []
         for body_id, entry in manifest["bodies"].items():
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
             climate = sh.services.climate.climate_directory(directory, body_id)
             if dem.is_file() and (climate / "koppen.asc").is_file():
-                self._build_body(directory, body_id, entry, dem, climate)
+                area = sh.services.areas.chosen_area(entry, "networks", body_id, areas)
+                self._build_body(directory, body_id, entry, dem, climate, area)
                 built.append(body_id)
         if not built:
             sh.logger.warning(
@@ -72,10 +73,13 @@ class NetworkService:
         sh.services.CartographyService().refresh(directory)
         return built
 
-    def _build_body(self, directory, body_id, entry, dem, climate) -> None:
-        settings = sh.services.cartography.placement(
-            entry, "networks", sh.services.cartography.NETWORKS
+    def _build_body(self, directory, body_id, entry, dem, climate, area=0) -> None:
+        settings = sh.services.areas.without_area(
+            sh.services.cartography.placement(
+                entry, "networks", sh.services.cartography.NETWORKS
+            )
         )
+        polygons = sh.services.areas.area_polygons(directory, body_id, area)
         water = sh.services.hydrology.hydrology_directory(directory, body_id)
         rivers, lakes = water / "rivers.geojson", water / "lakes.geojson"
         if not rivers.is_file():
@@ -91,13 +95,24 @@ class NetworkService:
             "lakes": str(lakes) if lakes.is_file() else None,
             "objects": dict(entry.get("objects") or {}),
         }
+        if polygons:
+            given["area"] = polygons
         out = networks_directory(directory, body_id)
+        if polygons and not (out / "cities.geojson").is_file():
+            sh.logger.warning(
+                "%s: no earlier cities, so there are none outside the area", body_id
+            )
         out.mkdir(parents=True, exist_ok=True)
         (out / "input.json").write_text(json.dumps(given, indent=2) + "\n")
         elevation = json.loads(dem.with_name("dem.json").read_text())["elevation"]
         planet = json.loads((climate / "planet.json").read_text())
         heights = orogen.grid.read_png16(dem, *elevation)
-        sh.logger.info("%s: placing cities on %s", body_id, dem)
+        sh.logger.info(
+            "%s: placing cities on %s %s",
+            body_id,
+            dem,
+            sh.services.areas.described(directory, body_id, area),
+        )
         summary = orogen.settlements.build(
             heights,
             climate,
@@ -108,6 +123,7 @@ class NetworkService:
             rivers if rivers.is_file() else None,
             lakes if lakes.is_file() else None,
             given["objects"],
+            polygons,
         )
         sh.services.cartography.georeference(
             out / "suitability.png",

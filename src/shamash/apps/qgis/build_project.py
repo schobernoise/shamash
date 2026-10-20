@@ -58,14 +58,14 @@ TECTONIC_LAYERS = (
     ("continents", Qgis.WkbType.MultiPolygon, (("name", STRING),)),
 )
 
-AOI_LAYERS = (("aoi", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
+AREA_LAYERS = (("areas", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
 
 CITY_LAYERS = (
     ("cities", Qgis.WkbType.Point, (("name", STRING), ("population", DOUBLE))),
 )
 
 STYLES = {
-    "aoi": (
+    "areas": (
         QgsFillSymbol,
         {
             "color": "230,120,30,40",
@@ -324,20 +324,7 @@ def add_erosion(project, body, crs):
     if not (HERE / body["climate"]).resolve().joinpath("planet.json").is_file():
         return
     folder = (HERE / body["erosion"]).resolve()
-    aoi = (HERE / body["aoi"]).resolve()
-    if not aoi.exists():
-        create_gpkg(aoi, AOI_LAYERS, crs)
     group = project.layerTreeRoot().insertGroup(0, "erosion")
-    drawn = QgsVectorLayer(
-        "{}|layername=aoi".format(aoi),
-        "{} erosion area (empty: everywhere)".format(body["name"]),
-        "ogr",
-    )
-    if not drawn.isValid():
-        raise RuntimeError("{}: no layer aoi".format(aoi))
-    styled(drawn, "aoi")
-    project.addMapLayer(drawn, False)
-    group.addLayer(drawn)
     change = folder / "change.png"
     if not change.is_file() or not (folder / "erosion.json").is_file():
         return
@@ -375,6 +362,27 @@ DUNE_COLOURS = (
     ("linear", "214,150,70,110"),
     ("star", "190,110,60,110"),
 )
+
+
+def add_areas(project, body, crs):
+    path = (HERE / body["areas"]).resolve()
+    if not path.exists():
+        create_gpkg(path, AREA_LAYERS, crs)
+    drawn = QgsVectorLayer(
+        "{}|layername=areas".format(path),
+        "{} areas (labelled by fid)".format(body["name"]),
+        "ogr",
+    )
+    if not drawn.isValid():
+        raise RuntimeError("{}: no layer areas".format(path))
+    styled(drawn, "areas")
+    labels = QgsPalLayerSettings()
+    labels.fieldName = "$id || coalesce(' ' || \"name\", '')"
+    labels.isExpression = True
+    drawn.setLabeling(QgsVectorLayerSimpleLabeling(labels))
+    drawn.setLabelsEnabled(True)
+    project.addMapLayer(drawn, False)
+    project.layerTreeRoot().insertLayer(0, drawn)
 
 
 def add_deserts(project, body, crs):
@@ -672,6 +680,8 @@ def build(overwrite):
                 geographic,
             )
             add_phase(project, body, phase, geographic, index == len(phases) - 1)
+        if "areas" in body:
+            add_areas(project, body, geographic)
         if not project.write(str(targets[body["id"]])):
             raise RuntimeError("{}: {}".format(targets[body["id"]], project.error()))
         print("wrote", targets[body["id"]])

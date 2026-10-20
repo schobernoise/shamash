@@ -8,10 +8,13 @@ from pathlib import Path
 
 import numpy
 import orogen.grid
+import shapely
+import shapely.geometry
 from orogen import deserts
 
 import shamash as sh
 from tests.test_hydrology import GRID, PLANET, continent_with_a_bowl, write_climate
+from tests.test_areas import WEST, draw_areas
 from tests.worlds import quiet_logging
 
 KOPPEN = [
@@ -178,6 +181,51 @@ class Service(unittest.TestCase):
         )
         self.assertTrue(crests.get("d", "").startswith("M"))
         self.assertIn("shamash-deserts", sh.services.svg.generated_layers(document))
+
+    def found(self) -> tuple:
+        out = sh.services.deserts.deserts_directory(self.directory, "earth")
+        return tuple(
+            json.loads((out / name).read_text())["features"]
+            for name in ("ergs.geojson", "crests.geojson")
+        )
+
+    def test_an_area_keeps_the_sand_seas_outside_it_and_numbers_new_ones_after(self):
+        self.build()
+        whole = next(f for f in self.found()[0] if f["properties"]["erg"] == 1)
+        draw_areas(self.directory, "earth", WEST)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "deserts", {"area": 1}
+        )
+        climate = sh.services.climate.climate_directory(self.directory, "earth")
+        write_desert_climate(climate, "Cfb", 240.0, 240.0)
+        self.build()
+        kept, kept_crests = self.found()
+        west = shapely.Polygon(WEST[0])
+        for feature in kept + kept_crests:
+            self.assertFalse(
+                shapely.geometry.shape(feature["geometry"]).intersects(
+                    west.buffer(-1e-9)
+                )
+            )
+        self.assertEqual([f["properties"]["erg"] for f in kept], [1, 3])
+        share = kept[0]["properties"]["area_km2"] / whole["properties"]["area_km2"]
+        self.assertAlmostEqual(share, 0.5, delta=0.1)
+        write_desert_climate(climate, "BWh", 240.0, 240.0)
+        self.build()
+        ergs, crests = self.found()
+        self.assertEqual(ergs[:2], kept)
+        self.assertEqual([f["properties"]["erg"] for f in ergs], [1, 3, 4, 5])
+        self.assertEqual({f["properties"]["erg"] for f in crests}, {1, 3, 4, 5})
+        summary = json.loads(
+            (
+                sh.services.deserts.deserts_directory(self.directory, "earth")
+                / "deserts.json"
+            ).read_text()
+        )
+        self.assertEqual(summary["ergs"], 4)
+        self.assertEqual(
+            summary["erg_km2"], sum(f["properties"]["area_km2"] for f in ergs)
+        )
 
     def test_a_body_without_a_climate_is_left_out(self):
         for path in sh.services.climate.climate_directory(

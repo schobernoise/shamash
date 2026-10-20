@@ -7,9 +7,12 @@ from pathlib import Path
 
 import numpy
 import orogen.grid
+import shapely
+import shapely.geometry
 from orogen import depressions, drainage, hydrology, lakes
 
 import shamash as sh
+from tests.test_areas import WEST, draw_areas
 from tests.worlds import quiet_logging
 
 GRID = orogen.grid.Grid(1.0)
@@ -148,6 +151,111 @@ class Service(unittest.TestCase):
         document = sh.services.svg.read(self.directory / "earth" / "map.svg")
         water = sh.services.svg.channel(document, "water")
         self.assertEqual(water[0].get("id"), sh.services.hydrology.IMAGE_ID)
+
+    def layers(self) -> dict:
+        out = sh.services.hydrology.hydrology_directory(self.directory, "earth")
+        return {
+            "rivers": json.loads((out / "rivers.geojson").read_text())["features"],
+            "lakes": json.loads((out / "lakes.geojson").read_text())["features"],
+            "water": orogen.grid.read_rgba(out / "water.png"),
+            "runoff": orogen.grid.read_asc(out / "runoff_mm.asc")[0],
+        }
+
+    def test_an_area_keeps_the_earlier_rivers_and_lakes_outside_it(self):
+        self.build()
+        before = self.layers()
+        draw_areas(self.directory, "earth", WEST)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "hydrology", {"river_discharge": 2000.0, "area": 1}
+        )
+        self.build()
+        after = self.layers()
+        shape = shapely.Polygon(WEST[0])
+
+        def outside(features):
+            return [
+                f
+                for f in features
+                if not shapely.geometry.shape(f["geometry"]).intersects(shape)
+            ]
+
+        def length_inside(features):
+            return sum(
+                shapely.geometry.shape(f["geometry"]).intersection(shape).length
+                for f in features
+            )
+
+        for name in ("rivers", "lakes"):
+            self.assertEqual(outside(after[name]), outside(before[name]), name)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "hydrology", {"area": 0}
+        )
+        self.build()
+        everywhere = self.layers()
+        self.assertLess(length_inside(after["rivers"]), length_inside(before["rivers"]))
+        self.assertAlmostEqual(
+            length_inside(after["rivers"]), length_inside(everywhere["rivers"])
+        )
+        width = after["water"].shape[1]
+        east = numpy.arange(width) >= width // 2
+        self.assertTrue((after["water"][:, east] == before["water"][:, east]).all())
+        self.assertFalse((after["water"][:, ~east] == before["water"][:, ~east]).all())
+        coarse_east = (
+            numpy.arange(after["runoff"].shape[1]) >= after["runoff"].shape[1] // 2
+        )
+        self.assertTrue(
+            numpy.array_equal(
+                after["runoff"][:, coarse_east],
+                before["runoff"][:, coarse_east],
+                equal_nan=True,
+            )
+        )
+
+    def test_a_lake_cut_by_the_area_keeps_the_area_of_its_outside_part(self):
+        self.build()
+        lakes_before = self.layers()["lakes"]
+        bowl = max(lakes_before, key=lambda f: f["properties"]["area_km2"])
+        draw_areas(self.directory, "earth", WEST)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "hydrology", {"area": 1}
+        )
+        write_climate(
+            sh.services.climate.climate_directory(self.directory, "earth"), DRY
+        )
+        self.build()
+        shape = shapely.Polygon(WEST[0])
+        kept = [
+            f
+            for f in self.layers()["lakes"]
+            if f["properties"]["kind"] == bowl["properties"]["kind"]
+            and not shapely.geometry.shape(f["geometry"]).intersects(
+                shape.buffer(-1e-9)
+            )
+        ]
+        self.assertEqual(len(kept), 1)
+        self.assertAlmostEqual(
+            kept[0]["properties"]["area_km2"] / bowl["properties"]["area_km2"],
+            0.5,
+            delta=0.1,
+        )
+
+    def test_the_runoff_outside_the_area_stays_from_the_earlier_climate(self):
+        self.build()
+        before = self.layers()["runoff"]
+        draw_areas(self.directory, "earth", WEST)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "hydrology", {"area": 1}
+        )
+        write_climate(
+            sh.services.climate.climate_directory(self.directory, "earth"), DRY
+        )
+        self.build()
+        after = self.layers()["runoff"]
+        inside = orogen.grid.Grid(5.0).rasterise(shapely.Polygon(WEST[0]))
+        self.assertTrue(
+            numpy.array_equal(after[~inside], before[~inside], equal_nan=True)
+        )
+        self.assertFalse(numpy.array_equal(after[inside], before[inside]))
 
     def test_a_river_threshold_must_be_positive(self):
         sh.services.cartography.set_body_settings(

@@ -11,14 +11,16 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy
 import shapely
 import yaml
 from naturedynamics.geophysics import plate_kinematics as pk
 from orogen import plates as generated
 from orogen import rotation, tiling
-from orogen.grid import Grid
+from orogen.grid import Grid, read_png_rows
 
 import shamash as sh
+from tests.test_areas import EAST, WEST, draw_areas
 from tests.worlds import computed, quiet_logging, seed_world
 
 FIXTURE = Path(__file__).resolve().parent / "data" / "plates.gpkg"
@@ -673,6 +675,42 @@ class Terrain(SeedProject, unittest.TestCase):
             image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
             "terrain/dem_8bit.png",
         )
+
+    def built_dem(self, **settings) -> tuple:
+        sh.services.cartography.set_body_settings(
+            self.project, "earth", "terrain", settings
+        )
+        self.build()
+        out = self.project / "earth" / "terrain"
+        return (
+            read_png_rows(out / "dem.png", 16, 0),
+            read_png_rows(out / "dem_8bit.png", 8, 0),
+        )
+
+    def test_an_area_rebuilds_the_terrain_only_inside_it(self):
+        self.draw()
+        self.prepare()
+        before16, before8 = self.built_dem(resolution=1, seed=0)
+        draw_areas(self.project, "earth", WEST, EAST)
+        after16, after8 = self.built_dem(seed=1, area=1)
+        with computed():
+            radius = sh.god.summons("earth").radius
+        inside = Grid(1.0).area_weight([WEST], radius) > 0
+        wide = numpy.repeat(inside, 2, axis=1)
+        self.assertTrue((after16[~wide] == before16[~wide]).all())
+        self.assertTrue((after8[~inside] == before8[~inside]).all())
+        self.assertFalse((after16[wide] == before16[wide]).all())
+        self.assertFalse((after8[inside] == before8[inside]).all())
+
+    def test_an_area_without_a_terrain_to_keep_is_refused(self):
+        self.draw()
+        self.prepare()
+        draw_areas(self.project, "earth", WEST)
+        sh.services.cartography.set_body_settings(
+            self.project, "earth", "terrain", {"resolution": 1, "area": 1}
+        )
+        with self.assertRaisesRegex(ValueError, "build the terrain everywhere first"):
+            self.build()
 
     def test_the_dem_goes_under_what_is_painted_and_replaces_its_old_self(self):
         svg = sh.services.svg

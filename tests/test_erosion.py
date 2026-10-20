@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import logging
 import os
 import tempfile
 import time
@@ -14,6 +15,7 @@ import orogen.grid
 
 import shamash as sh
 from tests.test_hydrology import GRID, PLANET, write_climate
+from tests.test_areas import EAST, draw_areas
 from tests.worlds import polygon_wkb, quiet_logging, write_gpkg
 
 WET = {"mean": 10.0, "swing": 10.0, "rain": 1500.0}
@@ -96,7 +98,7 @@ class Erosion(unittest.TestCase):
         self.assertGreater(balance["aoi_share_of_land"], 0.3)
 
     def test_the_aoi_tapers_from_nothing_at_its_edge_to_everything_inside(self):
-        weight = orogen.erosion.aoi_weight([WEST_HALF], GRID, PLANET["radius"])
+        weight = GRID.area_weight([WEST_HALF], PLANET["radius"])
         row = GRID.height // 2
         self.assertEqual((weight.min(), weight.max()), (0.0, 1.0))
         self.assertTrue(0 < weight[row, 140] < 1)
@@ -178,15 +180,11 @@ class Service(unittest.TestCase):
             self.terrain / "dem.png",
         )
 
-    def test_polygons_drawn_in_the_aoi_gpkg_limit_the_erosion(self):
+    def test_the_area_chosen_by_fid_limits_the_erosion(self):
         sh.services.cartography.set_body_settings(
-            self.directory, "earth", "erosion", {"duration": 1.0, "steps": 2}
+            self.directory, "earth", "erosion", {"duration": 1.0, "steps": 2, "area": 2}
         )
-        write_gpkg(
-            sh.services.erosion.aoi_path(self.directory, "earth"),
-            "aoi",
-            [(polygon_wkb(WEST_HALF), {})],
-        )
+        draw_areas(self.directory, "earth", EAST, WEST_HALF)
         self.assertEqual(self.build(), ["earth"])
         out = sh.services.erosion.erosion_directory(self.directory, "earth")
         summary = json.loads((out / "erosion.json").read_text())
@@ -196,9 +194,23 @@ class Service(unittest.TestCase):
         lon, _ = GRID.centres()
         self.assertTrue((after[lon > 0] == before[lon > 0]).all())
 
-    def test_an_empty_aoi_gpkg_erodes_everywhere(self):
-        write_gpkg(sh.services.erosion.aoi_path(self.directory, "earth"), "aoi", [])
-        self.assertEqual(sh.services.erosion.aoi_polygons(self.directory, "earth"), [])
+    def test_polygons_left_in_the_old_aoi_gpkg_no_longer_limit_it_and_say_so(self):
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "erosion", {"duration": 1.0, "steps": 2}
+        )
+        write_gpkg(
+            sh.services.erosion.aoi_path(self.directory, "earth"),
+            "aoi",
+            [(polygon_wkb(WEST_HALF), {})],
+        )
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logs:
+            self.build()
+        self.assertIn("no longer limit erosion", "".join(logs.output))
+        out = sh.services.erosion.erosion_directory(self.directory, "earth")
+        self.assertNotIn(
+            "aoi_share_of_land", json.loads((out / "erosion.json").read_text())
+        )
 
     def test_bad_erosion_settings_are_refused(self):
         for values in (

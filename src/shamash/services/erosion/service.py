@@ -33,7 +33,7 @@ def aoi_polygons(directory: Path, body_id: str) -> list:
 
 class ErosionService:
 
-    def build(self, directory: Path) -> list:
+    def build(self, directory: Path, areas=None) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         eroded = []
         for body_id, entry in manifest["bodies"].items():
@@ -51,7 +51,16 @@ class ErosionService:
                     body_id,
                 )
                 continue
-            self._build_body(directory, body_id, entry, settings, dem, climate)
+            area = sh.services.areas.chosen_area(entry, "erosion", body_id, areas)
+            self._build_body(
+                directory,
+                body_id,
+                entry,
+                sh.services.areas.without_area(settings),
+                dem,
+                climate,
+                area,
+            )
             eroded.append(body_id)
         if not eroded:
             sh.logger.info(
@@ -63,26 +72,32 @@ class ErosionService:
         sh.services.ClimateService().build(directory)
         return eroded
 
-    def _build_body(self, directory, body_id, entry, settings, dem, climate) -> None:
+    def _build_body(
+        self, directory, body_id, entry, settings, dem, climate, area=0
+    ) -> None:
         body = sh.god.summons(body_id)
         elevation = json.loads(dem.with_name("dem.json").read_text())["elevation"]
         planet = json.loads((climate / "planet.json").read_text())
         heights = orogen.grid.read_png16(dem, *elevation)
         out = erosion_directory(directory, body_id)
-        aoi = aoi_polygons(directory, body_id)
+        old = aoi_polygons(directory, body_id)
+        if old:
+            sh.logger.warning(
+                "%s: %s holds %d polygon(s), which no longer limit erosion; draw "
+                "the area in %s and choose its fid as erosion.area",
+                body_id,
+                aoi_path(directory, body_id),
+                len(old),
+                sh.services.areas.areas_path(directory, body_id),
+            )
+        aoi = sh.services.areas.area_polygons(directory, body_id, area)
         sh.logger.info(
             "%s: eroding %s for %g Myr in %d steps, %s",
             body_id,
             dem,
             settings["duration"],
             settings["steps"],
-            (
-                "inside the AOI in {} (polygons: {})".format(
-                    aoi_path(directory, body_id), len(aoi)
-                )
-                if aoi
-                else "everywhere"
-            ),
+            sh.services.areas.described(directory, body_id, area),
         )
         summary = orogen.erosion.build(
             heights,
@@ -108,7 +123,7 @@ class ErosionService:
             summary["eroded_km3"],
             summary["deposited_km3"],
             (
-                "{:.0f}% of the land in the AOI".format(
+                "{:.0f}% of the land in the area".format(
                     100 * summary["aoi_share_of_land"]
                 )
                 if aoi

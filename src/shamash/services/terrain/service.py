@@ -33,7 +33,7 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
 
 class TerrainService:
 
-    def build(self, directory: Path) -> list:
+    def build(self, directory: Path, areas=None) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         sources = {
             body_id: sh.services.tectonics.reconstruction(directory, body_id)
@@ -48,10 +48,12 @@ class TerrainService:
             )
             return []
         for body_id, phase in sources.items():
-            self._build_body(directory, body_id, manifest["bodies"][body_id], phase)
+            entry = manifest["bodies"][body_id]
+            area = sh.services.areas.chosen_area(entry, "terrain", body_id, areas)
+            self._build_body(directory, body_id, entry, phase, area)
         return list(sources)
 
-    def _build_body(self, directory, body_id, entry, phase) -> None:
+    def _build_body(self, directory, body_id, entry, phase, area=0) -> None:
         cartography = sh.services.CartographyService()
         body = sh.god.summons(body_id)
         settings = sh.services.cartography.placement(
@@ -61,7 +63,13 @@ class TerrainService:
             body_id, entry["elevation"]
         )[0]
         out = terrain_directory(directory, body_id)
-        sh.logger.info("%s: building the terrain of %s", body_id, phase)
+        polygons = sh.services.areas.area_polygons(directory, body_id, area)
+        sh.logger.info(
+            "%s: building the terrain of %s %s",
+            body_id,
+            phase,
+            sh.services.areas.described(directory, body_id, area),
+        )
         heights = orogen.dem.build(
             phase,
             out,
@@ -69,6 +77,7 @@ class TerrainService:
             planetary.planetary_surface_gravity(body.mass, body.radius),
             (float(elevation[0]), float(elevation[1])),
             int(settings["seed"]),
+            area=polygons,
         )
         sh.logger.info(
             "%s: elevation %.0f..%.0f m, land %.1f%% of cells",

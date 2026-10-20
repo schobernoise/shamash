@@ -11,10 +11,12 @@ from orogen import lights, networks, settlements, suitability
 
 import shamash as sh
 from tests.test_hydrology import PLANET
+from tests.test_areas import draw_areas
 from tests.worlds import point_wkb, quiet_logging, write_gpkg
 
 GRID = orogen.grid.Grid(1.0)
 FINE = orogen.grid.Grid(0.25)
+DRY_SIDE = [[[0.0, -40.0], [60.0, -40.0], [60.0, 40.0], [0.0, 40.0], [0.0, -40.0]]]
 SETTINGS = {"cities": 20, "largest": 1e6, "zipf": 1.0, "spacing": 800.0, "seed": 0}
 
 
@@ -390,6 +392,63 @@ class Service(unittest.TestCase):
         self.assertEqual(kept[0]["properties"]["name"], "Eridu")
         self.assertEqual(kept[0]["properties"]["rank"], 1)
         self.assertEqual(kept[0]["geometry"]["coordinates"], [30.125, -10.125])
+
+    def area_run(self, **settings) -> None:
+        if not sh.services.areas.areas_path(self.directory, "earth").is_file():
+            draw_areas(self.directory, "earth", DRY_SIDE)
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "networks", {"area": 1, **settings}
+        )
+        self.build()
+
+    def test_an_area_places_new_cities_only_inside_and_keeps_the_rest(self):
+        self.build()
+        before = self.cities()
+
+        def side(cities, east):
+            return sorted(
+                (
+                    tuple(c["geometry"]["coordinates"]),
+                    c["properties"]["population"],
+                    c["properties"]["name"],
+                )
+                for c in cities
+                if (c["geometry"]["coordinates"][0] > 0) == east
+            )
+
+        self.area_run(cities=5, seed=1, largest=50000)
+        after = self.cities()
+        self.assertEqual(side(after, False), side(before, False))
+        self.assertEqual(len(side(after, True)), 5)
+        self.assertNotEqual(side(after, True), side(before, True))
+        self.assertEqual(
+            [c["properties"]["rank"] for c in after], list(range(1, len(after) + 1))
+        )
+        roads = sh.services.networks.networks_directory(self.directory, "earth")
+        routes = json.loads((roads / "roads.geojson").read_text())["features"]
+        ends = {r["properties"]["from"] for r in routes} | {
+            r["properties"]["to"] for r in routes
+        }
+        east_ranks = {
+            c["properties"]["rank"]
+            for c in after
+            if c["geometry"]["coordinates"][0] > 0
+        }
+        self.assertTrue(ends & east_ranks)
+
+    def test_a_fixed_city_outside_the_area_is_placed_once(self):
+        self.build()
+        write_gpkg(
+            sh.services.networks.fixed_cities_path(self.directory, "earth"),
+            "cities",
+            [(point_wkb(-30.125, -10.125), {"name": "Eridu", "population": 5e5})],
+            ("name", "population"),
+        )
+        for _ in range(2):
+            self.area_run(cities=5)
+            eridu = [c for c in self.cities() if c["properties"]["name"] == "Eridu"]
+            self.assertEqual(len(eridu), 1)
+            self.assertEqual(eridu[0]["geometry"]["coordinates"], [-30.125, -10.125])
 
     def test_objects_from_map_yml_are_placed_and_drawn(self):
         manifest = self.directory / sh.services.cartography.MANIFEST

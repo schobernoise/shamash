@@ -18,14 +18,15 @@ def hydrology_directory(directory: Path, body_id: str) -> Path:
 
 class HydrologyService:
 
-    def build(self, directory: Path) -> list:
+    def build(self, directory: Path, areas=None) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         built = []
         for body_id, entry in manifest["bodies"].items():
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
             climate = sh.services.climate.climate_directory(directory, body_id)
             if dem.is_file() and (climate / "planet.json").is_file():
-                self._build_body(directory, body_id, entry, dem, climate)
+                area = sh.services.areas.chosen_area(entry, "hydrology", body_id, areas)
+                self._build_body(directory, body_id, entry, dem, climate, area)
                 built.append(body_id)
         if not built:
             sh.logger.warning(
@@ -35,23 +36,36 @@ class HydrologyService:
             )
         return built
 
-    def _build_body(self, directory, body_id, entry, dem, climate) -> None:
+    def _build_body(self, directory, body_id, entry, dem, climate, area=0) -> None:
         settings = sh.services.cartography.placement(
             entry, "hydrology", sh.services.cartography.HYDROLOGY
         )
         elevation = json.loads(dem.with_name("dem.json").read_text())["elevation"]
         planet = json.loads((climate / "planet.json").read_text())
         heights = orogen.grid.read_png16(dem, *elevation)
-        sh.logger.info("%s: routing water over %s", body_id, dem)
+        out = hydrology_directory(directory, body_id)
+        polygons = sh.services.areas.area_polygons(directory, body_id, area)
+        sh.logger.info(
+            "%s: routing water over %s, keeping what it finds %s",
+            body_id,
+            dem,
+            sh.services.areas.described(directory, body_id, area),
+        )
+        if polygons and not (out / "rivers.geojson").is_file():
+            sh.logger.warning(
+                "%s: no earlier rivers and lakes, so there are none outside the area",
+                body_id,
+            )
         summary = orogen.hydrology.build(
             heights,
             climate,
             planet,
             orogen.grid.Grid(180 / heights.shape[0]),
-            hydrology_directory(directory, body_id),
+            out,
             entry["width"],
             float(settings["river_discharge"]),
             sh.services.CartographyService().crs(body_id, "geographic"),
+            polygons,
         )
         sh.logger.info(
             "%s: %d river stretches up to Strahler order %d, the largest %.0f m3/s "

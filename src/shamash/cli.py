@@ -410,6 +410,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_area_argument(terrain, "terrain")
     add_common_args(terrain, suppress=True)
 
     climate = actions.add_parser(
@@ -441,8 +442,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "deposition (Yuan et al. 2019) for rivers and glaciers (Hergarten 2021), "
         "driven by the climate's runoff and temperature. Writes <id>/erosion/, "
         "links the eroded DEM into the height channel, and rebuilds the climate on "
-        "it. Polygons drawn in <id>/erosion/aoi.gpkg (QGIS's erosion group) limit "
-        "it to them, tapered inwards; none means everywhere. Off (duration 0) by "
+        "it. erosion.area (or --area) limits it to one feature of <id>/areas.gpkg, "
+        "tapered inwards; 0 means everywhere. Off (duration 0) by "
         "default; build.sh runs it after map climate.",
     )
     erosion.add_argument(
@@ -453,6 +454,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_area_argument(erosion, "erosion")
     add_common_args(erosion, suppress=True)
 
     hydrology = actions.add_parser(
@@ -474,6 +476,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_area_argument(hydrology, "hydrology")
     add_common_args(hydrology, suppress=True)
 
     deserts = actions.add_parser(
@@ -495,6 +498,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_area_argument(deserts, "deserts")
     add_common_args(deserts, suppress=True)
 
     networks = actions.add_parser(
@@ -518,13 +522,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_area_argument(networks, "networks")
     add_common_args(networks, suppress=True)
 
     set_settings = actions.add_parser(
         "set",
         help="Change a body's settings in map.yml.",
-        description="Set numbers in a body's tectonics, terrain, climate, camera "
-        "or observer settings in map.yml, checked as every map action checks "
+        description="Set numbers in a body's camera, observer, tectonics, terrain, "
+        "climate, hydrology, erosion, deserts or networks settings in map.yml (an "
+        "area is the fid of a feature in <body>/areas.gpkg, 0 for everywhere), checked as every map action checks "
         "them. Only the keys given change; the rest of the file, comments "
         "included, stays as it was.",
     )
@@ -557,6 +563,45 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     if args.helped:
         parser.print_help()
     return args
+
+
+def add_area_argument(parser, section: str) -> None:
+    parser.add_argument(
+        "--area",
+        action="append",
+        metavar="[BODY=]FID",
+        help="work only inside the feature FID of <body>/areas.gpkg (QGIS's areas "
+        "layer), 0 for everywhere, for this run instead of map.yml's "
+        "{}.area; a bare FID is for map.yml's body. Repeatable.".format(section),
+    )
+
+
+def area_overrides(args: argparse.Namespace) -> dict:
+    manifest = sh.services.cartography.read_manifest(args.directory)
+    overrides = {}
+    for value in args.area or []:
+        body_id, equals, fid = value.rpartition("=")
+        body_id = body_id if equals else manifest["body"]
+        if body_id not in manifest["bodies"]:
+            raise ValueError(
+                "--area {}: the project maps {}, not {!r}".format(
+                    value, ", ".join(manifest["bodies"]), body_id
+                )
+            )
+        if not fid.isdigit():
+            raise ValueError(
+                "--area takes a whole-number fid, 0 for everywhere (got {!r})".format(
+                    value
+                )
+            )
+        overrides[body_id] = int(fid)
+    return overrides
+
+
+def with_areas(service):
+    return lambda args: in_project_world(
+        lambda directory: service().build(directory, area_overrides(args))
+    )(args)
 
 
 def parse_values(pairs: Sequence[str]) -> dict:
@@ -795,24 +840,14 @@ MAP_ACTIONS = {
     "tectonics": in_project_world(
         lambda directory: sh.services.TectonicsService().prepare(directory)
     ),
-    "terrain": in_project_world(
-        lambda directory: sh.services.TerrainService().build(directory)
-    ),
+    "terrain": with_areas(lambda: sh.services.TerrainService()),
     "climate": in_project_world(
         lambda directory: sh.services.ClimateService().build(directory)
     ),
-    "erosion": in_project_world(
-        lambda directory: sh.services.ErosionService().build(directory)
-    ),
-    "hydrology": in_project_world(
-        lambda directory: sh.services.HydrologyService().build(directory)
-    ),
-    "deserts": in_project_world(
-        lambda directory: sh.services.DesertService().build(directory)
-    ),
-    "networks": in_project_world(
-        lambda directory: sh.services.NetworkService().build(directory)
-    ),
+    "erosion": with_areas(lambda: sh.services.ErosionService()),
+    "hydrology": with_areas(lambda: sh.services.HydrologyService()),
+    "deserts": with_areas(lambda: sh.services.DesertService()),
+    "networks": with_areas(lambda: sh.services.NetworkService()),
     "plates": lambda args: in_project_world(
         lambda directory: sh.services.TectonicsService().generate(
             directory, args.overwrite

@@ -18,8 +18,7 @@ But the very thing you are seeking to do - describing a reality by natural laws 
 shamash is split by audience:
 
 - **shamash-core** (this repo) — the physics engine and the `shamash` CLI. Published on PyPI.
-- **[shamash-server](https://codeberg.org/schobernoise/shamash-server)** — the HTTP API around the engine, dockerized.
-- **[shamash-web](https://codeberg.org/schobernoise/shamash-web)** — the React frontend, dockerized, talking to a shamash-server.
+- **[shamash-server](https://codeberg.org/schobernoise/shamash-server)** — the HTTP API around the engine and the React frontend for it, in one image.
 
 ## Getting started
 
@@ -139,7 +138,7 @@ with sh.god.scope():
 
 ### Property documentation
 
-Every field and computed property carries a `description`, and each has a long-form page with formulas and sources under `src/shamash/docs/properties/<Type>/<name>.md`. The pages ship inside the package, so a server always hands out the pages for exactly the engine version it runs; shamash-web renders them. `make test` fails if a description has no page or a page documents nothing.
+Every field and computed property carries a `description`, and each has a long-form page with formulas and sources under `src/shamash/docs/properties/<Type>/<name>.md`. The pages ship inside the package, so a server always hands out the pages for exactly the engine version it runs; shamash-server's web UI renders them. `make test` fails if a description has no page or a page documents nothing.
 
 ## Releases
 

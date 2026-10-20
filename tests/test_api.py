@@ -209,7 +209,7 @@ class Schema(unittest.TestCase):
 
 def core_crs(entity_id: str, projection: str = "geographic") -> str:
     with computed():
-        return sh.services.TerrestrialService().crs(entity_id, projection)
+        return sh.services.CartographyService().crs(entity_id, projection)
 
 
 class Crs(unittest.TestCase):
@@ -284,5 +284,5 @@ class Crs(unittest.TestCase):
         parameters = spec["paths"]["/v1/world:crs"]["post"]["parameters"]
         projection = next(p for p in parameters if p["name"] == "projection")
         self.assertEqual(
-            projection["schema"]["enum"], list(sh.services.terrestrial.PROJECTIONS)
+            projection["schema"]["enum"], list(sh.services.cartography.PROJECTIONS)
         )

@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
-    "shamash-core==2026.3.1",
+    "shamash-core==2026.6.0",
 ]
 
 [project.urls]

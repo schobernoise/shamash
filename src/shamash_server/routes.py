@@ -220,7 +220,7 @@ def _crs(
 ) -> str:
     with sh.god.scope():
         sh.services.Worldloader().load_data(data)
-        return sh.services.TerrestrialService().crs(
+        return sh.services.CartographyService().crs(
             entity_id, projection, central_meridian
         )
 
@@ -261,7 +261,7 @@ async def world_crs(
     projection: str = Query(
         "geographic",
         description="geographic is latitude/longitude; the rest are projected, in metres.",
-        json_schema_extra={"enum": list(sh.services.terrestrial.PROJECTIONS)},
+        json_schema_extra={"enum": list(sh.services.cartography.PROJECTIONS)},
     ),
     central_meridian: float = Query(
         0.0,

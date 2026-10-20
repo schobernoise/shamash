@@ -1,11 +1,12 @@
 # CLAUDE.md
 
-shamash-gui: a small, fixed-size (450×800), frameless, always-on-top window that drives shamash-core while Fabian edits a world in Inkscape, QGIS and Blender. It ships as one executable per OS (PyInstaller onefile): `shamash-gui` (the window) and `shamash` (the CLI, which the projects' `build.sh` calls). Linux is built and verified. **Windows is next: see "Windows build" below.**
+shamash-gui: a small, fixed-size (450×800), frameless, always-on-top window that drives shamash-core while Fabian edits a world in Inkscape, QGIS and Blender. It ships as one executable per OS (PyInstaller onefile): `shamash-gui` (the window) and `shamash` (the CLI, which the projects' `build.sh` calls). Linux and Windows are built and verified. **0.1.0 is released with the Linux executables; the Windows ones are next, on the Windows machine: see Open 1.**
 
-This file is the handoff from the sessions that built it (2026-10-18 to 2026-10-19). The other repos' CLAUDE.md files hold their own reasoning:
+This file is the handoff from the sessions that built and released it (2026-10-18 to 2026-10-20). The other repos' CLAUDE.md files hold their own reasoning:
 
 - `../shamash-core/CLAUDE.md`: engine, CLI, map projects
 - `../shamash-orogen/CLAUDE.md`: terrain, climate, hydrology, erosion, deserts, settlements, networks, lights
+- `../shamash-server/CLAUDE.md`: the HTTP API and, since 2026-10-20, the browser UI in its `web/` (shamash-web merged in with its history; one image serves both; the shamash-web repos are deleted)
 - `../../naturedynamics`: physics formulas
 
 ## How Fabian works (keep to these)
@@ -99,8 +100,13 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
 
 ## Open
 
-1. **Windows rough edges** (next): the build and the whole story work on Windows (2026-10-19). What is left is listed under "Windows build" as Open, and in core's CLAUDE.md "On Windows" (stdin from NUL, two non-portable tests).
-2. **Releases.** naturedynamics 1.4, orogen 0.3.0 and core 2026.6.0 went to PyPI on 2026-10-20. The GUI is not on PyPI: a release is a tag on origin and a Forgejo release on dev.fs.or.at with both OSes' executables and the `licenses` folder attached, built from the siblings checked out at their release tags. Forgejo's ssh is git only ("Forgejo does not provide shell access"), so the release itself is made in the web UI or through the API with a token. Ask before every tag, push and publish.
+1. **Windows executables for 0.1.0** (next, on the Windows machine). The releases exist with the Linux files only, and their notes say the Windows ones follow.
+   - Pull all four checkouts. They must stand at the release state: shamash-gui `main` is `v0.1.0` plus documentation commits, shamash-core `main` is `v2026.6.0` plus a documentation commit, shamash-orogen `main` is `v0.3.0` plus its LICENSE commit (which the licence collector needs), naturedynamics `main` is `v1.4`. `git log --oneline <tag>..main` shows nothing but those.
+   - `powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1` (see *Windows build* below). It also writes `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses\` (the Python packages' licence files; `collect_licences.py` stops naming any package without one). Run the checklist's quick checks on the new `.exe` files: the first log line names core 2026.6.0, the window opens.
+   - Zip `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses` as `shamash-gui-0.1.0-windows-licenses.zip` (`Compress-Archive`).
+   - Attach three files to both releases, as `shamash-gui-0.1.0-windows-x86_64.exe`, `shamash-0.1.0-windows-x86_64.exe` and `shamash-gui-0.1.0-windows-licenses.zip`. Forgejo (dev.fs.or.at, private repo) is release id 30, Codeberg (public) is release id 13037519; both take `POST /api/v1/repos/schobernoise/shamash-gui/releases/<id>/assets?name=<name>` with the file as the multipart field `attachment` and the header `Authorization: token <token>`, e.g. `curl.exe -f -X POST -H "Authorization: token $env:FORGEJO_API_TOKEN" -F "attachment=@dist\shamash-gui.exe" "https://dev.fs.or.at/api/v1/repos/schobernoise/shamash-gui/releases/30/assets?name=shamash-gui-0.1.0-windows-x86_64.exe"`. The tokens are `FORGEJO_API_TOKEN` and `CODEBERG_API_TOKEN` (on Linux in `~/.local_bashrc`; on Windows they must be set in the environment first). Compare each answer's `size` with the file's, then edit the notes' Windows line (`PATCH .../releases/<id>` with a new `body`) from "attached here once built from this tag" to the file names.
+   - Windows rough edges left over are under *Windows build* as Open, and in core's CLAUDE.md "On Windows".
+2. **Releases (2026-10-20).** naturedynamics 1.4, orogen 0.3.0 and core 2026.6.0 are on PyPI. The GUI is not on PyPI: shamash-gui 0.1.0 is a tag on origin and Codeberg and a release on both (Forgejo: https://dev.fs.or.at/schobernoise/shamash-gui/releases/tag/v0.1.0, Codeberg: https://codeberg.org/schobernoise/shamash-gui/releases/tag/v0.1.0), with `shamash-gui-0.1.0-linux-x86_64`, `shamash-0.1.0-linux-x86_64` and `shamash-gui-0.1.0-linux-licenses.zip` attached; the Codeberg download was checked against the local checksum. The `codeberg` remote (`ssh://git@codeberg.org/schobernoise/shamash-gui.git`) follows core's convention: it receives tagged releases only. Codeberg repos are created with the Releases unit off; it was switched on for shamash-gui (`PATCH /repos/...` with `has_releases: true`) and is still off for shamash-core. Forgejo's ssh is git only ("Forgejo does not provide shell access"), so releases go through the API. Ask before every tag, push and publish.
 3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
 4. **Known rough edges:**
    - Every sand-sea dune comes out transverse: climate.py's winds have one direction per circulation cell.

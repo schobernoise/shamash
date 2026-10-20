@@ -599,9 +599,28 @@ class MapProject(unittest.TestCase):
         with computed():
             sh.services.CartographyService().refresh(project)
         self.assertEqual(script.read_text(), text)
+        self.assertEqual(
+            script.stat().st_ino, inode, "unchanged, so not written at all"
+        )
+        with script.open("a", newline="\n") as file:
+            file.write("echo mine\n")
+        with computed():
+            sh.services.CartographyService().refresh(project)
+        self.assertEqual(script.read_text(), text)
         self.assertNotEqual(
             script.stat().st_ino, inode, "replaced, not rewritten in place"
         )
+
+    def test_a_script_that_cannot_be_replaced_leaves_no_temporary_file(self):
+        script = self.init() / sh.services.cartography.BUILD_SCRIPT
+        before = script.read_bytes()
+        with (
+            mock.patch.object(os, "replace", side_effect=PermissionError),
+            self.assertRaises(PermissionError),
+        ):
+            sh.services.cartography.service._write_script(script, ["echo new"])
+        self.assertEqual(script.read_bytes(), before)
+        self.assertEqual(list(script.parent.glob("*.tmp")), [])
 
     def test_every_build_step_announces_itself_in_order(self):
         text = (self.init() / sh.services.cartography.BUILD_SCRIPT).read_text()

@@ -906,10 +906,18 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
 
 
 def _write_script(path: Path, lines: list) -> None:
+    text = "\n".join(lines) + "\n"
+    if path.is_file() and path.read_bytes() == text.encode("utf-8"):
+        sh.logger.debug("%s is unchanged", path)
+        return
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    temporary.chmod(0o755)
-    os.replace(temporary, path)
+    temporary.write_text(text, encoding="utf-8", newline="\n")
+    try:
+        temporary.chmod(0o755)
+        os.replace(temporary, path)
+    except OSError:
+        temporary.unlink()
+        raise
     sh.logger.info("Wrote %s", path)
 
 

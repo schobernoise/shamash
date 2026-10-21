@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Quantity(BaseModel):
+    """A dimensional value plus the unit it is written in."""
+
+    value: float
+    unit: str
+
+
+class Entity(BaseModel):
+    """One body, orbit or envelope in a world."""
+
+    model_config = ConfigDict(extra="allow")
+
+    __pydantic_extra__: Dict[
+        str, Union[Quantity, float, bool, str, List[Any], Dict[str, Any], None]
+    ]
+
+    type: str = Field(description="The model class this entry builds.")
+    id: str = Field(description="Unique within the payload; how others refer to it.")
+
+
+class World(BaseModel):
+    """A named collection of entities."""
+
+    name: str = "Universe"
+    description: str = ""
+    entities: List[Entity]
+
+
+class WorldEnvelope(BaseModel):
+    """The top-level `{world: ...}` wrapper, in both directions."""
+
+    world: World
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "world": {
+                    "name": "Sol",
+                    "description": "One star, one planet.",
+                    "entities": [
+                        {
+                            "type": "Star",
+                            "id": "sol",
+                            "name": "Sol",
+                            "mass": {"value": 1.0, "unit": "MSol"},
+                            "orbit": "sol_orbit",
+                        },
+                        {
+                            "type": "Orbit",
+                            "id": "sol_orbit",
+                            "parent_celestial_object": "sol",
+                            "orbital_distance": {"value": 1.0, "unit": "ASol"},
+                            "eccentricity": 0.0167,
+                        },
+                    ],
+                }
+            }
+        }
+    )
+
+
+class ConfigEnvelope(BaseModel):
+    """The `{config: ...}` wrapper `GET`/`PUT /v1/settings` use."""
+
+    config: Dict[str, float]
+
+
+class CrsEnvelope(BaseModel):
+    """What `POST /v1/world:crs` answers with, unless `text/plain` is asked for."""
+
+    entity_id: str
+    projection: str
+    central_meridian: float = Field(description="Degrees.")
+    wkt: str = Field(description="WKT2:2019 for a sphere of the body's radius.")
+
+
+class ErrorDetail(BaseModel):
+    """The `error` object every failure carries."""
+
+    message: str = Field(description="Human-readable, and safe to show a user.")
+    code: str = Field(
+        description="Stable identifier to branch on: MALFORMED_WORLD, "
+        "INVALID_UNIT, MISSING_REQUIRED_FIELD, UNKNOWN_ENTITY_TYPE, ..."
+    )
+    category: int = Field(
+        description="Application error category (1000 application / 2000 "
+        "calculation / 3000 space-time). For log correlation, not for HTTP."
+    )
+    status: int = Field(description="The HTTP status, repeated in the body.")
+    details: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Machine-readable context — which entity, which field, "
+        "which position in the payload.",
+    )
+
+
+class ErrorResponse(BaseModel):
+    """The body of every 4xx and 5xx this API produces."""
+
+    error: ErrorDetail

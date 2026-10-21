@@ -1,0 +1,13 @@
+services:
+  server:
+    build: .
+    ports:
+      - "8000:8000"
+    # config.yml (the saved simulation settings) and shamash.log live in the
+    # container's cwd (WORKDIR /app) -- named so they survive a rebuild.
+    volumes:
+      - server_data:/app
+    restart: unless-stopped
+
+volumes:
+  server_data:

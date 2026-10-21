@@ -44,7 +44,10 @@ function Shell() {
     <WorldProvider>
       <div className="app">
         <nav className="tabbar">
-          <span className="brand">shamash</span>
+          <span className="brand">
+            <img src="/logo-black.svg" alt="" />
+            shamash
+          </span>
           {TABS.map((tab) => (
             <Link
               key={tab.to}

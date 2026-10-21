@@ -2,7 +2,32 @@ import { useEffect, useRef } from "react";
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState, Compartment } from "@codemirror/state";
 import { yaml } from "@codemirror/lang-yaml";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
+
+const tokenTheme = EditorView.theme({
+  "&": { backgroundColor: "var(--bg-inset)", color: "var(--fg)" },
+  ".cm-content": { caretColor: "var(--accent)" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
+    backgroundColor: "var(--accent-dim)",
+  },
+  ".cm-gutters": {
+    backgroundColor: "var(--bg-panel)",
+    color: "var(--fg-faint)",
+    border: "none",
+    borderRight: "1px solid var(--line)",
+  },
+  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--bg-hover)" },
+  ".cm-matchingBracket": { outline: "1px solid var(--accent)" },
+});
+
+const tokenHighlight = HighlightStyle.define([
+  { tag: tags.propertyName, color: "var(--fg-dim)" },
+  { tag: [tags.string, tags.number, tags.bool, tags.null, tags.keyword], color: "var(--fg)" },
+  { tag: tags.comment, color: "var(--fg-faint)", fontStyle: "italic" },
+  { tag: [tags.punctuation, tags.separator, tags.meta, tags.typeName], color: "var(--fg-faint)" },
+]);
 
 export function CodeEditor({
   value,
@@ -31,9 +56,8 @@ export function CodeEditor({
         extensions: [
           basicSetup,
           yaml(),
-          ...(window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? [oneDark]
-            : []),
+          tokenTheme,
+          syntaxHighlighting(tokenHighlight),
           editable.of(EditorState.readOnly.of(readOnly)),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !programmatic.current && changeRef.current) {

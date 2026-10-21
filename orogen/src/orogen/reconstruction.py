@@ -1,0 +1,157 @@
+import json
+import sys
+from pathlib import Path
+
+from shapely.geometry import MultiPolygon, mapping, shape
+from shapely.ops import unary_union
+
+from orogen import phase, ridges, rotation, tiling
+
+
+def build(directory: Path, overwrite: bool = False) -> None:
+    inputs = directory / "gplates"
+    settings = phase.settings(directory)
+    duration, step = settings["duration"], settings["step"]
+    polar_limit = settings["polar_limit"]
+    out = (inputs / settings["reconstructed"]).resolve()
+    if out.is_dir() and any(out.iterdir()) and not overwrite:
+        raise RuntimeError(
+            "would overwrite {}; pass --overwrite, or delete it".format(out)
+        )
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*_*Ma.geojson"):
+        old.unlink()
+
+    drawn = [
+        (
+            item["properties"]["PLATEID1"],
+            item["properties"].get("NAME"),
+            rotation.folded(shape(item["geometry"]).buffer(0)),
+            item["properties"].get("FIDS", []),
+        )
+        for item in read(inputs / "plates.geojson")
+    ]
+    drawn, sliver_overlap, sliver_gap = tiling.without_slivers(drawn, polar_limit)
+    plates = [
+        ((plate_id, name), rotation.pieces(geometry))
+        for plate_id, name, geometry, _ in drawn
+    ]
+    continents = [
+        (key, rotation.pieces(MultiPolygon(polygons)))
+        for key, polygons in split_continents(
+            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
+            read(inputs / "continents.geojson"),
+        )
+    ]
+    poles = {
+        plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
+        for plate in settings["plates"]
+    }
+
+    for t in times(duration, step):
+        for kind, features in (("plates", plates), ("continents", continents)):
+            write_geojson(
+                phase.snapshot(directory, kind, t),
+                snapshot(features, poles, duration, t).items(),
+            )
+    print("wrote", out)
+
+    print(
+        "slivers along shared edges resolved: {:.2%} of the surface where plates "
+        "overlapped, {:.2%} where none reached".format(sliver_overlap, sliver_gap)
+    )
+    tiling.report(
+        "as drawn ({:g} Ma)".format(duration),
+        snapshot(plates, poles, duration, duration),
+    )
+    problems = tiling.drawing_problems(drawn, polar_limit)
+    for line in problems[: tiling.LISTED]:
+        print("  " + line)
+    if len(problems) > tiling.LISTED:
+        print("  ... and {} smaller ones".format(len(problems) - tiling.LISTED))
+    present_plates = snapshot(plates, poles, duration, 0.0)
+    present_continents = snapshot(continents, poles, duration, 0.0)
+    tiling.report("at 0 Ma", present_plates)
+    following = (inputs / settings["next"]).resolve()
+    following.mkdir(parents=True, exist_ok=True)
+    grown, merged, seafloor = ridges.next_state(
+        present_plates, present_continents, polar_limit
+    )
+    print(
+        "new seafloor shared out along mid-ocean ridges for the next phase: "
+        "{:.2%} of the surface".format(seafloor)
+    )
+    write_geojson(following / "plates.geojson", grown.items())
+    write_geojson(following / "continents.geojson", merged)
+    print("wrote", following)
+    print(
+        "open in GPlates (File > Save Project keeps it as a .gproj):\n"
+        '  gplates -f "{}" -f "{}" -f "{}"'.format(
+            (inputs / "rotations.rot").resolve(),
+            phase.snapshot(directory, "plates", 0.0).resolve(),
+            phase.snapshot(directory, "continents", 0.0).resolve(),
+        )
+    )
+
+
+def snapshot(features, poles, duration, t) -> dict:
+    found = {}
+    for (plate_id, name), drawn_pieces in features:
+        lat, lon, angle = poles.get(plate_id, (90.0, 0.0, 0.0))
+        turn = rotation.matrix(lat, lon, angle * (duration - t) / duration)
+        found.setdefault((plate_id, name), []).extend(
+            rotation.rotated(
+                drawn_pieces, turn, "plate {} at {:g} Ma".format(plate_id, t)
+            )
+        )
+    return {key: polygons for key, polygons in found.items() if polygons}
+
+
+def read(path: Path) -> list:
+    return json.loads(path.read_text(encoding="utf-8"))["features"]
+
+
+def split_continents(plates: list, continents: list) -> list:
+    out, stranded = [], 0
+    everywhere = unary_union([geometry for _, geometry in plates])
+    for item in continents:
+        land = rotation.folded(shape(item["geometry"]).buffer(0))
+        name = item["properties"].get("NAME")
+        for plate_id, plate in plates:
+            pieces = tiling.parts(land.intersection(plate))
+            if pieces:
+                out.append(((plate_id, name), pieces))
+        rest = tiling.parts(land.difference(everywhere))
+        if rest:
+            stranded += len(rest)
+            out.append(((0, name), rest))
+    if stranded:
+        print(
+            "warning: {} continent part(s) lie on no plate and stay fixed; "
+            "make the plates tile the globe".format(stranded),
+            file=sys.stderr,
+        )
+    return out
+
+
+def times(duration, step) -> list:
+    values, t = [], duration
+    while t > 1e-9:
+        values.append(t)
+        t -= step
+    return values + [0.0]
+
+
+def write_geojson(path: Path, pieces) -> None:
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"PLATEID1": plate_id, "NAME": name},
+            "geometry": mapping(MultiPolygon(polygons)),
+        }
+        for (plate_id, name), polygons in pieces
+    ]
+    path.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}),
+        encoding="utf-8",
+    )

@@ -1,0 +1,1290 @@
+# CLAUDE.md
+
+shamash-orogen: algorithms that turn a plate-tectonic history into terrain,
+started 2026-10-15 as stage 2 of shamash-core's `feature/tectonics` branch (its
+CLAUDE.md has the tectonics conventions this builds on). Meant to grow into a
+collection of such algorithms.
+
+## Status (2026-10-19)
+
+Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../shamash-gui/CLAUDE.md` has the cross-repo handoff.
+
+## Structure
+
+- **One module per algorithm** (`seafloor.py`, `history.py`, ...), each with one
+  CLI verb in `cli.py`'s `VERBS` map. A new algorithm is a module plus a verb.
+- **Two shared modules only**: `grid.py` (the lon/lat grid: cell centres,
+  `rasterise` via shapely's vectorised `contains_xy`, exact `cell_boxes`, the
+  wrapping `box_mean`, ESRI ASCII output) and
+  `phase.py` (reading a shamash-core phase directory). Nothing else is shared;
+  don't add a utils module. Algorithm modules may use each other
+  (`reconstruction` uses `rotation`, `tiling` and `ridges`; `tiling.parts` and
+  `surface_fraction` are used throughout).
+- **numpy and shapely, nothing else.** No GDAL, QGIS or pygplates. shamash-core
+  depends on it and imports it: `orogen.reconstruction.build` from
+  `map tectonics`, `orogen.dem.build` from `map terrain`,
+  `orogen.plates.generate` from `map plates`, `orogen.hydrology.build` from
+  `map hydrology`, `orogen.erosion.build` from `map erosion`,
+  `orogen.deserts.build` from `map deserts`, `orogen.settlements.build`,
+  `orogen.networks.build` and `orogen.lights.build` from `map networks`. Installed editable into shamash-core's venv.
+- **No comments and no docstrings** (since 2026-10-16, as in shamash-core): a
+  source is cited as a comment above the function that uses it; everything
+  the docstrings and `#:` notes said is under *Details by module* below, the
+  place for new notes too. Help text (argparse) is not a comment.
+- No test suite: verify by running against a real phase and looking at the
+  grids in QGIS (or rendered offscreen with PyQGIS, `/usr/bin/python3` on Arch).
+
+## Input
+
+A phase directory as shamash-core writes it: `gplates/tectonics.json` (duration,
+step, polar limit, every plate's pole and angle), `gplates/{plates,continents}.geojson`
+(the drawing, densified to 1°; `reconstruct` reads these), `reconstructed/{plates,continents}_<t>Ma.geojson` (valid lon/lat
+polygons within ±180, already wrapped), `next/plates.geojson` (the present with
+gaps shared along ridges). Plates are keyed by `PLATEID1`.
+
+## What the first run (ea, phase 1, 19 plates, 200 Myr) established
+
+- **Timing**: seafloor 0.7 s at 0.5°, 2.9 s at 0.1°; history 2.9 s at 0.5°, 70 s
+  at 0.1° (19 plates × 21 snapshots rasterised). History stays coarse; only the
+  final composition runs at 0.1°.
+- **Overlay results can be GeometryCollections** (polygons plus stray edge
+  lines), whose `.boundary` is `None`; `seafloor.polygonal()` keeps the
+  polygons.
+- **Known limits**: distances are planar lon/lat, so ridges near a pole fan out
+  in a star; ridges in a gap cut by the antimeridian are found per side; ocean
+  floor older than the phase is one flat age.
+- **Steps 3–5 (boundaries, orogeny, dem), and what the renders taught**:
+  - Kinds of boundary must not *add*: a collision on a cordillera on an arc
+    stacked to 13.8 km. Uplift takes the highest kind, depressions the
+    deepest; each kind is its own nearest-sample field.
+  - Raw per-sample classification flickers: the kind near a threshold
+    (dashed trenches), the shortening between neighbours (straight steps in
+    the plateaus), and an arc's overriding side when the seafloor ages on
+    both sides are close (trench drawn as bars across the line).
+    `boundaries.smoothed` takes the window majority kind, the majority side,
+    and the mean shortening along each line merged with `line_merge`;
+    `orogeny.blurred` (50 km, twice, wrapping at ±180) removes the seams where
+    the nearest sample jumps to another line.
+  - Perlin fbm spreads only ~0.15 and ridged noise centres at ~0.64:
+    `noise.on_sphere` standardises both, so `ROUGHNESS` is metres of
+    standard deviation. Negative lattice coordinates must go float → int64 →
+    uint64; float → uint64 directly is undefined.
+  - Coast distance with an unlimited reach made the nearest-point search
+    scan every point: 17 s of 23 at 0.5°. `COAST_REACH` 2500 km gave
+    byte-identical output in 6 s.
+  - **Offscreen PyQGIS renders: keep references to the layers.**
+    `QgsMapSettings` holds them weakly, and layers built inline came out
+    blank whenever the garbage collector ran first. Pseudocolour shaders
+    also need explicit classification min/max.
+- **ESRI ASCII is for the spike**: 50 MB at 0.1°. The DEM goes out as a 16-bit
+  PNG with georeferencing, shamash-core's height-channel format.
+
+## The reconstruction (2026-10-16), replacing pygplates
+
+`reconstruction.py` is `build_tectonics.py`'s flow moved here from shamash-core
+(`tiling.py` and `ridges.py` are its sliver, report and next-phase halves,
+unchanged); `rotation.py` is new and replaces pygplates. What running it on ea
+established:
+
+- **Cut, turn, follow, close, join.** Pieces of 30° (`CELL`) are far smaller
+  than a hemisphere, so each turned ring winds around a pole 0 or ±360°; one
+  that winds is closed through the pole on its inside, which its orientation in
+  the drawing plane gives (rotations keep it). A point-in-polygon test for the
+  pole was the first attempt and failed exactly when the pole lay on a ring.
+- **`NUDGE`**: an edge turned within its own great circle's plane passes
+  exactly over a pole, where longitude is undefined. An arrow along a meridian
+  does it to every meridian edge, the CELL cuts included: shamash-core's
+  fixture hit it at once. Every rotation is composed with 1e-6° about a generic
+  axis; edges passing close by are split (`WIDEST_STEP` 2°) until followed.
+- **`WIDEST_STEP` 2°, not 90°**: near a pole a straight lon/lat segment between
+  turned vertices is far from the great circle; a box turned over the pole lost
+  0.47% of its area at 90°.
+- **`JOIN_GRID`**: joined exactly, neighbouring pieces left cracks (their
+  shared vertices differ in the last bits): 64 holes in ea's 0 Ma plates, and
+  `boundaries` classified a crack as a 4700 km collision across a plate. Snap
+  rounding on 1e-9° closes them; `tiling.parts` fills holes under `SLIVER`.
+  What stays is the 0.01° polar-limit hole, carried with its plate.
+- **Against pygplates on ea**: overlap = gap at 0 Ma (24.26%; pygplates
+  24.26/24.33), plate areas conserved to 0.0014% over 200 Myr (pygplates
+  lost up to 0.095%, at the antimeridian), per-snapshot symmetric difference
+  ≤ 0.165%, all of it ground pygplates dropped. 4 s against 3.4 s.
+- **The DEM is sensitive to that difference**: 1% of cells moved by more than
+  500 m, though the boundaries matched to 99.9% within 0.5°. 1.3% of samples
+  changed kind at a threshold and 1.7% flipped their overriding side, and a
+  flipped side moves a trench and its arc by 100–300 km. A robustness gap in
+  `boundaries.smoothed`, not a reconstruction error.
+- `ridges.ridged` rounds its seeds to 6 decimals, not 9: seeds 1e-9° apart
+  made GEOS build self-intersecting Voronoi cells.
+
+## The climate model (2026-10-16)
+
+`climate.py` replaced ExoPlaSim for shamash (gfortran, Linux, ~7.5 min per ea
+orbit, no CH4 in its radiation; ea froze at every CO2 share). What
+calibrating it on Earth established (sample Earth heights, the seed world's
+parameters, against Beck et al. 2018's 0.5 deg map regridded to 1 deg by
+majority; the scratch scripts are not kept):
+
+- **Outgoing radiation must be linear, not e sigma T^4.** The blackbody slope
+  (3.35 W/m2/K for Earth) is too stiff: seasons and the equator-to-pole
+  gradient came out far too small. Linearised about the body's own
+  equilibrium T0 with `WATER_VAPOUR_FEEDBACK` 0.62 (North et al.'s 2.09) on
+  ocean worlds, the global sea-level mean is T0 exactly, i.e. the body's own
+  `surface_temperature`.
+- **Transport is moist and anisotropic.** Plain diffusion gives the P2
+  profile: 7 C at 40 deg against Earth's 13. Diffusing moist static energy
+  (Hwang & Frierson 2010) multiplies D by up to 3.5 in the tropics; it is
+  refactored once per orbit from the last orbit's temperatures. Isotropic
+  mixing smoothed land-sea contrast over sqrt(D/B) ~ 3000 km, so Yakutsk
+  swung 22 K a year (real 58): `ZONAL_SHARE` 0.1. Land heat capacity hardly
+  mattered.
+- **Winds turn with Coriolis per hemisphere** (u = sign(lat) sign(v)), so
+  trades crossing a displaced ITCZ become westerly, as a monsoon's do.
+- **The score is not the target.** Lower D kept raising the Köppen agreement
+  (71% at D 0.1) while the tropics reached 33 C and 80 N -48 C; D 0.2 keeps
+  the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%.
+- **Calibrated constants**: `EARTH_DIFFUSION` 0.2, `ZONAL_SHARE` 0.1,
+  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `P0` 3.7
+  (1003 mm a year), `ITCZ_REACH` 0.65 (at 0.8 the ITCZ sat on the Sahara's
+  heat low), `STORM_WIDTH` 0.4 (wider wets the subtropics, narrower dries
+  the mid-latitudes: B against C).
+- **Known errors on Earth**: west coasts too cold (London 2 C, real 11: no
+  advection of ocean warmth), no Indian monsoon (Mumbai 170 mm, real 2400),
+  Arctic land summers too cold (EF where Beck has ET and Dfc), Amazon and
+  Congo half as wet as they are. By reference class: A 52%, B 49%, C 49%,
+  D 30%, E 99%.
+- `koppen.classify` is vectorised; on 20 000 random cells it agreed with the
+  spike's per-cell version everywhere, across 30 classes.
+- **Timing**: Earth 10 s at 1 deg, 21 orbits to settle; ea 7.5 s, 13 orbits.
+
+## Ocean currents (2026-10-16, `ocean.py`)
+
+The diffusion-only model was cold on west coasts (London 2 C, real 11). Two
+fixes were tried; what running them on Earth established:
+
+- **Advecting the air's heat with the wind does not help, and is gone.**
+  With the full surface wind, mid-latitudes and London overshot (19 C) and
+  the poles froze: the overturning cells carry energy poleward *aloft*,
+  against their surface flow, so surface-wind advection moves it the wrong
+  way. With the zonal wind alone it only smeared continents along their
+  latitude, like more zonal diffusion: the score fell to 59-64%, D from 30%
+  to as low as 2%. London stayed cold either way because the model's North
+  Atlantic itself was ~0 C: the sea had to carry the heat first.
+- **Stommel gyres do.** psi from r lap(psi) + beta dpsi/dx = curl(tau)/rho by
+  red-black SOR (it diverged at omega 1.9, converges at 1.6; the beta term
+  makes the system non-symmetric), psi = 0 on land except islands under
+  `ISLAND_CELLS`. The mixed layer is advected along transport / `GYRE_DEPTH`
+  (150 m), semi-Lagrangian with a coast-aware interpolation and a global
+  energy fixer (`conserved`); Ekman upwelling relaxes coastal cells towards
+  the polar sea at `UPWELLING_RATE` 0.1 (at 1.0 Lima froze to 2 C, and the
+  fixer handed the cold to the tropics).
+- **On Earth**: gyres of 21 Sv, the fastest current 0.79 m/s; every boundary
+  current runs the right way (Gulf Stream and Kuroshio NE, Brazil and East
+  Australian S, Canary and California S, Humboldt and Benguela N, the North
+  Atlantic Drift E), western ones 4-7 times faster than eastern. London
+  6/13/0 C, Cfc (was 2/9/-4, ET); Brisbane and Shanghai Cfa; Lima stays a
+  desert (BWk). The main-class score is unchanged within noise (63.8%
+  against 64.6%): the larger errors (monsoon, Arctic summers) are elsewhere.
+- **Cost**: Earth 23 s at 1 deg (25 orbits), ea 13 s. Precomputing the
+  bilinear weights per orbit (`interpolator`) and the island labels per run
+  took it from 34 s.
+- The 5-deg current arrows are drawn with square-root lengths around the
+  median speed, or the gyre interiors (a few cm/s) vanish beside the
+  boundary currents.
+
+## Generated plates (2026-10-16, `plates.py`)
+
+Phase 1 generated from the planet instead of drawn: `generate(planet, grid,
+seed)`, with `planet` the `plates.json` shamash-core writes (radius,
+convection degree, plate speed in mm/yr, continental fraction, duration in
+Myr, regime). `orogen plates DIR --planet plates.json` repeats a run, byte for
+byte.
+
+- **A surface flow field, not a mantle simulation.** Plates only come out of
+  3D convection with a yielding lithosphere (Tackley 2000,
+  https://doi.org/10.1029/2000GC000036), which takes hours, and one snapshot
+  of it is not a history anyway. Hager & O'Connell's flow kernels
+  (https://doi.org/10.1029/JB086iB06p04843) are the upgrade if this proves too
+  arbitrary.
+- **Flow**: v = -grad(phi) + `ROTATIONAL_SHARE` r x grad(psi), the Helmholtz
+  split into poloidal and toroidal flow; phi and psi are `noise.on_sphere`
+  at `DEGREE_TO_FREQUENCY` x the convection degree. Upwellings sit at phi's
+  maxima and the flow runs downhill to its minima.
+- **Big plates, in three steps.** (1) The Morse-Smale complex of phi: every
+  cell's steepest-descent sink and steepest-ascent source by pointer jumping,
+  one piece per connected (source, sink) pair, pieces under
+  `MIN_PLATE_SHARE` merged into the neighbour they share most border with.
+  (2) A Morse-Smale piece is a convection cell, not a plate, so neighbours
+  whose fitted rotations differ least merge until round(
+  `PLATES_PER_DEGREE_SQUARED` x degree^2) remain (14 at degree 5). (3) A
+  plate over `MAX_PLATE_SHARE` is cut along the basins of a finer field.
+  Merging those sub-basins with no mask folded all 43 of one plate's back
+  into one; `merged(within=)` keeps the merge inside the plate.
+- **Motion**: per plate, the rigid rotation w minimising sum w|v - w x r|^2,
+  a 3x3 linear system, plus a ridge term (`SPIN_PENALTY`) on spin about the
+  plate's centre, which a small plate's flow barely constrains. The field is
+  scaled to an area-weighted mean of `plate_speed`, then capped at
+  `FASTEST_TURN` and 160/duration deg/Myr (kept from when one arrow had
+  to carry each rotation, which refused over 170 deg). On Earth 13 of 53
+  are capped, and the mean lands at 46.2 mm/yr for 49.3 asked.
+- **Motion is written as attributes of each plate** (2026-10-20; it was one
+  arrow per plate): `plate_motion` turns each fitted w (rad/s, times
+  `SECONDS_PER_MYR`) into `direction`, `speed` and `spin` at the plate's
+  centre through `motion.attributes`, and `write` puts them on the plate's
+  feature in seed/plates.geojson; there is no motion.geojson any more. That
+  is exact for every plate: w comes back to 1e-15. An arrow was a rotation
+  about start x end, exact only when it started on w's equator, which missed
+  the plate for 29 of Earth's 53 (all microplates whose pole lies inside
+  them): their rotation was off by a median 72%. shamash-core's CLAUDE.md
+  (*Plate motion*) has why direction, speed and spin, and the migration of
+  old arrows.
+- **Continents** (Gurnis 1988, https://doi.org/10.1038/332695a0: they gather
+  over downwellings): finer noise minus `CONTINENT_BIAS` x phi, thresholded
+  at the area quantile that gives `continental_fraction`, blobs under
+  `MIN_CONTINENT_SHARE` dropped.
+- **Polygons** are unions of cell boxes, smoothed by
+  `shapely.coverage_simplify`, which keeps shared edges shared, so the plates
+  still tile (overlap and gap under 0.1% at 4 deg, tested in shamash-core).
+- **On Earth** (degree 5, 1 deg, seed 0; 2.7 s, 0.2 s at 4 deg): 53 plates
+  (16 large), the largest 18.8%, 8 over 4%, 16 continents on 29.3%. Seeds
+  1-4: 52-61 plates, the largest 19-22%, 7-9 over 4%. The target was Bird
+  2003's (52 plates, about 7 over 4%, the Pacific about 20%). Through
+  shamash-core's `build.sh` the plates overlap 32.8% at 0 Ma (the
+  tutorial's hand drawing: 24.3%), and the DEM has 41.8% land against
+  29.3% continent; where the difference comes from is not yet checked.
+- **Known rough edges**: coastlines are ragged (5 octaves, no smoothing
+  beyond `SMOOTHING_CELLS`), and plate edges keep some of the grid's
+  staircase.
+
+## Hydrology (2026-10-18, `hydrology.py`)
+
+Rivers, lakes and runoff from a DEM and its climate, the DEM itself unchanged
+(erosion is the next step). `hydrology.build` composes five modules, one
+algorithm each: `depressions` (Priority-Flood), `drainage` (D8, topological
+levels, accumulation), `runoff` (Thornthwaite PET, Fu/Budyko), `lakes` (a
+single-level Fill-Spill-Merge water balance) and `rivers` (Strahler order,
+polylines). What running it established:
+
+- **Timing, numpy only**: ea at 0.1 deg 7.8 s (flood 3.4, drainage 1.4,
+  runoff 0.9, lakes 0.3, writing 1.8), Earth from ETOPO 14.6 s. The first
+  spike flooded all 6.5 M cells with heapq in 49.8 s, 83% of the pops ocean:
+  seeding the coast and flooding land only, over `array`/`bytearray` buffers
+  instead of numpy scalars (each numpy element access boxes a Python object),
+  is what made it 3.6 s. Accumulation and the Strahler pass go level by level
+  (`drainage.levels`: a breadth-first search up from the roots, ~400 levels
+  on ea), so no Python loop visits every cell.
+- **Every land cell drains** to a strictly lower receiver on the
+  epsilon-filled surface, and accumulated land area arrives at the sea exactly
+  (checked on ea). Neighbours wrap in longitude and cross each pole.
+- **Water balance on ea**: runoff ratio 0.42 (P 437, PET 573, E 253 mm a
+  year; Earth's land is ~0.35-0.4), lakes 1.9% of land (Earth ~2%), 106
+  terminal lakes, 18 salt flats, the largest river 18 400 m3/s.
+- **On Earth's real relief** (ETOPO 2022 averaged to 0.1 deg, climate from
+  climate.py): the Amazon, Orinoco, Parana, Nile, Niger and Zambezi drain to
+  the right coasts; Victoria, Tanganyika, Malawi, the Sudd, Chad and the
+  Altiplano come out where they are. Wrong: the Congo's Cuvette Centrale
+  fills into one large lake, since its outlet gorge (Livingstone Falls) is
+  narrower than a 11 km cell and averaged away, and some Saharan depressions
+  hold lakes because the modelled climate is wetter there than reality. The
+  largest river carries 43 000 m3/s (the real Amazon 209 000: the climate's
+  known dry tropics, plus PET held at 13.5 cm a month from 26.5 C).
+- **Flats make straight parallel rivers.** Priority-Flood+epsilon drains a
+  flat along the flood front, so a perfectly flat terrace grows hatching: the
+  sample Earth's 8-bit height.png (80 m steps) turned the Amazon into a lake
+  crossed by parallel channels, which real heights do not. orogen's own DEMs
+  are noisy 16-bit and show it only on smooth coastal ramps. Barnes et al.'s
+  flat-resolution algorithm (Computers & Geosciences 62:128-135,
+  https://doi.org/10.1016/j.cageo.2013.01.009) is
+  the fix if that matters.
+- **Sea is everything at or below 0 m**, the project's rule (the map and
+  Blender use it too), so the Caspian is sea here.
+
+## Erosion and deposition (2026-10-18, `erosion.py`)
+
+The DEM carved by rivers and glaciers, eroded sediment deposited downstream,
+on a copy of the terrain. One algorithm: Yuan et al. 2019's erosion and
+deposition law (https://doi.org/10.1029/2018JF004867, after Davy & Lague 2009,
+https://doi.org/10.1029/2008JF001146), dh/dt = -K (pA)^m S + G Qs / (pA), solved
+implicitly receiver-first as Braun & Willett 2013
+(https://doi.org/10.1016/j.geomorph.2012.10.008) with Qs from the previous of
+`ITERATIONS` Gauss-Seidel passes, and Hergarten 2021's glacial erosion
+(https://doi.org/10.5194/esurf-9-937-2021): the same law on the ice flux, with
+meltwater eroding the rest. Yuan et al.'s full text was blocked to automated
+fetching; the law is assembled from the abstract and citing papers (its steady
+state (1 + G/p)^(1/n) checks out), and **the discretisation is ours**. What
+calibrating it on ea (2 Myr, 10 steps) established:
+
+- **The cell's own sediment must be implicit.** Taken from the last iterate,
+  its deposition term has the coefficient G a / A_w, above 1 in dry headwaters,
+  and every pass amplified it: 10^18 m of incision. Solved together with the
+  stream-power term, h' = ((1 + b) h + F h'_r + D_up) / (1 + F + b) with
+  b = G a / A_w, every coefficient is positive.
+- **Mass has to be guarded three times.** Deposition of upstream sediment is
+  capped at what arrives (a cell cannot hold more than reaches it); stream
+  power may only lower a cell (min with the deposition-only height: after a
+  receiver aggrades above its donor, the implicit average would pull the
+  donor up out of nothing); and lakes take only positive sediment (negative
+  iterates dug a lake bed to -13 000 m). The accounting is redone from the
+  final surface: eroded = deposited + exported to the sea + overflowed from
+  full lakes, to 0.06% on ea; the rest is the epsilon lift of flats the flood
+  adds (394 km3 a step on ea).
+- **Base level is sea level, not the sea floor.** Coastal cells drained into
+  sea cells at their depth; sea counts as 0 m, and land stays at
+  `LOWEST_LAND`, so erosion never turns land into sea.
+- **Gauss-Seidel does not converge cell by cell** (the last pass still moves
+  some cell ~60 m), but 3, 5 and 10 passes give the same landscape (lowering
+  in mountains p90 184 / 176 / 170 m) while more passes let the clamps leak
+  (residual 4% at 10): `ITERATIONS` 3.
+- **D8 combs, Rho8 and diffusion do not.** Plain D8 carved straight parallel
+  grooves along the grid's eight directions. Linear hillslope diffusion at
+  100 m2/yr hid them and blurred the mountains; 25 m2/yr kept the texture but
+  not the grooves away; Rho8 receivers (`drainage.receivers` with a generator,
+  Fairfield & Leymarie 1991) let channels branch. Kept: Rho8 + 25 m2/yr, a
+  sub-grid proxy at 11 km cells, not a physical diffusivity (real hillslopes:
+  ~0.01 m2/yr). Parallel gullies remain on long planar slopes, as they form
+  on real ones.
+- **Calibration**: `FLUVIAL_ERODIBILITY` 1e-7 /yr (A in m2, m 0.5): on ea's
+  generated mountains over 2 Myr the lowering above 1500 m is median 31,
+  p90 180, p99 736 m, the deepest valley 3.5 km, 2% of land raised by over
+  10 m; valid for 0.1 deg cells only (slopes are cell-averaged). Glaciated
+  22.5% of land (ea's climate: EF 17.4%, ET 17.4%). 73 s.
+- **On Earth's real relief** (ETOPO, same parameters) the change is small, as
+  it should be on already eroded relief: median 2, p90 60, p99 402 m above
+  1500 m; basins fill (19% of land raised over 10 m); 43% glaciated, the ice
+  sheets' surfaces counted as land and the climate's Arctic too cold. 110 s.
+- Sediment reaching the sea is lost; marine deposition and coastline change
+  are not modelled. Implicit steps are stable at any length but not
+  step-independent (Braun & Willett's own caveat): 0.5 Myr in 2 steps carved
+  1.4 km.
+- **An area of interest** (2026-10-19, `aoi`: polygons in GeoJSON coordinate
+  form, `[[shell, *holes], ...]`, so shamash-core passes what it reads from
+  a GeoPackage without importing shapely) limits erosion to itself. Since
+  2026-10-20 it is one feature of the body's areas.gpkg, chosen by fid (see
+  *Areas* below). Each step's change is weighted by `Grid.area_weight`,
+  clip(2 box_mean(inside) - 1, 0, 1) over `grid.AREA_TAPER` (50 km at the
+  equator; it was `erosion.AOI_TAPER`): exactly 0 everywhere outside
+  the polygons, so the rest of the DEM is bit-identical (checked on ea with a
+  polygon QGIS wrote), ramping to 1 inside the edge. Per step, not once at
+  the end, so rivers entering the area see the uneroded ground outside it.
+  Drainage and the flood stay global. Sediment to the sea and past full
+  lakes cannot be attributed to the area, so the balance leaves them out and
+  reports `aoi_share_of_land` instead. Where incision is strong a 50 km
+  taper still reads as an edge: draw the area around a whole range.
+
+## Sand seas and dunes (2026-10-19, `deserts.py`)
+
+Where sand seas (ergs) lie and which dunes their winds build, as a guide for
+drawing; real dunes are sub-grid at 11 km cells, so nothing here changes the
+DEM. One algorithm: an erg is land whose Köppen class is BWh or BWk, whose
+slope (smoothed over `SLOPE_REACH`) is under `ERG_SLOPE` and whose local mean
+height is below the regional mean (`BASIN_REACH`), sand collecting in
+basins; a majority filter over `MAJORITY_REACH` and `MIN_ERG_KM2` clean it.
+Its wind regime comes from the two solstice wind files `climate.py` writes,
+drift potential proportional to U^3 per arrow (Fryberger & Dean 1979, no
+threshold velocity): RDP/DP over 0.8 is transverse, from 0.3 linear, below
+star (the commonly quoted cut-offs, not checked against the paper), and the
+crest trend maximises the gross bedform-normal transport (Rubin & Hunter
+1987). What running it established:
+
+- **Slope alone does not transfer between worlds.** ea's generated
+  interiors are smooth plateaus: under 1.5 m/km covers 84% of its BW land,
+  against 34% of Earth's (ETOPO). Adding "lower than the region around it"
+  gives ea 37% and Earth 24.5% of the arid land; real sand seas cover about
+  a fifth to a quarter of the world's deserts (an often quoted figure, not
+  checked). Comparing the cell itself with the regional mean made ea's ergs
+  Swiss cheese (its noise detail flips the test cell by cell); comparing the
+  local mean and a majority filter made them coherent.
+- **On Earth** (ETOPO heights, climate.py's climate): 26 ergs. Right: seven
+  across the southern Sahara and Sahel, the Rub' al Khali, the Thar, the
+  Kalahari, the Great Sandy and Tanami. Wrong where the modelled climate is:
+  the central Saharan sand seas (Grand Ergs, Libya) are missing because the
+  model is too wet there, and false ergs sit in Bolivia's lowlands, the Gran
+  Chaco, Manitoba and Minnesota, on the Volga and in Bangladesh (no
+  monsoon). The Taklamakan is missing.
+- **Every erg comes out transverse, RDP/DP 1.00, crests at 150 deg in the
+  north and 30 deg in the south.** climate.py's surface winds keep one
+  direction per circulation cell (a fixed cross-isobar angle), and both
+  solstices fall in the same cell, so there is no bimodal regime to classify.
+  The classifier itself is tested on synthetic winds; it will show linear and
+  star dunes as soon as the winds vary (monthly winds, or topographic
+  steering, would be climate.py's job). ea has no axial tilt, so its seasons
+  are identical anyway.
+- **Timing**: ea 0.9 s, Earth 0.6 s at 0.1 deg.
+- **Cell boxes must share their edges exactly.** Built as centre +- half,
+  neighbouring boxes differed in the last bits (only 38% of edges matched at
+  0.1 deg; at 1 deg they are exact in binary, so tests there cannot see it),
+  and `coverage_union_all` silently returned every cell as its own polygon:
+  34 412 one-cell "ergs", and every lake in hydrology's lakes.geojson since
+  2026-10-18 was a MultiPolygon of cells, 2857 of Earth's 4744 invalid.
+  `Grid.cell_boxes` computes every edge from integer indices; lakes use it
+  now. `plates.cell_boxes` still builds them the old way, rescued by
+  `make_valid` and `tiling.parts`; switching it would change generated
+  plates, so it was left.
+
+## Cities (2026-10-19, `suitability.py`, `settlements.py`)
+
+M6a of shamash-gui's *Draw Networks*: where cities lie and how large they
+are; roads are M6b. Two algorithms: `suitability` scores every cell for a
+recipe of factors, `settlements` places Zipf-sized cities on the score. Both
+run on one 0.25 deg grid (`settlements.NETWORK_RESOLUTION`), the DEM
+coarsened by `climate.regrid`: cities need no 11 km precision, the roads of
+M6b will route on the same grid, and coast distance alone took 7 s at 0.1 deg
+on Earth. What calibrating against Black Marble's night lights on Earth
+(ETOPO relief, climate.py's climate) established:
+
+- **Night lights must be thresholded.** The cached Black Marble draws land
+  as a grey base, brighter over deserts and ice, so ranking raw brightness
+  measured the base map (coasts came out negatively correlated). The share of
+  pixels above 120 per 0.25 deg cell, "lit" over 5%, is the target: 6.3% of
+  habitable land. Spearman ties on the dark majority; AUC (the chance that a
+  lit cell outscores a dark one) and the lit share among the top-ranked cells
+  are the measures.
+- **Plant productivity is the wrong base.** The Miami model (Lieth 1975,
+  constants verified in Adams et al. 2004's Table B.3) peaks in the hot wet
+  tropics, and cities piled into Borneo, Venezuela and the Gulf of Guinea:
+  19-20% of its top 1% of cells are lit. A cultivable climate after the form
+  of Ramankutty et al. 2002 (growing degree days times the moisture index
+  AET/PET, each a ramp; their constants paywalled, ours instead) saturates
+  in both temperate and tropical land: 29% lit in its top 1%. Miami is gone.
+- **Factors are bounded bonuses, not requirements.** score = prod (FLOOR +
+  f)^w. With FLOOR 0.01 a cell far from the coast lost a factor 35 and no
+  city was more than 120 km inland, where 59% of lit cells are. FLOOR 0.3
+  bounds each factor to 4.3^w, so the weights set importance: fertile 3,
+  coast 0.5, river 0.5, flat 0.5, lake 0.25. Coast 1 would put 21-25% of
+  cities on lit ground but only ~20% inland; coast 0.5 gives 14-17% lit and
+  ~55% inland. Night lights over-weight rich coasts, so the inland share won.
+  Flatness and lakes add nothing on Earth at 0.25 deg (the modelled lakes
+  include false Saharan ones); they stay at small weights so cities on
+  invented worlds keep off peaks and like shores.
+- **Weighted chance, not the best free cell.** Placing each city at the
+  argmax fills the top regions and leaves the rest empty. Each city draws
+  its cell with probability proportional to score^`CONCENTRATION` (4: 30-34%
+  of cities lit over three seeds, argmax 34%, 2 gave 26%), outside the
+  exclusion disc of every city placed before it, `spacing` km x
+  (P/P1)^`MARKET_EXPONENT` (0.5, market area proportional to population;
+  heuristic). Fixed cities go first, at their own positions.
+- **On Earth** (100 cities, seed 0): the Midwest, Europe, the Middle East,
+  south-east Australia, eastern China, and many in the Amazon and Congo
+  basins. Wrong with the climate: India nearly empty (no monsoon, so dry),
+  false cities in Kazakhstan, and the wet tropics over-settled because
+  cultivability saturates there while real populations are thin.
+- **Timing**: Earth 6.7 s, ea 5.7 s (STRtree point queries for lakes; a
+  union of Earth's 68 000 old per-cell lake polygons took 3.8 s).
+
+## Roads and sea lanes (2026-10-19, `networks.py`)
+
+M6b: the network between the cities `settlements` placed, on the same 0.25
+deg grid. One multi-source Dijkstra from every city at once gives each cell
+the city cheapest to reach it from; the regions are a Voronoi diagram in
+travel cost and their adjacency is the road graph, each edge through the
+cheapest border crossing and traced back to both cities. Gravity flows
+between every pair of cities, routed along the cheapest chain of edges, set
+each edge's traffic and class (exponent 2 on cost, a later convention; Zipf 1946 used 1). What running it on ea and Earth established:
+
+- **One flood, not one per city**: all land and sea at 0.25 deg (1 M cells)
+  floods in 2.0-2.5 s with `array` buffers, the `depressions.flood` idiom;
+  a search per city would have taken minutes.
+- **Cell-averaged slopes do not stop roads at mountains.** 1000 m over a
+  28 km cell is a 3.6% grade, which Tobler barely penalises, and the
+  Levant-Caspian highway crossed the Caucasus head-on. The relief inside
+  each cell (the standard deviation of the 0.1 deg DEM, `relief`: Caucasus
+  509 m, Alps 218, the Hungarian plain 4, Tibet's smooth plateau 69) is the
+  fix: cost x (1 + relief / `RELIEF_SCALE`). The highway now takes the Black
+  Sea coast between the ranges and France's route loops north of the Alps.
+  `HEIGHT_SCALE` and `RELIEF_SCALE` are calibrated by eye, not physical.
+- **Water is freight cost, not speed.** Boats at 8 km/h against 5 on foot
+  made rivers only 1.8x better, but trade by water was several times
+  cheaper than overland: river and sea cost `RIVER_SHARE` 0.25 and
+  `SEA_SHARE` 0.1 of flat ground per km (heuristic; historical cost ratios
+  not checked against a source). Costs are hours on flat ground.
+- **Sea is entered only at harbours.** Each port also seeds the nearest
+  water cell within `HARBOUR_REACH` cells, `HARBOUR_HOURS` (12) from its
+  city; otherwise water and land never meet, so the land and sea regions are
+  separate and every sea edge links two harbours. Lakes count as water, so a
+  port on a lake gets its harbour there.
+- **Lanes are straightened by line of sight** ("string pulling"): from each
+  vertex of a lane's water stretch, jump to the farthest later vertex whose
+  straight segment stays on water. The eight-direction grid otherwise drew
+  every lane as staircases of 0, 45 and 90 deg.
+- **On Earth** (M6a's 100 cities): 27 highways, 62 roads, 89 tracks, 8
+  lanes, 41 edges mostly along rivers, 6 island cities unconnected. No lane
+  in the Mediterranean: placement put only one city on its sea coast
+  (Valencia); the "Algiers" is 150 km inland and a port on a modelled lake.
+  Long tracks cross empty interiors between distant neighbours, as region
+  adjacency gives; they stay the lowest class.
+- **Timing**: ea 5.6 s, Earth 4.6 s, on top of the settlements.
+
+## Objects and night lights (2026-10-19, M6c)
+
+- **Objects** are placed by `settlements.place_objects` with the cities'
+  machinery: a recipe `{count, spacing, weights}` per kind is scored by
+  `suitability.score` (with `city` now the proximity to the placed cities)
+  and drawn by weighted chance (`drawn`, shared with the cities) outside a
+  disc of `spacing` km around every object of the same kind. Kinds do not
+  exclude each other, and each kind has its own generator seeded from the
+  seed and `zlib.crc32` of its name, so adding or removing a kind moves no
+  other kind's objects. Seeding by its index in the sorted recipes did not
+  (a mutation probe showed the tests could not tell); Python's `hash` of a
+  string changes between runs. On ea: 30 mines (steep 1, high 1, city 0.3)
+  land on scarps and ranges near cities, 12 temples (high 0.5, river 1,
+  arid 0.5) spread 400 km apart. Objects score 0 where cities do (water,
+  ice), so a recipe cannot put anything on the sea.
+- **Night lights** (`lights.py`): a Gaussian glow per city on an RGBA image
+  of the map's width, the radius from `GLOW_KM` 20 km to 120 km for the
+  largest by the square root of population (area with population), the
+  peak alpha from `DIMMEST` 0.5 to 1, stretched east-west by 1/cos(latitude)
+  so it is round on the sphere; highways faintly (`HIGHWAY_ALPHA`), stamped
+  with `hydrology.stamp`. The first version (30 km for the largest) left
+  most cities at 1-8 px on a 10 000 px map, invisible. A stylised depiction:
+  real night maps also show the scatter of small towns, here there are as
+  many lights as cities.
+- Verified through Blender: the exported night channel carries every city
+  at alpha 140-160, and Blender's night side shows them, but at the scene's
+  daylight exposure only the larger ones (core's `NIGHT_FRACTION` 0.05).
+
+## Areas (2026-10-20)
+
+Fabian's request: every per-body algorithm runs either globally (the default,
+byte-identical to before) or inside one feature of shamash-core's
+`<id>/areas.gpkg`, chosen by fid. Core reads the polygon and passes it on as
+`area` (GeoJSON coordinate form, like erosion's `aoi`); `area=None` takes
+exactly the old code path. Two meanings, decided with Fabian:
+
+- **Change only inside, keep the rest bit-identical**: `dem.build` and
+  `erosion` (unchanged, only the weight moved to `grid.py`). The terrain is
+  composed globally as before (it comes from the plates, and composing part of
+  it would not be cheaper), then blended into the DEM already in `out` with
+  `Grid.area_weight`, the taper erosion uses. With no DEM there, or one at
+  another resolution or elevation range, `previous` refuses: there is nothing
+  to keep. **The 8-bit twin is kept by its own grey values outside the area,
+  not recomputed**: recomputing it from the 16-bit heights read back moves a
+  cell whose height lay just above an 8-bit step down to the step itself
+  (16-bit quantisation), and `png8_grey`'s ceil/floor then gives the other
+  grey. The 16-bit file round-trips exactly (grey / 65535 and back is the same
+  integer), so it needs no such care. `write_png8` was split into `png8_grey`
+  and `write_grey8` for this; the global output is unchanged.
+- **Compute everywhere, replace the results inside, keep the earlier run's
+  outside**: `hydrology`, `deserts`, `settlements` (and through it the roads and
+  lights, which read the merged cities). Catchments, winds and routes cross any
+  border, so nothing is computed locally; the area decides what is kept. This
+  lets a continent get its own settings run by run. No earlier run in `out` is
+  a printed note and nothing outside (core logs a WARNING).
+  - Vector layers go through `grid.on_one_side`: a feature wholly on the
+    wanted side is kept untouched (so a kept feature is byte-identical in the
+    GeoJSON), one across the border is cut with shapely, one only touching
+    the border counts as outside. Without the touching rule, a half kept by
+    one area run was cut again by the next, re-noded with its ring starting
+    elsewhere (a mutation probe catches it). Cut lakes and ergs get their
+    `area_km2` recomputed on the sphere by `equal_area_km2` (Lambert's
+    cylindrical equal-area projection, exact for cell-edge polygons).
+  - Rasters (water.png, runoff_mm.asc) are merged by cell centres inside the
+    polygon, on their own grid. Rasterising at the map's width is the slow
+    part: 0.7 s at 3600 px, 4.9 s at 10 000 px for a rectangle (measured on
+    Windows).
+  - Ergs keep their numbers; new ones are numbered after the highest kept, and
+    their crests follow. deserts.json's `erg_km2` sums the merged ergs while
+    `arid_km2` stays global.
+  - `settlements`: cities and objects outside the area are kept, new ones are
+    drawn only inside (the score is 0 outside) and keep the market radius of
+    every kept city (`place(around=)`) and the spacing of every kept object of
+    their kind. A fixed city (cities.gpkg) is placed when it lies inside or
+    the earlier run did not have it, so one added outside since is not lost
+    and one kept is not doubled. The area gets its own Zipf series (`cities`,
+    `largest`), so ranks are renumbered over the merged list. A fixed city
+    moved in cities.gpkg outside the area stays at its old place too until a
+    global run.
+- **Not climate**: an energy balance and moisture transport are global, so a
+  regional climate does not make sense. It is rebuilt globally on the changed
+  DEM.
+
+The CLI's `--aoi` now reaches dem, hydrology and deserts too; settlements reads
+`area` from input.json, which core writes only when an area is set.
+
+## Details by module
+
+Recovered from the comments and docstrings stripped on 2026-10-16, verbatim: what each module does, what each constant means (with its unit), what each function returns. Sources are cited as comments where they are used. Add a new note under the module it is about.
+
+### `boundaries.py`
+
+The present plate boundaries of a phase, sampled and classified.
+
+Boundaries are where the plates of next/ meet -- the present with overlaps resolved and new seafloor shared along ridges, so the plates tile the globe. Every SPACING degrees along each, the two plates' velocities come from their Euler poles (v = omega x r, the phase's constant rotations): the part across the boundary says whether they close or open, the part along it marks a transform. The crust a few hundred km to each side then names the kind:
+
+```
+closing   continent | continent  -> collision
+          ocean | continent      -> subduction, the ocean going under
+          ocean | ocean          -> island arc, the older floor going under
+opening   continent on either side -> rift; ocean only -> ridge
+sliding   -> transform
+```
+
+Since the rotations are constant, a boundary point has closed at the same rate all phase long: shortening = closing rate x duration (mm/yr x Myr = km).
+
+Constants:
+
+- `SPACING`: Degrees between boundary samples.
+- `SIDE`: Degrees to each side of a boundary at which its crust is looked up.
+- `STILL`: mm/yr below which a boundary is not moving at all.
+- `DOMINANT`: A boundary closes or opens when that part of the motion is at least this share of the sliding part; otherwise it is a transform.
+- `KIND_WINDOW`: Samples to each side over which a boundary's kind, and its shortening, are smoothed along it. Near a threshold the kind flickered from sample to sample (dashed trenches), and shortening jumping between neighbours cut straight steps into the ranges.
+
+Functions:
+
+- `angular_velocities()`: {plate_id: omega, rad/Myr as an xyz vector}.
+- `local_velocity()`: (east, north) velocity in km/Myr, i.e. mm/yr, of a point on a plate.
+- `classify()`: Every boundary sample of the phase's present. age_at(lon, lat) gives the seafloor age there, to tell which ocean floor is older.
+- `smoothed()`: The samples of one boundary line, in order, each taking the commonest kind among its neighbours (with the overriding side of the nearest neighbour of that kind), the side most of its neighbours' normals point to, and the mean shortening around it. Near-equal seafloor ages on both sides of an arc flipped its side from sample to sample, drawing the trench as bars across the boundary.
+- `along()`: (point, unit tangent in east/north) every SPACING degrees of a line.
+- `sample()`: (lon, lat, normal from a into b, closing and sliding mm/yr).
+- `offset()`: The point `degrees` of arc away along an (east, north) direction.
+- `describe()`: Name the boundary and turn its normal towards the overriding side (for a collision, a ridge or a transform the side does not matter).
+- `write()`: The samples as GeoJSON points, to look at in QGIS.
+
+### `climate.py`
+
+A body's climate from its heights and planetary parameters: monthly temperature, precipitation and surface winds, and from them Köppen-Geiger classes (koppen.py). A worldbuilding model, fast enough to rerun after every change of the map, not a GCM.
+
+```
+temperature    a seasonal energy balance model on the lon/lat grid:
+               C dT/dt = Q (1 - albedo) - e sigma T^4 + div(D grad T),
+               after Budyko 1969 and Sellers 1969 in the two-dimensional,
+               seasonal form of North, Cahalan & Coakley 1981,
+               https://doi.org/10.1029/RG019i001p00091. e is the body's
+               effective emissivity (shamash's greenhouse_effect), so the
+               global mean follows the same balance as the body's own
+               surface temperature; ice and snow brighten the albedo but
+               its global mean is held at the body's Bond albedo.
+circulation    the Hadley cell's width from Held & Hou 1980,
+               https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2,
+               anchored to Earth's 30 deg; cells alternate thermally
+               direct and indirect to the pole, and follow the ITCZ, the
+               warmest latitude of each month and longitude.
+ocean          the mixed layer carried by wind-driven gyres and cooled
+               where coastal upwelling brings deep water up (ocean.py).
+precipitation  wet at the ITCZ and along the storm tracks of the
+               thermally indirect cells, dry where the air descends, more in warm air
+               (Clausius-Clapeyron), less the further the air has come
+               over land and the more it has climbed (a semi-Lagrangian
+               sweep upwind), more on windward slopes.
+```
+
+Every coefficient marked heuristic is a guess calibrated on Earth.
+
+Constants:
+
+- `EARTH_PRESSURE`: Earth, the anchor of every scaling here.
+- `EARTH_DIFFUSION`: W/m2/K, the heat transport of Earth's atmosphere and ocean as diffusion of dry static energy on the unit sphere (moist transport multiplies it), calibrated on Earth's zonal mean temperatures (heuristic).
+- `LATENT_HEAT`: Moist transport (Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440): diffusing moist static energy c_p T + L q rather than c_p T multiplies D by 1 + (L / c_p) RH dq_s/dT, with q at this relative humidity over a body with an ocean. Zonal mixing is weaker than meridional by ZONAL_SHARE, or continents could not keep seasons of their own (heuristic).
+- `EARTH_GRADIENT`: Earth's equator-to-pole difference of the model's sea-level temperature over its global mean, the Held & Hou scaling's reference: what gives Earth its 30 deg.
+- `WATER_VAPOUR_FEEDBACK`: Outgoing radiation is linearised about the body's equilibrium temperature T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share on a body with an ocean, where warmer air holds more water vapour, a greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
+- `MIXED_LAYER`: m and J/m2/K, an ocean mixed layer of 50 m; and the share of the air column's heat capacity that takes part in the seasonal cycle over land (heuristic; Siberia's seasons hardly depend on it).
+- `ICE_ALBEDO`: Albedo of ice and snow, and the temperatures (deg C) over which ground and sea go from open to frozen (heuristic).
+- `LAPSE_SHARE`: The environmental lapse rate as a share of the dry adiabat g / c_p: Earth's 6.5 K/km of 9.8.
+- `CONVERGED`: The spin-up ends when no cell's orbit mean moves more than this (K).
+- `ITCZ_REACH`: How far the ITCZ may stray from the equator, as a share of the Hadley cell, and the width (deg of longitude) it is smoothed over.
+- `SURFACE_WIND`: Surface winds: speed at the middle of a cell (m/s) and the angle they cross the isobars at, towards low pressure (heuristic).
+- `P0`: Precipitation, mm per Earth day: P0 times the belt, moisture and inland factors (heuristic, P0 calibrated on Earth's ~1000 mm a year).
+- `INLAND_SCALE`: km over which air loses its moisture over land, its loss per km climbed, and the extra rain per unit of windward slope (heuristic).
+- `GYRE_DEPTH`: The mixed layer is carried by the wind-driven currents (ocean.py): their transport spread over a wind-driven layer GYRE_DEPTH deep (heuristic). Where the wind drives the surface water offshore, water from below wells up at UPWELLING_RATE times the Ekman transport per mixed layer (heuristic), at the temperature of the sea poleward of DEEP_WATER_LATITUDE, where deep water forms. Departure points are traced in substeps of at most ADVECTION_STEP_CELLS grid cells.
+- `ARROW_SPACING`: Wind arrows written every this many degrees.
+
+Functions:
+
+- `build()`: The climate of a body written into out; returns the summary. heights is any whole-globe lon/lat array of metres (rows north first); planet is the mapping shamash-core writes to climate/planet.json.
+- `regrid()`: (land share, mean height of the land part) of each grid cell, from a finer whole-globe array, every fine cell weighted by its area.
+- `spin_up()`: The energy balance model run orbit after orbit to a repeating year: {"months": (12, rows, cols) sea-level temperature in K, "open_albedo", "orbits", "converged"}. cooling is the lapse-rate drop to the ground (K) that decides where it is frozen.
+- `departure()`: (lon, lat) each cell centre's air or water was at dt seconds ago, traced backwards along a velocity field (2, rows, cols), (east, north) in m/s, in substeps of at most ADVECTION_STEP_CELLS cells.
+- `drifted()`: t with `share` of each sea cell replaced by the sea's value at its departure point (semi-Lagrangian advection, `at_departure` an interpolator; land is left out of the interpolation, and a cell whose departure point is mostly land keeps its own), then fixed to the heat content it had (`conserved`).
+- `upwelled()`: t relaxed by `fraction` (per step) towards the deep water's temperature where water wells up, the heat it takes spread back over the globe, as the upwelled water warms again elsewhere (`conserved`).
+- `conserved()`: moved shifted uniformly so its weighted heat content is before's: neither semi-Lagrangian advection nor upwelling conserves it alone (a global fixer).
+- `frozen()`: Share of each cell under ice or snow, from its temperature in K.
+- `diffusion()`: Two implicit solvers, across latitude and along longitude, for (inertia - div(D grad)) T = rhs: each a tridiagonal system per column or row, factored once per orbit (Thomas algorithm), the longitudinal one cyclic (Sherman-Morrison). D scales Earth's transport by pressure, heat capacity, molar mass and rotation as in Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759, and grows with the moisture warm air carries (`moist`), at the temperature (K) of the last orbit.
+- `moist()`: 1 + (L / c_p) RH dq_s/dT of each cell, from the saturation vapour pressure by the Magnus formula (Alduchov & Eskridge 1996, https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2); 1 on a body without an ocean.
+- `factored()`: A solver for tridiagonal systems along axis 0, one per column: the Thomas algorithm's forward sweep done once, its substitution per call.
+- `cyclic()`: factored() for cyclic systems (row 0 and n-1 coupled, as longitude wraps), by Sherman-Morrison: one ordinary solve plus a correction.
+- `circulate()`: Surface winds (12, 2, rows, cols), (east, north) in m/s, and {"hadley": deg, "edges": each cell's poleward edge in the coordinate stretched from the ITCZ (0) to the pole (90), "itcz": (12, cols), "storms": per month (latitudes (1, cols), width in deg) of the storm tracks, the middle of each thermally indirect cell}.
+- `convergence_line()`: (12, cols): the ITCZ, the temperature-weighted mean latitude of the warmest air within ITCZ_REACH of the Hadley cell, after smoothing the temperature over ITCZ_SMOOTHING of longitude.
+- `precipitation()`: (12, rows, cols) mm per Earth day.
+- `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.
+- `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once: a function of the field alone.
+- `sample()`: Bilinear values of a whole-globe grid at lon/lat points, wrapping in longitude.
+- `arrows()`: Arrows of a velocity field (2, rows, cols) every ARROW_SPACING degrees, as GeoJSON lines from each point a third of the spacing per `typical` m/s downstream, or, compressed, with the square root of that length and at most 0.9 of the spacing, so slow flow stays visible beside fast; still points are left out.
+
+### `cli.py`
+
+`orogen VERB PHASE OUT`: one verb per algorithm, each reading a shamash-core tectonics phase directory and writing ESRI ASCII grids into OUT; `orogen reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT, and `orogen climate DEM OUT --planet planet.json` reads a dem.png instead, as `hydrology`, `erosion` (`--aoi area.geojson` limits it to the polygons there), `deserts`, `settlements` (`--input networks/input.json`: settings, fixed cities, river and lake paths) and `networks` (the same input, and the cities.geojson settlements wrote into OUT) do, and `orogen lights NETWORKS_DIR --planet planet.json --map-width W` writes night.png there, with the climate's planet.json.
+
+### `dem.py`
+
+One global DEM of a phase's present, composed from the other algorithms:
+
+```
+base     continents rise from lowlands at the coast to an interior
+         plateau; the sea floor falls from the coast over a shelf and a
+         slope to its age-depth (seafloor.py)
+relief   the boundaries' mountains, trenches and rifts (orogeny.py)
+detail   fractal noise on the sphere (noise.py): gentle everywhere,
+         ridged and stronger where the boundaries raised the ground
+```
+
+Relief and detail scale with Earth's gravity over the body's: the same crust stands higher where it weighs less. That is a first-order guess, not isostasy; the base and the sea floor are left as on Earth. The result is clipped to the elevation range the map project uses.
+
+Constants:
+
+- `COAST_HEIGHT`: m: continental lowland at the coast, and the interior it rises to.
+- `INTERIOR_SCALE`: km over which the land rises (e-folding).
+- `SHELF_DEPTH`: m and km: the shelf break, and the slope from it down to the ocean floor.
+- `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end at 300 km.
+- `ROUGHNESS`: Standard deviation of the detail: m everywhere, and as a share of the relief the boundaries raised, in ridged noise.
+
+Functions:
+
+- `coast_distance()`: km from each cell to the nearest coast, points every 0.1 deg along it; infinite beyond COAST_REACH.
+- `rings()`: Every exterior and interior ring of a (multi)polygon.
+- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*).
+- `previous()`: the heights and 8-bit greys of the DEM in out, refused when there is none or it has another resolution or elevation range.
+
+### `grid.py`
+
+A whole-globe grid in longitude and latitude, the one thing every algorithm here shares: cell centres, polygons rasterised onto it, and the ESRI ASCII grid it is written out as (GDAL and QGIS read it as is).
+
+Row 0 is the northernmost, column 0 starts at -180 deg, as in an equirectangular map image.
+
+Functions:
+
+- `centres()`: (lon, lat) of every cell centre, each an array of shape (height, width).
+- `rasterise()`: Whether each cell centre lies inside the geometry.
+- `at()`: The value of the cell holding (lon, lat).
+- `nearest()`: For every cell, the nearest of a set of points: (cell indices into the flattened grid, point indices, km on the sphere), cells beyond reach_km left out. Points are repeated 360 deg east and west so a cell finds one across the antimeridian; the nearest is picked in the lon/lat plane, its distance then measured on the sphere.
+- `write_png16()`: values as a 16-bit greyscale PNG, low as black and high as white.
+- `write_png8()`: `png8_grey()` written by `write_grey8()`: values as an 8-bit greyscale PNG, low as black and high as white, rounded away from sea level: up above 0 m, down at or below, so no land turns to sea or sea to land. The 8-bit form a drawing program reproduces exactly; Inkscape rounds a 16-bit one with a bias.
+- `write()`: values as an ESRI ASCII grid, NaN as NODATA, with the CRS beside it in a .prj when given.
+- `read_png16()`: The values a Grid wrote with write_png16, black as low and white as high. Only that form is read: 16-bit grey, unfiltered rows.
+- `read_png_rows()`: the raw bytes of an unfiltered PNG of one bit depth and colour type (what `write_png` writes), refusing any other; `read_png8()` and `read_rgba()` are it for 8-bit grey and RGBA.
+- `AREA_TAPER`: km (at the equator) over which an area ramps from nothing at its edge to everything inside (erosion, terrain).
+- `area_weight()`: 0..1 per cell of an area (polygons in GeoJSON coordinate form), exactly 0 everywhere outside it, 1 from `AREA_TAPER` inside its edge.
+- `area_shape()`: the union of such polygons as one shapely geometry.
+- `equal_area_km2()`: km2 of a lon/lat geometry on a sphere of radius m, through Lambert's cylindrical equal-area projection.
+- `on_one_side()`: (feature, cut) for every GeoJSON feature inside (or outside) a shape: untouched when wholly on that side (touching the border counts as outside), cut when across it, left out otherwise.
+- `previous_features()`: the features of a GeoJSON file, none when it does not exist.
+- `great_circle()`: km between points, by the haversine formula.
+- `cell_areas()`: m2 of a cell in each row on a sphere of the radius, as a column to broadcast; they sum to 4 pi r^2.
+- `cell_boxes()`: shapely boxes of the cells at flat indices, every edge computed from integer indices so neighbours share theirs exactly and `coverage_union_all` joins them.
+- `box_mean()`: one box-filter pass, `half` cells to each side, wrapping in longitude and held at the poles; `orogeny.blurred` is two of them.
+- `neighbour()`: flat index of every cell's neighbour one step (dr, dc) away, wrapping in longitude and crossing a pole into the column half way round.
+- `step_length()`: length of that step per row in cells, the east-west part shortened by cos(latitude).
+- `write_png()`, `write_rgba()`: an unfiltered PNG of any colour type; RGBA from (rows, cols, 4) bytes.
+- `read_asc()`: (values with NODATA as NaN, cell size) of an ESRI ASCII grid.
+
+### `depressions.py`
+
+Depression filling and labelling by Priority-Flood+epsilon (Barnes, Lehman & Mulla 2014, https://doi.org/10.1016/j.cageo.2013.04.024), with the plain queue of their improved variant for the cells it raises. Seeded with the sea cells along the coast (`coast`); the sea itself is never flooded.
+
+Constants:
+
+- `EPSILON`: m added to every raised cell over the one that flooded it, so a filled depression still drains to its spill point.
+- `OFFSETS`: the eight (row, column) neighbour steps, shared with drainage.py.
+
+Functions:
+
+- `coast()`: indices of sea cells with a land neighbour.
+- `flood()`: (filled heights, depression label per cell, -1 where not raised, spill cell per depression). A depression is everything flooded from one spill point, so nested ones count as one.
+
+### `drainage.py`
+
+Flow routing on the filled surface.
+
+Functions:
+
+- `receivers()`: D8 (O'Callaghan & Mark 1984, https://doi.org/10.1016/S0734-189X(84)80011-0): each land cell drains to its steepest of eight neighbours, east-west steps shortened by cos(latitude). Sea cells are their own receivers (roots).
+- `levels()`: cells grouped by hops from their root, level 0 the roots: a breadth-first search up the donor lists, one numpy step per level.
+- `accumulate()`: a per-cell quantity summed downstream, level by level; `passes` (0..1 per cell) is the share each cell hands on, 0 for a terminal lake.
+- `accumulate_clamped()`: the same, never below 0: a glacier that has melted carries nothing on.
+- With a random generator, `receivers()` is Rho8 (Fairfield & Leymarie 1991, https://doi.org/10.1029/90WR02658): a diagonal step's length times (2 - r)/sqrt(2), r uniform in [0, 1), as WhiteboxTools implements it; hydrology keeps plain D8.
+
+### `runoff.py`
+
+Runoff from the climate's coarse grids on the fine DEM.
+
+Constants:
+
+- `FU_OMEGA`: 2.6, the parameter of Fu's curve that reproduces Budyko's.
+- `HOT_MONTH`, `HOT_MONTH_PET`: from 26.5 C a month evaporates 135 mm, where Thornthwaite's nomogram lines all meet; his table rises somewhat above it, so hot climates are a little wet here.
+- `EARTH_YEAR_DAYS`: precipitation and PET are per Earth year, as climate.py writes them.
+
+Functions:
+
+- `coarse_index()`: the coarse cell of every fine cell, as climate.regrid maps them.
+- `monthly_temperatures()`: (12, cells) of the cosine year between the coldest and warmest month, shared by PET and cultivability.
+- `downscaled()`: the climate's mean, warmest and coldest temperature and precipitation on the fine grid, temperatures corrected by the lapse rate (LAPSE_SHARE g / c_p) from the land height the climate model used (climate.regrid) to the fine cell's own.
+- `potential_evaporation()`: Thornthwaite 1948 (Geographical Review 38:55-94; DOI not verified), mm per Earth year, over a 12-month cosine year between the coldest and warmest month, 30-day months of 12-hour days.
+- `evaporation()`: actual evaporation by Fu's form of the Budyko curve, E = P (1 + phi - (1 + phi^w)^(1/w)), phi = PET / P (Fu 1981; Zhang et al. 2004, https://doi.org/10.1029/2003WR002710).
+
+### `lakes.py`
+
+A water balance for every depression: Fill-Spill-Merge (Barnes, Callaghan & Wickert 2021, https://doi.org/10.5194/esurf-9-105-2021) on one level, without merging nested depressions separately. All depressions start spilling, their bed (fill of `MIN_LAKE_DEPTH` or more) evaporating as open water (P - PET); any whose outflow is not positive turns terminal and hands nothing on; repeat until no more turn (the set only grows). A terminal lake then fills from its lowest cell up until its net evaporation equals its inflow.
+
+Constants:
+
+- `MIN_LAKE_DEPTH`: m of fill below which a raised cell is a flat, not lake bed.
+- `MIN_LAKE_CELLS`: smaller lakes and salt flats are left out (noise pits).
+- `SALT_FLAT_SHARE`: a terminal depression too dry for a lake of MIN_LAKE_CELLS is a salt flat over its deepest share of fill depth (heuristic).
+- `NONE`, `LAKE`, `TERMINAL`, `SALT_FLAT`, `KINDS`: cell kinds and their names.
+
+Functions:
+
+- `balance()`: {"kind" per cell, "flow" per cell (m3 a year, terminal lakes swallowing theirs), "terminal" and "level" (m) per depression, "inflow" per depression}.
+
+### `rivers.py`
+
+Functions:
+
+- `strahler()`: stream order (Strahler 1957, https://doi.org/10.1029/TR038i006p00913) of every channel cell, level by level from the sources.
+- `segments()`: (lon, lat, order, discharge) per stretch between a source or confluence and the next confluence, the sea or a lake, ending on the cell it joins so lines meet.
+- `parts()`: a polyline split where it jumps across the antimeridian or a pole.
+- `geojson()`: segments as GeoJSON with `order` and `discharge` (m3/s).
+
+### `hydrology.py`
+
+Constants:
+
+- `WATER_RGB`: colour of water.png's water (only its alpha is read downstream).
+- `RIVER_RADIUS`, `WIDEST_RIVER`: px radius of a river at the threshold discharge on a 10000 px map (`REFERENCE_WIDTH`), growing with its fourth root, and the cap.
+
+Functions:
+
+- `water_balance()`: per cell runoff (mm), land runoff, open-water balance and evaporative demand (m3 a year).
+- `build()`: everything written into out: rivers.geojson, lakes.geojson (kind, level m, area km2), runoff_mm.asc on the climate's grid, water.png (RGBA, lakes and rivers, at the map's width) and hydrology.json; returns the summary with timings. With an `area`, `kept_outside` merges them with the earlier run in out.
+- `kept_outside()`: the new rivers, lakes, water image and runoff inside the area and the earlier run's outside it (see *Areas*).
+- `lake_features()`: one polygon per lake, a union of its `Grid.cell_boxes` (only those cells are boxed: all 6.5 M at 0.1 deg would not fit).
+- `coarse_runoff()`: (the climate's grid, the area-weighted mean runoff over the land of each of its cells); it was `write_coarse_runoff`, split so an area can merge it before it is written.
+- `water_image()`, `stamp()`: lakes by nearest cell, rivers as discs every half pixel along each segment.
+
+### `erosion.py`
+
+Constants:
+
+- `FLUVIAL_ERODIBILITY`: K, 1/yr for A in m2 and m 0.5, calibrated on ea at 0.1 deg; map.yml's `erodibility` multiplies it.
+- `AREA_EXPONENT`: m 0.5 (n is 1, which the implicit solver needs).
+- `GLACIER_BAND`: m from the equilibrium line to where all precipitation turns to ice (Hergarten's example band).
+- `HILLSLOPE_DIFFUSIVITY`: m2/yr, the sub-grid smoothing; see above.
+- `ITERATIONS`: Gauss-Seidel passes per step.
+- `LOWEST_LAND`: m land is held at, so it never becomes sea.
+
+Functions:
+
+- `receiver_distance()`: m from each cell to its receiver, on the sphere.
+- `hillslope()`: linear diffusion, implicit across latitude then cyclic along longitude, with climate.py's `factored` and `cyclic`; the sea held at 0 m.
+- `step()`: one time step: flood, Rho8 receivers, discharge and ice flux as areas (A_w: runoff over the body's mean; A_i: ice production p min(-T_warmest / (lapse GLACIER_BAND), 1) accumulated with `drainage.accumulate_clamped`), the Gauss-Seidel solve, lake deposition, diffusion. Returns the heights, sediment exported, lake overflow, the last pass's largest move and the glaciated share.
+- `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `Grid.area_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
+- `build()`: erode() written into out: dem.png, dem_8bit.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
+
+### `deserts.py`
+
+Constants:
+
+- `ARID_CLASSES`: the Köppen classes a sand sea may lie in, found by name in koppen.json.
+- `ERG_SLOPE`: m/km, the steepest smoothed slope of a sand sea.
+- `SLOPE_REACH`: km, half the width of the box the slope and the local mean height are smoothed over.
+- `BASIN_REACH`: km, half the width of the box of the regional mean height a sand sea must lie below.
+- `MAJORITY_REACH`: km, half the width of the majority filter over the mask.
+- `MIN_ERG_KM2`: smaller sand seas are left out.
+- `TRANSVERSE_SHARE`, `LINEAR_SHARE`: RDP/DP above which dunes are transverse, and from which linear; below, star.
+- `SEASONS`: the climate's wind files read.
+- `CREST_SPACING`: degrees between drawn crests (and star dunes).
+- `STAR_SIZE`: degrees of each arm of a drawn star dune.
+
+Functions:
+
+- `arid()`: land in `ARID_CLASSES`, the climate's grid mapped onto the DEM's.
+- `cells()`: km as whole cells at the equator, at least 1.
+- `sandy()`: the arid cells that make a sand sea.
+- `outlines()`: (polygon, km2) per connected sand sea of at least `MIN_ERG_KM2`.
+- `drift()`: (arrow starts, transport vectors east/north proportional to speed^3) of both seasons.
+- `winds_over()`: the vectors of the arrows inside a sand sea, else of the nearest arrow point.
+- `regime()`: (RDP/DP, crest trend 0..179 deg, dune type) of a set of vectors.
+- `crests()`: lines along the trend every `CREST_SPACING`, or small crosses for star dunes, clipped to the sand sea, as a MultiLineString; the trend is drawn in the lon/lat plane, stretched by 1/cos(latitude) so it reads true on an equirectangular map.
+- `build()`: ergs.geojson (`erg`, `dune_type`, `crest_azimuth`, `rdp_dp`, `area_km2`), crests.geojson and deserts.json into out; returns the summary. With an `area`, `kept_outside` merges them with the earlier run in out.
+- `kept_outside()`: the new ergs and crests inside the area, numbered after the highest kept, and the earlier run's outside it.
+
+### `suitability.py`
+
+Constants:
+
+- `FACTORS`: the factor names a recipe may weigh.
+- `FLOOR`: added to every factor before its weight is applied, so a factor of 0 costs at most FLOOR^w.
+- `GROWING_BASE`, `GROWING_DAYS`, `MOISTURE`, `DAYS_PER_MONTH`: deg C above which degree days count, the degree days and AET/PET over which cultivability ramps from 0 to 1 (ours, heuristic).
+- `STEEP_SLOPE`: m/km at which `steep` reaches 1; `SLOPE_REACH`: km of slope smoothing.
+- `WATER_REACH`, `CITY_REACH`: km e-folding of the proximity factors (`city` is for M6c's objects).
+- `GREAT_RIVER`, `SMALL_RIVER`: m3/s between which a river's pull grows (log), from a quarter to all of it.
+- `LAKE_KINDS`: lake kinds that count as water (salt flats do not).
+
+Functions:
+
+- `coarsened()`: the DEM on a coarser grid, land where at least half the area is land.
+- `cultivable()`: 0..1 per cell from the downscaled climate.
+- `ramp()`: values mapped linearly from low..high to 0..1, clipped.
+- `proximity()`: e^(-d/reach) to the nearest of a set of points, 0 beyond 3 reaches, optionally weighted per point.
+- `river_points()`, `lake_shapes()`: hydrology's rivers.geojson vertices with discharge, lakes.geojson's lakes.
+- `river_size()`: 0.25..1 per river vertex by discharge.
+- `lake_mask()`, `river_discharge()`: lake cells (STRtree query of cell centres), and the largest discharge per cell, shared with networks.
+- `factors()`: every factor in 0..1 per cell, plus `habitable` (land, not lake, warmest month above 0 C) and `lake_water`.
+- `score()`: prod (FLOOR + f)^w over a recipe, 0 where not habitable; refuses unknown factors.
+
+### `settlements.py`
+
+Constants:
+
+- `NETWORK_RESOLUTION`: degrees of the grid cities (and M6b's roads) live on.
+- `CITY_RECIPE`: the factor weights for cities, calibrated on Earth (above).
+- `MARKET_EXPONENT`: market radius proportional to population to this power.
+- `CONCENTRATION`: placement probability proportional to score to this power.
+- `PORT_PROXIMITY`: coast or lake factor from which a city is a port (about 28 km).
+
+Functions:
+
+- `zipf()`: populations P1 / r^a for ranks 1..count.
+- `ranked()`: fixed cities paired with populations (their own, taking the nearest rank, else the largest remaining) and the remaining sizes.
+- `market_radius()`: km a city keeps others out of.
+- `exclude()`: zeroes the score within km of a point, on the sphere.
+- `place()`: (cities largest first, how many found no room). `around`: cities already there, whose market radius is excluded first.
+- `geojson()`: cities with name, population, rank, port, fixed.
+- `drawn()`: one cell by weighted chance (score^`CONCENTRATION`), as (lon, lat), or None when nothing is left.
+- `place_objects()`, `objects_geojson()`: objects of every recipe kind, and their GeoJSON (`kind`). `inside`: a cell mask outside which nothing is placed; `around`: objects already there, whose kind's spacing is excluded first.
+- `outside()`: for an area, the cell mask inside it, the fixed cities to place, and the earlier run's cities and objects outside it; for none, nothing kept.
+- `build()`: cities.geojson, objects.geojson, suitability.png (8-bit, the city score) and settlements.json (with placed objects per kind) into out. With an `area`, new cities and objects only inside it, the earlier ones outside kept.
+
+### `networks.py`
+
+Constants:
+
+- `HEIGHT_SCALE`, `RELIEF_SCALE`: m; land cost x (1 + mean height / HEIGHT_SCALE) x (1 + sub-grid relief / RELIEF_SCALE) (calibrated by eye).
+- `RIVER_SHARE`, `SEA_SHARE`: cost per km on a navigable river and on water, as a share of flat ground (heuristic).
+- `HARBOUR_HOURS`, `HARBOUR_REACH`: the cost from a port to its harbour, and how many cells away the harbour may be.
+- `GRAVITY_EXPONENT`: 2, on the travel cost between cities.
+- `CLASS_SHARES`: the top shares of land edges by traffic that are highways and roads; the rest are tracks.
+- `LANE_SHARE`: the top share of sea edges by traffic that are kept as lanes.
+- `SIMPLIFY`: degrees of Douglas-Peucker simplification of the drawn lines.
+
+Functions:
+
+- `hours_per_km()`: Tobler's walking time, averaged over both directions.
+- `relief()`: the standard deviation of land heights inside each coarse cell.
+- `terrain()`: heights, relief, land, water (sea and lakes, none without sea lanes), ice (warmest month at or below 0 C) and navigable river cells.
+- `step_costs()`: per direction, the neighbour index and the cost of stepping there (inf where impassable or between land and water).
+- `cell_of()`, `harbour()`, `seeds()`: the cell of a point, a port's nearest water cell, every city's starts.
+- `flood()`: (cost, owning city, back-pointer) per cell.
+- `borders()`, `traced()`, `edges()`: the cheapest crossing between each pair of touching regions, the path back to a city, the edges with their cells and kind (land, river, sea).
+- `traffic()`: gravity flow per edge.
+- `classified()`, `in_sight()`, `straightened()`, `geojson()`: classes, line-of-sight straightening of lanes, roads.geojson.
+- `build()`: roads.geojson and networks.json into out, reading cities.geojson there.
+
+### `lights.py`
+
+Constants:
+
+- `LIGHT_RGB`: the colour of the lights (warm, sodium-like).
+- `GLOW_KM`: km, the e-folding radius of the smallest and the largest city's glow.
+- `DIMMEST`: peak alpha of the smallest city's glow; the largest reaches 1.
+- `HIGHWAY_ALPHA`, `HIGHWAY_RADIUS`: alpha and px radius (on a 10 000 px map, `REFERENCE_WIDTH`) of lit highways.
+
+Functions:
+
+- `glow()`: a Gaussian added (by maximum) into the alpha array, wrapping in longitude.
+- `image()`: the RGBA night image of cities and highways.
+- `build()`: night.png into the networks directory from cities.geojson and roads.geojson there.
+
+### `history.py`
+
+Where a phase's plates overlapped and pulled apart, accumulated over its snapshots: on a fixed grid, the Myr each cell lay under two or more plates (convergence) and under none (divergence). Cells are places, not crust -- the crust moves on with its plate -- so this is a footprint of where the action was, the raw input for deciding where mountains rise.
+
+Functions:
+
+- `footprint()`: (overlap_myr, gap_myr) arrays over the grid.
+
+### `koppen.py`
+
+Köppen-Geiger climate classes from monthly temperature and precipitation.
+
+The rules are Kottek et al. 2006, "World Map of the Köppen-Geiger climate classification updated", https://doi.org/10.1127/0941-2948/2006/0130, with two generalisations for other worlds: a "month" is a twelfth of the body's year, and summer is each cell's warmest six of them rather than a calendar half-year. Thresholds are in Earth months and years, so precipitation comes in mm per 30 days.
+
+Classes are numbered and coloured as in Beck et al. 2018, https://doi.org/10.1038/sdata.2018.214, so a map can be compared with theirs code for code; their legend has no As (it is merged into Aw), so As is 31, in a colour of our own between Am and Aw.
+
+Constants:
+
+- `CLASSES`: (code, name, (r, g, b)), Beck et al. 2018's legend plus As.
+
+Functions:
+
+- `classify()`: Class codes of every cell: temperature (12, ...) monthly means in deg C, precipitation (12, ...) in mm per 30 days.
+
+### `noise.py`
+
+Seeded fractal noise on the sphere, for the detail no boundary profile draws. Evaluated at each cell's 3D unit vector rather than its lon/lat, so there is no seam at the antimeridian and no pinching at the poles.
+
+The base is Perlin's improved gradient noise (Perlin 2002, "Improving Noise", https://doi.org/10.1145/566654.566636): gradients from the twelve edge directions of a cube, blended by the quintic fade 6t^5 - 15t^4 + 10t^3. A hash of the lattice point stands in for his permutation table, so any seed works without storing one. fbm sums octaves of doubling frequency and halving amplitude; ridged folds each octave at zero (1 - |n|), the sharp crests of mountain noise.
+
+Constants:
+
+- `CHUNK`: Cells evaluated at once, to keep the eight lattice corners in memory.
+
+Functions:
+
+- `lattice_hash()`: A well-mixed unsigned hash of integer lattice points (..., 3).
+- `perlin()`: Gradient noise, about -1..1, at points of shape (n, 3).
+- `fbm()`: Octaves of noise summed and normalised: about -1..1, or 0..1 ridged.
+- `on_sphere()`: fbm at every cell of the grid, through its 3D unit vector, scaled to mean 0 and standard deviation 1 over the globe: raw fbm spreads only about 0.15, and ridged noise centres near 0.64, not 0.5.
+
+### `ocean.py`
+
+Wind-driven ocean currents and coastal upwelling, from a body's surface winds, its sea and its rotation.
+
+The wind's torque on the sea drives one gyre per basin between the trades and the westerlies, and because the Coriolis parameter grows with latitude (the beta effect) each gyre's return flow is squeezed against the western side of its basin: the Gulf Stream and the Kuroshio. Both follow from the Stommel model of the wind-driven circulation, Stommel 1948, https://doi.org/10.1029/TR029i002p00202, which is solved here for the transport streamfunction psi over the sea:
+
+```
+r laplacian(psi) + beta d(psi)/dx = curl(tau) / rho_water
+```
+
+with psi = 0 on land, tau the wind stress by bulk drag and r the bottom friction, set so the western boundary layer r / beta is BOUNDARY_CELLS grid cells wide, as the grid must resolve it. Along a coast where the wind drives the surface water offshore (Ekman transport, tau x k / (rho f)), cold water wells up from below: the Humboldt, Benguela and California coasts.
+
+Known limits: no Antarctic Circumpolar Current (psi = 0 on both sides of a passage lets nothing through), no equatorial cold tongue (Ekman transport is singular at the equator), no thermohaline overturning, and the plane is the lon/lat grid with the sphere's metric terms left out.
+
+Constants:
+
+- `DRAG`: Bulk drag coefficient of wind on the sea surface.
+- `BOUNDARY_CELLS`: Width of the western boundary current in grid cells.
+- `ISLAND_CELLS`: Land patches of fewer cells than this count as sea for the currents, or every islet would be a wall the gyres must go around.
+- `CURRENT_LATITUDES`: Currents are solved within this latitude; beyond it the meridians converge too fast for the plane approximation.
+- `EKMAN_LATITUDE`: No Ekman upwelling this close to the equator, where f vanishes.
+- `RELAXATION`: Over-relaxation factor and convergence of the SOR solve.
+
+Functions:
+
+- `currents()`: ((east, north) transport per unit width in m2/s, (2, rows, cols); the streamfunction psi in m3/s, rows x cols). wind is the annual mean surface wind (2, rows, cols) in m/s; start a previous psi to begin from; open_water open_sea(sea), when already worked out.
+- `stress()`: Wind stress (2, rows, cols) in N/m2, by bulk drag on air of the body's surface pressure at 288 K.
+- `curl()`: d(tau_north)/dx - d(tau_east)/dy, centred, rows north first.
+- `open_sea()`: The sea with land patches under ISLAND_CELLS cells counted as sea.
+- `upwelling()`: Offshore Ekman transport (m2/s) of every coastal sea cell, where the wind drives the surface water away from the coast; 0 elsewhere.
+
+### `orogeny.py`
+
+Relief raised or cut by the plate boundaries, in metres on an Earth-like world (dem.py scales it by gravity).
+
+Every cell takes, for each kind of boundary, its nearest boundary sample of that kind and the profile across it at its signed distance x (km, positive on the side the sample's normal points to: the overriding plate). Each kind is its own field, so a cordillera inland of a trench is not cut off where some other boundary happens to be nearer; where kinds meet, the highest uplift and the deepest cut win. Profiles are heuristics shaped on Earth, not results of a model; the numbers below are where to tune them:
+
+```
+collision   a flat-topped range on both sides, higher and wider with
+            shortening S (Himalaya-Tibet: S ~2500 km, ~5 km plateau)
+subduction  a trench offshore, a cordillera inland (Andes)
+arc         a trench, an island arc on the overriding side (Marianas)
+rift        a valley between raised shoulders (East Africa)
+transform   a narrow fracture valley
+ridge       nothing: seafloor.py's age-depth already raises ridges
+```
+
+Constants:
+
+- `REACH`: km beyond which no boundary shapes the ground.
+- `BLUR`: km of box blur, twice over, on the summed relief: where the nearest sample switches to another boundary line of a different shortening the profiles meet in a straight seam, which this smooths away.
+
+Functions:
+
+- `relief()`: Metres of relief on the grid from the classified boundary samples: the highest uplift any kind raises plus the deepest cut any kind makes. Summing kinds stacked a collision on a cordillera on an arc, 13.8 km.
+- `blurred()`: Two passes of a box blur BLUR km wide, east-west wrapping round the antimeridian, north-south held at the poles.
+- `nearest()`: (signed distance km, shortening km) of each cell to its nearest sample, NaN beyond REACH; the sign says which side of it the cell is.
+
+### `phase.py`
+
+Reading one tectonics phase as shamash-core lays it out, the input of every algorithm here:
+
+```
+<phase>/gplates/tectonics.json         duration, step, the plates' rotations
+<phase>/reconstructed/<kind>_<t>Ma.geojson   plates and continents every step
+<phase>/next/plates.geojson            the present with gaps shared along ridges
+```
+
+Geometries are lon/lat shapely shapes within [-180, 180], keyed by plate id.
+
+Functions:
+
+- `plates()`: {plate_id: geometry} of a GeoJSON of plates; a plate in several features (or parts) becomes one geometry.
+- `land()`: All continents of a GeoJSON as one geometry.
+- `times()`: Every snapshot time of the phase, oldest first.
+
+### `plates.py`
+
+Phase-1 plates, their motion and continents, generated from a convection
+flow field; see *Generated plates* above. `generate` returns plates as
+(plate id, shapely parts), motion as {plate id: {direction, speed, spin}},
+continents as lists of parts, the potential phi, the flow in m/s and the
+fitted spins in rad/s keyed by label.
+
+Constants:
+
+- `DEGREE_TO_FREQUENCY`: noise frequency per convection degree.
+- `FLOW_OCTAVES`: octaves of phi and psi.
+- `ROTATIONAL_SHARE`: weight of the toroidal (psi) flow against the
+  poloidal (phi).
+- `MIN_PLATE_SHARE`: surface share under which a Morse-Smale piece merges.
+- `SPIN_PENALTY`: ridge weight on spin about a plate's centre, per unit of
+  the plate's weight.
+- `FASTEST_TURN`: deg/Myr, the fastest a plate may turn.
+- `MAX_PLATE_SHARE`: surface share over which a plate is split.
+- `PLATES_PER_DEGREE_SQUARED`: big plates kept per degree^2.
+- `SPLIT_FREQUENCY`: the splitting field's frequency, times
+  `DEGREE_TO_FREQUENCY` x 3 (a fixed 3, not the planet's degree).
+- `MICROPLATES_PER_PLATE`: microplates seeded per big plate.
+- `MICROPLATE_AREAS`: smallest and largest microplate, as surface shares.
+- `MICROPLATE_EXPONENT`: N(>A) proportional to A^-exponent (Bird 2003).
+- `MICROPLATE_ROUGHNESS`: relative wobble of a microplate's radius.
+- `MICROPLATE_SPIN`: a microplate's extra spin, relative to its host's.
+- `JUNCTION_WEIGHT`: how much likelier a triple junction seeds a microplate
+  than the most convergent boundary.
+- `CONTINENT_BIAS`, `CONTINENT_FREQUENCY`, `CONTINENT_OCTAVES`: the pull
+  towards downwellings, and the continent noise's frequency (relative to the
+  flow's) and octaves.
+- `MIN_CONTINENT_SHARE`: surface share under which a continent is dropped.
+- `SMOOTHING_CELLS`: simplification tolerance, in cells.
+- `FIRST_PLATE_ID`: 101, as shamash-core numbers drawn plates.
+- `SECONDS_PER_MYR`: Julian years.
+
+Functions:
+
+- `velocity()`, `gradient()`: the flow and the lon/lat gradient (central
+  differences; the east step is held at cos(lat) >= 0.05 near the poles).
+- `steepest()`, `basins()`, `morse_smale()`, `components()`: the
+  Morse-Smale pieces (8-neighbour steepest step, pointer jumping,
+  4-neighbour connected labelling by min-label propagation).
+- `borders()`, `merged()`, `rigid()`, `split()`, `with_microplates()`: the
+  plate-building passes.
+- `fitted_rotations()`, `rigid_fit()`, `speed_scale()`: the rotations and
+  the speed scaling.
+- `rings()`, `plate_motion()`: a plate's parts as coordinate rings, and
+  {plate id: its direction, speed and spin} from the fitted rotations.
+- `plate_polygons()`, `continents()`, `cell_boxes()`: the shapes.
+- `write()`: `seed/{plates,continents}.geojson` with `PLATEID1` (plates
+  with their `direction`, `speed` and `spin`), and
+  `convection.asc` plus `flow.geojson` (the flow as 5-deg arrows, through
+  `climate.arrows`).
+- `summary()`: counts and shares for the log line.
+
+Reconstruct one tectonics phase: the plates and continents drawn at `duration` Ma, each plate turned about its Euler pole at a constant rate until the present (0 Ma).
+
+Its input is what `shamash map tectonics` writes into <phase>/gplates/: tectonics.json (duration, step, every plate's pole and total angle), plates.geojson and continents.geojson (lon/lat, densified to 1 deg). It splits each continent along the plates it lies on, resolves the slivers of imperfect snapping, and writes:
+
+- <phase>/reconstructed/{plates,continents}_<t>Ma.geojson every `step` Myr from `duration` to 0 Ma, which shamash-core brings back into QGIS and Inkscape. The 0 Ma pair is also the plates in present-day coordinates, as GPlates keeps features, so GPlates opens them beside rotations.rot. - <phase>/next/{plates,continents}.geojson: the 0 Ma state as the drawing of a next phase (`ridges.next_state`).
+
+Overlap and gap are reported as a percentage of the surface, for the drawing too: plates that should tile the globe show 0% of each there, and a large overlap is an edge read the wrong way round (one wider than 180 deg).
+
+Functions:
+
+- `snapshot()`: {(plate_id, name): polygons} of features, ((plate_id, name), pieces) pairs as drawn at `duration` Ma, turned to t Ma; plate 0 and plates without a pole stand still.
+- `split_continents()`: ((plate_id, name), polygons) per piece of a continent on a plate, carried by that plate; whatever lies on no plate stays fixed (plate 0), with a warning.
+- `times()`: duration, duration - step, ..., 0 Ma.
+- `write_geojson()`: pieces: ((plate_id, name), polygons) pairs, one feature each.
+
+### `ridges.py`
+
+A phase's present as the drawing of the next one: rigid plates made to tile the globe again. Where they overlap, the plate carrying more continent keeps the ground, as oceanic crust is what subducts; where they pulled apart, the gap is new seafloor, shared between the plates around it along the line equidistant from them -- the mid-ocean ridge.
+
+Constants:
+
+- `RIDGE_SAMPLING`: Spacing, degrees, of the points along a gap's edge from which its new seafloor is shared out between the plates around it.
+
+Functions:
+
+- `next_state()`: The present as the drawing of a next phase: (plates, continents, seafloor). Plates are made disjoint, the one carrying more continent keeping an overlap, and grown over the gaps between them (`ridged`); continents that touch are merged into one landmass each, under the name of their largest part. seafloor is the share of the surface the gaps covered.
+- `ridged()`: Plates grown over the gaps between them, each gap shared out along its ridge. Returns ({key: polygons}, the share of the surface the gaps covered). Distances are taken in the lon/lat plane, so a ridge near a pole is skewed towards it, and a gap cut by the antimeridian is shared out on each side separately.
+
+### `motion.py`
+
+A plate's motion as shamash shows it in QGIS, and back: `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above) at the plate's centre. The one definition shamash-core and `plates.py` both use, so the centre cannot differ between them.
+
+Constants:
+
+- `DENSIFY_DEGREES`: longest edge, degrees, rings are split to before their vector area is summed (edges are straight in the lon/lat plane they were drawn in).
+- `METRES_PER_MYR_PER_MM_PER_YEAR`: 1000.
+- `KEYS`: the three attribute names, in order.
+
+Functions:
+
+- `unit()`: unit vectors of lon/lat in degrees.
+- `densified()`, `shoelace()`: a ring split to `DENSIFY_DEGREES`, and its signed area in the lon/lat plane (positive anticlockwise).
+- `vector_area()`: half the sum of r_i x r_i+1 around a ring: by Stokes on the sphere, the integral of r dA over the region it encloses.
+- `centre()`: the plate's centre, the normalised vector area of its polygons (GeoJSON coordinate form, exterior then holes), each ring oriented by its shoelace sign and holes subtracted; refuses a plate with no area.
+- `east_north()`: east and north unit vectors at a point (east along y at a pole).
+- `attributes()`: {direction, speed, spin} of a rotation vector omega (rad/Myr) at a centre on a sphere of the radius: v = omega x c (Cox & Hart 1986), spin = omega . c.
+- `omega()`: the rotation vector back from the three: (speed / R)(c x heading) + spin c.
+
+### `rotation.py`
+
+Plates turned rigidly about their Euler poles, as lon/lat polygons.
+
+A finite rotation about a pole carries every point of a plate along a small circle around it (Cox & Hart, *Plate Tectonics: How It Works*, 1986, ch. 4); the rotation matrix is Rodrigues'. Turning the vertices is the easy part; the result has to come back as lon/lat polygons within [-180, 180], cut at the antimeridian and closed through a pole a plate now covers. So a polygon is first cut into `CELL`-degree pieces, each far smaller than a hemisphere: each ring of a turned piece then runs the short way between its vertices and winds around a pole either not at all or once. When it does, it is closed through the pole on its inside, which its orientation tells: a rotation keeps it, and the lon/lat plane it was drawn in shows it.
+
+An edge turned within its own great circle's plane -- a meridian edge turned about an axis on the equator 90 deg from it, as an arrow drawn along a meridian does -- passes exactly over a pole, where longitude is undefined. Every rotation is therefore composed with `NUDGE`, a turn too small to see, so that no edge does; one passing close by is split until its way around the pole is followed.
+
+Constants:
+
+- `CELL`: Size, degrees, of the pieces a polygon is cut into before it is turned.
+- `DENSIFY_DEGREES`: Longest edge, degrees, of a piece: as long as the drawn edges are.
+- `WIDEST_STEP`: An edge turned to span more longitude than this is split along its great circle, so its path around a pole is followed, not cut short.
+- `SPLITS`: How often such an edge is halved before it counts as passing over a pole.
+- `JOIN_GRID`: Grid, degrees, the turned pieces are joined on (snap rounding): pieces next to each other share an edge only to the last few bits, and joined exactly they would leave cracks through the plate.
+- `NUDGE_POLE`: Generic axis and angle, degrees, of the turn every rotation is composed with; 1e-6 deg is about 11 cm on Earth.
+
+Functions:
+
+- `matrix()`: The rotation by `angle` degrees, right-handed about the pole at (pole_lat, pole_lon) degrees, as a 3x3 matrix (Rodrigues' formula).
+- `unit()`: (n, 3) unit vectors of lon/lat arrays in degrees.
+- `lonlat()`: (lon, lat) arrays in degrees of (n, 3) vectors.
+- `folded()`: A lon/lat shape folded into [-180, 180]: what lies beyond the antimeridian, as a ring unwrapped across it does, moves 360 deg back.
+- `pieces()`: A lon/lat geometry within [-180, 180] cut along the `CELL` grid, every edge split to `DENSIFY_DEGREES` in the plane it was drawn in. Pieces next to each other share their vertices, so they join up again once turned.
+- `rotated()`: The pieces turned by a rotation matrix, as polygons within [-180, 180] x [-90, 90]. `what` names them when an edge cannot be followed.
+- `_ring()`: One drawn ring turned, as a polygon in one continuous run of longitude, closed through the pole it winds around if it does.
+- `_signed_area()`: Shoelace area of a closed ring: positive when anticlockwise.
+- `_followed()`: Turned ring vertices with every edge spanning more than WIDEST_STEP of longitude split along its great circle until none does.
+
+### `seafloor.py`
+
+Seafloor age and depth at the present of one tectonics phase.
+
+Rigid plates leave the ocean they open as a gap; shamash-core's next/ shares each gap between the plates around it along a mid-ocean ridge. In each plate's half of a gap the crust is youngest at the ridge and as old as the phase at the plate's edge, where the gap began to open when the phase started:
+
+```
+age = duration * d / (d + e),  d: distance to the ridge, e: to the edge
+```
+
+which is exact for constant, symmetric spreading between plates that started out adjacent -- every drawing that tiles the globe. Distances are taken in the lon/lat plane, so a ratio near a pole is skewed. Ocean floor that already existed when the phase began is `duration + initial_age` old; continents have no seafloor age (NaN).
+
+Depth is GDH1, Stein & Stein 1992, https://doi.org/10.1038/359123a0: 2600 + 365 sqrt(t) m below 20 Myr, 5651 - 2473 exp(-0.0278 t) m after.
+
+Constants:
+
+- `INITIAL_AGE`: Myr: how old the ocean floor that a phase starts with is assumed to be.
+
+Functions:
+
+- `polygonal()`: The polygons of an overlay result, without the stray lines and points a GeometryCollection carries along shared edges.
+- `depth()`: Metres below sea level for a seafloor age in Myr (GDH1).
+
+### `tiling.py`
+
+How well a phase's plates tile the globe: the share of the surface they overlap on and leave uncovered, measured in Lambert's cylindrical equal-area plane, and the slivers of imperfect snapping along their shared edges, resolved without asking. Rigid plates that tile the globe when drawn overlap where they converged and leave gaps where they diverged, by the same area.
+
+Constants:
+
+- `SPHERE`: The whole sphere in the plane of longitude and sine of latitude.
+- `NOTICEABLE`: Overlaps and gaps in a drawing smaller than this fraction of the surface are not listed one by one (about 51 000 km2 on an Earth-sized world).
+- `LISTED`: How many of them are printed, largest first.
+- `SLIVER_SHARE`: An overlap or gap is a sliver of imperfect snapping, resolved without asking, when it is under this share of the smallest plate it touches. On the first real drawing every one of 205 slivers was 4% or less, and the two real mistakes (a plate drawn twice, a small plate drawn inside a big one) were 98% and 99%.
+- `SLIVER`: Fragments smaller than this (square degrees) are slivers of a boundary drawn slightly off, not land.
+
+Functions:
+
+- `parts()`: The polygons of whatever an overlay returned, slivers dropped, and sliver holes filled.
+- `surface_fraction()`: Area on the sphere, as a fraction of it: lon/lat polygons measured in Lambert's cylindrical equal-area plane (longitude, sine of latitude).
+- `tiling()`: (overlap, gap) of {key: polygons}, as fractions of the surface.
+- `plate_label()`: A plate as the user finds it in QGIS: id, name and fids.
+- `drawn_world()`: Where plates are drawn: shamash-core holds them within the polar limit.
+- `without_slivers()`: The drawing, (plate_id, name, shape, fids) tuples, with the slivers along its shared edges resolved, and how much of the surface that moved: (drawn, overlap, gap). An overlap sliver stays with the plate of lower id; a gap sliver joins the neighbour it shares the longest border with. Anything larger is left as drawn.
+- `drawing_problems()`: Every noticeable overlap and gap between the drawn plates, largest first, located and naming the plates' ids and QGIS fids.

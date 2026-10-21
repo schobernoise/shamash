@@ -3,7 +3,7 @@
 Algorithms that turn a plate-tectonic history into terrain: the
 reconstruction of the plates themselves, and from it global lon/lat grids that
 GDAL and QGIS read directly. Its input is one tectonics phase as
-[shamash-core](https://codeberg.org/schobernoise/shamash-core) lays it out
+[shamash-core](../core) lays it out
 (`<body>/tectonics/phase-N/`: the plates and continents as drawn and every
 plate's Euler pole; then a snapshot of them every few Myr, and the present with
 new seafloor shared along mid-ocean ridges). shamash-core depends on it and
@@ -12,7 +12,7 @@ calls it in-process.
 Plain Python with numpy and shapely; it never imports GDAL, QGIS or pygplates:
 
 ```bash
-uv pip install --python ~/Dev/projects/shamash/shamash-core/venv/bin/python -e ~/Dev/projects/shamash/shamash-orogen
+uv pip install --python ../core/venv/bin/python -e .
 ```
 
 ## Algorithms

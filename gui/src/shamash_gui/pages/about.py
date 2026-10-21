@@ -20,7 +20,7 @@ LOGO_SIZE = 96
 SAMPLE_ATTRIBUTION = Path(sh.__file__).resolve().parent / "data" / "sample" / "ATTRIBUTION.md"
 DISTRIBUTIONS = ("shamash-gui", "shamash-core", "shamash-orogen", "naturedynamics")
 REPOSITORIES = (
-    ("shamash-core", "https://codeberg.org/schobernoise/shamash-core"),
+    ("shamash", "https://codeberg.org/schobernoise/shamash"),
     ("naturedynamics", "https://codeberg.org/schobernoise/naturedynamics"),
 )
 

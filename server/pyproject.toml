@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.urls]
-Source = "https://codeberg.org/schobernoise/shamash-server"
+Source = "https://codeberg.org/schobernoise/shamash"
 
 [project.scripts]
 shamash-server = "shamash_server.app:serve"

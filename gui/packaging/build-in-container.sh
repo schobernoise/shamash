@@ -35,9 +35,9 @@ collect_licences() {
 }
 
 copy_source /src/naturedynamics naturedynamics
-copy_source /src/shamash/shamash-orogen shamash-orogen
-copy_source /src/shamash/shamash-core shamash-core
-copy_source /src/shamash/shamash-gui shamash-gui
+copy_source /src/shamash/orogen shamash-orogen
+copy_source /src/shamash/core shamash-core
+copy_source /src/shamash/gui shamash-gui
 
 uv venv -q --managed-python --python 3.14 /build/venv
 uv pip install -q --python /build/venv/bin/python \

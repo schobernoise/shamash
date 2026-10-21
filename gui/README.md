@@ -1,6 +1,6 @@
 # shamash-gui
 
-A small floating window that drives [shamash-core](../shamash-core) while you edit the world in Inkscape, QGIS and Blender.
+A small floating window that drives [shamash-core](../core) while you edit the world in Inkscape, QGIS and Blender.
 
 ## Development
 
@@ -16,13 +16,13 @@ A folder is in one of three states (`Project.state`): empty, a world (`world.yml
 
 ## Building the executables
 
-Both builds produce `dist/shamash` (the CLI) and `dist/shamash-gui` (the window), each one file with Python and every dependency inside. They install shamash-core, shamash-orogen and naturedynamics from sibling checkouts, so local changes get built without a release:
+Both builds produce `dist/shamash` (the CLI) and `dist/shamash-gui` (the window), each one file with Python and every dependency inside. They install shamash-core, shamash-orogen and naturedynamics from the checkout, so local changes get built without a release:
 
 ```
-<workspace>/shamash-core
-<workspace>/shamash-orogen
-<workspace>/shamash-gui
-<workspace>/../naturedynamics
+<shamash>/core
+<shamash>/orogen
+<shamash>/gui
+<shamash>/../naturedynamics
 ```
 
 **Linux** needs Docker. The build runs in Ubuntu 22.04, so the binaries run on glibc 2.35 and newer (Ubuntu 22.04+, Debian 12+, Fedora 35+):

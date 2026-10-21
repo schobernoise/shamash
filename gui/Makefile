@@ -2,7 +2,7 @@
 
 venv:
 	uv venv --python 3.14 venv
-	uv pip install --python venv/bin/python -e ../../naturedynamics -e ../shamash-orogen -e ../shamash-core -e ".[build]"
+	uv pip install --python venv/bin/python -e ../../naturedynamics -e ../orogen -e ../core -e ".[build]"
 
 run:
 	venv/bin/python -m shamash_gui.app $(DIR)

@@ -1,6 +1,6 @@
 # shamash-server
 
-The [shamash-core](https://codeberg.org/schobernoise/shamash-core) worldbuilding engine over HTTP, and the browser UI for it (`web/`): post a world, get it back with every property computed. The UI never runs any physics itself: it posts the world you're editing and renders back whatever comes out of a compute. Every edit debounces into one request and the whole screen re-renders from the response, so what you see is always something the `shamash` CLI could also have printed.
+The [shamash-core](../core) worldbuilding engine over HTTP, and the browser UI for it (`web/`): post a world, get it back with every property computed. The UI never runs any physics itself: it posts the world you're editing and renders back whatever comes out of a compute. Every edit debounces into one request and the whole screen re-renders from the response, so what you see is always something the `shamash` CLI could also have printed.
 
 The UI was the separate shamash-web repo until 2026-10-20; the two always deploy together, so they are one repository and one image now.
 
@@ -145,7 +145,7 @@ Why the frontend is shaped the way it is, from its first release (2026.1.0, when
 
 ```bash
 make venv
-make install       # shamash-core editable from ../shamash-core, then this package
+make install       # shamash-core editable from ../core, then this package
 make run           # the API on :8000, with --reload
 make test
 make web-install   # the UI's npm packages

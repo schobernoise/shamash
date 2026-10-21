@@ -1,6 +1,6 @@
 param(
-    [string]$Core = "$PSScriptRoot\..\..\shamash-core",
-    [string]$Orogen = "$PSScriptRoot\..\..\shamash-orogen",
+    [string]$Core = "$PSScriptRoot\..\..\core",
+    [string]$Orogen = "$PSScriptRoot\..\..\orogen",
     [string]$NatureDynamics = "$PSScriptRoot\..\..\..\naturedynamics"
 )
 $ErrorActionPreference = "Stop"

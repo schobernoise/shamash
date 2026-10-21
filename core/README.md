@@ -13,12 +13,14 @@ Worldbuilding is an incredibly complex process. This application will never aim 
 
 But the very thing you are seeking to do - describing a reality by natural laws - is something we humans perfected since 300.000 years by immitating our natural surroundings (impressions), using them to express our feelings, pain and pleasure (expressions). This enables you to describe your newly formed reality in a way far more compley than any table of figures can. **Put your world into writing, not into a table, so other humans can comprehend what you are creating.**
 
-## The shamash repositories
+## The shamash packages
 
-shamash is split by audience:
+shamash is one repository, split by audience into packages:
 
-- **shamash-core** (this repo) — the physics engine and the `shamash` CLI. Published on PyPI.
-- **[shamash-server](https://codeberg.org/schobernoise/shamash-server)** — the HTTP API around the engine and the React frontend for it, in one image.
+- **shamash-core** (`core/`, this one) — the physics engine and the `shamash` CLI. Published on PyPI.
+- **[shamash-orogen](../orogen)** — the terrain, climate and network algorithms core calls. Published on PyPI.
+- **[shamash-gui](../gui)** — the window that drives core, shipped as one executable per OS.
+- **[shamash-server](../server)** — the HTTP API around the engine and the React frontend for it, in one image.
 
 ## Getting started
 
@@ -33,7 +35,7 @@ For development, a Makefile is provided:
 
 ```bash
 make venv
-uv pip install --python venv/bin/python -e ../naturedynamics   # the physics backend, as a sibling checkout
+uv pip install --python venv/bin/python -e ../../naturedynamics   # the physics backend, as a sibling checkout
 make install
 make run
 make test
@@ -147,10 +149,14 @@ tag on `main`, and `codeberg` only ever sees tagged states:
 
 ```bash
 git push origin main                          # every day
-git tag -a v2026.1.1 -m "CLI verbs and output formats"
+git tag -a core-v2026.1.1 -m "CLI verbs and output formats"
 git push origin --tags                        # keep the markers on dev too
-git push codeberg main v2026.1.1              # publish
+git push codeberg main core-v2026.1.1         # publish
 ```
+
+Each package of the monorepo tags its releases with its own prefix
+(`core-v`, `orogen-v`, `server-v`); a plain `v` tag is a release of the
+executables (shamash-gui). Core's tags were `v2026.x` before the monorepo.
 
 Tags go to **both** remotes; commits go to `origin` until they are released.
 Then the same commit goes to PyPI:

@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.urls]
-Source = "https://codeberg.org/schobernoise/shamash-core"
+Source = "https://codeberg.org/schobernoise/shamash"
 
 [project.scripts]
 shamash = "shamash.cli:main"

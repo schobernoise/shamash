@@ -4,18 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-shamash-server is the HTTP layer around **shamash-core** (`~/Dev/projects/shamash/shamash-core`, on PyPI as `shamash-core`, imported as `shamash`): world in, computed world out, the same job as the CLI's `-w`. It was `src/shamash/api/` inside the single `shamash` repo until the split on 2026-10-06; its history up to then is in shamash-core's git log. Its browser UI, formerly the shamash-web repo, lives in `web/` since 2026-10-20: the two always deploy together, so they are one repository and one image. shamash-web's history came along (its last commit moves every file into `web/`, so `git log --follow web/...` reaches past it) and its tags are `web-v2026.2.0` to `web-v2026.3.1`, since two of them clashed with this repo's.
+shamash-server is the HTTP layer around **shamash-core** (`../core` in the shamash monorepo, on PyPI as `shamash-core`, imported as `shamash`): world in, computed world out, the same job as the CLI's `-w`. It was `src/shamash/api/` inside the single `shamash` repo until the split on 2026-10-06; its history up to then is in shamash-core's git log. Its browser UI, formerly the shamash-web repo, lives in `web/` since 2026-10-20: the two always deploy together, so they are one repository and one image. shamash-web's history came along (its last commit moves every file into `web/`, so `git log --follow web/...` reaches past it) and its tags are `web-v2026.2.0` to `web-v2026.3.1`, since two of them clashed with this repo's.
 
 It is stateless today. **PostgreSQL state management is the next step and is not designed yet** — don't add persistence ad hoc; it gets its own plan.
 
-**Two remotes**, same convention as shamash-core: `origin` (`dev.fs.or.at`) takes every commit, `codeberg` only tagged releases; tags go to both.
+**Two remotes**, the monorepo's, with shamash-core's convention: `origin` (`dev.fs.or.at`) takes every commit, `codeberg` only tagged releases; tags go to both. Server releases are tagged `server-v*` (`v2026.x` before the monorepo).
 
 ## Setup and commands
 
 ```bash
 make venv
-uv pip install --python venv/bin/python -e ../naturedynamics   # optional: physics backend editable
-make install          # shamash-core editable from ../shamash-core, then this package + dev extra
+uv pip install --python venv/bin/python -e ../../naturedynamics   # optional: physics backend editable
+make install          # shamash-core editable from ../core, then this package + dev extra
 make run              # venv/bin/shamash-server --reload
 make test             # stdlib unittest, ~1 s
 make format
@@ -28,7 +28,7 @@ docker compose up --build    # app and API on :8000; needs shamash-core's pinned
 
 `make venv` pins **Python 3.14**, the same as shamash-core; the Docker image runs 3.12, and `requires-python` is `>=3.12`, so both are exercised. Every install goes through `uv pip --python venv/bin/python`, which is why the venv needs no pip of its own.
 
-**The core version is pinned exactly** (`shamash-core==X` in `pyproject.toml`). The API's entity schema *is* the engine's — `GET /v1/schema/entities` is derived from core's models — so an unpinned rebuild would change the API with no commit here saying so. Bumping core is a deliberate edit to that line, followed by `make test` and `make gen` (see *The web app* below). Locally, `make install` puts the sibling checkout in first, so the pin is already satisfied and pip never reaches PyPI for it; **check `venv/bin/python -c "import shamash; print(shamash.__file__)"` points into `../shamash-core`** before believing a core change is live.
+**The core version is pinned exactly** (`shamash-core==X` in `pyproject.toml`). The API's entity schema *is* the engine's — `GET /v1/schema/entities` is derived from core's models — so an unpinned rebuild would change the API with no commit here saying so. Bumping core is a deliberate edit to that line, followed by `make test` and `make gen` (see *The web app* below). Locally, `make install` puts the sibling checkout in first, so the pin is already satisfied and pip never reaches PyPI for it; **check `venv/bin/python -c "import shamash; print(shamash.__file__)"` points into `../core`** before believing a core change is live.
 
 **One console script**, `shamash-server` (`app:serve`). `serve` takes `--host`/`--port`/`--reload`, defaulting to `srv.settings`, which reads `SHAMASH_API_HOST`/`SHAMASH_API_PORT` from the environment — so a container needs no flags and a developer needs no environment. `make run` goes through the script rather than calling `python -m uvicorn` directly, because `serve()` is what reads those settings; invoking uvicorn straight would silently ignore both and always listen on :8000. `--reload` hands uvicorn the **import string** rather than the app object, since the reloader re-imports the module in a fresh process and cannot do that with an object it was handed — passing the object with reload on is silently ignored, so nothing reloads and nothing says why.
 

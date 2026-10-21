@@ -4,7 +4,7 @@ venv:
 	uv venv --python 3.14 venv
 
 install:
-	uv pip install --python venv/bin/python -e ../shamash-core
+	uv pip install --python venv/bin/python -e ../core
 	uv pip install --python venv/bin/python -e ".[dev]"
 
 run:

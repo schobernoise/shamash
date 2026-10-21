@@ -2,11 +2,11 @@
 
 shamash-gui: a small, fixed-size (450×800), frameless, always-on-top window that drives shamash-core while Fabian edits a world in Inkscape, QGIS and Blender. It ships as one executable per OS (PyInstaller onefile): `shamash-gui` (the window) and `shamash` (the CLI, which the projects' `build.sh` calls). Linux and Windows are built and verified. **0.1.0 is released for Linux and Windows (2026-10-20): see Open 2.**
 
-This file is the handoff from the sessions that built and released it (2026-10-18 to 2026-10-20). The other repos' CLAUDE.md files hold their own reasoning:
+This file is the handoff from the sessions that built and released it (2026-10-18 to 2026-10-20). The other packages' CLAUDE.md files, in the same monorepo since 2026-10-21, hold their own reasoning:
 
-- `../shamash-core/CLAUDE.md`: engine, CLI, map projects
-- `../shamash-orogen/CLAUDE.md`: terrain, climate, hydrology, erosion, deserts, settlements, networks, lights
-- `../shamash-server/CLAUDE.md`: the HTTP API and, since 2026-10-20, the browser UI in its `web/` (shamash-web merged in with its history; one image serves both; the shamash-web repos are deleted)
+- `../core/CLAUDE.md`: engine, CLI, map projects
+- `../orogen/CLAUDE.md`: terrain, climate, hydrology, erosion, deserts, settlements, networks, lights
+- `../server/CLAUDE.md`: the HTTP API and, since 2026-10-20, the browser UI in its `web/` (shamash-web merged in with its history; one image serves both; the shamash-web repos are deleted)
 - `../../naturedynamics`: physics formulas
 
 ## How Fabian works (keep to these)
@@ -104,7 +104,7 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
    - Pull all four checkouts and check that they stand at the release state: `git log --oneline <tag>..main` and `git diff --stat <tag>..main` show only documentation and licence commits.
    - `powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1` (see *Windows build* below). It also writes `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses\` (the Python packages' licence files; `collect_licences.py` stops naming any package without one). Run the checklist's quick checks on the new `.exe` files: the first log line names the released core, the CLI story runs, the window opens, the `.exe` icon shows the logo.
    - Zip `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses` as `shamash-gui-<version>-windows-licenses.zip` with Python's `zipfile`, adding each file under its `as_posix()` path relative to `dist`. **Not `Compress-Archive`**: Windows PowerShell 5.1 writes the entry names with backslashes (`licenses\python\…`), which unzip on Linux and macOS turns into single files named with backslashes.
-   - Attach three files to both releases, as `shamash-gui-<version>-windows-x86_64.exe`, `shamash-<version>-windows-x86_64.exe` and the licence zip. Both forges take `POST /api/v1/repos/schobernoise/shamash-gui/releases/<id>/assets?name=<name>` with the file as the multipart field `attachment` and the header `Authorization: token <token>`. The tokens are `FORGEJO_API_TOKEN` and `CODEBERG_API_TOKEN`: on Linux in `~/.local_bashrc`, on Windows in `C:\Users\fabian\Dev\.env` (source it with `set -a` in Git Bash, and never print it). Compare each answer's `size` with the file's, download the public Codeberg copies and compare checksums, then edit the notes' Windows line (`PATCH .../releases/<id>` with a new `body`).
+   - Attach three files to both releases, as `shamash-gui-<version>-windows-x86_64.exe`, `shamash-<version>-windows-x86_64.exe` and the licence zip. Both forges take `POST /api/v1/repos/schobernoise/shamash/releases/<id>/assets?name=<name>` (`shamash-gui` up to 0.1.0, before the monorepo) with the file as the multipart field `attachment` and the header `Authorization: token <token>`. The tokens are `FORGEJO_API_TOKEN` and `CODEBERG_API_TOKEN`: on Linux in `~/.local_bashrc`, on Windows in `C:\Users\fabian\Dev\.env` (source it with `set -a` in Git Bash, and never print it). Compare each answer's `size` with the file's, download the public Codeberg copies and compare checksums, then edit the notes' Windows line (`PATCH .../releases/<id>` with a new `body`).
 2. **Releases (2026-10-20).** naturedynamics 1.4, orogen 0.3.0 and core 2026.6.0 are on PyPI. The GUI is not on PyPI: shamash-gui 0.1.0 is a tag on origin and Codeberg and a release on both (Forgejo: https://dev.fs.or.at/schobernoise/shamash-gui/releases/tag/v0.1.0, Codeberg: https://codeberg.org/schobernoise/shamash-gui/releases/tag/v0.1.0), with `shamash-gui-0.1.0-linux-x86_64`, `shamash-0.1.0-linux-x86_64` and `shamash-gui-0.1.0-linux-licenses.zip` attached, and since the evening of 2026-10-20 `shamash-gui-0.1.0-windows-x86_64.exe`, `shamash-0.1.0-windows-x86_64.exe` and `shamash-gui-0.1.0-windows-licenses.zip`. The Windows files were built on Windows 11 from the release state (the checkouts differed from the tags only in CLAUDE.md, README.md and orogen's LICENSE). Every Codeberg download was checked against the local checksum. Forgejo is release id 30, Codeberg release id 13037519. The `codeberg` remote (`ssh://git@codeberg.org/schobernoise/shamash-gui.git`) follows core's convention: it receives tagged releases only. Codeberg repos are created with the Releases unit off; it was switched on for shamash-gui (`PATCH /repos/...` with `has_releases: true`) and is still off for shamash-core. Forgejo's ssh is git only ("Forgejo does not provide shell access"), so releases go through the API. Ask before every tag, push and publish.
 3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
 4. **Known rough edges:**
@@ -119,7 +119,7 @@ Prerequisites on the Windows box:
 - [uv](https://docs.astral.sh/uv/)
 - Git for Windows: its bash runs `build.sh` and `export.sh`
 - Inkscape, QGIS and Blender in their default install folders (`launchers.WINDOWS_INSTALLS` globs them; `QGIS_PYTHON` and `BLENDER` override)
-- the checkouts as siblings: `<ws>/shamash-core`, `<ws>/shamash-orogen`, `<ws>/shamash-gui`, `<ws>/../naturedynamics`
+- the shamash monorepo checkout (`<shamash>/core`, `<shamash>/orogen`, `<shamash>/gui`) and naturedynamics beside it (`<shamash>/../naturedynamics`)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1

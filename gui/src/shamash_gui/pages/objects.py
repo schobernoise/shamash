@@ -1,0 +1,151 @@
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+import shamash as sh
+
+from shamash_gui import edits
+from shamash_gui.forms import EntityForm
+from shamash_gui.edits import EDIT_ERRORS
+from shamash_gui.widgets import back_button, refill, scrolled
+
+class ObjectsPage(QWidget):
+    def __init__(self, main):
+        super().__init__()
+        self.main = main
+        self.listing = []
+        self.type_filter = QComboBox()
+        self.entity = QComboBox()
+        self.notice = QLabel(wordWrap=True)
+        self.form = EntityForm()
+        self.debounce = QTimer(singleShot=True, interval=300, timeout=self.update_preview)
+        self.form.edited.connect(self.debounce.start)
+        self.computed = QPlainTextEdit(
+            readOnly=True, maximumHeight=100, objectName="computed", lineWrapMode=QPlainTextEdit.LineWrapMode.NoWrap
+        )
+        self.save_button = QPushButton("save", clicked=self.save)
+        self.delete_button = QPushButton("delete…", clicked=self.delete)
+        self.add_button = QPushButton("add child…", clicked=self.add_child)
+        self.new_button = QPushButton("add object…", clicked=self.add_object)
+        self.type_filter.currentTextChanged.connect(lambda _: self.show_entities())
+        self.entity.currentTextChanged.connect(lambda _: self.show_selected())
+        scroll = scrolled(self.form)
+        layout = QVBoxLayout(self)
+        layout.addWidget(back_button(main))
+        layout.addWidget(QLabel("Object Manager", objectName="heading"))
+        for widget in (self.notice, self.type_filter, self.entity):
+            layout.addWidget(widget)
+        layout.addWidget(scroll, 1)
+        layout.addWidget(QLabel("computed"))
+        layout.addWidget(self.computed)
+        for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
+            buttons = QHBoxLayout()
+            for widget in row:
+                buttons.addWidget(widget)
+            layout.addLayout(buttons)
+
+    @property
+    def world(self):
+        return self.main.project.world
+
+    def show_project(self, project) -> None:
+        editable = project.editable
+        self.notice.setText(edits.notice(project))
+        self.show_listing(edits.entities(project.world) if editable else [])
+        if editable and not self.listing:
+            self.notice.setText("The world is empty: add a star first.")
+        for widget in (self.save_button, self.delete_button, self.add_button):
+            widget.setEnabled(editable and bool(self.listing) and not self.main.busy)
+        self.new_button.setEnabled(editable and not self.main.busy)
+
+    def show_listing(self, listing: list) -> None:
+        if listing == self.listing:
+            return
+        self.listing = listing
+        refill(self.type_filter, sorted({type_name for _, type_name in listing}))
+        self.show_entities()
+
+    def show_entities(self) -> None:
+        refill(self.entity, [i for i, t in self.listing if t == self.type_filter.currentText()])
+        self.show_selected()
+
+    def select(self, entity_id: str) -> None:
+        self.listing = edits.entities(self.world)
+        refill(self.type_filter, sorted({t for _, t in self.listing}))
+        self.type_filter.setCurrentText(dict(self.listing)[entity_id])
+        self.show_entities()
+        self.entity.setCurrentText(entity_id)
+
+    def show_selected(self) -> None:
+        entity_id = self.entity.currentText()
+        if not entity_id or self.world is None:
+            return
+        with sh.god.scope():
+            sh.services.Worldloader().load(self.world)
+            entity = sh.god.summons(entity_id)
+            self.form.show_entity(entity)
+            self.show_computed(edits.computed_values(entity))
+
+    def show_computed(self, rows: list) -> None:
+        self.computed.setPlainText("\n".join("{:<28} {}".format(name, value) for name, value in rows))
+
+    def update_preview(self) -> None:
+        entity_id = self.form.entity_id
+        try:
+            rows = edits.preview(
+                self.world,
+                edits.apply_typed({entity_id: self.form.typed()}),
+                lambda: edits.computed_values(sh.god.summons(entity_id)),
+            )
+        except EDIT_ERRORS as error:
+            self.computed.setPlainText("✗ {}".format(error))
+            return
+        self.show_computed(rows)
+
+    def save(self) -> None:
+        typed = self.form.typed()
+        if not typed:
+            sh.logger.info("nothing changed")
+            return
+        try:
+            edits.save(self.world, edits.apply_typed({self.form.entity_id: typed}))
+        except EDIT_ERRORS as error:
+            sh.logger.error("%s", error)
+            return
+        self.show_selected()
+        self.main.world_edited()
+
+    def delete(self) -> None:
+        entity_id = self.form.entity_id
+        dependents = edits.preview(
+            self.world, lambda service: None, lambda: sh.services.EditService().dependents(entity_id)
+        )
+        question = "Delete {} from the world file?".format(entity_id)
+        if dependents:
+            question = "Delete {} and everything hanging off it: {}?".format(entity_id, ", ".join(dependents))
+        if not self.main.confirm("Delete", question):
+            return
+        try:
+            edits.save(self.world, lambda service: service.delete(entity_id, cascade=bool(dependents)))
+        except EDIT_ERRORS as error:
+            sh.logger.error("%s", error)
+            return
+        sh.logger.info("Deleted %s", ", ".join(dependents + [entity_id]))
+        self.listing = []
+        self.show_project(self.main.project)
+        self.main.world_edited()
+
+    def add_child(self) -> None:
+        self.main.pages["add"].preset(parent=self.form.entity_id)
+        self.main.show_page("add")
+
+    def add_object(self) -> None:
+        self.main.show_page("add")
+

@@ -1,0 +1,222 @@
+# CLAUDE.md
+
+shamash-gui: a small, fixed-size (450×800), frameless, always-on-top window that drives shamash-core while Fabian edits a world in Inkscape, QGIS and Blender. It ships as one executable per OS (PyInstaller onefile): `shamash-gui` (the window) and `shamash` (the CLI, which the projects' `build.sh` calls). Linux and Windows are built and verified. **0.1.0 is released for Linux and Windows (2026-10-20): see Open 2.**
+
+This file is the handoff from the sessions that built and released it (2026-10-18 to 2026-10-20). The other repos' CLAUDE.md files hold their own reasoning:
+
+- `../shamash-core/CLAUDE.md`: engine, CLI, map projects
+- `../shamash-orogen/CLAUDE.md`: terrain, climate, hydrology, erosion, deserts, settlements, networks, lights
+- `../shamash-server/CLAUDE.md`: the HTTP API and, since 2026-10-20, the browser UI in its `web/` (shamash-web merged in with its history; one image serves both; the shamash-web repos are deleted)
+- `../../naturedynamics`: physics formulas
+
+## How Fabian works (keep to these)
+
+- **Plan first, ask before editing** anything non-trivial. Never commit, push, tag, publish or create branches without asking; git history is his.
+- **No new dependency** without his approval.
+- **No drive-by changes.** Run `black` only on the files you edited, never on a directory: shamash-core has files that are not black-clean (`core/config.py`, `models/stellar/star.py`, `models/planetary/biosphere.py`). A directory-wide black once reformatted them and they had to be restored.
+- **No comments and no docstrings** in core and orogen code, only source citations at the point of use. Reasoning goes into the repos' CLAUDE.md. The GUI follows the same style.
+- **Fail loudly.** No swallowed errors.
+- **Verify by running real input and looking at the output**:
+  - offscreen GUI drives (`QT_QPA_PLATFORM=offscreen`, click buttons in a script, `window.grab()` screenshots)
+  - frozen-binary runs
+  - renders
+  
+  Core's tests are mutation-probed: break a line, check that a named test fails, restore. Run probes with `PYTHONDONTWRITEBYTECODE=1`, or a same-size mutation leaves a matching `.pyc`.
+- **Cite sources** for every algorithm, and check DOIs before writing them. Two remembered DOIs turned out wrong.
+- **Containers:** Docker, never Podman.
+- **Teaching:** name the techniques used. He keeps a log in his Obsidian vault (`~/Vaults/Notes/notizen/Konzepte aus Claude Sessions.md`, Linux machine): `### date · project · topic`, then techniques, then a Sources list.
+
+## Layout
+
+```
+src/shamash_gui/
+  app.py        main(): font, style.qss, window icon, LogRelay (logging → Qt signal), frozen CLI path
+  window.py     Window: frameless title bar (drag via startSystemMove, _ and × buttons), page stack,
+                log panel (LogView + progress bar), run_job / job_over / rebuild / world_edited
+  project.py    Project snapshot: state empty | world | mapped, stale reasons, ProjectWatcher
+  jobs.py       Job (QThread), in_project, run_streamed (+ relog of CLI records), rebuild
+  launchers.py  host_environment (LD_LIBRARY_PATH restored when frozen), find (Windows install
+                globs), qgis_python (QGIS_PYTHON, python-qgis.bat, or the first python3 that
+                imports qgis.core), launch, open_with_system
+  widgets.py    LogView, SettingsForm (+ SLIDER_SPANS sliders), scrolled(), BodyChooser, refill
+  forms.py      EntityForm (Object Manager fields)
+  edits.py      world-file edits through core's EditService/CreateService/WorldFile
+  pages/        one module per page, registered in pages/__init__.py PAGES and MENU
+  guide.md      user guide + sources, shown on the About page
+  icons/        one game-icons.net SVG per menu page (icons/<page>.svg) + CREDITS.md
+  logo/         logo-black.svg (title bar), logo-yellow.svg (About), icon.png (window/exe)
+  style.qss     the whole theme
+packaging/      shamash.spec (one spec, both OSes), build-linux.sh (Docker ubuntu:22.04),
+                build-in-container.sh, Dockerfile, build-windows.ps1, shamash.ico
+```
+
+A page is a QWidget taking the main window, implementing `show_project(project)`, which the window calls whenever the project snapshot changes.
+
+- **Jobs:** core runs through `Window.run_job(description, action, then=None, rebuild=True)`, one job at a time, off the GUI thread. After a successful job on a mapped project the window chains `jobs.rebuild`: `map refresh`, then `map qgis`, then `build_project.py --overwrite` through QGIS's Python. A job opts out with `rebuild=False` (build everything, refresh, map init). Object Manager edits call `world_edited()`, which reloads the project, then rebuilds.
+- **Log and progress:** everything `sh.logger` emits lands in the log panel. A log line `[i/n] step`, as `build.sh` prints, moves the progress bar; other jobs show a busy bar and elapsed seconds.
+
+## Decisions (all approved by Fabian)
+
+- **Stack:** Python + **PySide6** (LGPL; PyQt6 rejected as GPL) + **PyInstaller onefile** per OS.
+  - Linux is built in Docker `ubuntu:22.04`: PySide6 wheels are manylinux_2_34, so glibc 2.34+ hosts.
+  - The spec drops `platformthemes/libqgtk3` and leaves libGL/libEGL/fontconfig/freetype to the host.
+  - External programs get `LD_LIBRARY_PATH` restored from `LD_LIBRARY_PATH_ORIG`, or QGIS loads the bundled libstdc++ and fails.
+- **The GUI never computes physics.** Everything goes through shamash-core, and new algorithms go into shamash-orogen.
+- **World edits:** text-patched through core's `WorldFile` (ruamel.yaml positions), so hand-written world files keep their layout.
+- **Project story (2026-10-19), world first, map later:**
+  1. New world: empty (the default) / sample Earth / existing file, each written as `world.yml` in the folder
+  2. Object Manager
+  3. Map a body (planets and moons only), via `map init` beside the world file
+  4. Generate World Map (`build.sh`)
+  5. The pipeline pages
+- **Menu order:** Generate World Map, Object Manager, Simulate Tectonics, Shape Topography (terrain only), Simulate Climate Zones, Erosion, Rivers & Deserts (erosion needs the climate), Draw Networks, Plant Colour, About. Add Object is a sub-page of the Object Manager.
+- **`setup.sh` was renamed `build.sh`** in core. Refresh deletes an old `setup.sh` that shamash wrote.
+- **Theme:** Fabian's reference image "BRT Satellite Broadcast System" (2026-10-19).
+  - Colours: black `#000000`, yellow `#f2c318`, dim `#8a7414`, olive `#2b2710`/`#14120a`, disabled `#5c5220`.
+  - 3 px yellow panel borders; headings as yellow strips with black text; the IBM 3270 font (bundled, its licence beside it).
+  - Mockups are on the Linux machine under `~/Nextcloud/projekte/350 shamash/`.
+- **Menu icons** from game-icons.net (CC BY 3.0, recoloured, credited in `icons/CREDITS.md` and on About). The site serves only stock colours; fetch `https://game-icons.net/icons/000000/transparent/1x1/{author}/{name}.svg` and replace `fill="#000"`.
+- **Sliders** only where a typical range makes sense (`SLIDER_SPANS`, log-scaled for spans over two decades). The number field stays the source of truth, and core does the validation.
+- **Licences (2026-10-20):** MIT (`LICENSE`), with `THIRD_PARTY.md` for what the executables bundle and `licenses/` for the texts no wheel ships: LGPL-3.0 and GPL-3.0 (PySide6's wheels carry none; LGPL-3 is a set of permissions on top of GPL-3, so both ship) and ICU 73's, from gnu.org and unicode-org's `release-73-2` tag. The spec bundles all three. After PyInstaller, both build scripts copy them into `dist/` and run `packaging/collect_licences.py`, which copies every runtime distribution's licence files out of its `.dist-info` into `dist/licenses/python/` and exits with an error naming any without one, except PySide6 and shiboken6 (covered by `THIRD_PARTY.md`); it found that shamash-orogen had no LICENSE file. On Linux, `build-in-container.sh` also asks `dpkg -S` which Ubuntu package owns each top-level `.so` in the two executables and copies that package's `/usr/share/doc/<pkg>/copyright` into `dist/licenses/ubuntu/`: PyInstaller pulls about 60 system libraries out of the build image (glib, systemd, libgcrypt, dbus, xcb, libstdc++, ...). Libraries no package owns (Qt's, numpy's, GEOS, libpython) are printed and covered by `THIRD_PARTY.md`.
+- **No external reload:** a running Inkscape, QGIS or Blender cannot be told to reload a file (Inkscape 1.4 has no revert action). The home card shows "↻ reopen" for a program the GUI started that was rebuilt since. The GUI never kills it, since that could lose edits.
+
+## Status on 2026-10-19
+
+Milestones M1–M7 of the process diagram are built:
+- project controls
+- the pipeline pages
+- world editing
+- the climate lock
+- hydrology, erosion, AOI and sand seas
+- cities, roads, sea lanes, objects and night lights
+- look and feel
+
+Verified on Linux:
+- core 271 tests, with every new algorithm mutation-probed
+- an offscreen drive of the whole story, from an empty folder to a built QGIS project and Blender scene in 35 s
+- frozen binaries on Arch and Ubuntu 22.04
+
+Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-gui and naturedynamics, on `main`. `git status` / `git log origin/main..` shows whether a repo has been pushed since.
+
+## Open
+
+1. **Windows rough edges** left over are under *Windows build* as Open, and in core's CLAUDE.md "On Windows". Releasing the Windows executables, as done for 0.1.0 on 2026-10-20:
+   - Pull all four checkouts and check that they stand at the release state: `git log --oneline <tag>..main` and `git diff --stat <tag>..main` show only documentation and licence commits.
+   - `powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1` (see *Windows build* below). It also writes `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses\` (the Python packages' licence files; `collect_licences.py` stops naming any package without one). Run the checklist's quick checks on the new `.exe` files: the first log line names the released core, the CLI story runs, the window opens, the `.exe` icon shows the logo.
+   - Zip `dist\LICENSE`, `dist\THIRD_PARTY.md` and `dist\licenses` as `shamash-gui-<version>-windows-licenses.zip` with Python's `zipfile`, adding each file under its `as_posix()` path relative to `dist`. **Not `Compress-Archive`**: Windows PowerShell 5.1 writes the entry names with backslashes (`licenses\python\…`), which unzip on Linux and macOS turns into single files named with backslashes.
+   - Attach three files to both releases, as `shamash-gui-<version>-windows-x86_64.exe`, `shamash-<version>-windows-x86_64.exe` and the licence zip. Both forges take `POST /api/v1/repos/schobernoise/shamash-gui/releases/<id>/assets?name=<name>` with the file as the multipart field `attachment` and the header `Authorization: token <token>`. The tokens are `FORGEJO_API_TOKEN` and `CODEBERG_API_TOKEN`: on Linux in `~/.local_bashrc`, on Windows in `C:\Users\fabian\Dev\.env` (source it with `set -a` in Git Bash, and never print it). Compare each answer's `size` with the file's, download the public Codeberg copies and compare checksums, then edit the notes' Windows line (`PATCH .../releases/<id>` with a new `body`).
+2. **Releases (2026-10-20).** naturedynamics 1.4, orogen 0.3.0 and core 2026.6.0 are on PyPI. The GUI is not on PyPI: shamash-gui 0.1.0 is a tag on origin and Codeberg and a release on both (Forgejo: https://dev.fs.or.at/schobernoise/shamash-gui/releases/tag/v0.1.0, Codeberg: https://codeberg.org/schobernoise/shamash-gui/releases/tag/v0.1.0), with `shamash-gui-0.1.0-linux-x86_64`, `shamash-0.1.0-linux-x86_64` and `shamash-gui-0.1.0-linux-licenses.zip` attached, and since the evening of 2026-10-20 `shamash-gui-0.1.0-windows-x86_64.exe`, `shamash-0.1.0-windows-x86_64.exe` and `shamash-gui-0.1.0-windows-licenses.zip`. The Windows files were built on Windows 11 from the release state (the checkouts differed from the tags only in CLAUDE.md, README.md and orogen's LICENSE). Every Codeberg download was checked against the local checksum. Forgejo is release id 30, Codeberg release id 13037519. The `codeberg` remote (`ssh://git@codeberg.org/schobernoise/shamash-gui.git`) follows core's convention: it receives tagged releases only. Codeberg repos are created with the Releases unit off; it was switched on for shamash-gui (`PATCH /repos/...` with `has_releases: true`) and is still off for shamash-core. Forgejo's ssh is git only ("Forgejo does not provide shell access"), so releases go through the API. Ask before every tag, push and publish.
+3. **Interactive test on Fabian's i3 desktop:** frameless window dragging (startSystemMove) and always-on-top. Minimise does nothing under i3, which has no iconify.
+4. **Known rough edges:**
+   - Every sand-sea dune comes out transverse: climate.py's winds have one direction per circulation cell.
+   - Earth's city placement is only as right as the modelled climate: India is empty (no monsoon) and the wet tropics are over-settled.
+   - orogen's `plates.cell_boxes` still builds inexact edges (rescued by `make_valid`), left alone so generated plates don't change.
+   - Generated-plate open points are in core's CLAUDE.md.
+
+## Windows build
+
+Prerequisites on the Windows box:
+- [uv](https://docs.astral.sh/uv/)
+- Git for Windows: its bash runs `build.sh` and `export.sh`
+- Inkscape, QGIS and Blender in their default install folders (`launchers.WINDOWS_INSTALLS` globs them; `QGIS_PYTHON` and `BLENDER` override)
+- the checkouts as siblings: `<ws>/shamash-core`, `<ws>/shamash-orogen`, `<ws>/shamash-gui`, `<ws>/../naturedynamics`
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1
+```
+
+It builds a fresh `build\venv` (Python 3.14 via uv), installs the four checkouts non-editable (naturedynamics' editable finder hides it from PyInstaller) and writes `dist\shamash.exe` and `dist\shamash-gui.exe`.
+
+It ran unchanged on Windows 11 on 2026-10-19 (48 MB and 77 MB, no PyInstaller warnings); paths, `--add-data` and the `.ico` needed no fixes. One trap is not the script's: run from inside the Claude desktop app, whose MSIX packaging redirects `%APPDATA%`, uv cannot create or check its `cpython-3.14-…` minor-version junction ("Missing expected target directory for Python minor version link"), and `uv python install --reinstall` fails the same way. `$env:UV_PYTHON_INSTALL_DIR` pointed outside `%APPDATA%` gets round it; a normal terminal does not need it.
+
+The checklist below, in this order (look at the output rather than assuming):
+
+1. The world-first story by CLI (there is no `--version`; the first log line names the version):
+   - `shamash.exe new world.yml --empty`
+   - `shamash.exe create Star --id sun --set mass=1:MSol --set current_age=4.6:Gyr -w world.yml -y`
+   - `shamash.exe create Orbit sun --set semi_major_axis=1:ASol -w world.yml -y`, then `create Planet sun --answer orbit=orbit_1 --set …` with mass, density, albedo_bond, greenhouse_effect, height_observer, rotation_period and subsolar_longitude
+   - `shamash.exe map init <planet> . -w world.yml`
+2. **`dist\shamash-gui.exe`:**
+   - The window icon and the `.exe` icon show the logo.
+   - The title bar drags the window.
+   - The fonts and icons render.
+3. **The GUI story on an empty folder:**
+   - new world, Object Manager (a star, a planet, an atmosphere), map a body
+   - Generate World Map: `build.sh` through Git's bash, and QGIS's Python found (`python-qgis.bat`)
+   - Draw Networks, and its automatic rebuild of the QGIS projects
+4. **Opening QGIS, Inkscape and Blender from the home cards.** The `LD_LIBRARY_PATH` restore is Linux-only. On Windows, check that the programs start with their own DLLs.
+
+Core's CLAUDE.md "On Windows" section has the core-side Windows findings.
+
+### What the first Windows run found (2026-10-19)
+
+All four checks passed with one core fix and one workaround. The empty folder went through a star, a planet, an atmosphere and Tectonics, a mapped body, generated plates, a full build (about 20 min, almost all of it the terrain), Draw Networks with its rebuild, and QGIS 4.2.2, Inkscape and Blender 5.1 opened from the home cards with their own DLLs.
+
+Verified:
+- the window and `.exe` icons show the logo
+- the IBM 3270 font and the menu icons render
+- the title bar drags the window
+- always-on-top holds over a maximised QGIS
+- `python-qgis.bat` is found: the newest of several QGIS installs, by `sorted(glob)`
+
+Fixed in core: `build.sh`'s own `map refresh` rewrote `build.sh` while Git Bash held it open. Windows refuses `os.replace` over an open file (`PermissionError: [WinError 5]`), so Generate World Map stopped at step 2 and left `build.sh.tmp` behind. `_write_script` now leaves an unchanged script alone and removes its `.tmp` when the replace fails (core's CLAUDE.md, Map projects).
+
+Fixed in the GUI the same day. Verified offscreen and with a full build from the rebuilt `.exe`, which took 168 s with the terrain at 1°. The home cards were checked through `launchers.launch` from the source tree, the same call the cards make:
+- **Console windows.** Every console program the GUI started opened a terminal window: bash for `build.sh`, `python-qgis.bat`, and `blender.exe` and `inkscape.com` from the home cards. Windows gives a console program started by a windowed one a console of its own. `run_streamed` and `launch` now pass `launchers.NO_WINDOW` (`subprocess.CREATE_NO_WINDOW` on win32, 0 elsewhere). A full build then opened no console at all.
+- **Inkscape for `export.sh`.** `export.sh` needs `inkscape` on PATH, and `setup_environment` only set `QGIS_PYTHON` and `BLENDER`, so without Inkscape's `bin` on PATH the build stopped at step 9 with "inkscape not found". `setup_environment` now puts the folder of `launchers.find("inkscape")` first on PATH.
+- **`find` prefers the installs on win32.** `WINDOWS_INSTALLS` is globbed before `shutil.which`, for two reasons:
+  - `which` follows PATHEXT, which lists `.COM` first, so with Inkscape on PATH a home card started `inkscape.COM`, the console wrapper;
+  - the first bash on PATH was MSYS2's (`C:\msys64\usr\bin\bash.exe`), not Git's.
+  
+  PATH stays the fallback for a program installed elsewhere.
+- **A failed job shows its reason.** `LogRelay.emit` sent only `record.getMessage()`, so `sh.logger.exception("%s failed")` read "generate plates failed" and the exception never reached the panel; core logs `MissingModelDataError` at DEBUG. It now appends `record.exc_info[1]`: "generate plates failed: [MISSING_MODEL_DATA] 'terra' is missing core data…". Not Windows-specific.
+- **Clipping at 450 px.**
+  - A path has no spaces to wrap at, so the home page's path label alone was 387 px wide in a 376 px viewport. The whole page then ran under the scrollbar, the Blender card included. `widgets.breakable` puts a zero-width space after every `\` and `/` (the 3270 font has the glyph), for the home page's path and the New World page's target.
+  - Simulate Tectonics needed 503 px of 496 and was the one form page not in `scrolled()`, so its form overlapped the buttons. It scrolls now, like Networks and Climate.
+  - Measured on every page offscreen (`page.minimumSizeHint()` against `page.height()`): no page overflows.
+- **"Erosion, Rivers & Deserts"** showed without its `&` in the menu: Qt reads a single `&` as a mnemonic. The menu buttons escape it as `&&`; `MENU` keeps the plain title.
+
+### General fixes (2026-10-20)
+
+From Fabian's screenshots of the main menu and of the climate page at 450 px. Verified offscreen on Windows (every page measured, the create flow driven with scripted answers, a broken world opened) and with the rebuilt `.exe`.
+
+- **Nothing runs past the right edge.** `scrolled()` gives its content a horizontal size policy of `Ignored`, so `QScrollArea` sizes it to the viewport and never to its minimum width, and turns the vertical scrollbar always on, so every page has one fixed column width whether it scrolls or not.
+  - Before, the home page's three app cards needed 441 px in a 396 px viewport, and the climate lock grid 477 px. With horizontal scrolling off, the rest was simply cut: the menu cards' right borders, the climate inputs, buttons and help text.
+  - A content that may not grow needs children that can shrink. `BodyChooser` sizes to `CHOOSER_CHARACTERS` (8) rather than to its longest body id, and the lock grid's "global mean °C (locked)" label wraps.
+  - The Object Manager and Plant Colour scroll through `scrolled()` too, instead of their own `QScrollArea`.
+  - Checked by walking every visible widget of every page and comparing its right edge with its viewport's (or page's) width: none overflows.
+- **More room:** body font 12 → 10 pt (`app.FONT_SIZE`), the log 9 pt, the log panel 130 → 90 px (`LOG_HEIGHT`), and the menu cards 15 → 13 px.
+- **One button width.** Buttons span the content column, which is now the same width everywhere. `SettingsForm` has no margins, so its "save … settings" button is no longer indented against the page's other buttons.
+- **Disabled icons take the disabled text colour.** Qt's own disabled mode lightens a pixmap, which turned the yellow icons white. `widgets.tinted_icon` renders the SVG at 2× and adds a Disabled pixmap filled with `DISABLED_COLOUR` (`#5c5220`, the QSS disabled colour) through `CompositionMode_SourceIn`.
+- **Create asks in the world file's units.** Core asks in SI ("Star mass (kg)"), so a typed 5 meant 5 kg: test-project's star came out at 2.5e-21 MSol. `pages/add.py`'s `in_export_units` wraps the dialog:
+  - it finds the asked field on the type being created, or `semi_major_axis` on the Orbit that a Planet or Moon creates on the chosen parent (the only field core asks of another type);
+  - it asks in that field's `export_unit`, shows the field description under the question, and answers `value:unit`, which core's `coerce` checks through `resolve_value` like `--set` does;
+  - a callable export unit (the Orbit's ASol around a star, km around a planet) is resolved against a stand-in whose parent fields name the chosen parent; the dialog runs inside `edits.save`'s `god.scope()`, so the parent can be summoned;
+  - an answer that already has a colon is passed through.
+  
+  It stays in the GUI so core's question shape does not change; putting the export unit into core's question would serve the CLI too.
+- **Create switched to the object already; a failed save did not reach the log.** On Windows `WorldFile.save`'s `os.replace` failed once with `WinError 5` on a just-written world file. `PermissionError` was not in `EDIT_ERRORS`, so it left the Qt slot, and in the windowed `.exe` an uncaught exception goes nowhere: the create screen stayed with an empty log. `EDIT_ERRORS` includes `OSError` now, core retries the replace, and `app.log_uncaught` (`sys.excepthook`) puts any uncaught exception into the log panel as "uncaught <type>: <message>" and still prints the traceback.
+- **A world that does not load no longer stops the window.** Core now refuses an albedo or emissivity out of range, which makes test-project's world (albedo_bond 123123) unloadable, and the pages loaded the world in `show_project`, so the window could not even open. `project.load` tries the world once and records `world_error`; `Project.editable` is false then, the world pages show `edits.notice` (the error and "edit world file"), and the home page's edit button stays on so it can be fixed. Core logs the error itself when it is raised.
+
+### Areas (2026-10-20)
+
+Terrain, erosion, hydrology, deserts and networks can run inside one feature of `<id>/areas.gpkg` (core's CLAUDE.md, **Areas**). In the GUI:
+- `SettingsForm` shows a chooser for a section's `area` key instead of a number field: "everywhere" (0), then each drawn feature as `fid name`, and a chosen fid that is no longer drawn as "fid (not drawn)" so it is not silently changed. It saves through `set_body_settings` like the other keys. `drawn_areas` reads the file each time the page is shown, and the form's no-change check includes the features, so a polygon drawn in QGIS shows up when the watcher reloads the project. An unreadable areas.gpkg is logged as an error and offers only "everywhere".
+- So the topography, erosion, rivers and networks forms got it with no page change; the *Erosion, Rivers & Deserts* page gained a deserts form (its only setting), and lost the AOI polygon count.
+- `Project.watched` watches areas.gpkg instead of erosion/aoi.gpkg.
+- Verified offscreen on Windows on the sample-Earth project with two areas drawn: the three forms list "everywhere, 1 Africa, 2 Asia", choosing Asia and saving writes `deserts: {area: 2}`, and the reloaded form shows it; screenshot with the theme at 450 px, nothing clipped.
+
+Open, in the GUI:
+- **Generate plates deletes the drawn (empty) `plates.gpkg` even when it fails**: phase-1 went from "drawn ✓" to "drawn -".
+- **The home page said "world changed"** after a full build that followed the last world edit. Not investigated.
+- Object Manager:
+  - add object defaults to Atmosphere on an empty world
+  - add child… does not preselect the selected entity as parent
+  - the field list shows four rows at a time
+- **In QGIS's seam view (`equirectangular-180`), every plate edge crossing 0° is drawn the long way**, as a red line across the whole map: QGIS does not split a line at the view's own antimeridian (qgis/QGIS#30902). The data is right: rendered through PyQGIS on a generated Earth, the default view is clean, and no GeoJSON output has an edge wider than 180° except the polar closures. In Mollweide the plates' edges along ±180° and the poles have only their end points, so QGIS draws chords across the map; densifying them to 1° in `build_project.py`'s `fill_from_seed` (core) would fix that view.
+
+### Create dialog (2026-10-20)
+
+- **`atm_composition` is asked with its typed format.** Core's description gives the world file's form (`{o_2: 20.95, …}`), which `coerce` refuses as "expected a number"; it reads `o_2=20.95,co_2=0.04`. `in_export_units` puts `MAPPING_FORMAT` before the description of any dict field and `MAPPING_EXAMPLE` as the input's placeholder.
+- **The dialog is the window's width and as tall as its wrapped text.** A top-level QDialog is sized from its labels' size hints, not their height for the width they get: the longer hint got 60 px of the 75 it needed and lost its first and last lines, and the dialog came out 533 px wide. `dialog_ask` sets `setFixedSize(width, form.totalHeightForWidth(width))` with the main window's width. A fixed width alone, `ensurePolished()` or a QVBoxLayout did not help.
+- Verified offscreen: an Atmosphere created on a planet through the add page, both dialogs at 450 px with every label at its full height, and the composition written as a mapping.

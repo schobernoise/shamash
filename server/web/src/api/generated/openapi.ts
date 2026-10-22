@@ -144,6 +144,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/worlds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List stored worlds
+         * @description Every stored world, most recently saved first.
+         */
+        get: operations["list_stored_worlds_v1_worlds_get"];
+        put?: never;
+        /**
+         * Store a new world
+         * @description Store a world; it is computed first, and an unreadable one is refused.
+         */
+        post: operations["create_stored_world_v1_worlds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worlds/{world_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a stored world
+         * @description The latest revision of a stored world, computed.
+         */
+        get: operations["open_stored_world_v1_worlds__world_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a stored world
+         * @description Delete a world and all its revisions.
+         */
+        delete: operations["delete_stored_world_v1_worlds__world_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worlds/{world_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a world's revisions
+         * @description Every revision of a world, oldest first.
+         */
+        get: operations["list_stored_revisions_v1_worlds__world_id__revisions_get"];
+        put?: never;
+        /**
+         * Save a new revision
+         * @description Append a revision; it is computed first, and an unreadable one is refused.
+         */
+        post: operations["save_stored_revision_v1_worlds__world_id__revisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worlds/{world_id}/revisions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open one revision
+         * @description One revision of a stored world, computed.
+         */
+        get: operations["open_stored_revision_v1_worlds__world_id__revisions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings": {
         parameters: {
             query?: never;
@@ -259,6 +351,11 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorDetail"];
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /**
          * Quantity
          * @description A dimensional value plus the unit it is written in.
@@ -268,6 +365,59 @@ export interface components {
             value: number;
             /** Unit */
             unit: string;
+        };
+        /**
+         * RevisionList
+         * @description A world's revisions, oldest first.
+         */
+        RevisionList: {
+            /** Revisions */
+            revisions: components["schemas"]["RevisionSummary"][];
+        };
+        /**
+         * RevisionSummary
+         * @description One saved revision of a world.
+         */
+        RevisionSummary: {
+            /** Number */
+            number: number;
+            /** Name */
+            name: string | null;
+            /** Saved At */
+            saved_at: string;
+        };
+        /**
+         * SavedWorld
+         * @description The revision a save just stored.
+         */
+        SavedWorld: {
+            /** Id */
+            id: number;
+            /** Revision */
+            revision: number;
+            /**
+             * Name
+             * @description The world's `name` in this revision.
+             */
+            name: string | null;
+            /**
+             * Saved At
+             * @description ISO 8601, with time zone.
+             */
+            saved_at: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /**
          * World
@@ -321,6 +471,36 @@ export interface components {
          */
         WorldEnvelope: {
             world: components["schemas"]["World"];
+        };
+        /**
+         * WorldList
+         * @description Every stored world, most recently saved first.
+         */
+        WorldList: {
+            /** Worlds */
+            worlds: components["schemas"]["WorldSummary"][];
+        };
+        /**
+         * WorldSummary
+         * @description One stored world, described by its latest revision.
+         */
+        WorldSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string | null;
+            /**
+             * Revision
+             * @description The latest revision's number.
+             */
+            revision: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * Updated At
+             * @description When the latest revision was saved.
+             */
+            updated_at: string;
         };
     };
     responses: never;
@@ -630,6 +810,471 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "application/yaml": unknown;
+                };
+            };
+        };
+    };
+    list_stored_worlds_v1_worlds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldList"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_stored_world_v1_worlds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Stored as revision 1 of a new world. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedWorld"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Another save took this revision number first (code REVISION_CONFLICT). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    open_stored_world_v1_worlds__world_id__get: {
+        parameters: {
+            query?: {
+                /** @description Report the properties that could not be computed. A property that raises is normally omitted, so a world that is parseable but wrong comes back 200 with fields quietly missing. With this on, each entity also carries `_unavailable`, mapping the property name to the error it raised. */
+                diagnostics?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The id a save returned. */
+                world_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest revision, computed: the same body `world:compute` returns for it. The `Shamash-Revision` header names the revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_stored_world_v1_worlds__world_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id a save returned. */
+                world_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone, with every revision. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_stored_revisions_v1_worlds__world_id__revisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id a save returned. */
+                world_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionList"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_stored_revision_v1_worlds__world_id__revisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id a save returned. */
+                world_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Stored as the world's next revision. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedWorld"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Another save took this revision number first (code REVISION_CONFLICT). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    open_stored_revision_v1_worlds__world_id__revisions__number__get: {
+        parameters: {
+            query?: {
+                /** @description Report the properties that could not be computed. A property that raises is normally omitted, so a world that is parseable but wrong comes back 200 with fields quietly missing. With this on, each entity also carries `_unavailable`, mapping the property name to the error it raised. */
+                diagnostics?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The id a save returned. */
+                world_id: number;
+                /** @description A revision number, from 1. */
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description That revision, computed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description No such world or revision (code WORLD_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL unset) or the database is down (STORAGE_UNAVAILABLE). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

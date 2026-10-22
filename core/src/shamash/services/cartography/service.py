@@ -42,9 +42,11 @@ OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 
 TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
 
-TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0}
+TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0, "continents": 0}
 
 CLIMATE = {"resolution": 1.0}
+
+WHOLE_CELL_RESOLUTIONS = tuple(n / 100 for n in range(1, 501) if 18000 % n == 0)
 
 HYDROLOGY = {"river_discharge": 50.0, "area": 0}
 
@@ -435,6 +437,11 @@ class CartographyService:
                         .as_posix()
                     ),
                     "erosion": "../{}/erosion".format(body_id),
+                    "continents": "../{}".format(
+                        sh.services.terrain.continents_path(directory, body_id)
+                        .relative_to(directory)
+                        .as_posix()
+                    ),
                     "areas": "../{}".format(
                         sh.services.areas.areas_path(directory, body_id)
                         .relative_to(directory)
@@ -1147,11 +1154,21 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
                 "bodies.{}.climate.resolution is in degrees per cell, more than 0 "
                 "and at most 5".format(body_id),
             )
+        _check_whole_cells(path, body_id, body, "climate", CLIMATE)
         if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),
                 "bodies.{}.terrain.resolution is in degrees per pixel, more than 0 "
                 "and at most 1".format(body_id),
+            )
+        _check_whole_cells(path, body_id, body, "terrain", TERRAIN)
+        if placement(body, "terrain", TERRAIN)["continents"] not in (0, 1):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.terrain.continents is 0 for the reconstructed continents "
+                "at 0 Ma or 1 for those drawn in {}/continents.gpkg".format(
+                    body_id, body_id
+                ),
             )
         timeline = placement(body, "tectonics", TECTONICS)
         if not 0 < timeline["resolution"] <= 5:
@@ -1160,6 +1177,7 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
                 "bodies.{}.tectonics.resolution is in degrees per cell, more than 0 "
                 "and at most 5".format(body_id),
             )
+        _check_whole_cells(path, body_id, body, "tectonics", TECTONICS)
         if not 0 < timeline["step"] <= timeline["duration"]:
             raise sh.core.exceptions.MapProjectError(
                 str(path),
@@ -1243,6 +1261,20 @@ def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: d
             str(path),
             "bodies.{}.{} takes numbers for {} (got {!r})".format(
                 body_id, key, ", ".join(defaults), given
+            ),
+        )
+
+
+def _check_whole_cells(path: Path, body_id: str, body: dict, key: str, defaults: dict):
+    resolution = placement(body, key, defaults)["resolution"]
+    cells = 180 / resolution
+    if abs(cells - round(cells)) > 1e-6:
+        nearest = sorted(WHOLE_CELL_RESOLUTIONS, key=lambda r: abs(r - resolution))
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "bodies.{}.{}.resolution must divide 180 degrees into whole cells, "
+            "like {:g} or {:g} (got {!r})".format(
+                body_id, key, nearest[0], nearest[1], resolution
             ),
         )
 

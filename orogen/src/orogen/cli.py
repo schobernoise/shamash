@@ -64,6 +64,7 @@ def run_dem(args, grid, crs):
         args.asc,
         crs,
         aoi(args),
+        None if args.continents is None else polygons(args.continents),
     )
     print(
         "elevation {:.0f}..{:.0f} m, land {:.1%} of cells".format(
@@ -329,6 +330,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         "area to work in; erosion and dem change only there, tapered inwards over "
         "{:g} km, and hydrology and deserts keep OUT's earlier results outside "
         "it".format(AREA_TAPER),
+    )
+    parser.add_argument(
+        "--continents",
+        type=Path,
+        help="dem: a GeoJSON of lon/lat polygons, the land instead of the phase's "
+        "continents at 0 Ma; the boundaries stay the phase's",
     )
     parser.add_argument(
         "--input",

@@ -39,7 +39,7 @@ class TopographyPage(QWidget):
         self.build_button.setEnabled(not self.main.busy)
 
     def build(self) -> None:
-        if not self.main.confirm_svg_rewrite():
+        if not self.main.confirm_svg_rewrite() or self.settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("build topography", in_project(directory, sh.services.TerrainService().build))

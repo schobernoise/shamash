@@ -7,7 +7,7 @@ from typing import Any, Dict
 import yaml
 import shamash as sh
 import shamash_server as srv
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
@@ -330,6 +330,238 @@ def config_schema(request: Request) -> Response:
     )
 
 
+_STORAGE_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    404: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "No such world or revision (code WORLD_NOT_FOUND).",
+    },
+    503: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "Storage is off (STORAGE_DISABLED: SHAMASH_DATABASE_URL "
+        "unset) or the database is down (STORAGE_UNAVAILABLE).",
+    },
+    500: _ERRORS[500],
+}
+
+_SAVE_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    **_ERRORS,
+    **_STORAGE_ERRORS,
+    409: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "Another save took this revision number first "
+        "(code REVISION_CONFLICT).",
+    },
+}
+
+_WORLD_ID = Path(ge=1, le=2**63 - 1, description="The id a save returned.")
+_REVISION = Path(ge=1, le=2**31 - 1, description="A revision number, from 1.")
+
+_WORLD_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+            },
+            "application/yaml": {
+                "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+            },
+        },
+    }
+}
+
+
+def _create(data: Dict[str, Any]) -> Dict[str, Any]:
+    _compute(data, srv.payload.JSON, False)
+    return srv.storage.create_world(data)
+
+
+def _append(world_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
+    _compute(data, srv.payload.JSON, False)
+    return srv.storage.append_revision(world_id, data)
+
+
+def _open(
+    world_id: int, number: int | None, media_type: str, diagnostics: bool
+) -> tuple[int, str]:
+    revision, document = srv.storage.read_revision(world_id, number)
+    return revision, _compute(document, media_type, diagnostics)
+
+
+async def _saved_response(request: Request, save, *args) -> Response:
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    saved = await run_in_threadpool(save, *args, data)
+    return Response(
+        content=srv.payload.render(saved, media_out),
+        media_type=media_out,
+        status_code=201,
+    )
+
+
+async def _opened_response(
+    request: Request, world_id: int, number: int | None, diagnostics: bool
+) -> Response:
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    revision, text = await run_in_threadpool(
+        _open, world_id, number, media_out, diagnostics
+    )
+    return Response(
+        content=text,
+        media_type=media_out,
+        headers={"Shamash-Revision": str(revision)},
+    )
+
+
+@v1.post(
+    "/worlds",
+    tags=["worlds"],
+    summary="Store a new world",
+    status_code=201,
+    response_class=Response,
+    responses={
+        201: {
+            "model": srv.schemas.SavedWorld,
+            "content": _WORLD_CONTENT,
+            "description": "Stored as revision 1 of a new world.",
+        },
+        **_SAVE_ERRORS,
+    },
+    openapi_extra=_WORLD_BODY,
+)
+async def create_stored_world(request: Request) -> Response:
+    """Store a world; it is computed first, and an unreadable one is refused."""
+    return await _saved_response(request, _create)
+
+
+@v1.get(
+    "/worlds",
+    tags=["worlds"],
+    summary="List stored worlds",
+    response_class=Response,
+    responses={
+        200: {"model": srv.schemas.WorldList, "content": _WORLD_CONTENT},
+        503: _STORAGE_ERRORS[503],
+        500: _ERRORS[500],
+    },
+)
+async def list_stored_worlds(request: Request) -> Response:
+    """Every stored world, most recently saved first."""
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    worlds = await run_in_threadpool(srv.storage.list_worlds)
+    return Response(
+        content=srv.payload.render({"worlds": worlds}, media_out),
+        media_type=media_out,
+    )
+
+
+@v1.get(
+    "/worlds/{world_id}",
+    tags=["worlds"],
+    summary="Open a stored world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The latest revision, computed: the same body "
+            "`world:compute` returns for it. The `Shamash-Revision` header "
+            "names the revision.",
+        },
+        **_ERRORS,
+        **_STORAGE_ERRORS,
+    },
+)
+async def open_stored_world(
+    request: Request, world_id: int = _WORLD_ID, diagnostics: bool = _DIAGNOSTICS
+) -> Response:
+    """The latest revision of a stored world, computed."""
+    return await _opened_response(request, world_id, None, diagnostics)
+
+
+@v1.delete(
+    "/worlds/{world_id}",
+    tags=["worlds"],
+    summary="Delete a stored world",
+    status_code=204,
+    response_class=Response,
+    responses={204: {"description": "Gone, with every revision."}, **_STORAGE_ERRORS},
+)
+async def delete_stored_world(world_id: int = _WORLD_ID) -> Response:
+    """Delete a world and all its revisions."""
+    await run_in_threadpool(srv.storage.delete_world, world_id)
+    return Response(status_code=204)
+
+
+@v1.get(
+    "/worlds/{world_id}/revisions",
+    tags=["worlds"],
+    summary="List a world's revisions",
+    response_class=Response,
+    responses={
+        200: {"model": srv.schemas.RevisionList, "content": _WORLD_CONTENT},
+        **_STORAGE_ERRORS,
+    },
+)
+async def list_stored_revisions(
+    request: Request, world_id: int = _WORLD_ID
+) -> Response:
+    """Every revision of a world, oldest first."""
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    revisions = await run_in_threadpool(srv.storage.list_revisions, world_id)
+    return Response(
+        content=srv.payload.render({"revisions": revisions}, media_out),
+        media_type=media_out,
+    )
+
+
+@v1.post(
+    "/worlds/{world_id}/revisions",
+    tags=["worlds"],
+    summary="Save a new revision",
+    status_code=201,
+    response_class=Response,
+    responses={
+        201: {
+            "model": srv.schemas.SavedWorld,
+            "content": _WORLD_CONTENT,
+            "description": "Stored as the world's next revision.",
+        },
+        **_SAVE_ERRORS,
+    },
+    openapi_extra=_WORLD_BODY,
+)
+async def save_stored_revision(request: Request, world_id: int = _WORLD_ID) -> Response:
+    """Append a revision; it is computed first, and an unreadable one is refused."""
+    return await _saved_response(request, _append, world_id)
+
+
+@v1.get(
+    "/worlds/{world_id}/revisions/{number}",
+    tags=["worlds"],
+    summary="Open one revision",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "That revision, computed.",
+        },
+        **_ERRORS,
+        **_STORAGE_ERRORS,
+    },
+)
+async def open_stored_revision(
+    request: Request,
+    world_id: int = _WORLD_ID,
+    number: int = _REVISION,
+    diagnostics: bool = _DIAGNOSTICS,
+) -> Response:
+    """One revision of a stored world, computed."""
+    return await _opened_response(request, world_id, number, diagnostics)
+
+
 def _config_dict() -> Dict[str, Any]:
     return dataclasses.asdict(sh.settings.config)
 
@@ -430,7 +662,12 @@ async def put_settings(request: Request) -> Response:
 @router.get("/healthz", tags=["meta"], summary="Liveness", response_model=dict)
 def healthz() -> dict:
     """Confirm the process is up and can answer."""
-    return {"status": "ok", "version": srv.settings.version, "core": sh.__version__}
+    return {
+        "status": "ok",
+        "version": srv.settings.version,
+        "core": sh.__version__,
+        "storage": "on" if srv.settings.database_url else "off",
+    }
 
 
 router.include_router(v1)

@@ -6,9 +6,13 @@ from typing import TYPE_CHECKING
 _SERVICE = "shamash.services.terrain.service"
 
 _EXPORTS = {
+    "CONTINENT_LAYER": _SERVICE,
     "IMAGE_ID": _SERVICE,
     "TerrainService": _SERVICE,
+    "continents_path": _SERVICE,
     "current_dem": _SERVICE,
+    "dem_grid": _SERVICE,
+    "drawn_continents": _SERVICE,
     "terrain_directory": _SERVICE,
 }
 
@@ -27,9 +31,13 @@ def __dir__() -> list[str]:
 
 if TYPE_CHECKING:
     from shamash.services.terrain.service import (
+        CONTINENT_LAYER,
         IMAGE_ID,
         TerrainService,
+        continents_path,
         current_dem,
+        dem_grid,
+        drawn_continents,
         terrain_directory,
     )
 

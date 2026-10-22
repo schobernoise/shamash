@@ -54,13 +54,14 @@ def local_velocity(omega, lon, lat, radius_km) -> numpy.ndarray:
     return numpy.array([v @ east, v @ north])
 
 
-def classify(directory, age_at) -> list:
+def classify(directory, age_at, land=None) -> list:
     settings = phase.settings(directory)
     omega = angular_velocities(settings)
     radius = settings["radius"] / 1000
     duration = float(settings["duration"])
     plates = phase.plates(directory / "next" / "plates.geojson")
-    land = phase.land(phase.snapshot(directory, "continents", 0.0))
+    if land is None:
+        land = phase.present_land(directory)
     shapely.prepare(land)
     samples = []
     ids = sorted(plates)

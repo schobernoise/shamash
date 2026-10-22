@@ -10,10 +10,36 @@ import orogen.grid
 import shamash as sh
 
 IMAGE_ID = "shamash-terrain"
+CONTINENT_LAYER = "continents"
+RECONSTRUCTED = 0
 
 
 def terrain_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "terrain"
+
+
+def continents_path(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "continents.gpkg"
+
+
+def drawn_continents(directory: Path, body_id: str) -> list:
+    path = continents_path(directory, body_id)
+    polygons = (
+        [
+            polygon
+            for feature in sh.services.tectonics.gpkg.read_layer(path, CONTINENT_LAYER)
+            for polygon in sh.services.tectonics.gpkg.polygons(feature["geometry"])
+        ]
+        if path.is_file()
+        else []
+    )
+    if not polygons:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "holds no continents; draw them in QGIS's continents layer (`shamash "
+            "map qgis` creates it) or set terrain.continents to 0",
+        )
+    return polygons
 
 
 def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
@@ -29,6 +55,17 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
     ):
         return eroded
     return terrain
+
+
+def dem_grid(dem: Path, heights) -> orogen.grid.Grid:
+    height, width = heights.shape
+    if width != 2 * height:
+        raise sh.core.exceptions.MapProjectError(
+            str(dem),
+            "is {} x {} px, not 2:1; set a terrain.resolution that divides 180 "
+            "degrees and rebuild it with `shamash map terrain`".format(width, height),
+        )
+    return orogen.grid.Grid(180 / height)
 
 
 class TerrainService:
@@ -64,11 +101,23 @@ class TerrainService:
         )[0]
         out = terrain_directory(directory, body_id)
         polygons = sh.services.areas.area_polygons(directory, body_id, area)
+        continents = (
+            None
+            if settings["continents"] == RECONSTRUCTED
+            else drawn_continents(directory, body_id)
+        )
         sh.logger.info(
-            "%s: building the terrain of %s %s",
+            "%s: building the terrain of %s %s, on %s",
             body_id,
             phase,
             sh.services.areas.described(directory, body_id, area),
+            (
+                "its continents at 0 Ma"
+                if continents is None
+                else "the continents drawn in {}".format(
+                    continents_path(directory, body_id)
+                )
+            ),
         )
         heights = orogen.dem.build(
             phase,
@@ -78,6 +127,7 @@ class TerrainService:
             (float(elevation[0]), float(elevation[1])),
             int(settings["seed"]),
             area=polygons,
+            continents=continents,
         )
         sh.logger.info(
             "%s: elevation %.0f..%.0f m, land %.1f%% of cells",

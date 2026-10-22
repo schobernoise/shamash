@@ -9,6 +9,7 @@ _EXPORTS = {
     "payload": ("shamash_server.payload", None),
     "routes": ("shamash_server.routes", None),
     "schemas": ("shamash_server.schemas", None),
+    "storage": ("shamash_server.storage", None),
     "config": ("shamash_server.config", None),
     "settings": ("shamash_server.config", "settings"),
     "create_app": ("shamash_server.app", "create_app"),
@@ -34,7 +35,7 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:
-    from shamash_server import app, config, errors, payload, routes, schemas
+    from shamash_server import app, config, errors, payload, routes, schemas, storage
     from shamash_server.config import settings
     from shamash_server.app import create_app, serve
     from shamash_server.errors import error_body, error_response, http_status_for
@@ -49,6 +50,7 @@ __all__ = [
     "schemas",
     "serve",
     "settings",
+    "storage",
     "error_body",
     "error_response",
     "http_status_for",

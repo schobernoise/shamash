@@ -81,6 +81,45 @@ class CrsEnvelope(BaseModel):
     wkt: str = Field(description="WKT2:2019 for a sphere of the body's radius.")
 
 
+class SavedWorld(BaseModel):
+    """The revision a save just stored."""
+
+    id: int
+    revision: int
+    name: str | None = Field(description="The world's `name` in this revision.")
+    saved_at: str = Field(description="ISO 8601, with time zone.")
+
+
+class WorldSummary(BaseModel):
+    """One stored world, described by its latest revision."""
+
+    id: int
+    name: str | None
+    revision: int = Field(description="The latest revision's number.")
+    created_at: str
+    updated_at: str = Field(description="When the latest revision was saved.")
+
+
+class WorldList(BaseModel):
+    """Every stored world, most recently saved first."""
+
+    worlds: List[WorldSummary]
+
+
+class RevisionSummary(BaseModel):
+    """One saved revision of a world."""
+
+    number: int
+    name: str | None
+    saved_at: str
+
+
+class RevisionList(BaseModel):
+    """A world's revisions, oldest first."""
+
+    revisions: List[RevisionSummary]
+
+
 class ErrorDetail(BaseModel):
     """The `error` object every failure carries."""
 

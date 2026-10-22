@@ -4,11 +4,12 @@ The [shamash-core](../core) worldbuilding engine over HTTP, and the browser UI f
 
 The UI was the separate shamash-web repo until 2026-10-20; the two always deploy together, so they are one repository and one image now.
 
-Stateless for now — nothing is stored between requests. Persistent worlds on PostgreSQL are next.
+Worlds can be stored on PostgreSQL with their full revision history (see *Stored worlds*). Without a database the server runs stateless, and everything except `/v1/worlds` works the same.
 
 ## Running it
 
 ```bash
+export SHAMASH_DB_PASSWORD=...   # compose refuses to start without it
 docker compose up --build
 curl localhost:8000/healthz
 curl -H 'Accept: application/yaml' localhost:8000/v1/world/default
@@ -24,6 +25,7 @@ Configuration is environment only:
 | `SHAMASH_API_PORT` | `8000` | port |
 | `SHAMASH_WEB_ROOT` | unset (`/srv/web` in the image) | the built UI to serve; unset serves the API alone |
 | `SHAMASH_CONFIG_PATH` | `config.yml` | where `PUT /v1/settings` persists |
+| `SHAMASH_DATABASE_URL` | unset (set by compose) | PostgreSQL for stored worlds, e.g. `postgresql://shamash@127.0.0.1:5432/shamash`; unset turns storage off |
 
 ## Routes
 
@@ -37,7 +39,14 @@ Configuration is environment only:
 | `GET /v1/schema/config` | the same for the simulation settings |
 | `GET`/`PUT /v1/settings` | read and persist the simulation settings |
 | `GET /v1/docs/properties/<Type>/<name>.md` | the long-form doc page for a property |
-| `GET /healthz` | liveness, with this server's and the engine's version |
+| `POST /v1/worlds` | store a new world as revision 1 |
+| `GET /v1/worlds` | every stored world, most recently saved first |
+| `GET /v1/worlds/{id}` | a stored world's latest revision, computed |
+| `DELETE /v1/worlds/{id}` | delete a world and all its revisions |
+| `GET /v1/worlds/{id}/revisions` | a world's revisions, oldest first |
+| `POST /v1/worlds/{id}/revisions` | save the next revision |
+| `GET /v1/worlds/{id}/revisions/{n}` | one revision, computed |
+| `GET /healthz` | liveness, with this server's and the engine's version, and whether storage is on |
 
 JSON by default in both directions; send or accept `application/yaml` to work with world files directly. A YAML response is byte-identical to `shamash -p`, and a JSON one to `shamash -f json -p`. `?diagnostics=true` adds an `_unavailable` map per entity naming every property that could not be computed and why.
 
@@ -49,7 +58,19 @@ curl -H 'Accept: text/plain' -H 'Content-Type: application/yaml' \
      'localhost:8000/v1/world:crs?entity_id=earth&projection=mollweide' > earth.wkt
 ```
 
-Every error comes back in one shape — `{"error": {"message", "code", "category", "status", "details"}}` — with 422 for anything wrong with the submitted world and 500 for anything wrong with us.
+Every error comes back in one shape — `{"error": {"message", "code", "category", "status", "details"}}` — with 422 for anything wrong with the submitted world and 500 for anything wrong with us. Stored worlds add 404 (`WORLD_NOT_FOUND`), 409 (`REVISION_CONFLICT`) and 503 (`STORAGE_DISABLED`, `STORAGE_UNAVAILABLE`).
+
+### Stored worlds
+
+A save stores the world exactly as sent, as long as it computes; an unreadable world is a 422 and nothing is written. Revisions are append-only, so every save is a new revision and nothing is overwritten. Opening a world computes it fresh, and the body is byte-identical to `world:compute` on the same document; the `Shamash-Revision` header says which revision it was. There are no accounts: one deployment belongs to one owner, and access control is left to the network.
+
+```bash
+curl -H 'Content-Type: application/yaml' --data-binary @world.yml localhost:8000/v1/worlds
+curl -H 'Content-Type: application/yaml' --data-binary @world.yml localhost:8000/v1/worlds/1/revisions
+curl -H 'Accept: application/yaml' localhost:8000/v1/worlds/1/revisions/1 > first.yml
+```
+
+For development, `make db` runs PostgreSQL 18 in Docker on `127.0.0.1:5432` (trust auth, loopback only), and `SHAMASH_DATABASE_URL=postgresql://shamash@127.0.0.1:5432/shamash` points the server at it. Migrations run at startup, and a database that can't be reached stops the boot.
 
 ## The UI
 
@@ -65,7 +86,7 @@ The first thing you see after loading a world: every entity in it — star, plan
 
 #### Live View
 
-The system animated on one scale: orbit distances and the habitable zone (the green ring) are to scale, so "is this planet in the zone" is something you can just look at. Body sizes, moon orbits and time are deliberately *not* to scale — the caption says so — but the period ratios between orbits are real. Hovering a body pops up its live computed values.
+The system animated on one scale: orbit distances and the habitable zone (the shaded ring) are to scale, so "is this planet in the zone" is something you can just look at. Body sizes, moon orbits and time are deliberately *not* to scale — the caption says so — but the period ratios between orbits are real. Hovering a body pops up its live computed values.
 
 ![Live View tab](web/ressources/images/liveview.png)
 

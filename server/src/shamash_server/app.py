@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Sequence
 
@@ -61,6 +62,16 @@ def _handle_unexpected(request: Request, exc: Exception) -> Response:
     return _respond(request, 500, srv.error_body(exc, 500))
 
 
+@asynccontextmanager
+async def _migrate_storage(app: FastAPI):
+    if srv.settings.database_url:
+        applied = srv.storage.migrate()
+        sh.logger.info(
+            "World database ready; migrations applied now: %s", applied or "none"
+        )
+    yield
+
+
 def create_app() -> FastAPI:
     sh.utils.configure_logging()
 
@@ -70,6 +81,7 @@ def create_app() -> FastAPI:
         version=srv.settings.version,
         docs_url="/v1/api-docs",
         redoc_url="/v1/redoc",
+        lifespan=_migrate_storage,
     )
 
     @app.middleware("http")

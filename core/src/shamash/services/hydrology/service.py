@@ -60,7 +60,7 @@ class HydrologyService:
             heights,
             climate,
             planet,
-            orogen.grid.Grid(180 / heights.shape[0]),
+            sh.services.terrain.dem_grid(dem, heights),
             out,
             entry["width"],
             float(settings["river_discharge"]),

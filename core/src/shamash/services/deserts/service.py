@@ -56,7 +56,7 @@ class DesertService:
             heights,
             climate,
             planet,
-            orogen.grid.Grid(180 / heights.shape[0]),
+            sh.services.terrain.dem_grid(dem, heights),
             out,
             polygons,
         )

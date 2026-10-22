@@ -36,6 +36,9 @@ class Settings:
     )
     port: int = field(default_factory=_env_port)
     web_root: str | None = field(default_factory=lambda: os.getenv("SHAMASH_WEB_ROOT"))
+    database_url: str | None = field(
+        default_factory=lambda: os.getenv("SHAMASH_DATABASE_URL") or None
+    )
     version: str = field(default_factory=_installed_version)
 
 

@@ -10,18 +10,21 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 import numpy
 import shapely
 import yaml
 from naturedynamics.geophysics import plate_kinematics as pk
+import orogen.boundaries
+import orogen.seafloor
 from orogen import plates as generated
 from orogen import motion, rotation, tiling
-from orogen.grid import Grid, read_png_rows
+from orogen.grid import Grid, read_png16, read_png_rows
 
 import shamash as sh
 from tests.test_areas import EAST, WEST, draw_areas
-from tests.worlds import computed, quiet_logging, seed_world
+from tests.worlds import computed, polygon_wkb, quiet_logging, seed_world, write_gpkg
 
 FIXTURE = Path(__file__).resolve().parent / "data" / "plates.gpkg"
 
@@ -721,6 +724,65 @@ class Terrain(SeedProject, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "build the terrain everywhere first"):
             self.build()
 
+    def land_share(self, inside) -> tuple:
+        out = self.project / "earth" / "terrain"
+        elevation = json.loads((out / "dem.json").read_text())["elevation"]
+        land = read_png16(out / "dem.png", *elevation) > 0
+        return land[inside].mean(), land[~inside].mean()
+
+    def test_drawn_continents_are_the_land_instead_of_the_reconstructed_ones(self):
+        self.draw()
+        self.prepare()
+        drawn = [
+            [
+                [100.0, -30.0],
+                [140.0, -30.0],
+                [140.0, 10.0],
+                [100.0, 10.0],
+                [100.0, -30.0],
+            ]
+        ]
+        write_gpkg(
+            sh.services.terrain.continents_path(self.project, "earth"),
+            sh.services.terrain.CONTINENT_LAYER,
+            [(polygon_wkb(drawn), {})],
+        )
+        inside = Grid(1.0).rasterise(shapely.Polygon(drawn[0]))
+        self.built_dem(resolution=1, continents=0)
+        reconstructed = self.land_share(inside)
+        with (
+            mock.patch.object(orogen.seafloor, "age", wraps=orogen.seafloor.age) as age,
+            mock.patch.object(
+                orogen.boundaries, "classify", wraps=orogen.boundaries.classify
+            ) as classify,
+        ):
+            self.built_dem(continents=1)
+        for call in (age, classify):
+            self.assertEqual(
+                call.call_args.args[-1].bounds, (100.0, -30.0, 140.0, 10.0)
+            )
+        on_drawn = self.land_share(inside)
+        self.assertLess(reconstructed[0], 0.05)
+        self.assertGreater(on_drawn[0], 0.8)
+        self.assertLess(on_drawn[1], 0.01)
+
+    def test_drawn_continents_without_a_drawing_are_refused(self):
+        self.draw()
+        self.prepare()
+        sh.services.cartography.set_body_settings(
+            self.project, "earth", "terrain", {"resolution": 1, "continents": 1}
+        )
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "holds no continents"
+        ):
+            self.build()
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "terrain.continents is 0"
+        ):
+            sh.services.cartography.set_body_settings(
+                self.project, "earth", "terrain", {"continents": 2}
+            )
+
     def test_the_dem_goes_under_what_is_painted_and_replaces_its_old_self(self):
         svg = sh.services.svg
         layer = svg.channel_layer("height")
@@ -741,6 +803,24 @@ class Terrain(SeedProject, unittest.TestCase):
             sh.core.exceptions.MapProjectError, "terrain.resolution"
         ):
             sh.services.cartography.read_manifest(self.project)
+
+    def test_a_resolution_that_does_not_divide_180_degrees_is_refused(self):
+        for section in ("terrain", "climate", "tectonics"):
+            with (
+                self.subTest(section=section),
+                self.assertRaisesRegex(
+                    sh.core.exceptions.MapProjectError,
+                    r"{}.resolution must divide 180 degrees.*like 0.18 or 0.2".format(
+                        section
+                    ),
+                ),
+            ):
+                sh.services.cartography.set_body_settings(
+                    self.project, "earth", section, {"resolution": 0.19}
+                )
+        sh.services.cartography.set_body_settings(
+            self.project, "earth", "terrain", {"resolution": 0.25}
+        )
 
 
 if __name__ == "__main__":

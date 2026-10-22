@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
+    "psycopg[binary]",
     "shamash-core==2026.6.0",
 ]
 

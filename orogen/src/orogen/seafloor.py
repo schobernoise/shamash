@@ -7,11 +7,12 @@ from orogen import phase
 INITIAL_AGE = 60.0
 
 
-def age(directory, grid, initial_age: float = INITIAL_AGE) -> numpy.ndarray:
+def age(directory, grid, initial_age: float = INITIAL_AGE, land=None) -> numpy.ndarray:
     duration = float(phase.settings(directory)["duration"])
     present = phase.plates(phase.snapshot(directory, "plates", 0.0))
     shares = phase.plates(directory / "next" / "plates.geojson")
-    land = phase.land(phase.snapshot(directory, "continents", 0.0))
+    if land is None:
+        land = phase.present_land(directory)
     gap = shapely.box(-180, -90, 180, 90).difference(
         unary_union(list(present.values()))
     )

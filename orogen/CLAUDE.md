@@ -740,7 +740,7 @@ Functions:
 
 - `coast_distance()`: km from each cell to the nearest coast, points every 0.1 deg along it; infinite beyond COAST_REACH.
 - `rings()`: Every exterior and interior ring of a (multi)polygon.
-- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*).
+- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
 - `previous()`: the heights and 8-bit greys of the DEM in out, refused when there is none or it has another resolution or elevation range.
 
 ### `grid.py`
@@ -1109,6 +1109,7 @@ Functions:
 - `plates()`: {plate_id: geometry} of a GeoJSON of plates; a plate in several features (or parts) becomes one geometry.
 - `land()`: All continents of a GeoJSON as one geometry.
 - `times()`: Every snapshot time of the phase, oldest first.
+- `present_land()`: the continents at 0 Ma as one geometry; `drawn_land()`: polygons in GeoJSON coordinate form as one, each `buffer(0)`ed like `land()`'s, since a hand drawing may cross itself.
 
 ### `plates.py`
 

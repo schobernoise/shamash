@@ -196,5 +196,7 @@ class ClimatePage(QWidget):
             self.legend.addWidget(swatch, index // 6, index % 6)
 
     def simulate_climate(self) -> None:
+        if self.settings.commit() is None:
+            return
         directory = self.main.project.directory
         self.main.run_job("simulate climate", in_project(directory, sh.services.ClimateService().build))

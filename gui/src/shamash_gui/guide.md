@@ -45,6 +45,9 @@ A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coa
 ### Programs
 shamash finds Inkscape, QGIS and Blender on your PATH. `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.
 
+### Updates
+**check for updates** on this page asks Codeberg for the latest release; shamash never goes online otherwise. **update to …** downloads `shamash` and `shamash-gui`, checks both against the release's checksums and replaces them where they are. Restart the window afterwards. From a terminal, `shamash self-update` does the same (`--check` only asks). A copy installed by a package manager is updated through that instead.
+
 ## Sources
 The models cite these at the point of use:
 

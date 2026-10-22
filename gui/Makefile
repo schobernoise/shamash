@@ -1,4 +1,4 @@
-.PHONY: venv run dist
+.PHONY: venv run dist release-assets
 
 venv:
 	uv venv --python 3.14 venv
@@ -9,3 +9,6 @@ run:
 
 dist:
 	packaging/build-linux.sh
+
+release-assets:
+	venv/bin/python packaging/release_assets.py

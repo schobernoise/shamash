@@ -103,7 +103,7 @@ class ErosionService:
             heights,
             climate,
             planet,
-            orogen.grid.Grid(180 / heights.shape[0]),
+            sh.services.terrain.dem_grid(dem, heights),
             out,
             {key: float(value) for key, value in settings.items()},
             tuple(elevation),

@@ -74,6 +74,8 @@ MOTION_LABEL = (
 
 AREA_LAYERS = (("areas", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
 
+CONTINENT_LAYERS = (("continents", Qgis.WkbType.MultiPolygon, (("name", STRING),)),)
+
 CITY_LAYERS = (
     ("cities", Qgis.WkbType.Point, (("name", STRING), ("population", DOUBLE))),
 )
@@ -422,6 +424,22 @@ def add_areas(project, body, crs):
     project.layerTreeRoot().insertLayer(0, drawn)
 
 
+def add_continents(project, body, crs):
+    path = (HERE / body["continents"]).resolve()
+    if not path.exists():
+        create_gpkg(path, CONTINENT_LAYERS, crs)
+    drawn = QgsVectorLayer(
+        "{}|layername=continents".format(path),
+        "{} continents for the terrain (terrain.continents 1)".format(body["name"]),
+        "ogr",
+    )
+    if not drawn.isValid():
+        raise RuntimeError("{}: no layer continents".format(path))
+    styled(drawn, "continents")
+    project.addMapLayer(drawn, False)
+    project.layerTreeRoot().insertLayer(0, drawn)
+
+
 def add_deserts(project, body, crs):
     folder = (HERE / body["deserts"]).resolve()
     if not (folder / "ergs.geojson").is_file():
@@ -738,6 +756,8 @@ def build(overwrite):
                 geographic,
             )
             add_phase(project, body, phase, geographic, index == len(phases) - 1)
+        if "continents" in body:
+            add_continents(project, body, geographic)
         if "areas" in body:
             add_areas(project, body, geographic)
         if not project.write(str(targets[body["id"]])):

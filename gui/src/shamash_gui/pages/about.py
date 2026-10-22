@@ -5,10 +5,11 @@ from pathlib import Path
 import PySide6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QLabel, QTextBrowser, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 import shamash as sh
 
+from shamash_gui import update
 from shamash_gui.widgets import back_button
 
 HERE = Path(__file__).resolve().parent.parent
@@ -57,6 +58,10 @@ def about_text() -> str:
 class AboutPage(QWidget):
     def __init__(self, main):
         super().__init__()
+        self.main = main
+        self.available = None
+        self.check_button = QPushButton("check for updates", clicked=self.check)
+        self.install_button = QPushButton(visible=False, clicked=self.install)
         self.text = QTextBrowser(openExternalLinks=True, objectName="about")
         self.text.setMarkdown(about_text())
         layout = QVBoxLayout(self)
@@ -65,7 +70,31 @@ class AboutPage(QWidget):
         logo = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
         logo.setPixmap(QIcon(str(LOGO)).pixmap(LOGO_SIZE, LOGO_SIZE))
         layout.addWidget(logo)
+        layout.addWidget(self.check_button)
+        layout.addWidget(self.install_button)
         layout.addWidget(self.text, 1)
 
+    def check(self) -> None:
+        self.main.run_job("check for updates", self.find_release, then=self.offer, rebuild=False)
+
+    def find_release(self) -> None:
+        self.available = update.check()
+
+    def offer(self) -> None:
+        self.install_button.setText("update to {}".format(self.available))
+        self.install_button.setVisible(self.available is not None)
+
+    def install(self) -> None:
+        self.main.run_job("update shamash", self.replace_executables, then=self.installed, rebuild=False)
+
+    def replace_executables(self) -> None:
+        self.available = update.install("shamash-gui")
+
+    def installed(self) -> None:
+        self.install_button.setVisible(False)
+        if self.available is not None:
+            sh.logger.info("restart shamash-gui to use %s", self.available)
+
     def show_project(self, project) -> None:
-        pass
+        for button in (self.check_button, self.install_button):
+            button.setEnabled(not self.main.busy)

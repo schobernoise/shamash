@@ -68,11 +68,15 @@ class TectonicsPage(QWidget):
             "phase 1 (a drawn plates.gpkg is kept as plates.gpkg.bak). Go on?",
         ):
             return
+        if self.settings.commit() is None:
+            return
         service = sh.services.TectonicsService()
         directory = self.main.project.directory
         self.main.run_job("generate plates", in_project(directory, lambda d: service.generate(d, bool(replacing))))
 
     def reconstruct(self) -> None:
+        if self.settings.commit() is None:
+            return
         directory = self.main.project.directory
         self.main.run_job("reconstruct", in_project(directory, sh.services.TectonicsService().prepare))
 

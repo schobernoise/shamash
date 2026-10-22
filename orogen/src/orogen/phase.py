@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from shapely.geometry import shape
+from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
 
@@ -23,6 +23,14 @@ def plates(path: Path) -> dict:
 def land(path: Path):
     features = json.loads(path.read_text(encoding="utf-8"))["features"]
     return unary_union([shape(f["geometry"]).buffer(0) for f in features])
+
+
+def present_land(phase: Path):
+    return land(snapshot(phase, "continents", 0.0))
+
+
+def drawn_land(polygons: list):
+    return unary_union([Polygon(rings[0], rings[1:]).buffer(0) for rings in polygons])
 
 
 def snapshot(phase: Path, kind: str, t: float) -> Path:

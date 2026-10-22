@@ -48,6 +48,9 @@ SLIDER_SPANS = {
     ("observer", "lon"): (-180.0, 180.0, "linear"),
     ("observer", "azimuth"): (0.0, 360.0, "linear"),
 }
+CHOICES = {
+    ("terrain", "continents"): ((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),
+}
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
 DISABLED_COLOUR = "#5c5220"
 ICON_PIXEL_RATIO = 2.0
@@ -169,20 +172,24 @@ def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
     chooser.blockSignals(False)
 
 
+def chooser() -> QComboBox:
+    return QComboBox(
+        sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
+        minimumContentsLength=CHOOSER_CHARACTERS,
+    )
+
+
 class SettingsForm(QWidget):
     def __init__(self, section: str):
         super().__init__()
         self.section = section
         self.defaults = sh.services.cartography.PLACEMENTS[section]
-        self.edits = {key: QLineEdit() for key in self.defaults if key != "area"}
-        self.area = (
-            QComboBox(
-                sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
-                minimumContentsLength=CHOOSER_CHARACTERS,
-            )
-            if "area" in self.defaults
-            else None
-        )
+        self.choices = {key: chooser() for key in self.defaults if (section, key) in CHOICES}
+        for key, combo in self.choices.items():
+            for value, label in CHOICES[(section, key)]:
+                combo.addItem(label, value)
+        self.edits = {key: QLineEdit() for key in self.defaults if key != "area" and key not in self.choices}
+        self.area = chooser() if "area" in self.defaults else None
         self.areas = None
         self.sliders = {
             key: QSlider(Qt.Orientation.Horizontal, maximum=SLIDER_STEPS, objectName="setting")
@@ -206,6 +213,8 @@ class SettingsForm(QWidget):
             layout.addRow(key, field)
             self.sliders[key].valueChanged.connect(lambda position, key=key: self.slid(key, position))
             edit.textEdited.connect(lambda text, key=key: self.typed(key, text))
+        for key, combo in self.choices.items():
+            layout.addRow(key, combo)
         if self.area is not None:
             layout.addRow("area", self.area)
         layout.addRow(self.save_button)
@@ -220,6 +229,8 @@ class SettingsForm(QWidget):
         for key, edit in self.edits.items():
             edit.setText(shown(values[key]))
             self.typed(key, edit.text())
+        for key, combo in self.choices.items():
+            combo.setCurrentIndex(combo.findData(int(values[key])))
         if self.area is not None:
             show_areas(self.area, areas, int(values["area"]))
 
@@ -240,14 +251,19 @@ class SettingsForm(QWidget):
         slider.blockSignals(False)
 
     def save(self) -> None:
+        if self.commit() == {}:
+            sh.logger.info("%s settings unchanged", self.section)
+
+    def commit(self) -> dict | None:
         try:
             typed = {key: number(edit.text()) for key, edit in self.edits.items()}
+            typed.update({key: combo.currentData() for key, combo in self.choices.items()})
             if self.area is not None:
                 typed["area"] = self.area.currentData()
             changed = {key: value for key, value in typed.items() if value != self.current[key]}
-            if not changed:
-                sh.logger.info("%s settings unchanged", self.section)
-                return
-            sh.services.cartography.set_body_settings(self.directory, self.body_id, self.section, changed)
+            if changed:
+                sh.services.cartography.set_body_settings(self.directory, self.body_id, self.section, changed)
+            return changed
         except (ValueError, sh.core.exceptions.MapProjectError) as error:
             sh.logger.error("%s", error)
+            return None

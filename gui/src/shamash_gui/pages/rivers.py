@@ -60,19 +60,19 @@ class RiversPage(QWidget):
         self.deserts_button.setEnabled(not self.main.busy)
 
     def erode(self) -> None:
-        if not self.main.confirm_svg_rewrite():
+        if not self.main.confirm_svg_rewrite() or self.erosion_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("erode", in_project(directory, sh.services.ErosionService().build))
 
     def build_water(self) -> None:
-        if not self.main.confirm_svg_rewrite():
+        if not self.main.confirm_svg_rewrite() or self.water_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("build rivers and lakes", in_project(directory, sh.services.HydrologyService().build))
 
     def find_deserts(self) -> None:
-        if not self.main.confirm_svg_rewrite():
+        if not self.main.confirm_svg_rewrite() or self.deserts_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("find sand seas", in_project(directory, sh.services.DesertService().build))

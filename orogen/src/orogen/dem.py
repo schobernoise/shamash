@@ -21,11 +21,10 @@ ROUGHNESS = 150.0
 MOUNTAIN_ROUGHNESS = 0.25
 
 
-def compose(directory, grid, gravity, elevation_range, seed, initial_age):
+def compose(directory, grid, gravity, elevation_range, seed, initial_age, land):
     radius_km = phase.settings(directory)["radius"] / 1000
-    ages = seafloor.age(directory, grid, initial_age)
+    ages = seafloor.age(directory, grid, initial_age, land)
     floor = -seafloor.depth(ages)
-    land = phase.land(phase.snapshot(directory, "continents", 0.0))
     on_land = grid.rasterise(land)
 
     coast = coast_distance(land, grid, radius_km)
@@ -37,7 +36,7 @@ def compose(directory, grid, gravity, elevation_range, seed, initial_age):
     sea = shelf + slope * (floor - shelf)
     base = numpy.where(on_land, rise, sea)
 
-    samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y))
+    samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
     relief = orogeny.relief(samples, grid, radius_km)
     plain = noise.on_sphere(grid, seed)
     ridged = noise.on_sphere(grid, seed + 1000, ridged=True)
@@ -107,9 +106,15 @@ def build(
     asc=False,
     crs=None,
     area=None,
+    continents=None,
 ):
     kept = None if area is None else previous(out, grid, elevation)
-    heights = compose(directory, grid, gravity, elevation, seed, initial_age)
+    land = (
+        phase.present_land(directory)
+        if continents is None
+        else phase.drawn_land(continents)
+    )
+    heights = compose(directory, grid, gravity, elevation, seed, initial_age, land)
     grey = grid.png8_grey(heights, *elevation)
     if area is not None:
         weight = grid.area_weight(area, phase.settings(directory)["radius"])

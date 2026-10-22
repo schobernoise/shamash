@@ -212,6 +212,20 @@ class Service(unittest.TestCase):
             "aoi_share_of_land", json.loads((out / "erosion.json").read_text())
         )
 
+    def test_a_dem_that_is_not_2_to_1_is_refused_with_its_size(self):
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "erosion", {"duration": 1.0, "steps": 2}
+        )
+        GRID.write_png16(
+            self.terrain / "dem.png", ridge_and_bowl()[:, :-1], -11200.0, 9200.0
+        )
+        height, width = ridge_and_bowl().shape
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError,
+            "{} x {} px, not 2:1".format(width - 1, height),
+        ):
+            self.build()
+
     def test_bad_erosion_settings_are_refused(self):
         for values in (
             {"duration": -1.0},

@@ -54,7 +54,7 @@ class NetworksPage(QWidget):
         launchers.open_with_system(self.main.project.directory / sh.services.cartography.MANIFEST)
 
     def build(self) -> None:
-        if not self.main.confirm_svg_rewrite():
+        if not self.main.confirm_svg_rewrite() or self.settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("place cities and roads", in_project(directory, sh.services.NetworkService().build))

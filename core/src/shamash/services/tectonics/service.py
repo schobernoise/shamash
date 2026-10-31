@@ -127,13 +127,6 @@ class TectonicsService:
                 "phase-1 is drawn or seeded already; pass --overwrite to replace "
                 "it (a drawn plates.gpkg is kept as plates.gpkg.bak)",
             )
-        if drawn.is_file():
-            if is_drawn:
-                shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))
-            else:
-                drawn.unlink()
-        if seed.exists():
-            shutil.rmtree(seed)
         settings = sh.services.cartography.placement(
             entry, "tectonics", sh.services.cartography.TECTONICS
         )
@@ -155,16 +148,24 @@ class TectonicsService:
                 body_id,
                 planet["regime"],
             )
+        grid = orogen.grid.Grid(float(settings["resolution"]))
+        crs = sh.services.CartographyService().crs(body_id, "geographic")
+        result = orogen.plates.generate(planet, grid, int(settings["seed"]))
+        if drawn.is_file():
+            if is_drawn:
+                shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))
+            else:
+                drawn.unlink()
+        if seed.exists():
+            shutil.rmtree(seed)
         seed.mkdir(parents=True)
         (seed / "plates.json").write_text(json.dumps(planet) + "\n", encoding="utf-8")
-        grid = orogen.grid.Grid(float(settings["resolution"]))
-        result = orogen.plates.generate(planet, grid, int(settings["seed"]))
         orogen.plates.write(
             result,
             seed,
             tectonics_directory(directory, body_id) / "convection",
             grid,
-            sh.services.CartographyService().crs(body_id, "geographic"),
+            crs,
         )
         summary = orogen.plates.summary(result)
         sh.logger.info(

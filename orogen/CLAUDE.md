@@ -416,9 +416,14 @@ crest trend maximises the gross bedform-normal transport (Rubin & Hunter
   34 412 one-cell "ergs", and every lake in hydrology's lakes.geojson since
   2026-10-18 was a MultiPolygon of cells, 2857 of Earth's 4744 invalid.
   `Grid.cell_boxes` computes every edge from integer indices; lakes use it
-  now. `plates.cell_boxes` still builds them the old way, rescued by
-  `make_valid` and `tiling.parts`; switching it would change generated
-  plates, so it was left.
+  now. `plates.cell_boxes` built them the old way until 2026-10-22, rescued
+  by `make_valid` and `tiling.parts` only where the resolution is exact in
+  binary: at 3.6 deg (Fabian's saturn test) the plates covered 3.8% of the
+  globe and the continents 1.7%, at 0.7 deg 0.3% and nothing. It calls
+  `Grid.cell_boxes` now; the output at 0.5, 1, 2, 2.5 and 4 deg is
+  byte-identical to before (hashed), so earlier layouts do not change.
+  shamash-core's `Generate.test_a_resolution_inexact_in_binary_still_tiles_the_globe`
+  pins it.
 
 ## Cities (2026-10-19, `suitability.py`, `settlements.py`)
 

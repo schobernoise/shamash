@@ -88,4 +88,4 @@ but `reconstruct`, which writes into the phase:
 - [x] A climate model with Köppen-Geiger classes (2026-10-16)
 - [x] Wind-driven ocean currents and coastal upwelling (2026-10-16)
 - [ ] Climate: monsoons, a North Atlantic Drift that reaches Norway, cloud-albedo
-- [ ] Release to PyPI, since shamash-core depends on it
+- [x] Release to PyPI, since shamash-core depends on it (0.3.0, 2026-10-20)

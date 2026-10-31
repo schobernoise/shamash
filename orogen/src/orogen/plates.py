@@ -356,9 +356,7 @@ def plate_motion(spins, polygons, radius: float) -> dict:
 
 
 def cell_boxes(grid: Grid) -> numpy.ndarray:
-    lon, lat = grid.centres()
-    half = grid.resolution / 2
-    return shapely.box(lon - half, lat - half, lon + half, lat + half).ravel()
+    return grid.cell_boxes(numpy.arange(grid.width * grid.height))
 
 
 def plate_polygons(labels, grid: Grid) -> list:

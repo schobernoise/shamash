@@ -608,13 +608,25 @@ class Generate(SeedProject, unittest.TestCase):
         plate = json.loads((seed / "plates.geojson").read_text())["features"][0]
         self.assertNotIn("speed", plate["properties"])
 
-    def test_the_plates_tile_the_globe(self):
-        result = self.result
+    def assert_tiles(self, result):
         shapes = [shapely.union_all(parts) for _, parts in result["plates"]]
         total = sum(tiling.surface_fraction(shape) for shape in shapes)
         covered = tiling.surface_fraction(shapely.union_all(shapes))
         self.assertAlmostEqual(covered, 1.0, delta=1e-3)
         self.assertAlmostEqual(total, covered, delta=1e-3, msg="no overlap")
+
+    def test_the_plates_tile_the_globe(self):
+        self.assert_tiles(self.result)
+
+    def test_a_resolution_inexact_in_binary_still_tiles_the_globe(self):
+        result = generated.generate(self.EARTH, Grid(3.6), 0)
+        self.assert_tiles(result)
+        land = shapely.union_all([shapely.union_all(c) for c in result["continents"]])
+        self.assertAlmostEqual(
+            tiling.surface_fraction(land),
+            self.EARTH["continental_fraction"],
+            delta=0.02,
+        )
 
     def test_every_plate_carries_exactly_its_fitted_rotation(self):
         result = self.result

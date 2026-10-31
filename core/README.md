@@ -73,7 +73,7 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `new PATH` | copy the seed world to PATH, to edit into your own. Asks before overwriting unless `-y` |
 | `create TYPE [PARENT]` | add a Star, Planet, Moon, Orbit, Atmosphere, Biosphere or Magnetosphere to the world in `-w` (or write the result to `-e`). Asks for required fields; `--set mass=1.0:MSol` gives one (values are SI unless a unit follows the colon), `--answer strategy=add` settles a choice. With no terminal and something left to ask, it fails and names what is missing |
 | `crs BODY` | print the body's coordinate reference system (WKT2, a sphere of its radius) for QGIS, GDAL or PROJ. Projections: geographic, equirectangular, north-polar, south-polar, sinusoidal, mollweide, transverse-mercator. PROJ takes any sphere of 6,330–6,423 km for Earth |
-| `map init BODY DIR` | start a map project in DIR for BODY and its moons: one equirectangular Inkscape template per body (a sample Earth and Moon from public data with the seed world), `map.yml`, `export.sh` and `build.sh` |
+| `map init BODY DIR` | start a map project in DIR for BODY and its moons: one equirectangular Inkscape template per body (a sample Earth and Moon from public data with the seed world, downloaded once into the cache; `SHAMASH_SAMPLES` points at a local copy instead), `map.yml`, `export.sh` and `build.sh` |
 | `map ACTION [DIR]` | one step on an existing map project, DIR or the current directory; see below. The project's `map.yml` names its world, so `-w` is refused |
 
 **Map actions**, in the order a project uses them:

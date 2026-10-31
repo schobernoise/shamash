@@ -153,6 +153,16 @@ class MapProjectError(FileError):
         )
 
 
+class SampleDataError(FileError):
+    def __init__(self, source: str, message: str) -> None:
+        super().__init__(
+            file_path=source,
+            message=message,
+            error_code="SAMPLE_DATA_ERROR",
+            status_code=sh.utils.enums.ErrorCategory.APPLICATION + 8,
+        )
+
+
 class PlateDrawingError(MapProjectError):
 
     def __init__(self, file_path: str, message: str) -> None:

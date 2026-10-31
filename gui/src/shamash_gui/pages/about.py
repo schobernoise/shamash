@@ -18,7 +18,7 @@ FONT_LICENCE = HERE / "fonts" / "LICENSE-3270.txt"
 ICON_CREDITS = HERE / "icons" / "CREDITS.md"
 LOGO = HERE / "logo" / "logo-yellow.svg"
 LOGO_SIZE = 96
-SAMPLE_ATTRIBUTION = Path(sh.__file__).resolve().parent / "data" / "sample" / "ATTRIBUTION.md"
+SAMPLE_ATTRIBUTION = Path(sh.__file__).resolve().parent / "data" / "ATTRIBUTION.md"
 DISTRIBUTIONS = ("shamash-gui", "shamash-core", "shamash-orogen", "naturedynamics")
 REPOSITORIES = (
     ("shamash", "https://codeberg.org/schobernoise/shamash"),

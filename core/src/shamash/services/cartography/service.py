@@ -16,6 +16,8 @@ import yaml
 
 import shamash as sh
 
+from shamash.services.cartography import samples
+
 PROJECTIONS = (
     "geographic",
     "equirectangular",
@@ -83,8 +85,6 @@ NETWORKS = {
 }
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
-
-SAMPLE = Path(sh.__file__).resolve().parent / "data" / "sample"
 
 APPS = Path(sh.__file__).resolve().parent / "apps"
 
@@ -299,19 +299,20 @@ class CartographyService:
             widths.update({moon: moon_width for moon in body.moons})
         for body_id, body_width in widths.items():
             _check_template(body_id, body_width, major, minor)
-        samples = {
-            body_id: SAMPLE / body_id
+        sample_root = samples.directory() if world_path is None else None
+        sampled = {
+            body_id: sample_root / body_id
             for body_id in widths
-            if world_path is None and (SAMPLE / body_id).is_dir()
+            if sample_root is not None and (sample_root / body_id).is_dir()
         }
         bodies = {
             body_id: {
                 "width": body_width,
                 "elevation": (
-                    yaml.safe_load((samples[body_id] / "sample.yml").read_text())[
+                    yaml.safe_load((sampled[body_id] / "sample.yml").read_text())[
                         "elevation"
                     ]
-                    if body_id in samples
+                    if body_id in sampled
                     else list(ELEVATION_RANGE)
                 ),
                 "ocean": has_ocean(body_id, {}),
@@ -344,14 +345,14 @@ class CartographyService:
                 body_id, body_width, major, minor, directory
             ):
                 sh.services.svg.put_layer(document, layer)
-            if body_id in samples:
+            if body_id in sampled:
                 _fill_from_sample(
-                    document, samples[body_id], directory / body_id, body_width
+                    document, sampled[body_id], directory / body_id, body_width
                 )
             sh.services.svg.write(document, directory / body_id / "map.svg")
             sh.logger.info("Wrote %s", directory / body_id / "map.svg")
-        if samples:
-            shutil.copy2(SAMPLE / "ATTRIBUTION.md", directory / "ATTRIBUTION.md")
+        if sampled:
+            shutil.copy2(samples.ATTRIBUTION, directory / "ATTRIBUTION.md")
         (directory / MANIFEST).write_text(
             yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
             encoding="utf-8",

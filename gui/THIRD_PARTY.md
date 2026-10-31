@@ -13,8 +13,19 @@ shamash-gui is MIT-licensed (`LICENSE`). The executables `shamash-gui` and `sham
 | shamash-core, shamash-orogen, naturedynamics | MIT | `licenses/python/` | PyPI |
 | Python and the libraries its standard library links | PSF-2.0 and others | https://docs.python.org/3/license.html | https://www.python.org |
 | PyInstaller bootloader | GPL-2.0-or-later with the bootloader exception, which leaves the bundled program's licence free | https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt | https://pyinstaller.org |
-| 3270 Nerd Font | BSD-3-Clause | `src/shamash_gui/fonts/LICENSE-3270.txt` | https://github.com/ryanoasis/nerd-fonts |
+| 3270 Nerd Font, subset to the character ranges the interface uses | BSD-3-Clause | `src/shamash_gui/fonts/LICENSE-3270.txt` | https://github.com/ryanoasis/nerd-fonts |
 | Menu icons from game-icons.net | CC BY 3.0 | `src/shamash_gui/icons/CREDITS.md` | https://game-icons.net |
+
+## The sample Earth and Moon
+
+`shamash map init BODY DIR` on the seed world starts from NASA, NOAA and Natural
+Earth rasters. They are **not** in the executable: it downloads them once from
+the `samples-v1` release of https://codeberg.org/schobernoise/shamash, checks
+them against the release's `.sha256` and keeps them under
+`$XDG_CACHE_HOME/shamash/samples` (`%LOCALAPPDATA%\shamash\samples` on Windows).
+Their sources and terms are on the About page and in the `ATTRIBUTION.md` that
+`map init` writes beside the project. `SHAMASH_SAMPLES` points at a local copy
+instead, for an offline machine.
 
 ## The LGPL libraries
 

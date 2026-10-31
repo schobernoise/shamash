@@ -18,6 +18,12 @@ print("\n".join(sorted(names)))
 EOF
 }
 
+strip_libraries() {
+    find /build/venv/lib -type f \( -name '*.so' -o -name '*.so.*' \) -not -path '*.libs/*' -print0 \
+        | xargs -0 -r strip --strip-unneeded
+    /build/venv/bin/python -c "import numpy, shapely, yaml, ruamel.yaml, rich, PySide6.QtWidgets, shamash, orogen"
+}
+
 collect_licences() {
     rm -rf /out/licenses
     mkdir -p /out/licenses/ubuntu
@@ -43,6 +49,7 @@ uv venv -q --managed-python --python 3.14 /build/venv
 uv pip install -q --python /build/venv/bin/python \
     /build/src/naturedynamics /build/src/shamash-orogen /build/src/shamash-core "/build/src/shamash-gui[build]"
 
+strip_libraries
 /build/venv/bin/pyinstaller --noconfirm --log-level WARN --distpath /out --workpath /build/work \
     /build/src/shamash-gui/packaging/shamash.spec
 collect_licences

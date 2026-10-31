@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CACHE=downloads/sample
-OUT=src/shamash/data/sample
+OUT=data/sample
 export GDAL_PAM_ENABLED=NO
 for tool in curl gdalwarp gdal_translate gdal_calc ogr2ogr magick python3; do
     command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }

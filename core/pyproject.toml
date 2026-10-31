@@ -15,7 +15,7 @@ dependencies = [
     "ruamel.yaml>=0.18",
     "rich",
     "naturedynamics>=1.4",
-    "shamash-orogen>=0.3",
+    "shamash-orogen>=0.3.1",
 ]
 
 [project.urls]

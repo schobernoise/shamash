@@ -5,9 +5,9 @@ started 2026-10-15 as stage 2 of shamash-core's `feature/tectonics` branch (its
 CLAUDE.md has the tectonics conventions this builds on). Meant to grow into a
 collection of such algorithms.
 
-## Status (2026-10-19)
+## Status (2026-10-31)
 
-Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../gui/CLAUDE.md` has the cross-package handoff.
+Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../gui/CLAUDE.md` has the cross-package handoff. 0.3.1 (2026-10-31) is the `plates.cell_boxes` fix under *Cell boxes must share their edges exactly* alone.
 
 ## Structure
 

@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md", "licenses/*"]
 dependencies = [
-    "shamash-core>=2026.6.0",
+    "shamash-core>=2026.7.0",
     "pyside6-essentials>=6.12",
 ]
 

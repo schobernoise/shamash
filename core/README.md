@@ -173,6 +173,31 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.7.0
+
+The sample Earth and Moon leave the package, and plates tile the globe at
+every resolution.
+
+- [x] The sample rasters are no longer package data: the wheel is 18 MB
+  smaller, and `map init` on the seed world downloads them once from the
+  `samples-v1` release of the repository, checks them against the release's
+  `.sha256` and keeps them in `$XDG_CACHE_HOME/shamash/samples`
+  (`%LOCALAPPDATA%` on Windows). Nothing is unpacked before the hash
+  matches, so a half-written set cannot pass for a complete one
+- [x] `SHAMASH_SAMPLES` points at an unpacked copy instead, for a machine
+  that may not reach the network; a source checkout uses its own
+  `data/sample` without asking. `SampleDataError` names every failure
+- [x] `ATTRIBUTION.md` stays in the package, because shamash-gui's About
+  page shows the credits and may not trigger a download to do it
+- [x] `scripts/pack_sample_data.sh` builds the release asset and its
+  `.sha256`; `scripts/build_sample_data.sh` still rebuilds the rasters
+- [x] Plates tile the globe at a resolution that is not exact in binary.
+  At 3.6 deg they covered 3.8% of it and the continents 1.7%; at 0.7 deg,
+  0.3% and nothing. Requires shamash-orogen 0.3.1
+- [x] shamash-core, shamash-orogen, shamash-server and the shamash-gui
+  executables share one repository since 2026-10-21, each in its own
+  directory with its own version and release tags
+
 ### 2026.6.0
 
 Generated plates, world editing, hydrology, erosion, deserts and networks:

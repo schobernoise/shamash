@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -11,7 +12,8 @@ from pathlib import Path
 
 import shamash as sh
 
-RELEASES = "https://codeberg.org/api/v1/repos/schobernoise/shamash/releases/latest"
+RELEASES = "https://codeberg.org/api/v1/repos/schobernoise/shamash/releases?limit=50"
+EXECUTABLE_TAG = re.compile(r"^v\d+(\.\d+)*$")
 EXECUTABLES = ("shamash", "shamash-gui")
 SYSTEMS = {"linux": "linux", "win32": "windows"}
 MACHINES = {"x86_64": "x86_64", "amd64": "x86_64"}
@@ -51,11 +53,19 @@ def latest() -> tuple[str, dict]:
     url = os.environ.get("SHAMASH_RELEASES", RELEASES)
     try:
         with fetch(url) as response:
-            release = json.load(response)
+            releases = json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == 404:
             raise UpdateError("no shamash release published yet at {}".format(url)) from error
         raise
+    published = {
+        parsed(release["tag_name"]): release
+        for release in releases
+        if EXECUTABLE_TAG.match(release["tag_name"]) and not release["draft"] and not release["prerelease"]
+    }
+    if not published:
+        raise UpdateError("no shamash release published yet at {}".format(url))
+    release = published[max(published)]
     assets = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
     return release["tag_name"].removeprefix("v"), assets
 

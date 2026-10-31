@@ -173,6 +173,19 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.7.1
+
+- [x] `map plates` changes nothing in the project until the generation has
+  succeeded. A raise in the computation used to leave phase 1 with no
+  `plates.gpkg` (the drawing recoverable only as `plates.gpkg.bak`) and a
+  `seed/` holding nothing but a fresh `plates.json`
+- [x] `map.yml` records `refreshed.world`, the SHA-256 of world.yml as it stood
+  when the layers were drawn, written by `map init` and by every `map refresh`.
+  shamash-gui's "world changed" marker reads it; it used to compare world.yml's
+  mtime against build.sh's, which `_write_script` does not rewrite when its text
+  is unchanged, so the marker never cleared. A project written before this has
+  no record and reads as changed until its first refresh
+
 ### 2026.7.0
 
 The sample Earth and Moon leave the package, and plates tile the globe at

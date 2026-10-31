@@ -35,6 +35,11 @@ def parent_choices(type_name: str, listing: list) -> list:
     return [entity_id for entity_id, t in listing if t in legal] if legal else [NO_PARENT]
 
 
+def child_type(parent_id: str, listing: list) -> str | None:
+    fits = [name for name in sh.models.ENTITY_TYPES if parent_id in parent_choices(name, listing)]
+    return next((name for name in fits if name != "Orbit"), fits[0] if fits else None)
+
+
 def asked_field(type_name: str, name: str):
     for cls in (sh.models.ENTITY_TYPES[type_name], sh.models.Orbit):
         for field in dataclasses.fields(cls):
@@ -123,7 +128,7 @@ class AddPage(QWidget):
         self.ask = dialog_ask(self)
         self.notice = QLabel(wordWrap=True)
         self.entity_type = QComboBox()
-        self.entity_type.addItems(sorted(sh.models.ENTITY_TYPES))
+        self.entity_type.addItems(list(sh.models.ENTITY_TYPES))
         self.entity_type.currentTextChanged.connect(lambda _: self.show_parents())
         self.parent = QComboBox()
         self.entity_id = QLineEdit(placeholderText="id (default: the next free <type>_<n>)")
@@ -149,11 +154,14 @@ class AddPage(QWidget):
     def show_parents(self) -> None:
         refill(self.parent, parent_choices(self.entity_type.currentText(), self.listing))
 
-    def preset(self, entity_type: str | None = None, parent: str | None = None) -> None:
-        if entity_type:
-            self.entity_type.setCurrentText(entity_type)
-        if parent:
-            self.parent.setCurrentText(parent)
+    def preset(self, parent: str) -> bool:
+        entity_type = child_type(parent, self.listing)
+        if entity_type is None:
+            return False
+        self.entity_type.setCurrentText(entity_type)
+        self.show_parents()
+        self.parent.setCurrentText(parent)
+        return True
 
     def create(self) -> None:
         parent = self.parent.currentText()

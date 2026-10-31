@@ -143,7 +143,10 @@ class ObjectsPage(QWidget):
         self.main.world_edited()
 
     def add_child(self) -> None:
-        self.main.pages["add"].preset(parent=self.form.entity_id)
+        entity_id = self.form.entity_id
+        if not self.main.pages["add"].preset(entity_id):
+            sh.logger.error("nothing can hang off %s", entity_id)
+            return
         self.main.show_page("add")
 
     def add_object(self) -> None:

@@ -8,7 +8,7 @@ import shamash as sh
 
 WORLD_FILE = "world.yml"
 STALE_REASONS = {
-    "world changed": "world.yml is newer than build.sh: refresh redraws the layers and scripts",
+    "world changed": "the layers were not drawn from this world.yml: refresh redraws the layers and scripts",
     "drawings not exported": "an SVG is newer than its PNGs: Generate World Map exports them",
 }
 
@@ -48,8 +48,8 @@ class Project:
         return self.directory / "blender" / "scene.blend"
 
     @property
-    def build_script(self) -> Path:
-        return self.directory / sh.services.cartography.BUILD_SCRIPT
+    def drawn_world(self) -> str | None:
+        return (self.manifest.get("refreshed") or {}).get("world") if self.manifest else None
 
     @property
     def watched(self) -> list:
@@ -61,8 +61,9 @@ class Project:
     @property
     def stale(self) -> list:
         reasons = []
-        if self.is_project and self.world and newer(self.world, self.build_script):
-            reasons.append("world changed")
+        if self.is_project and self.world and self.world.is_file():
+            if self.drawn_world != sh.services.cartography.world_digest(self.world):
+                reasons.append("world changed")
         if any(newer(self.svg(b), self.svg(b).with_name("map.png")) for b in self.bodies):
             reasons.append("drawings not exported")
         return reasons

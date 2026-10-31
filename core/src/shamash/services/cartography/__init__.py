@@ -34,6 +34,7 @@ _EXPORTS = {
     "checked_manifest": _SERVICE,
     "snapped_elevation": _SERVICE,
     "surface_types": _SERVICE,
+    "world_digest": _SERVICE,
     "world_file": _SERVICE,
 }
 
@@ -80,6 +81,7 @@ if TYPE_CHECKING:
         set_body_settings,
         snapped_elevation,
         surface_types,
+        world_digest,
         world_file,
     )
 

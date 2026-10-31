@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -29,6 +30,7 @@ PROJECTIONS = (
 )
 
 MANIFEST = "map.yml"
+MANIFEST_WIDTH = 4096
 EXPORT_SCRIPT = "export.sh"
 BUILD_SCRIPT = "build.sh"
 OLD_BUILD_SCRIPT = "setup.sh"
@@ -335,6 +337,11 @@ class CartographyService:
             "world": None if world_path is None else str(Path(world_path).resolve()),
             "body": entity_id,
             "grid": {"major": major, "minor": minor},
+            "refreshed": (
+                None
+                if world_path is None
+                else {"world": world_digest(Path(world_path))}
+            ),
             "bodies": bodies,
         }
         for body_id, body_width in widths.items():
@@ -379,6 +386,7 @@ class CartographyService:
                 " (added {})".format(", ".join(added)) if added else "",
             )
         self._write_scripts(directory, manifest)
+        record_refresh(directory)
 
     def georeference_exports(self, directory: Path) -> None:
         manifest = read_manifest(directory)
@@ -1220,13 +1228,7 @@ def set_body_settings(
         )
     path = directory / MANIFEST
     read_manifest(directory)
-    round_trip = ruamel.yaml.YAML()
-    round_trip.representer.add_representer(
-        type(None),
-        lambda representer, _: representer.represent_scalar(
-            "tag:yaml.org,2002:null", "null"
-        ),
-    )
+    round_trip = _round_trip()
     document = round_trip.load(path.read_text(encoding="utf-8"))
     if body_id not in document["bodies"]:
         raise sh.core.exceptions.MapProjectError(
@@ -1236,12 +1238,43 @@ def set_body_settings(
     if section not in body:
         body[section] = {}
     body[section].update(values)
+    _write_manifest(path, round_trip, document)
+    sh.logger.info("Set bodies.%s.%s %s in %s", body_id, section, values, path)
+
+
+def world_digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def record_refresh(directory: Path) -> None:
+    world = project_world(directory)
+    if world is None or not world.is_file():
+        return
+    path = directory / MANIFEST
+    round_trip = _round_trip()
+    document = round_trip.load(path.read_text(encoding="utf-8"))
+    document["refreshed"] = {"world": world_digest(world)}
+    _write_manifest(path, round_trip, document)
+
+
+def _round_trip() -> ruamel.yaml.YAML:
+    round_trip = ruamel.yaml.YAML()
+    round_trip.width = MANIFEST_WIDTH
+    round_trip.representer.add_representer(
+        type(None),
+        lambda representer, _: representer.represent_scalar(
+            "tag:yaml.org,2002:null", "null"
+        ),
+    )
+    return round_trip
+
+
+def _write_manifest(path: Path, round_trip: ruamel.yaml.YAML, document) -> None:
     checked_manifest(path, document)
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("w", encoding="utf-8") as stream:
         round_trip.dump(document, stream)
     os.replace(temporary, path)
-    sh.logger.info("Set bodies.%s.%s %s in %s", body_id, section, values, path)
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:

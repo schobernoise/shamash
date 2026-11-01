@@ -141,7 +141,8 @@ majority; the scratch scripts are not kept):
   trades crossing a displaced ITCZ become westerly, as a monsoon's do.
 - **The score is not the target.** Lower D kept raising the Köppen agreement
   (71% at D 0.1) while the tropics reached 33 C and 80 N -48 C; D 0.2 keeps
-  the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%.
+  the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%
+  per cell, which is 52% by area - see 2026-10-31.
 - **Calibrated constants**: `EARTH_DIFFUSION` 0.2, `ZONAL_SHARE` 0.1,
   `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `P0` 3.7
   (1003 mm a year), `ITCZ_REACH` 0.65 (at 0.8 the ITCZ sat on the Sahara's
@@ -151,10 +152,80 @@ majority; the scratch scripts are not kept):
   advection of ocean warmth), no Indian monsoon (Mumbai 170 mm, real 2400),
   Arctic land summers too cold (EF where Beck has ET and Dfc), Amazon and
   Congo half as wet as they are. By reference class: A 52%, B 49%, C 49%,
-  D 30%, E 99%.
+  D 30%, E 99%. Superseded in part by 2026-10-31: the wetness damping
+  moves these to A 56, B 50, C 47, D 40, E 97 and 56% by area.
 - `koppen.classify` is vectorised; on 20 000 random cells it agreed with the
   spike's per-cell version everywhere, across 30 classes.
 - **Timing**: Earth 10 s at 1 deg, 21 orbits to settle; ea 7.5 s, 13 orbits.
+
+## Surface wetness, and the monsoon it does not buy (2026-10-31, `climate.py`)
+
+The reference map and the scoring script are in the repo now
+(`scripts/fetch_koppen.sh`, `scripts/score_koppen.py`), so the numbers
+above are reproducible and the ones below are comparable. What chasing the
+missing monsoon established:
+
+- **The 65% above is per cell, not by area.** The model's cells shrink
+  towards the poles, and 10 207 of its 21 733 land cells sit poleward of
+  60 deg, where it scores 84% by calling almost everything E. The same run
+  is 52.3% area-weighted against 63.3% per cell. The per-class figures
+  above are area-weighted, so that list mixes the two metrics. Quote the
+  area-weighted number; the scorer prints both.
+- **Dry land must shed heat without evaporating, so it runs hotter.**
+  Damping the radiative slope by `DRY_DAMPING` 0.5 where `carried()`'s
+  humidity is low (Byrne & O'Gorman 2013,
+  https://doi.org/10.1175/JCLI-D-12-00262.1) took the hottest land cell
+  from 31.6 C to 35.1 C, near Earth's ~35, and the score from 52.3% to
+  55.9% by area: A 56.0, B 50.2, C 46.6, D 40.0, E 96.6. Tamanrasset
+  BWk -> BWh, London Cfc -> Cfb, both Beck's. Calibrated on that hottest
+  cell, not on the score, which keeps rising as the constant falls (56.6%
+  at 0.4) - the same trap as D.
+- **A damping that varies in space needs its covariance subtracted.**
+  Normalising the mean damping is not enough: the global balance breaks by
+  exactly cov(B, T - T0), since diffusion and `conserved()` do not move
+  the global mean. `imbalance()` removes it in closed form and is
+  identically zero for a uniform B, so `DRY_DAMPING` 1.0 reproduces the
+  2026-10-16 model byte for byte. An analytic offset that ignored
+  transport left +0.97 K; an integrating controller was exact but shifted
+  the baseline and cost 37 orbits.
+- **Weighting the ITCZ by moist static energy makes it worse, measurably.**
+  The plausible fix for the monsoon - a theta_e-weighted `convergence_line`
+  so that a wet heat low outranks a dry one - scored 47.7-48.5% at every
+  softmax scale from 2 to 20, with A collapsing to 25-29% and Manaus going
+  Aw 1423 mm to BWh 92 mm. The reason is structural: `carried()` is a
+  fetch-decay field, 1.00 over sea and 0.33-0.42 over land, so theta_e
+  always prefers the ocean and pulls the line off every continent (the
+  Amazon's July line 3.9 -> 14.0 N). It is gone.
+- **The wind follows the ITCZ line, so the rain cannot be fixed by the
+  wind.** `circulate()` derives wind direction from latitude relative to
+  that line and nothing else, and at `ITCZ_REACH` 0.65 the line reaches
+  only 5.9 N over India in July, where a monsoon trough sits near 25 N.
+  July's 20-30 N land-sea contrast is +2.5 K with the wetness damping
+  (+1.2 before) against a real ~+5. Where the line is allowed to go is the
+  open question; see 2026-11-01.
+- **The 6.3 K/km lapse freezes the Tibetan plateau, and that is a real
+  bug** - but not the monsoon's cause. Surface temperature is sea level
+  minus `LAPSE_SHARE` 0.65 of the dry adiabat, then the `LAND_ICE` ramp, so
+  30-36 N / 80-95 E (mean 5014 m) comes out 96-99% ice-covered in July at
+  -10.7 C, where Lhasa at 3650 m is +16 C with no snow; 214 land cells
+  between 20 and 40 N averaging 4711 m are over half frozen. Observed
+  *surface* lapse rates over terrain are 4.1-4.5 K/km (Minder, Mote &
+  Lundquist 2010, https://doi.org/10.1029/2009JD013493), i.e. a share near
+  0.45, not the free-air 0.65. Scanned in process: 0.55 gives Tibet -3.6 C
+  and 36% ice, 0.45 gives +2.1 C and none; the overall score stays flat
+  (56.1%, 55.8%) because A gains what E loses, and Beck genuinely has ET
+  up there. Not changed, for two reasons: `runoff.py` (snowmelt) and
+  `erosion.py` (glaciers) read the same constant and were calibrated with
+  it, so one constant is serving both a free-air and a surface lapse rate
+  and the fix is to split it; and northern India is 26.0 C against the
+  Arabian Sea's 28.2 C even with the plateau bare, so the contrast stays
+  inverted either way.
+- **Timing claims from this session are not trustworthy and none are
+  recorded.** The machine's load varied enough that the same unchanged
+  code measured 43.0 s and 54.2 s in interleaved runs. The wetness damping
+  measured 46.0 s and 43.7 s at 18-19 orbits against 25, i.e. no
+  detectable cost, but the 10 s above is from a quieter machine and is
+  what to compare against in future.
 
 ## Ocean currents (2026-10-16, `ocean.py`)
 

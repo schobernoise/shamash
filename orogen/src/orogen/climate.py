@@ -488,13 +488,12 @@ def carried(wind, land, height, lon, lat, km, sweeps, planet) -> tuple:
     upwind_lat = numpy.clip(
         lat - numpy.degrees(wind[1] / SURFACE_WIND * km / radius_km), -89.9, 89.9
     )
-    climb = numpy.maximum(0.0, height - sample(height, upwind_lon, upwind_lat)) / 1000
+    upwind = interpolator(upwind_lon, upwind_lat)
+    climb = numpy.maximum(0.0, height - upwind(height)) / 1000
     loss = numpy.exp(-moved / INLAND_SCALE - CLIMB_LOSS * climb)
     humidity = numpy.ones(land.shape)
     for _ in range(sweeps):
-        humidity = numpy.where(
-            land, sample(humidity, upwind_lon, upwind_lat) * loss, 1.0
-        )
+        humidity = numpy.where(land, upwind(humidity) * loss, 1.0)
     windward = numpy.minimum(climb / numpy.maximum(moved, 1.0), STEEPEST)
     return humidity, windward
 

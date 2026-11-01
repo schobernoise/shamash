@@ -74,13 +74,29 @@ def run_dem(args, grid, crs):
 
 
 def run_climate(args, grid, crs):
+    settings = tuning(args.set)
     if args.planet is None:
         raise SystemExit("climate needs --planet, the planet.json shamash-core writes")
     planet = json.loads(args.planet.read_text(encoding="utf-8"))
     summary = climate.build(
-        read_png16(args.phase, *args.range), planet, grid, args.out, crs
+        read_png16(args.phase, *args.range), planet, grid, args.out, crs, settings
     )
     print(json.dumps(summary))
+
+
+def tuning(pairs) -> dict:
+    out = {}
+    for pair in pairs or ():
+        key, _, value = pair.partition("=")
+        if key not in climate.TUNING:
+            raise SystemExit(
+                "--set takes {}, not {!r}".format(", ".join(climate.TUNING), key)
+            )
+        try:
+            out[key] = float(value)
+        except ValueError:
+            raise SystemExit("--set {} needs a number, not {!r}".format(key, value))
+    return out
 
 
 def run_hydrology(args, grid, crs):
@@ -293,6 +309,14 @@ def parse_args(argv=None) -> argparse.Namespace:
         "--planet",
         type=Path,
         help="climate: the body's parameters, climate/planet.json from shamash-core",
+    )
+    parser.add_argument(
+        "--set",
+        action="append",
+        metavar="KEY=VALUE",
+        help="climate: one of {}, overriding its calibrated default".format(
+            ", ".join(climate.TUNING)
+        ),
     )
     parser.add_argument(
         "--map-width",

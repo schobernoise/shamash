@@ -21,16 +21,13 @@ EARTH_HADLEY = 30.0
 EARTH_DIFFUSION = 0.2
 
 LATENT_HEAT = 2.5e6
-RELATIVE_HUMIDITY = 0.8
 ZONAL_SHARE = 0.1
 
 EARTH_GRADIENT = 0.203
 
 WATER_VAPOUR_FEEDBACK = 0.62
-DRY_DAMPING = 0.5
 
-MIXED_LAYER = 50.0
-OCEAN_HEAT_CAPACITY = MIXED_LAYER * 4.18e6
+WATER_HEAT_CAPACITY = 4.18e6
 LAND_AIR_SHARE = 0.5
 
 ICE_ALBEDO = 0.6
@@ -43,13 +40,11 @@ LAPSE_SHARE = 0.65
 CONVERGED = 0.05
 MAX_ORBITS = 60
 
-ITCZ_REACH = 0.65
 ITCZ_SMOOTHING = 30.0
 
 SURFACE_WIND = 6.0
 CROSS_ISOBAR = math.radians(30)
 
-P0 = 3.7
 BELT_BASE = 0.12
 ITCZ_PEAK = 1.6
 ITCZ_WIDTH = 7.0
@@ -58,7 +53,6 @@ STORM_WIDTH = 0.4
 CLAUSIUS_CLAPEYRON = 0.07
 MOISTURE_LIMITS = (0.05, 4.0)
 
-INLAND_SCALE = 3000.0
 CLIMB_LOSS = 0.4
 WINDWARD_GAIN = 30.0
 UPWIND_REACH = 5000.0
@@ -71,18 +65,33 @@ ADVECTION_STEP_CELLS = 3.0
 
 ARROW_SPACING = 5.0
 
+TUNING = {
+    "itcz_reach": 1.0,
+    "dry_damping": 0.5,
+    "rainfall": 3.7,
+    "humidity": 0.8,
+    "inland_scale": 3000.0,
+    "mixed_layer": 50.0,
+}
 
-def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
+
+def build(
+    heights, planet: dict, grid: Grid, out: Path, crs=None, settings=None
+) -> dict:
     started = time.perf_counter()
+    settings = {
+        key: float((settings or {}).get(key, default))
+        for key, default in TUNING.items()
+    }
     land_share, height = regrid(heights, grid)
     land = land_share >= 0.5 if planet["ocean"] else numpy.ones_like(land_share, bool)
     height = numpy.where(land, height, 0.0)
     lapse = LAPSE_SHARE * planet["gravity"] / planet["heat_capacity"]
-    model = spin_up(planet, grid, land, lapse * height, height)
+    model = spin_up(planet, grid, land, lapse * height, height, settings)
     surface = model["months"] - lapse * height
     winds, circulation = model["winds"], model["circulation"]
     rain = precipitation(
-        model["months"], winds, circulation, land, height, grid, planet
+        model["months"], winds, circulation, land, height, grid, planet, settings
     )
     out.mkdir(parents=True, exist_ok=True)
     write(out, grid, surface, rain, land, winds, model["currents"], planet, crs)
@@ -102,6 +111,7 @@ def build(heights, planet: dict, grid: Grid, out: Path, crs=None) -> dict:
         "gyre_transport_sv": round(model["gyre_sv"], 1),
         "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
         "seconds": round(time.perf_counter() - started, 1),
+        "settings": settings,
     }
     (out / "climate.json").write_text(json.dumps(summary, indent=2) + "\n")
     print("wrote", out / "climate.json")
@@ -131,7 +141,7 @@ def regrid(heights, grid: Grid) -> tuple:
 
 # Budyko 1969, Sellers 1969; seasonal and two-dimensional as in North,
 # Cahalan & Coakley 1981, https://doi.org/10.1029/RG019i001p00091
-def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
+def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> dict:
     steps = len(planet["insolation"])
     dt = planet["year"] / steps
     lat = numpy.radians(grid.centres()[1][:, 0])
@@ -147,7 +157,7 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
         * planet["heat_capacity"]
         * planet["pressure"]
         / planet["gravity"],
-        OCEAN_HEAT_CAPACITY,
+        settings["mixed_layer"] * WATER_HEAT_CAPACITY,
     )
     if not planet["ocean"]:
         capacity = numpy.full(land.shape, capacity.min())
@@ -183,9 +193,13 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
     months = numpy.zeros((12,) + land.shape)
     for orbit in range(1, MAX_ORBITS + 1):
         across, along = diffusion(
-            planet, grid, capacity / dt, t if previous is None else previous
+            planet,
+            grid,
+            capacity / dt,
+            t if previous is None else previous,
+            settings["humidity"],
         )
-        damping = damped(slope, wetness, weights)
+        damping = damped(slope, wetness, weights, settings["dry_damping"])
         forcing = damping * t0 - baseline + imbalance(damping, previous, t0, weights)
         inertia = capacity / dt + damping
         months[:] = 0
@@ -213,7 +227,7 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
                 "open ground and sea at {:.2f}".format(albedo, LOWEST_OPEN_ALBEDO)
             )
             open_albedo = LOWEST_OPEN_ALBEDO
-        winds, circulation = circulate(months, planet, grid)
+        winds, circulation = circulate(months, planet, grid, settings["itcz_reach"])
         if planet["ocean"]:
             wetness = numpy.where(
                 land,
@@ -226,6 +240,7 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
                     km,
                     sweeps,
                     planet,
+                    settings["inland_scale"],
                     wetness,
                 )[0],
                 1.0,
@@ -239,7 +254,7 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height) -> dict:
             cooling_rate = (
                 UPWELLING_RATE
                 * ocean.upwelling(annual, sea, grid, planet)
-                / (cell_width * MIXED_LAYER)
+                / (cell_width * settings["mixed_layer"])
             )
             polar = sea & (numpy.abs(lats) >= DEEP_WATER_LATITUDE)
             deep = (
@@ -321,8 +336,8 @@ def frozen(celsius_offset_k, land) -> numpy.ndarray:
 
 
 # Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759
-def diffusion(planet: dict, grid: Grid, inertia, temperature) -> tuple:
-    d = moist(temperature, planet) * (
+def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple:
+    d = moist(temperature, planet, humidity) * (
         EARTH_DIFFUSION
         * planet["pressure"]
         / EARTH_PRESSURE
@@ -355,15 +370,15 @@ def imbalance(damping, temperature, t0, weights) -> float:
     return float((anomaly * weights).sum() / weights.sum())
 
 
-def damped(slope, wetness, weights) -> numpy.ndarray:
-    share = DRY_DAMPING + (1 - DRY_DAMPING) * wetness
+def damped(slope, wetness, weights, dry_damping) -> numpy.ndarray:
+    share = dry_damping + (1 - dry_damping) * wetness
     return slope * share / ((share * weights).sum() / weights.sum())
 
 
 # Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440; Magnus formula
 # after Alduchov & Eskridge 1996,
 # https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2
-def moist(temperature, planet: dict) -> numpy.ndarray:
+def moist(temperature, planet: dict, humidity) -> numpy.ndarray:
     if not planet["ocean"]:
         return numpy.ones(temperature.shape)
     c = temperature - 273.15
@@ -371,7 +386,7 @@ def moist(temperature, planet: dict) -> numpy.ndarray:
         0.622 * 610.94 * numpy.exp(17.625 * c / (c + 243.04)) / planet["pressure"]
     )
     slope = saturation * 17.625 * 243.04 / (c + 243.04) ** 2
-    return 1 + LATENT_HEAT / planet["heat_capacity"] * RELATIVE_HUMIDITY * slope
+    return 1 + LATENT_HEAT / planet["heat_capacity"] * humidity * slope
 
 
 def factored(lower, diagonal, upper):
@@ -415,7 +430,7 @@ def cyclic(lower, diagonal, upper):
 
 # Held & Hou 1980,
 # https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2
-def circulate(months, planet: dict, grid: Grid) -> tuple:
+def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
     lon, lat = grid.centres()
     annual = months.mean(axis=0).mean(axis=1)
     lats = lat[:, 0]
@@ -432,7 +447,7 @@ def circulate(months, planet: dict, grid: Grid) -> tuple:
     edges = [hadley] + [
         hadley + (90 - hadley) * k / (2 * pairs) for k in range(1, 2 * pairs + 1)
     ]
-    itcz = convergence_line(months, lats, hadley, grid)
+    itcz = convergence_line(months, lats, hadley, grid, itcz_reach)
 
     winds = numpy.zeros((12, 2) + lat.shape)
     storms = []
@@ -465,10 +480,10 @@ def circulate(months, planet: dict, grid: Grid) -> tuple:
     return winds, {"hadley": hadley, "edges": edges, "itcz": itcz, "storms": storms}
 
 
-def convergence_line(months, lats, hadley, grid: Grid) -> numpy.ndarray:
+def convergence_line(months, lats, hadley, grid: Grid, itcz_reach) -> numpy.ndarray:
     width = max(1, round(ITCZ_SMOOTHING / grid.resolution))
     kernel = numpy.ones(width) / width
-    reach = numpy.abs(lats) <= ITCZ_REACH * hadley
+    reach = numpy.abs(lats) <= itcz_reach * hadley
     out = numpy.zeros((12, grid.width))
     for month in range(12):
         padded = numpy.concatenate(
@@ -484,7 +499,7 @@ def convergence_line(months, lats, hadley, grid: Grid) -> numpy.ndarray:
 
 
 def precipitation(
-    months, winds, circulation, land, height, grid: Grid, planet
+    months, winds, circulation, land, height, grid: Grid, planet, settings: dict
 ) -> numpy.ndarray:
     lon, lat = grid.centres()
     rain = numpy.zeros(months.shape)
@@ -502,13 +517,29 @@ def precipitation(
             *MOISTURE_LIMITS,
         )
         humidity, windward = carried(
-            winds[month], land, height, lon, lat, km, sweeps, planet
+            winds[month],
+            land,
+            height,
+            lon,
+            lat,
+            km,
+            sweeps,
+            planet,
+            settings["inland_scale"],
         )
-        rain[month] = P0 * belt * moisture * humidity * (1 + WINDWARD_GAIN * windward)
+        rain[month] = (
+            settings["rainfall"]
+            * belt
+            * moisture
+            * humidity
+            * (1 + WINDWARD_GAIN * windward)
+        )
     return rain
 
 
-def carried(wind, land, height, lon, lat, km, sweeps, planet, carrying=None) -> tuple:
+def carried(
+    wind, land, height, lon, lat, km, sweeps, planet, inland_scale, carrying=None
+) -> tuple:
     if not planet["ocean"]:
         return numpy.zeros(land.shape), numpy.zeros(land.shape)
     speed = numpy.hypot(*wind) / SURFACE_WIND
@@ -525,7 +556,7 @@ def carried(wind, land, height, lon, lat, km, sweeps, planet, carrying=None) -> 
     )
     upwind = interpolator(upwind_lon, upwind_lat)
     climb = numpy.maximum(0.0, height - upwind(height)) / 1000
-    loss = numpy.exp(-moved / INLAND_SCALE - CLIMB_LOSS * climb)
+    loss = numpy.exp(-moved / inland_scale - CLIMB_LOSS * climb)
     humidity = numpy.ones(land.shape) if carrying is None else carrying
     for _ in range(sweeps):
         humidity = numpy.where(land, upwind(humidity) * loss, 1.0)

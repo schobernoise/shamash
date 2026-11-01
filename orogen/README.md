@@ -55,7 +55,7 @@ but `reconstruct`, which writes into the phase:
   and with `--asc` the float grid `dem.asc`. ea's phase 1 at 0.1°: 2 minutes.
 
 - **`climate`** (`orogen climate DEM_PNG OUT --planet planet.json --range LOW
-  HIGH`): a body's climate from its heights and the parameters shamash-core
+  HIGH [--set KEY=VALUE]`): a body's climate from its heights and the parameters shamash-core
   writes to `climate/planet.json`. A seasonal energy balance model on the
   lon/lat grid (outgoing radiation linearised about the body's own
   equilibrium, moist and anisotropic heat transport, ice that brightens the
@@ -66,8 +66,13 @@ but `reconstruct`, which writes into the phase:
   (`ocean.py`, the Stommel model: western boundary currents, coastal
   upwelling). Writes monthly-derived temperatures, precipitation,
   Köppen-Geiger classes (`koppen.py`, Kottek et al. 2006, coloured as Beck et
-  al. 2018), solstice winds, ocean currents and `climate.json`. Earth at
-  1 deg: 23 s, 64% of land cells in the right main class.
+  al. 2018), solstice winds, ocean currents and `climate.json`. Six values
+  are a choice about the world rather than physics and can be set per run
+  with `--set` (`itcz_reach`, `dry_damping`, `rainfall`, `humidity`,
+  `inland_scale`, `mixed_layer`); shamash-core carries them in map.yml and
+  shamash-gui puts them on its climate page, and `climate.json` records
+  what a run used. Earth at 1 deg: 20 s, 57.4% of land by area and 67.2%
+  of cells in the right main class.
 
 `--crs` takes the body's geographic CRS as WKT (shamash-core's
 `qgis/project.json` holds it) and writes it beside each grid as a `.prj`.
@@ -87,5 +92,8 @@ but `reconstruct`, which writes into the phase:
 - [x] The reconstruction itself, replacing pygplates (2026-10-16)
 - [x] A climate model with Köppen-Geiger classes (2026-10-16)
 - [x] Wind-driven ocean currents and coastal upwelling (2026-10-16)
-- [ ] Climate: monsoons, a North Atlantic Drift that reaches Norway, cloud-albedo
+- [ ] Climate: monsoons - the rain belt reaches 25 N over India since
+  2026-11-01 and Kolkata is five times wetter, but its wet season is two
+  months where the real one is five, so this stays open
+- [ ] Climate: a North Atlantic Drift that reaches Norway, cloud-albedo
 - [x] Release to PyPI, since shamash-core depends on it (0.3.0, 2026-10-20)

@@ -48,7 +48,15 @@ TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
 
 TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0, "continents": 0}
 
-CLIMATE = {"resolution": 1.0}
+CLIMATE = {
+    "resolution": 1.0,
+    "itcz_reach": 1.0,
+    "dry_damping": 0.5,
+    "rainfall": 3.7,
+    "humidity": 0.8,
+    "inland_scale": 3000.0,
+    "mixed_layer": 50.0,
+}
 
 WHOLE_CELL_RESOLUTIONS = tuple(n / 100 for n in range(1, 501) if 18000 % n == 0)
 
@@ -1164,6 +1172,23 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
                 "and at most 5".format(body_id),
             )
         _check_whole_cells(path, body_id, body, "climate", CLIMATE)
+        climate = placement(body, "climate", CLIMATE)
+        if (
+            not 0 < climate["itcz_reach"] <= 1
+            or not 0 < climate["dry_damping"] <= 1
+            or not 0 < climate["humidity"] <= 1
+            or climate["rainfall"] <= 0
+            or climate["inland_scale"] <= 0
+            or climate["mixed_layer"] <= 0
+        ):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.climate takes itcz_reach, dry_damping and humidity in "
+                "0 to 1 (how far the rain belt follows the sun, how much hotter dry "
+                "land runs, the assumed relative humidity), rainfall > 0 (mm/day), "
+                "inland_scale > 0 (km moisture reaches inland) and mixed_layer > 0 "
+                "(m of ocean) (got {!r})".format(body_id, climate),
+            )
         if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
             raise sh.core.exceptions.MapProjectError(
                 str(path),

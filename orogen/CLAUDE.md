@@ -144,10 +144,12 @@ majority; the scratch scripts are not kept):
   the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%
   per cell, which is 52% by area - see 2026-10-31.
 - **Calibrated constants**: `EARTH_DIFFUSION` 0.2, `ZONAL_SHARE` 0.1,
-  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `P0` 3.7
-  (1003 mm a year), `ITCZ_REACH` 0.65 (at 0.8 the ITCZ sat on the Sahara's
-  heat low), `STORM_WIDTH` 0.4 (wider wets the subtropics, narrower dries
-  the mid-latitudes: B against C).
+  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `rainfall`
+  3.7 (1003 mm a year), `STORM_WIDTH` 0.4 (wider wets the subtropics,
+  narrower dries the mid-latitudes: B against C).
+  `ITCZ_REACH` 0.65 was one of these, recorded as "at 0.8 the ITCZ sat on
+  the Sahara's heat low"; that does not reproduce, and it is 1.0 since
+  2026-11-01 (see *Letting the rain belt reach its own Hadley edge*).
 - **Known errors on Earth**: west coasts too cold (London 2 C, real 11: no
   advection of ocean warmth), no Indian monsoon (Mumbai 170 mm, real 2400),
   Arctic land summers too cold (EF where Beck has ET and Dfc), Amazon and
@@ -226,6 +228,96 @@ missing monsoon established:
   measured 46.0 s and 43.7 s at 18-19 orbits against 25, i.e. no
   detectable cost, but the 10 s above is from a quieter machine and is
   what to compare against in future.
+
+## Letting the rain belt reach its own Hadley edge (2026-11-01, `climate.py`)
+
+`ITCZ_REACH` 0.65 was throttling the seasonal march of the convergence
+line, and the reason recorded for it - "at 0.8 the ITCZ sat on the Sahara's
+heat low" - does not reproduce. At 1.0 Tamanrasset is `BWh`, which is what
+Beck has, and B loses 1.7 points, not the desert.
+
+- **What the throttle cost was every continental monsoon.** The line
+  reached 10.4 N over India's longitude; at 1.0 it reaches 25.2 N in month
+  4 and Kolkata goes from 118 to 628 mm a year. 55.9 -> 57.4% by area,
+  66.0 -> 67.2% per cell: A 56.0 -> 59.0, B 50.2 -> 48.5, C 46.6 -> 52.2,
+  D 40.0 -> 43.7, E 96.6 unchanged. Tamanrasset 185 -> 244 mm, Manaus
+  1691 -> 1393. 23 orbits.
+- **The wind was never the missing piece.** A thermal low built after
+  Lindzen & Nigam 1987,
+  https://doi.org/10.1175/1520-0469(1987)044%3C2418:OTROSS%3E2.0.CO;2 -
+  pressure anomaly from the departure of temperature from its zonal mean,
+  then a linear-drag Ekman solve whose drag follows from the existing
+  `CROSS_ISOBAR` (5.95e-5 /s, a 4.7 h timescale) - reversed the Indian and
+  Australian winds correctly on the first try (Kolkata July 3 N, January
+  224 SW) and still scored 2.1 points worse than reach alone. It is not in
+  the code. Untapered variants never converged, hitting `MAX_ORBITS` at
+  56.5 m/s, because the balance goes geostrophic at high latitudes.
+- **Moisture convergence was measured and left out.** -div(qV) after
+  Trenberth & Guillemot 1995,
+  https://doi.org/10.1175/1520-0442(1995)008%3C2255:EOTGAM%3E2.0.CO;2,
+  degrades monotonically above a gain of ~0.05 and always costs B: +0.7
+  points for 6 points of B and a `BSh` Sahara, in ~40 lines. Its one real
+  win is the Amazon, which reach alone makes worse, so it belongs to that
+  error and not to this one.
+- **Still wrong at Kolkata, and worth knowing why.** It classifies `Csa`,
+  not `Aw`: the modelled wet season is 2 months where the real one is 5,
+  so the driest warm-half month is 4 mm and Koppen's dry-summer criterion
+  fires. And its coldest month is 7.7 C against a real 19, so it could not
+  be an A climate whatever the rain did - that is the "winters too cold"
+  error reaching the subtropics, not this work.
+- **An instrumentation warning.** `build()` unpacks
+  `land_share, height = regrid(...)`. Several in-process probes during this
+  work unpacked it backwards and fed land fraction, 0 to 1, where metres
+  belong; every conclusion drawn from them was wrong and had to be
+  retracted. Scored runs through `build()` were unaffected. Check the
+  order when probing.
+
+## Climate tuning as settings (2026-11-01)
+
+Six of the constants are not facts about physics but choices about the world,
+so they left the module and became `TUNING`, a dict `build()` merges whatever
+it is given over (`{key: float(given.get(key, default)) ...}`, the same shape
+as shamash-core's `placement()`). shamash-core carries them as map.yml's
+`climate` section beside `resolution`, which puts them on shamash-gui's
+climate page for free - `SettingsForm` builds its rows from
+`PLACEMENTS[section]` - and `orogen climate ... --set itcz_reach=0.65`
+reproduces any tuned run from the CLI.
+
+| key | default | what it decides |
+| --- | --- | --- |
+| `itcz_reach` | 1.0 | how far the rain belt follows the sun, as a share of the Hadley width |
+| `dry_damping` | 0.5 | how much hotter dry land runs than wet; 1.0 is off |
+| `rainfall` | 3.7 | mm/day, the global rainfall scale |
+| `humidity` | 0.8 | the relative humidity the moist diffusion assumes |
+| `inland_scale` | 3000.0 | km over which air loses its moisture inland |
+| `mixed_layer` | 50.0 | m of ocean taking part in the seasonal cycle |
+
+- **Threading follows the shape already in the file**: `planet` is passed
+  whole where several of its values are wanted, a single value as a scalar
+  where one is (as `departure(..., radius)` and `convergence_line(...,
+  hadley)` already did). So `settings` reaches `spin_up` and `precipitation`,
+  and a bare float reaches `diffusion`/`moist`, `damped`, `circulate`/
+  `convergence_line` and `carried`.
+- `OCEAN_HEAT_CAPACITY` could not survive a per-run mixed layer, being
+  `MIXED_LAYER * 4.18e6`. It is `WATER_HEAT_CAPACITY` now and the product is
+  formed at its one use site.
+- **`climate.json` records `settings`**, as erosion.json always has. These
+  knobs invalidate hydrology, erosion, deserts and networks the way
+  `erosion.duration` does, so a run has to say what it was built with.
+- **The default run is byte-identical**: koppen.asc, precipitation_mm.asc,
+  the three temperature grids and the wind GeoJSON all hash the same as
+  before the change, which is what says the threading changed no arithmetic.
+- Each was then measured alone on the sample Earth at 1 deg, against Beck et
+  al. 2018 (57.4% by area at the defaults): `itcz_reach` 0.65 gives 55.9%
+  and Kolkata 120 mm, reproducing the pre-2026-11-01 model exactly;
+  `dry_damping` 1.0 gives 53.1% and 12.36 C, the no-feedback mean;
+  `rainfall` 5.0 56.5%; `inland_scale` 1500 54.4%; `mixed_layer` 100 52.9%.
+- **`humidity` 0.6 scores 59.9%, 2.5 points above the default**, which is a
+  larger gain than anything the 2026-11-01 monsoon work found. Not adopted:
+  0.8 is a physical value for Earth's near-surface air and lowering it works
+  by weakening the poleward moist transport, which is the `EARTH_DIFFUSION`
+  0.1 trap in another guise (the score rises while the zonal means leave
+  Earth's). It wants measuring against the zonal means, not the score.
 
 ## Ocean currents (2026-10-16, `ocean.py`)
 
@@ -749,23 +841,24 @@ Constants:
 
 - `EARTH_PRESSURE`: Earth, the anchor of every scaling here.
 - `EARTH_DIFFUSION`: W/m2/K, the heat transport of Earth's atmosphere and ocean as diffusion of dry static energy on the unit sphere (moist transport multiplies it), calibrated on Earth's zonal mean temperatures (heuristic).
-- `LATENT_HEAT`: Moist transport (Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440): diffusing moist static energy c_p T + L q rather than c_p T multiplies D by 1 + (L / c_p) RH dq_s/dT, with q at this relative humidity over a body with an ocean. Zonal mixing is weaker than meridional by ZONAL_SHARE, or continents could not keep seasons of their own (heuristic).
+- `TUNING`: The six constants that are a choice about the world rather than physics, settable per body through shamash-core's map.yml and shamash-gui, and recorded in climate.json; see *Climate tuning as settings* above.
+- `LATENT_HEAT`: Moist transport (Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440): diffusing moist static energy c_p T + L q rather than c_p T multiplies D by 1 + (L / c_p) RH dq_s/dT, with q at the `humidity` setting's relative humidity over a body with an ocean. Zonal mixing is weaker than meridional by ZONAL_SHARE, or continents could not keep seasons of their own (heuristic).
 - `EARTH_GRADIENT`: Earth's equator-to-pole difference of the model's sea-level temperature over its global mean, the Held & Hou scaling's reference: what gives Earth its 30 deg.
 - `WATER_VAPOUR_FEEDBACK`: Outgoing radiation is linearised about the body's equilibrium temperature T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share on a body with an ocean, where warmer air holds more water vapour, a greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
-- `MIXED_LAYER`: m and J/m2/K, an ocean mixed layer of 50 m; and the share of the air column's heat capacity that takes part in the seasonal cycle over land (heuristic; Siberia's seasons hardly depend on it).
+- `WATER_HEAT_CAPACITY`: J/m3/K of water, times the `mixed_layer` setting's metres; and `LAND_AIR_SHARE`, the share of the air column's heat capacity that takes part in the seasonal cycle over land (heuristic; Siberia's seasons hardly depend on it).
 - `ICE_ALBEDO`: Albedo of ice and snow, and the temperatures (deg C) over which ground and sea go from open to frozen (heuristic).
 - `LAPSE_SHARE`: The environmental lapse rate as a share of the dry adiabat g / c_p: Earth's 6.5 K/km of 9.8.
 - `CONVERGED`: The spin-up ends when no cell's orbit mean moves more than this (K).
-- `ITCZ_REACH`: How far the ITCZ may stray from the equator, as a share of the Hadley cell, and the width (deg of longitude) it is smoothed over.
+- `ITCZ_SMOOTHING`: The width (deg of longitude) the temperature is smoothed over before the ITCZ is found; how far the ITCZ may stray is the `itcz_reach` setting.
 - `SURFACE_WIND`: Surface winds: speed at the middle of a cell (m/s) and the angle they cross the isobars at, towards low pressure (heuristic).
-- `P0`: Precipitation, mm per Earth day: P0 times the belt, moisture and inland factors (heuristic, P0 calibrated on Earth's ~1000 mm a year).
-- `INLAND_SCALE`: km over which air loses its moisture over land, its loss per km climbed, and the extra rain per unit of windward slope (heuristic).
+- `BELT_BASE`: Precipitation is the `rainfall` setting (mm per Earth day) times the belt, moisture and inland factors; the belt's floor, ITCZ peak and width, and the storm tracks' peak and width, are these (heuristic, calibrated on Earth's ~1000 mm a year).
+- `CLIMB_LOSS`: Moisture lost per km climbed, and `WINDWARD_GAIN`, the extra rain per unit of windward slope (heuristic); the km over which air loses its moisture over land is the `inland_scale` setting.
 - `GYRE_DEPTH`: The mixed layer is carried by the wind-driven currents (ocean.py): their transport spread over a wind-driven layer GYRE_DEPTH deep (heuristic). Where the wind drives the surface water offshore, water from below wells up at UPWELLING_RATE times the Ekman transport per mixed layer (heuristic), at the temperature of the sea poleward of DEEP_WATER_LATITUDE, where deep water forms. Departure points are traced in substeps of at most ADVECTION_STEP_CELLS grid cells.
 - `ARROW_SPACING`: Wind arrows written every this many degrees.
 
 Functions:
 
-- `build()`: The climate of a body written into out; returns the summary. heights is any whole-globe lon/lat array of metres (rows north first); planet is the mapping shamash-core writes to climate/planet.json.
+- `build()`: The climate of a body written into out; returns the summary, which records the `settings` it ran with. heights is any whole-globe lon/lat array of metres (rows north first); planet is the mapping shamash-core writes to climate/planet.json; settings overrides `TUNING` key by key, and keys it does not name keep their default.
 - `regrid()`: (land share, mean height of the land part) of each grid cell, from a finer whole-globe array, every fine cell weighted by its area.
 - `spin_up()`: The energy balance model run orbit after orbit to a repeating year: {"months": (12, rows, cols) sea-level temperature in K, "open_albedo", "orbits", "converged"}. cooling is the lapse-rate drop to the ground (K) that decides where it is frozen.
 - `departure()`: (lon, lat) each cell centre's air or water was at dt seconds ago, traced backwards along a velocity field (2, rows, cols), (east, north) in m/s, in substeps of at most ADVECTION_STEP_CELLS cells.
@@ -778,7 +871,7 @@ Functions:
 - `factored()`: A solver for tridiagonal systems along axis 0, one per column: the Thomas algorithm's forward sweep done once, its substitution per call.
 - `cyclic()`: factored() for cyclic systems (row 0 and n-1 coupled, as longitude wraps), by Sherman-Morrison: one ordinary solve plus a correction.
 - `circulate()`: Surface winds (12, 2, rows, cols), (east, north) in m/s, and {"hadley": deg, "edges": each cell's poleward edge in the coordinate stretched from the ITCZ (0) to the pole (90), "itcz": (12, cols), "storms": per month (latitudes (1, cols), width in deg) of the storm tracks, the middle of each thermally indirect cell}.
-- `convergence_line()`: (12, cols): the ITCZ, the temperature-weighted mean latitude of the warmest air within ITCZ_REACH of the Hadley cell, after smoothing the temperature over ITCZ_SMOOTHING of longitude.
+- `convergence_line()`: (12, cols): the ITCZ, the temperature-weighted mean latitude of the warmest air within `itcz_reach` of the Hadley cell, after smoothing the temperature over ITCZ_SMOOTHING of longitude.
 - `precipitation()`: (12, rows, cols) mm per Earth day.
 - `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.
 - `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once: a function of the field alone.
@@ -787,7 +880,7 @@ Functions:
 
 ### `cli.py`
 
-`orogen VERB PHASE OUT`: one verb per algorithm, each reading a shamash-core tectonics phase directory and writing ESRI ASCII grids into OUT; `orogen reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT, and `orogen climate DEM OUT --planet planet.json` reads a dem.png instead, as `hydrology`, `erosion` (`--aoi area.geojson` limits it to the polygons there), `deserts`, `settlements` (`--input networks/input.json`: settings, fixed cities, river and lake paths) and `networks` (the same input, and the cities.geojson settlements wrote into OUT) do, and `orogen lights NETWORKS_DIR --planet planet.json --map-width W` writes night.png there, with the climate's planet.json.
+`orogen VERB PHASE OUT`: one verb per algorithm, each reading a shamash-core tectonics phase directory and writing ESRI ASCII grids into OUT; `orogen reconstruct PHASE` writes the phase's own snapshots instead, so takes no OUT, and `orogen climate DEM OUT --planet planet.json` reads a dem.png instead (and takes a repeatable `--set key=value` for `TUNING`, refusing a key it does not know), as `hydrology`, `erosion` (`--aoi area.geojson` limits it to the polygons there), `deserts`, `settlements` (`--input networks/input.json`: settings, fixed cities, river and lake paths) and `networks` (the same input, and the cities.geojson settlements wrote into OUT) do, and `orogen lights NETWORKS_DIR --planet planet.json --map-width W` writes night.png there, with the climate's planet.json.
 
 ### `dem.py`
 

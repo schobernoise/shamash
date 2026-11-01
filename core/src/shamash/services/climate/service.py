@@ -65,6 +65,7 @@ class ClimateService:
             orogen.grid.Grid(float(settings["resolution"])),
             out,
             sh.services.CartographyService().crs(body_id, "geographic"),
+            settings,
         )
         modelled = sum(sh.god.summons(body_id).surface_temperature) / 2 - 273.15
         sh.logger.info(

@@ -571,6 +571,28 @@ crest trend maximises the gross bedform-normal transport (Rubin & Hunter
   star dunes as soon as the winds vary (monthly winds, or topographic
   steering, would be climate.py's job). ea has no axial tilt, so its seasons
   are identical anyway.
+- **That reason is incomplete, measured 2026-11-01**, after `itcz_reach` 1.0
+  gave the winds a real seasonal reversal. On the sample Earth at 0.1 deg
+  the Thar erg (68.6 E, 25.2 N) now blows 240 deg in summer and 60 deg in
+  winter - exactly opposed - and it is still classified transverse. Three
+  things pin the ratio at 1.00, none of them the circulation cells:
+  - **`drift()` reads the arrow drawing, not the wind field.** It parses
+    `winds_northern_{summer,winter}.geojson`, which `climate.arrows()`
+    writes every `ARROW_SPACING` (5 deg) for display and which omits still
+    points by design. A model input should not be a display layer.
+  - **Most ergs are smaller than that spacing.** 20 of 26 contain no arrow
+    start at all and fall through to `winds_over`'s nearest-point branch, so
+    **24 of 26 classify from exactly two vectors**, one position's summer and
+    winter pair.
+  - **DP is proportional to U^3, which annihilates the weaker season.** At
+    the Thar, winter DP is 0.01 against summer's 203, so the resultant is
+    0.99993 of the total and rounds to 1.00. Across the 26 ergs the weakest
+    season's share of total DP falls to 3e-5.
+  So the cut-offs are unreachable by construction, and no change to the
+  climate can move them. The fix is in `drift()`: read the twelve monthly
+  wind arrays over the erg's own cells rather than two seasons at one
+  display point. Only 1 of 26 ergs has seasons more than 90 deg apart, so
+  expect this to show at the monsoon margins first, not everywhere.
 - **Timing**: ea 0.9 s, Earth 0.6 s at 0.1 deg.
 - **Cell boxes must share their edges exactly.** Built as centre +- half,
   neighbouring boxes differed in the last bits (only 38% of edges matched at

@@ -154,7 +154,13 @@ class AddPage(QWidget):
 
     def show_required(self) -> None:
         self.clear_questions()
-        self.show_questions(required_questions(self.entity_type.currentText(), self.chosen_parent()))
+        project = self.main.project
+        if not project.editable:
+            return
+        type_name, parent = self.entity_type.currentText(), self.chosen_parent()
+        self.show_questions(
+            edits.preview(project.world, lambda service: None, lambda: required_questions(type_name, parent))
+        )
 
     def clear_questions(self) -> None:
         while self.questions.count():

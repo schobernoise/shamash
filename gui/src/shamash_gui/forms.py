@@ -13,6 +13,12 @@ def field_named(entity, name: str):
 
 
 def displayed(entity, field) -> tuple:
+    units = sh.utils.field_units(field)
+    if getattr(entity, field.name) is None:
+        if units is None:
+            return "", None
+        si_unit, export_unit = units
+        return "", (sh.utils.resolve_export_unit(export_unit, entity) or si_unit).value
     dumped = sh.services.Worldloader()._dump_value(
         entity, getattr(entity, field.name), sh.utils.field_units(field)
     )

@@ -8,9 +8,11 @@ from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
 
 def phase_state(project, body_id: str) -> dict:
     latest = sh.services.tectonics.phases(project.directory, body_id)[-1]
+    drawing = latest / "plates.gpkg"
     return {
         "phase": latest.name,
-        "drawn": (latest / "plates.gpkg").is_file(),
+        "drawn": drawing.is_file()
+        and any(f["geometry"] for f in sh.services.tectonics.gpkg.read_layer(drawing, "plates")),
         "seeded": (latest / "seed").is_dir(),
         "reconstructed": (latest / "reconstructed" / "plates_0Ma.geojson").is_file(),
         "next ready": (latest / "next" / "plates.geojson").is_file(),

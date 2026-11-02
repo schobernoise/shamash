@@ -17,14 +17,17 @@ Pick an object to edit its fields; computed values update as you type. **add obj
 ### 3. Map a body
 Once the world has a planet or moon, **map a body** starts the map project in the same folder: `map.yml`, one Inkscape template per body (its moons come along) and the build scripts.
 
-### 4. Generate World Map
+### 4. Plates
+On **Simulate Tectonics**, **generate plate layout** creates phase-1 plates, their motion and continents from the planet's Tectonics; or draw them yourself in the QGIS project's phase-1 `plates.gpkg`. Terrain, climate, erosion, rivers, sand seas and cities all start from the plates: without them, build everything only runs the export, QGIS and Blender.
+
+### 5. Generate World Map
 **build everything** runs the project's `build.sh`, every step in order, with the progress bar showing which step is running:
 
 - the tectonics, terrain, climate, erosion, rivers, sand seas, cities and roads
 - the PNG export from Inkscape and its georeferencing
 - the QGIS projects and the Blender scene
 
-### 5. The steps on their own
+### 6. The steps on their own
 Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "↻ reopen".
 
 ### Cities, objects and lights

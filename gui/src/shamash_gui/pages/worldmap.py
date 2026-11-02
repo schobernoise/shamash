@@ -6,6 +6,7 @@ import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.jobs import in_project, run_streamed
+from shamash_gui.pages.tectonics import phase_state
 from shamash_gui.widgets import back_button
 
 STEPS = (
@@ -13,6 +14,15 @@ STEPS = (
     "sand seas, cities and roads, the Inkscape export, georeferencing, and "
     "rebuilds the QGIS projects and scene.blend from scratch."
 )
+NO_PLATES = (
+    "No body has plates yet, so tectonics, terrain, climate, erosion, rivers, sand seas "
+    "and cities will be skipped and only the export, QGIS and Blender will run. Generate "
+    "a plate layout on Simulate Tectonics first. Build anyway?"
+)
+
+
+def has_plates(project) -> bool:
+    return any(state["drawn"] or state["seeded"] for state in (phase_state(project, b) for b in project.bodies))
 
 
 def setup_environment() -> dict:
@@ -42,7 +52,8 @@ class WorldMapPage(QWidget):
         self.everything_button.setEnabled(project.is_project and not self.main.busy)
 
     def build_everything(self) -> None:
-        if not self.main.confirm("Build everything?", STEPS + " Keep your own work in separate files. Go on?"):
+        question = STEPS + " Keep your own work in separate files. Go on?"
+        if not self.main.confirm("Build everything?", question if has_plates(self.main.project) else NO_PLATES):
             return
         if not self.main.confirm_svg_rewrite():
             return

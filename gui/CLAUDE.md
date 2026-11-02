@@ -141,8 +141,11 @@ Everything was committed on 2026-10-19 in shamash-core, shamash-orogen, shamash-
    1. **No dialogs.** Confirmations become two-press buttons (first press turns it red and states the consequence on a line under it; anything else disarms). Create questions appear inline as fields while the job waits on core's `InteractionService`. Proposed, not agreed: keep the native folder picker behind a "browse" key beside an inline path field with recent folders, since it is the OS's, not a window of ours.
    2. **Numbers visible.** Gauges for computed values on a reference scale with a marker and red out of range (core's field metadata has `minimum`/`maximum`; the seed world has Earth's values) — a density of 5.3 kg/m³ would have shown red; a system strip (star, orbits on a log scale, planet, moons) redrawn while typing; a step strip on the pipeline pages, lit, dim or red from phase 0, with a thumbnail of each step's result (the climate page's Köppen preview is the start).
    3. **Creation wizard**, one page: required Star, Planet (its orbit made as now), Atmosphere, Tectonics; optional moons, Biosphere, Magnetosphere; then map the body and generate plates. Fields start from Sol and Earth, carry their unit beside the input and their gauge, and core checks each step.
-   4. **Navigation and look.** A function-key bar replaces the menu cards, each key showing its step's state; inverted input boxes. Nine keys do not fit one row at 450 px: two rows, or keys for the pipeline only.
-   Open questions: does the 450 px width stay; do gauges compare against Earth or against each type's plausible range; does the wizard write world.yml after every step (a half-made world reopens) or only at the end (the folder stays clean)?
+   4. **Navigation and look.** A function-key bar replaces the menu cards, each key showing its step's state; inverted input boxes. Nine keys do not fit one row at 450 px, so the bar has two rows (decided with Fabian, 2026-11-02).
+   **Decided with Fabian (2026-11-02):**
+   - **The 450 px window stays.** A fullscreen web UI comes later, in shamash-server's `web/`, once shamash-gui is done.
+   - **Gauges compare against each type's plausible range**, not against Earth. Core's `minimum`/`maximum` are hard limits (a refusal), not plausible ranges, so this needs a new per-field declaration in core, at the declaration site like the units (no central table). A planet's density and a star's mass then each get their own scale.
+   - **The wizard writes world.yml only when it is finished and submitted.** Until then the world lives in memory: each step is checked by loading it into a `god.scope()`, as `edits.save` already does around the create dialog, and nothing touches the folder.
 
 ## Windows build
 

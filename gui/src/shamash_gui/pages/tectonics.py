@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 import shamash as sh
 
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
 
 
 def phase_state(project, body_id: str) -> dict:
@@ -28,7 +28,7 @@ class TectonicsPage(QWidget):
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.phase_label = QLabel(wordWrap=True, objectName="phase")
         self.settings = SettingsForm("tectonics")
-        self.generate_button = QPushButton("generate plate layout", clicked=self.generate)
+        self.generate_button = ConfirmButton("generate plate layout", self.generate, self.generate_consequence)
         self.reconstruct_button = QPushButton("reconstruct latest phase", clicked=self.reconstruct)
         self.next_button = QPushButton("start next phase", clicked=self.next_phase)
         content = QWidget()
@@ -39,7 +39,7 @@ class TectonicsPage(QWidget):
         layout = QVBoxLayout(content)
         for widget in (self.body, self.phase_label, self.settings):
             layout.addWidget(widget)
-        for widget in (self.generate_button, self.reconstruct_button, self.next_button):
+        for widget in (self.generate_button, self.generate_button.warning, self.reconstruct_button, self.next_button):
             layout.addWidget(widget)
         layout.addStretch()
 
@@ -62,19 +62,21 @@ class TectonicsPage(QWidget):
         self.reconstruct_button.setEnabled(idle)
         self.next_button.setEnabled(idle and self.state.get("reconstructed", False) and self.state.get("next ready", False))
 
+    def replacing(self) -> bool:
+        return bool(self.state.get("drawn") or self.state.get("seeded"))
+
+    def generate_consequence(self) -> list:
+        if not self.replacing():
+            return []
+        return ["Replaces phase 1 of every body with Tectonics; a drawn plates.gpkg is kept as plates.gpkg.bak."]
+
     def generate(self) -> None:
-        replacing = self.state.get("drawn") or self.state.get("seeded")
-        if replacing and not self.main.confirm(
-            "Replace phase 1?",
-            "This generates new plates for every body with Tectonics and replaces "
-            "phase 1 (a drawn plates.gpkg is kept as plates.gpkg.bak). Go on?",
-        ):
-            return
+        replacing = self.replacing()
         if self.settings.commit() is None:
             return
         service = sh.services.TectonicsService()
         directory = self.main.project.directory
-        self.main.run_job("generate plates", in_project(directory, lambda d: service.generate(d, bool(replacing))))
+        self.main.run_job("generate plates", in_project(directory, lambda d: service.generate(d, replacing)))
 
     def reconstruct(self) -> None:
         if self.settings.commit() is None:

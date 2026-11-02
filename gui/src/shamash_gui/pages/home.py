@@ -1,13 +1,13 @@
 from pathlib import Path
 
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.project import STALE_REASONS
-from shamash_gui.widgets import BodyChooser, breakable, scrolled, set_state, tinted_icon
+from shamash_gui.widgets import BodyChooser, ConfirmButton, scrolled, set_state, tinted_icon
 
 WORLD_PAGES = {"objects", "about"}
 ICONS = Path(__file__).resolve().parent.parent / "icons"
@@ -35,8 +35,9 @@ class HomePage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.path_label = QLabel(wordWrap=True, objectName="path")
-        self.choose_button = QPushButton("choose folder", clicked=self.choose_folder)
+        self.path_field = QLineEdit(placeholderText="a folder: type or paste its path, Enter opens it")
+        self.path_field.returnPressed.connect(self.open_typed)
+        self.choose_button = QPushButton("browse", clicked=self.choose_folder)
         self.indicator = QLabel(wordWrap=True, objectName="indicator")
         self.stale_label = QLabel(wordWrap=True, objectName="stale")
         self.qgis = AppCard("QGIS", True, self.open_qgis)
@@ -47,10 +48,11 @@ class HomePage(QWidget):
         self.init_button = QPushButton("new world", clicked=lambda: main.show_page("init"))
         self.map_button = QPushButton("map a body", clicked=lambda: main.show_page("mapping"))
         self.edit_button = QPushButton("edit world file", clicked=self.edit_world)
-        self.refresh_button = QPushButton(
+        self.refresh_button = ConfirmButton(
             "refresh",
+            lambda: main.rebuild(),
+            lambda: [main.inkscape_warning()],
             toolTip="redraw shamash's layers and scripts, rebuild the QGIS projects",
-            clicked=self.refresh,
         )
         self.menu_buttons = {
             name: QPushButton(
@@ -69,10 +71,14 @@ class HomePage(QWidget):
         scroll = scrolled(content)
         QVBoxLayout(self).addWidget(scroll)
         layout = QVBoxLayout(content)
-        for widget in (self.path_label, self.choose_button, self.indicator, self.stale_label):
+        folder = QHBoxLayout()
+        folder.addWidget(self.path_field, 1)
+        folder.addWidget(self.choose_button)
+        layout.addLayout(folder)
+        for widget in (self.indicator, self.stale_label):
             layout.addWidget(widget)
         layout.addLayout(cards)
-        for widget in (self.init_button, self.map_button, self.edit_button, self.refresh_button):
+        for widget in (self.init_button, self.map_button, self.edit_button, self.refresh_button, self.refresh_button.warning):
             layout.addWidget(widget)
         layout.addSpacing(16)
         for button in self.menu_buttons.values():
@@ -80,7 +86,8 @@ class HomePage(QWidget):
         layout.addStretch()
 
     def show_project(self, project) -> None:
-        self.path_label.setText("Path: {}".format(breakable(project.directory)))
+        if not self.path_field.hasFocus():
+            self.path_field.setText(str(project.directory))
         self.indicator.setText(
             {
                 "mapped": "● mapped: {}".format(", ".join(project.bodies)),
@@ -107,7 +114,7 @@ class HomePage(QWidget):
         self.edit_button.setToolTip("" if project.world else "this project uses the built-in seed world")
         self.init_button.setVisible(project.state == "empty")
         self.map_button.setVisible(project.state == "world")
-        for widget in (self.init_button, self.map_button, self.choose_button):
+        for widget in (self.init_button, self.map_button, self.choose_button, self.path_field):
             widget.setEnabled(idle)
 
     def show_files(self) -> None:
@@ -116,6 +123,13 @@ class HomePage(QWidget):
         self.qgis.show_file(project.qgz(qgis_body) if qgis_body else None, "qgis" in self.main.rebuilt)
         self.inkscape.show_file(project.svg(inkscape_body) if inkscape_body else None)
         self.blender.show_file(project.blend if project.is_project else None, "blender" in self.main.rebuilt)
+
+    def open_typed(self) -> None:
+        folder = Path(self.path_field.text().strip()).expanduser()
+        if not folder.is_dir():
+            sh.logger.error("%s is not a folder", folder)
+            return
+        self.main.open_directory(folder)
 
     def choose_folder(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "map project", str(self.main.project.directory))
@@ -158,8 +172,3 @@ class HomePage(QWidget):
 
     def edit_world(self) -> None:
         launchers.open_with_system(self.main.project.world)
-
-    def refresh(self) -> None:
-        if not self.main.confirm_svg_rewrite():
-            return
-        self.main.rebuild()

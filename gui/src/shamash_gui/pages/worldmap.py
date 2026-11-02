@@ -1,12 +1,12 @@
 import os
 
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.jobs import in_project, run_streamed
-from shamash_gui.widgets import back_button
+from shamash_gui.widgets import ConfirmButton, back_button
 
 STEPS = (
     "Runs the project's build.sh: tectonics, terrain, climate, erosion, rivers, "
@@ -16,8 +16,9 @@ STEPS = (
 NO_PLATES = (
     "No body has plates yet, so tectonics, terrain, climate, erosion, rivers, sand seas "
     "and cities will be skipped and only the export, QGIS and Blender will run. Generate "
-    "a plate layout on Simulate Tectonics first. Build anyway?"
+    "a plate layout on Simulate Tectonics first."
 )
+FROM_SCRATCH = "Rebuilds the QGIS projects and scene.blend from scratch: keep your own work in separate files."
 
 
 def has_plates(project) -> bool:
@@ -42,23 +43,22 @@ class WorldMapPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.everything_button = QPushButton("build everything", clicked=self.build_everything)
+        self.everything_button = ConfirmButton("build everything", self.build_everything, self.build_consequences)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Generate World Map", objectName="heading"))
         layout.addWidget(QLabel(STEPS, wordWrap=True))
         layout.addWidget(self.everything_button)
+        layout.addWidget(self.everything_button.warning)
         layout.addStretch()
 
     def show_project(self, project) -> None:
         self.everything_button.setEnabled(project.is_project and not self.main.busy)
 
+    def build_consequences(self) -> list:
+        return [FROM_SCRATCH if has_plates(self.main.project) else NO_PLATES, self.main.inkscape_warning()]
+
     def build_everything(self) -> None:
-        question = STEPS + " Keep your own work in separate files. Go on?"
-        if not self.main.confirm("Build everything?", question if has_plates(self.main.project) else NO_PLATES):
-            return
-        if not self.main.confirm_svg_rewrite():
-            return
         bash = launchers.find("bash")
         if bash is None:
             sh.logger.error("bash not found: build.sh needs bash (Git Bash on Windows)")

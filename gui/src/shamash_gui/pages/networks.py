@@ -6,7 +6,7 @@ import shamash as sh
 
 from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
 
 
 class NetworksPage(QWidget):
@@ -20,7 +20,7 @@ class NetworksPage(QWidget):
         self.settings = SettingsForm("networks")
         self.objects_label = QLabel(wordWrap=True)
         self.recipes_button = QPushButton("edit object recipes (map.yml)", clicked=self.edit_recipes)
-        self.build_button = QPushButton("place cities and roads", clicked=self.build)
+        self.build_button = ConfirmButton("place cities and roads", self.build, lambda: [main.inkscape_warning()])
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))
@@ -35,6 +35,7 @@ class NetworksPage(QWidget):
             self.objects_label,
             self.recipes_button,
             self.build_button,
+            self.build_button.warning,
         ):
             layout.addWidget(widget)
         layout.addStretch()
@@ -54,7 +55,7 @@ class NetworksPage(QWidget):
         launchers.open_with_system(self.main.project.directory / sh.services.cartography.MANIFEST)
 
     def build(self) -> None:
-        if not self.main.confirm_svg_rewrite() or self.settings.commit() is None:
+        if self.settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("place cities and roads", in_project(directory, sh.services.NetworkService().build))

@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
@@ -13,22 +13,27 @@ class InitPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.source = None
         self.empty = QRadioButton("empty: build it up in the Object Manager", checked=True)
         self.sample = QRadioButton("sample Earth: Sol, Earth and the Moon")
-        self.existing = QRadioButton("existing world file…", clicked=self.choose_existing)
-        self.source_label = QLabel(wordWrap=True)
+        self.existing = QRadioButton("existing world file, copied in")
+        self.source_field = QLineEdit(placeholderText="path of a .yml world file")
+        self.browse_button = QPushButton("browse", clicked=self.browse)
         self.subfolder = QLineEdit(placeholderText="subfolder name")
         self.target_label = QLabel(wordWrap=True)
         self.create_button = QPushButton("create world", clicked=self.create)
         self.subfolder.textChanged.connect(lambda _: self.show_target())
-        for button in (self.empty, self.sample):
-            button.clicked.connect(lambda: self.use_source(None))
+        self.source_field.textChanged.connect(lambda _: self.show_target())
+        for button in (self.empty, self.sample, self.existing):
+            button.toggled.connect(lambda _: self.show_target())
+        source = QHBoxLayout()
+        source.addWidget(self.source_field, 1)
+        source.addWidget(self.browse_button)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("New world", objectName="heading"))
-        for widget in (self.empty, self.sample, self.existing, self.source_label):
+        for widget in (self.empty, self.sample, self.existing):
             layout.addWidget(widget)
+        layout.addLayout(source)
         layout.addWidget(
             QLabel("The world is written as {} in the project folder.".format(WORLD_FILE), wordWrap=True)
         )
@@ -39,20 +44,16 @@ class InitPage(QWidget):
     def show_project(self, project) -> None:
         self.show_target()
 
-    def choose_existing(self) -> None:
+    def browse(self) -> None:
         chosen, _ = QFileDialog.getOpenFileName(
             self, "world file", str(self.main.project.directory), "World files (*.yml *.yaml)"
         )
         if chosen:
-            self.use_source(Path(chosen))
-        else:
-            self.empty.setChecked(True)
-            self.use_source(None)
+            self.source_field.setText(chosen)
 
-    def use_source(self, source: Path | None) -> None:
-        self.source = source
-        self.source_label.setText("copied from {}".format(source) if source else "")
-        self.show_target()
+    def source(self) -> Path | None:
+        text = self.source_field.text().strip()
+        return Path(text).expanduser() if self.existing.isChecked() and text else None
 
     def occupied(self) -> bool:
         return any(self.main.project.directory.iterdir())
@@ -62,22 +63,29 @@ class InitPage(QWidget):
         return directory / self.subfolder.text().strip() if self.occupied() else directory
 
     def show_target(self) -> None:
+        for widget in (self.source_field, self.browse_button):
+            widget.setVisible(self.existing.isChecked())
         occupied = self.occupied()
         self.subfolder.setVisible(occupied)
         target = self.target()
-        ready = not occupied or (bool(self.subfolder.text().strip()) and not target.exists())
-        self.target_label.setText(
-            "World goes to {}".format(breakable(target / WORLD_FILE)) if ready else "This folder is not empty: name a new subfolder"
-        )
+        source = self.source()
+        if self.existing.isChecked() and (source is None or not source.is_file()):
+            ready, message = False, "Name the world file to copy"
+        elif occupied and (not self.subfolder.text().strip() or target.exists()):
+            ready, message = False, "This folder is not empty: name a new subfolder"
+        else:
+            ready, message = True, "World goes to {}".format(breakable(target / WORLD_FILE))
+        self.target_label.setText(message)
         self.create_button.setEnabled(ready and not self.main.busy)
 
     def create(self) -> None:
         target = self.target()
         target.mkdir(parents=True, exist_ok=True)
         world = target / WORLD_FILE
-        if self.existing.isChecked() and self.source:
-            shutil.copyfile(self.source, world)
-            sh.logger.info("Wrote %s, a copy of %s", world, self.source)
+        source = self.source()
+        if source:
+            shutil.copyfile(source, world)
+            sh.logger.info("Wrote %s, a copy of %s", world, source)
         else:
             sh.services.BaseService.new_world(world, empty=self.empty.isChecked())
         self.main.open_directory(target)

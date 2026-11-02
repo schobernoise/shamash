@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
+    QLabel,
     QLayout,
     QLineEdit,
     QPlainTextEdit,
@@ -109,6 +110,40 @@ def set_state(widget: QWidget, state: str) -> None:
     widget.setProperty("state", state)
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+class ConfirmButton(QPushButton):
+    def __init__(self, text: str, action, consequences, **kwargs):
+        super().__init__(text, **kwargs)
+        self.action = action
+        self.consequences = consequences
+        self.warning = QLabel(wordWrap=True, objectName="caveat", visible=False)
+        self.clicked.connect(self.press)
+
+    @property
+    def armed(self) -> bool:
+        return self.property("state") == "armed"
+
+    def press(self) -> None:
+        if self.armed:
+            self.disarm()
+            self.action()
+            return
+        lines = [line for line in self.consequences() if line]
+        if not lines:
+            self.action()
+            return
+        self.warning.setText("\n".join(lines + ["press again to go on"]))
+        self.warning.show()
+        set_state(self, "armed")
+
+    def disarm(self) -> None:
+        self.warning.hide()
+        set_state(self, "")
+
+    def focusOutEvent(self, event) -> None:
+        self.disarm()
+        super().focusOutEvent(event)
 
 
 def back_button(main, to: str = "home") -> QPushButton:

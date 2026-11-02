@@ -14,7 +14,7 @@ import shamash as sh
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import back_button, refill, scrolled
+from shamash_gui.widgets import ConfirmButton, back_button, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -31,7 +31,7 @@ class ObjectsPage(QWidget):
             readOnly=True, maximumHeight=100, objectName="computed", lineWrapMode=QPlainTextEdit.LineWrapMode.NoWrap
         )
         self.save_button = QPushButton("save", clicked=self.save)
-        self.delete_button = QPushButton("delete…", clicked=self.delete)
+        self.delete_button = ConfirmButton("delete", self.delete, self.delete_consequence)
         self.add_button = QPushButton("add child…", clicked=self.add_child)
         self.new_button = QPushButton("add object…", clicked=self.add_object)
         self.type_filter.currentTextChanged.connect(lambda _: self.show_entities())
@@ -50,6 +50,7 @@ class ObjectsPage(QWidget):
             for widget in row:
                 buttons.addWidget(widget)
             layout.addLayout(buttons)
+        layout.addWidget(self.delete_button.warning)
 
     @property
     def world(self):
@@ -122,16 +123,20 @@ class ObjectsPage(QWidget):
         self.show_selected()
         self.main.world_edited()
 
-    def delete(self) -> None:
+    def dependents(self) -> list:
         entity_id = self.form.entity_id
-        dependents = edits.preview(
+        return edits.preview(
             self.world, lambda service: None, lambda: sh.services.EditService().dependents(entity_id)
         )
-        question = "Delete {} from the world file?".format(entity_id)
+
+    def delete_consequence(self) -> list:
+        entity_id, dependents = self.form.entity_id, self.dependents()
         if dependents:
-            question = "Delete {} and everything hanging off it: {}?".format(entity_id, ", ".join(dependents))
-        if not self.main.confirm("Delete", question):
-            return
+            return ["Deletes {} and everything hanging off it: {}.".format(entity_id, ", ".join(dependents))]
+        return ["Deletes {} from the world file.".format(entity_id)]
+
+    def delete(self) -> None:
+        entity_id, dependents = self.form.entity_id, self.dependents()
         try:
             edits.save(self.world, lambda service: service.delete(entity_id, cascade=bool(dependents)))
         except EDIT_ERRORS as error:

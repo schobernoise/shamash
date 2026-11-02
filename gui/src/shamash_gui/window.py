@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QProgressBar,
     QPushButton,
     QStackedWidget,
@@ -22,7 +21,7 @@ from shamash_gui import jobs
 from shamash_gui import project as projects
 from shamash_gui.jobs import Job
 from shamash_gui.pages import MENU, PAGES
-from shamash_gui.widgets import LogView
+from shamash_gui.widgets import ConfirmButton, LogView
 
 LOG_HEIGHT = 90
 TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
@@ -131,6 +130,8 @@ class Window(QWidget):
             page.show_project(project)
 
     def show_page(self, name: str) -> None:
+        for button in self.findChildren(ConfirmButton):
+            button.disarm()
         self.stack.setCurrentWidget(self.pages[name])
 
     def show_job_state(self) -> None:
@@ -186,16 +187,9 @@ class Window(QWidget):
             return
         self.run_job(REBUILD, jobs.rebuild(self.project.directory), then=then, rebuild=False)
 
-    def confirm(self, title: str, question: str) -> bool:
-        return QMessageBox.question(self, title, question) == QMessageBox.StandardButton.Yes
-
-    def confirm_svg_rewrite(self) -> bool:
+    def inkscape_warning(self) -> str | None:
         open_svgs = [svg for svg, process in self.inkscapes.items() if process.poll() is None]
         if not open_svgs:
-            return True
+            return None
         names = ", ".join(str(svg.relative_to(self.project.directory)) for svg in open_svgs)
-        return self.confirm(
-            "Inkscape is open",
-            "Save and close {} in Inkscape first: this rewrites it, and Inkscape "
-            "would overwrite the change when it saves. Go on anyway?".format(names),
-        )
+        return "Save and close {} in Inkscape first: this rewrites it, and Inkscape would overwrite the change when it saves.".format(names)

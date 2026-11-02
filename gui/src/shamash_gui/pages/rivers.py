@@ -1,12 +1,12 @@
 import json
 
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
 
 
 class RiversPage(QWidget):
@@ -17,13 +17,13 @@ class RiversPage(QWidget):
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.erosion_label = QLabel(wordWrap=True)
         self.erosion_settings = SettingsForm("erosion")
-        self.erosion_button = QPushButton("erode", clicked=self.erode)
+        self.erosion_button = ConfirmButton("erode", self.erode, lambda: [main.inkscape_warning()])
         self.water_label = QLabel(wordWrap=True)
         self.water_settings = SettingsForm("hydrology")
-        self.water_button = QPushButton("build rivers and lakes", clicked=self.build_water)
+        self.water_button = ConfirmButton("build rivers and lakes", self.build_water, lambda: [main.inkscape_warning()])
         self.deserts_label = QLabel(wordWrap=True)
         self.deserts_settings = SettingsForm("deserts")
-        self.deserts_button = QPushButton("find sand seas", clicked=self.find_deserts)
+        self.deserts_button = ConfirmButton("find sand seas", self.find_deserts, lambda: [main.inkscape_warning()])
         content = QWidget()
         scroll = scrolled(content)
         outer = QVBoxLayout(self)
@@ -33,15 +33,15 @@ class RiversPage(QWidget):
         layout = QVBoxLayout(content)
         layout.addWidget(self.body)
         layout.addWidget(QLabel("Erosion", objectName="heading"))
-        for widget in (self.erosion_label, self.erosion_settings, self.erosion_button):
+        for widget in (self.erosion_label, self.erosion_settings, self.erosion_button, self.erosion_button.warning):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Rivers and lakes", objectName="heading"))
-        for widget in (self.water_label, self.water_settings, self.water_button):
+        for widget in (self.water_label, self.water_settings, self.water_button, self.water_button.warning):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Deserts", objectName="heading"))
-        for widget in (self.deserts_label, self.deserts_settings, self.deserts_button):
+        for widget in (self.deserts_label, self.deserts_settings, self.deserts_button, self.deserts_button.warning):
             layout.addWidget(widget)
         layout.addStretch()
 
@@ -62,19 +62,19 @@ class RiversPage(QWidget):
         self.deserts_button.setEnabled(not self.main.busy)
 
     def erode(self) -> None:
-        if not self.main.confirm_svg_rewrite() or self.erosion_settings.commit() is None:
+        if self.erosion_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("erode", in_project(directory, sh.services.ErosionService().build))
 
     def build_water(self) -> None:
-        if not self.main.confirm_svg_rewrite() or self.water_settings.commit() is None:
+        if self.water_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("build rivers and lakes", in_project(directory, sh.services.HydrologyService().build))
 
     def find_deserts(self) -> None:
-        if not self.main.confirm_svg_rewrite() or self.deserts_settings.commit() is None:
+        if self.deserts_settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("find sand seas", in_project(directory, sh.services.DesertService().build))

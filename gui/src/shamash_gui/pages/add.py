@@ -3,9 +3,6 @@ from types import SimpleNamespace
 
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QFormLayout,
     QLabel,
     QLineEdit,
     QPushButton,
@@ -17,7 +14,7 @@ import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import back_button, refill
+from shamash_gui.widgets import back_button, refill, scrolled
 
 NO_PARENT = "(none)"
 MAPPING_FORMAT = "Type it as name=number pairs, separated by commas."
@@ -59,23 +56,33 @@ def export_symbol(cls, field, parent):
     return (export_unit or si_unit).value
 
 
+def shown_question(question: dict, type_name: str, parent) -> tuple:
+    cls, field = (None, None) if question.get("options") else asked_field(type_name, question["name"])
+    if field is None:
+        return question, None
+    symbol = export_symbol(cls, field, parent)
+    label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
+    hint = sh.utils.field_description(field)
+    typed = {"hint": hint}
+    if field.type is dict:
+        typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
+    return dict(question, question=label, **typed), symbol
+
+
+def required_questions(type_name: str, parent) -> list:
+    cls = sh.models.ENTITY_TYPES[type_name]
+    parents = {field.name for field in sh.utils.parent_fields(cls)}
+    return [
+        shown_question({"name": name, "question": name}, type_name, parent)[0]
+        for name in sorted(sh.utils.required_fields(cls) - parents)
+    ]
+
+
 def in_export_units(ask, type_name: str, parent):
     def ask_converted(questions: list) -> dict:
-        symbols, shown = {}, []
-        for question in questions:
-            cls, field = (None, None) if question.get("options") else asked_field(type_name, question["name"])
-            if field is None:
-                shown.append(question)
-                continue
-            symbol = export_symbol(cls, field, parent)
-            symbols[question["name"]] = symbol
-            label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
-            hint = sh.utils.field_description(field)
-            typed = {"hint": hint}
-            if field.type is dict:
-                typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
-            shown.append(dict(question, question=label, **typed))
-        answers = ask(shown)
+        converted = [shown_question(question, type_name, parent) for question in questions]
+        symbols = {question["name"]: symbol for question, symbol in converted}
+        answers = ask([question for question, _ in converted])
         return {
             name: "{}:{}".format(text, symbols[name]) if symbols.get(name) and text.strip() and ":" not in text else text
             for name, text in answers.items()
@@ -84,40 +91,20 @@ def in_export_units(ask, type_name: str, parent):
     return ask_converted
 
 
-def dialog_ask(owner: QWidget):
-    def ask(questions: list) -> dict:
-        dialog = QDialog(owner, windowTitle="shamash needs to know")
-        form = QFormLayout(dialog)
-        inputs = {}
-        for question in questions:
-            if question.get("options"):
-                widget = QComboBox()
-                for value, label in question["options"].items():
-                    widget.addItem(label, value)
-            else:
-                widget = QLineEdit(
-                    "" if question.get("default") is None else str(question["default"]),
-                    placeholderText=question.get("placeholder", ""),
-                )
-            form.addRow(QLabel(question["question"], wordWrap=True))
-            if question.get("hint"):
-                form.addRow(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
-            form.addRow(widget)
-            inputs[question["name"]] = widget
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
-        width = owner.window().width()
-        dialog.setFixedSize(width, form.totalHeightForWidth(width))
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return sh.services.refuse_to_ask(questions)
-        return {
-            name: widget.currentData() if isinstance(widget, QComboBox) else widget.text()
-            for name, widget in inputs.items()
-        }
+def question_input(question: dict) -> QWidget:
+    if question.get("options"):
+        widget = QComboBox()
+        for value, label in question["options"].items():
+            widget.addItem(label, value)
+        return widget
+    return QLineEdit(
+        "" if question.get("default") is None else str(question["default"]),
+        placeholderText=question.get("placeholder", ""),
+    )
 
-    return ask
+
+def answer_of(widget: QWidget) -> str:
+    return widget.currentData() if isinstance(widget, QComboBox) else widget.text()
 
 
 class AddPage(QWidget):
@@ -125,22 +112,28 @@ class AddPage(QWidget):
         super().__init__()
         self.main = main
         self.listing = []
-        self.ask = dialog_ask(self)
+        self.inputs = {}
+        self.questions = QVBoxLayout()
         self.notice = QLabel(wordWrap=True)
         self.entity_type = QComboBox()
         self.entity_type.addItems(list(sh.models.ENTITY_TYPES))
         self.entity_type.currentTextChanged.connect(lambda _: self.show_parents())
         self.parent = QComboBox()
+        self.parent.currentTextChanged.connect(lambda _: self.show_required())
         self.entity_id = QLineEdit(placeholderText="id (default: the next free <type>_<n>)")
         self.create_button = QPushButton("create", clicked=self.create)
-        layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main, "objects"))
-        layout.addWidget(QLabel("Object Manager: add object", objectName="heading"))
+        content = QWidget()
+        outer = QVBoxLayout(self)
+        outer.addWidget(back_button(main, "objects"))
+        outer.addWidget(QLabel("Object Manager: add object", objectName="heading"))
+        outer.addWidget(scrolled(content), 1)
+        layout = QVBoxLayout(content)
         layout.addWidget(self.notice)
         for label, widget in (("type", self.entity_type), ("on", self.parent), ("id", self.entity_id)):
             layout.addWidget(QLabel(label))
             layout.addWidget(widget)
-        layout.addWidget(QLabel("Required fields and choices are asked next.", wordWrap=True))
+        layout.addWidget(QLabel("Fill in the fields below and press create. A question about the orbit may follow.", wordWrap=True))
+        layout.addLayout(self.questions)
         layout.addWidget(self.create_button)
         layout.addStretch()
 
@@ -153,6 +146,36 @@ class AddPage(QWidget):
 
     def show_parents(self) -> None:
         refill(self.parent, parent_choices(self.entity_type.currentText(), self.listing))
+        self.show_required()
+
+    def chosen_parent(self) -> str | None:
+        parent = self.parent.currentText()
+        return None if parent in ("", NO_PARENT) else parent
+
+    def show_required(self) -> None:
+        self.clear_questions()
+        self.show_questions(required_questions(self.entity_type.currentText(), self.chosen_parent()))
+
+    def clear_questions(self) -> None:
+        while self.questions.count():
+            self.questions.takeAt(0).widget().setParent(None)
+        self.inputs = {}
+
+    def show_questions(self, questions: list) -> None:
+        for question in questions:
+            if question["name"] in self.inputs:
+                continue
+            self.questions.addWidget(QLabel(question["question"], wordWrap=True))
+            if question.get("hint"):
+                self.questions.addWidget(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
+            self.inputs[question["name"]] = question_input(question)
+            self.questions.addWidget(self.inputs[question["name"]])
+
+    def answer(self, questions: list) -> dict:
+        pending = [question for question in questions if question["name"] not in self.inputs]
+        if pending:
+            sh.services.refuse_to_ask(pending)
+        return {question["name"]: answer_of(self.inputs[question["name"]]) for question in questions}
 
     def preset(self, parent: str) -> bool:
         entity_type = child_type(parent, self.listing)
@@ -164,10 +187,9 @@ class AddPage(QWidget):
         return True
 
     def create(self) -> None:
-        parent = self.parent.currentText()
-        parent = None if parent in ("", NO_PARENT) else parent
+        parent = self.chosen_parent()
         entity_type = self.entity_type.currentText()
-        ask = in_export_units(self.ask, entity_type, parent)
+        ask = in_export_units(self.answer, entity_type, parent)
         created = []
 
         def change(service) -> None:
@@ -182,10 +204,14 @@ class AddPage(QWidget):
 
         try:
             edits.save(self.main.project.world, change)
+        except sh.core.exceptions.AdditionalInputRequiredError as asked:
+            self.show_questions(asked.details["questions"])
+            return
         except EDIT_ERRORS as error:
             sh.logger.error("%s", error)
             return
         self.entity_id.clear()
+        self.show_required()
         self.main.pages["objects"].select(created[0]._id)
         self.main.show_page("objects")
         self.main.world_edited()

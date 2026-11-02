@@ -1,12 +1,12 @@
 import time
 
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
 
 
 class TopographyPage(QWidget):
@@ -17,14 +17,14 @@ class TopographyPage(QWidget):
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.dem_label = QLabel(wordWrap=True)
         self.settings = SettingsForm("terrain")
-        self.build_button = QPushButton("build topography", clicked=self.build)
+        self.build_button = ConfirmButton("build topography", self.build, lambda: [main.inkscape_warning()])
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Shape Topography", objectName="heading"))
         outer.addWidget(scrolled(content), 1)
         layout = QVBoxLayout(content)
-        for widget in (self.body, self.dem_label, self.settings, self.build_button):
+        for widget in (self.body, self.dem_label, self.settings, self.build_button, self.build_button.warning):
             layout.addWidget(widget)
         layout.addStretch()
 
@@ -44,7 +44,7 @@ class TopographyPage(QWidget):
         self.build_button.setEnabled(not self.main.busy)
 
     def build(self) -> None:
-        if not self.main.confirm_svg_rewrite() or self.settings.commit() is None:
+        if self.settings.commit() is None:
             return
         directory = self.main.project.directory
         self.main.run_job("build topography", in_project(directory, sh.services.TerrainService().build))

@@ -115,6 +115,11 @@ QPushButton:pressed {
     color: #000000;
 }
 
+QPushButton[state="armed"] {
+    background-color: #f2c318;
+    color: #000000;
+}
+
 QPushButton:disabled {
     background-color: #14120a;
     color: #5c5220;

@@ -2,6 +2,8 @@ import dataclasses
 import re
 from functools import cached_property
 
+from naturedynamics.utils.units import to_si
+
 SI_UNIT_KEY = "si_unit"
 EXPORT_UNIT_KEY = "export_unit"
 REQUIRED_KEY = "required"
@@ -11,6 +13,9 @@ BACKREF_KEY = "backref"
 MINIMUM_KEY = "minimum"
 EXCLUSIVE_MINIMUM_KEY = "exclusive_minimum"
 MAXIMUM_KEY = "maximum"
+PLAUSIBLE_KEY = "plausible"
+DOMAIN_KEY = "domain"
+LINEAR, LOG = "linear", "log"
 
 
 def PropertyMeta(si_unit, export_unit, description=None):
@@ -68,6 +73,21 @@ def field_bounds(field) -> tuple:
         field.metadata.get(EXCLUSIVE_MINIMUM_KEY),
         field.metadata.get(MAXIMUM_KEY),
     )
+
+
+def span(low: float, high: float, unit=None, scale: str = LINEAR) -> tuple:
+    if unit is not None:
+        low, high = to_si(low, unit), to_si(high, unit)
+    return (low, high, scale)
+
+
+def field_span(field, entity=None) -> tuple | None:
+    for key in (PLAUSIBLE_KEY, DOMAIN_KEY):
+        declared = field.metadata.get(key)
+        if declared is not None:
+            low, high, scale = declared(entity) if callable(declared) else declared
+            return low, high, scale, key == PLAUSIBLE_KEY
+    return None
 
 
 def dimension_name(unit) -> str:

@@ -32,6 +32,8 @@ class Atmosphere(sh.models.Metaphysical):
     )
     atmospheric_pressure: float = field(
         metadata={
+            # Pluto and Venus, https://nssdc.gsfc.nasa.gov/planetary/factsheet/
+            "plausible": sh.utils.span(1e-5, 92, sh.utils.units.PressureUnit.BAR, "log"),
             "si_unit": sh.utils.units.PressureUnit.PA,
             "export_unit": sh.utils.units.PressureUnit.ATM,
             "required": True,

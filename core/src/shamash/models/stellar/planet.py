@@ -15,6 +15,8 @@ from naturedynamics.electromagnetism import magnetostatics
 class Planet(sh.models.Object, sh.models.Habitable):
     mass: float = field(
         metadata={
+            # Mercury, https://nssdc.gsfc.nasa.gov/planetary/factsheet/; 13 Jupiter masses (unverified)
+            "plausible": sh.utils.span(0.055, 4100, sh.utils.units.MassUnit.MEARTH, "log"),
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MEARTH,
             "required": True,
@@ -24,6 +26,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     )
     density: float = field(
         metadata={
+            # Kepler-51d, https://en.wikipedia.org/wiki/Kepler-51; Kepler-107c, https://arxiv.org/abs/1902.01316
+            "plausible": sh.utils.span(40, 12600, sh.utils.units.DensityUnit.KG_M3, "log"),
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "required": True,
@@ -35,6 +39,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     )
     albedo_bond: float = field(
         metadata={
+            # TrES-2b, https://arxiv.org/abs/1108.2297; Venus, https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
+            "plausible": sh.utils.span(0.01, 0.77),
             "required": True,
             "minimum": 0.0,
             "maximum": 1.0,
@@ -45,6 +51,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     )
     greenhouse_effect: float = field(
         metadata={
+            # Venus, (231.7 K / 737 K)^4: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
+            "plausible": sh.utils.span(0.0098, 1.0, scale="log"),
             "required": True,
             "exclusive_minimum": 0.0,
             "maximum": 1.0,
@@ -65,6 +73,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     )
     rotation_period: float = field(
         metadata={
+            # Jupiter and Venus, https://nssdc.gsfc.nasa.gov/planetary/factsheet/
+            "plausible": sh.utils.span(9.9, 5832, sh.utils.units.TimeUnit.H, "log"),
             "si_unit": sh.utils.units.TimeUnit.S,
             "export_unit": sh.utils.units.TimeUnit.H,
             "required": True,
@@ -74,6 +84,7 @@ class Planet(sh.models.Object, sh.models.Habitable):
     )
     subsolar_longitude: float = field(
         metadata={
+            "domain": sh.utils.span(0, 360, sh.utils.units.AngleUnit.DEG),
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
@@ -88,6 +99,7 @@ class Planet(sh.models.Object, sh.models.Habitable):
     axial_tilt: float | None = field(
         default=None,
         metadata={
+            "domain": sh.utils.span(0, 180, sh.utils.units.AngleUnit.DEG),
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "description": "Obliquity: the angle between the rotation axis "
@@ -100,6 +112,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     core_mass_fraction: float | None = field(
         default=None,
         metadata={
+            # Mercury's 65-70 %, https://arxiv.org/pdf/1806.02024
+            "plausible": sh.utils.span(0, 70),
             "description": "Percent of the planet's total mass held in its "
             "iron core. Earth ≈ 32.5%; close to that is what gives a "
             "habitable world a protective magnetic field."
@@ -108,6 +122,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     core_density: float | None = field(
         default=None,
         metadata={
+            # Mercury's core 6980 (Hauck 2013), https://arxiv.org/pdf/1806.02024; 13000 a guess for compressed cores
+            "plausible": sh.utils.span(6500, 13000, sh.utils.units.DensityUnit.KG_M3),
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "description": "Density of the core material. Earth ≈ "
@@ -119,6 +135,7 @@ class Planet(sh.models.Object, sh.models.Habitable):
     core_liquid_fraction: float | None = field(
         default=None,
         metadata={
+            "domain": sh.utils.span(0, 100),
             "description": "Percent of the core that is liquid and "
             "convecting. This is what separates a live dynamo from a dead "
             "one -- drop it to zero and the magnetic field goes with it."

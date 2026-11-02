@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEd
 import shamash as sh
 
 from shamash_gui.edits import shown
+from shamash_gui.widgets import Gauge
 
 
 def field_named(entity, name: str):
@@ -25,6 +26,33 @@ def displayed(entity, field) -> tuple:
     if isinstance(dumped, dict) and "unit" in dumped and "value" in dumped:
         return shown(dumped["value"]), dumped["unit"]
     return shown(dumped), None
+
+
+def displayed_span(field, entity, symbol: str | None) -> tuple | None:
+    found = sh.utils.field_span(field, entity)
+    if found is None:
+        return None
+    low, high, scale, plausible = found
+    if symbol:
+        unit = sh.utils.units.unit_from_symbol(symbol)
+        low, high = sh.utils.units.from_si(low, unit), sh.utils.units.from_si(high, unit)
+    return low, high, scale, plausible
+
+
+def typed_number(text: str) -> float | None:
+    try:
+        return float(text.strip())
+    except ValueError:
+        return None
+
+
+def gauged(edit, span: tuple | None) -> Gauge | None:
+    if span is None:
+        return None
+    gauge = Gauge(*span)
+    gauge.set_value(typed_number(edit.text()))
+    edit.textChanged.connect(lambda text: gauge.set_value(typed_number(text)))
+    return gauge
 
 
 class EntityForm(QWidget):
@@ -57,6 +85,9 @@ class EntityForm(QWidget):
             if unit:
                 row.addWidget(QLabel(unit))
             self.layout_.addRow(field.name, row)
+            gauge = gauged(edit, displayed_span(field, entity, unit))
+            if gauge:
+                self.layout_.addRow(gauge)
             self.rows[field.name] = (edit, unit, text)
 
     def typed(self) -> dict:

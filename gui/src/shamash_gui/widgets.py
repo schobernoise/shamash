@@ -65,6 +65,12 @@ STRIP_STEPS = ("tectonics", "terrain", "climate", "erosion", "hydrology", "deser
 STRIP_LABELS = {"hydrology": "rivers"}
 STRIP_MARKS = {pipeline.BUILT: "✓", pipeline.STALE: "~", pipeline.READY: "·", pipeline.BLOCKED: "!", pipeline.OFF: "-"}
 STRIP_COLUMNS = 4
+GAUGE_HEIGHT = 16
+GAUGE_BAR_INSET = 4
+GAUGE_TEXT_GAP = 6
+GAUGE_MARKER_WIDTH = 3
+GAUGE_COLOUR = "#f2c318"
+GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
 DISABLED_COLOUR = "#5c5220"
 ICON_PIXEL_RATIO = 2.0
@@ -151,6 +157,53 @@ class ConfirmButton(QPushButton):
     def focusOutEvent(self, event) -> None:
         self.disarm()
         super().focusOutEvent(event)
+
+
+class Gauge(QWidget):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool):
+        super().__init__(objectName="gauge")
+        self.low, self.high, self.scale, self.plausible = low, high, scale, plausible
+        self.value = None
+        self.setFixedHeight(GAUGE_HEIGHT)
+
+    def set_value(self, value: float | None) -> None:
+        self.value = value
+        self.setToolTip(
+            "outside the plausible range {:.3g} to {:.3g}".format(self.low, self.high) if self.outside else ""
+        )
+        self.update()
+
+    @property
+    def outside(self) -> bool:
+        return self.plausible and self.value is not None and not self.low <= self.value <= self.high
+
+    def position(self, value: float) -> float:
+        low, high = self.low, self.high
+        if self.scale == "log":
+            if value <= 0:
+                return 0.0
+            low, high, value = math.log10(low), math.log10(high), math.log10(value)
+        return min(max((value - low) / (high - low), 0.0), 1.0)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
+        low_text, high_text = "{:.3g}".format(self.low), "{:.3g}".format(self.high)
+        metrics = painter.fontMetrics()
+        gap = GAUGE_TEXT_GAP
+        bar = self.rect().adjusted(
+            metrics.horizontalAdvance(low_text) + gap, GAUGE_BAR_INSET, -metrics.horizontalAdvance(high_text) - gap, -GAUGE_BAR_INSET
+        )
+        painter.setPen(dim)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, low_text)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, high_text)
+        painter.setPen(bright if self.plausible else dim)
+        painter.setBrush(bright if self.outside else Qt.BrushStyle.NoBrush)
+        painter.drawRect(bar.adjusted(0, 0, -1, -1))
+        if self.value is not None:
+            x = bar.left() + round(self.position(self.value) * (bar.width() - GAUGE_MARKER_WIDTH))
+            painter.fillRect(x, self.rect().top(), GAUGE_MARKER_WIDTH, self.height(), black if self.outside else bright)
+        painter.end()
 
 
 class StepStrip(QWidget):

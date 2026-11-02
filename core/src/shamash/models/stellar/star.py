@@ -14,6 +14,8 @@ from naturedynamics.astrophysics import (
 class Star(sh.models.Object):
     mass: float = field(
         metadata={
+            # hydrogen-burning limit (unverified); Figer 2005, https://arxiv.org/abs/astro-ph/0503193
+            "plausible": sh.utils.span(0.075, 150, sh.utils.units.MassUnit.MSOL, "log"),
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MSOL,
             "required": True,
@@ -23,6 +25,8 @@ class Star(sh.models.Object):
     )
     current_age: float = field(
         metadata={
+            # up to the age of the universe (unverified)
+            "plausible": sh.utils.span(0, 13.8, sh.utils.units.TimeUnit.GYR),
             "si_unit": sh.utils.units.TimeUnit.S,
             "export_unit": sh.utils.units.TimeUnit.GYR,
             "required": True,
@@ -34,6 +38,8 @@ class Star(sh.models.Object):
     mass_loss_rate: float | None = field(
         default=None,
         metadata={
+            # 0.06 to 10 times Sol's 1.26e9 kg/s: Wood 2018, https://arxiv.org/abs/1809.01109
+            "plausible": sh.utils.span(7.6e7, 1.26e10, scale="log"),
             "description": "How much mass the star's wind carries away, "
             "in kg/s. Sol ≈ 1.26e9 kg/s. Optional -- only "
             "Planet.magnetic_moment's magnetopause calculation needs it; "
@@ -43,6 +49,9 @@ class Star(sh.models.Object):
     wind_velocity: float | None = field(
         default=None,
         metadata={
+            # Sol only: slow wind (Cranmer 2017) to the Ulysses peak,
+            # https://www.esa.int/ESA_Multimedia/Images/2008/06/Solar_wind_speeds_measured_by_Ulysses
+            "plausible": sh.utils.span(250, 860, sh.utils.units.VelocityUnit.KM_S),
             "si_unit": sh.utils.units.VelocityUnit.M_S,
             "export_unit": sh.utils.units.VelocityUnit.M_S,
             "description": "Speed of the stellar wind. Sol ≈ 400 km/s. "

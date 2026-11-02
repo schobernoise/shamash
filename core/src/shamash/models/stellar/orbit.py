@@ -14,10 +14,20 @@ def orbital_distance_unit(orbit) -> sh.utils.units.LengthUnit:
     )
 
 
+def orbit_span(orbit) -> tuple:
+    if orbital_distance_unit(orbit) is sh.utils.units.LengthUnit.ASOL:
+        # KOI-1843.03, https://science.nasa.gov/exoplanet-catalog/koi-1843-03/;
+        # COCONUTS-2b, https://exoplanetarchive.ipac.caltech.edu/overview/COCONUTS-2
+        return sh.utils.span(0.0048, 7500, sh.utils.units.LengthUnit.ASOL, "log")
+    # Phobos and Neso (unverified)
+    return sh.utils.span(9400, 5.0e7, sh.utils.units.LengthUnit.KM, "log")
+
+
 @dataclass(kw_only=True, repr=False)
 class Orbit(sh.models.Metaphysical):
     semi_major_axis: float = field(
         metadata={
+            "plausible": orbit_span,
             "si_unit": sh.utils.units.LengthUnit.M,
             "export_unit": orbital_distance_unit,
             "required": True,
@@ -27,6 +37,8 @@ class Orbit(sh.models.Metaphysical):
     )
     eccentricity: float = field(
         metadata={
+            # HD 20782 b, https://arxiv.org/abs/1511.08679
+            "plausible": sh.utils.span(0, 0.97),
             "required": True,
             "description": "How elliptical the orbit is: 0 = perfect "
             "circle, close to 1 = highly elongated. Earth = 0.0167.",
@@ -34,6 +46,7 @@ class Orbit(sh.models.Metaphysical):
     )
     inclination: float = field(
         metadata={
+            "domain": sh.utils.span(0, 180, sh.utils.units.AngleUnit.DEG),
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
@@ -45,6 +58,7 @@ class Orbit(sh.models.Metaphysical):
     )
     longitude_of_periapsis: float = field(
         metadata={
+            "domain": sh.utils.span(0, 360, sh.utils.units.AngleUnit.DEG),
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,

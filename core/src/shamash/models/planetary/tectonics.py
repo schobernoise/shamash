@@ -65,6 +65,8 @@ class Tectonics(sh.models.Metaphysical):
     mantle_viscosity: float = field(
         default=EARTH_MANTLE_VISCOSITY,
         metadata={
+            # Earth's upper to lowest mantle, https://arxiv.org/pdf/2602.02267, https://arxiv.org/pdf/1304.2909
+            "plausible": sh.utils.span(1e20, 1e23, scale="log"),
             "si_unit": sh.utils.units.IdentityUnit.VISCOSITY,
             "export_unit": sh.utils.units.IdentityUnit.VISCOSITY,
             "description": "Mean viscosity of the convecting mantle. Earth's "
@@ -75,6 +77,8 @@ class Tectonics(sh.models.Metaphysical):
     radiogenic_abundance: float = field(
         default=1.0,
         metadata={
+            # thorium in solar twins, Unterborn 2015, https://arxiv.org/abs/1505.00280
+            "plausible": sh.utils.span(0.59, 2.51),
             "description": "Uranium, thorium and potassium the body formed "
             "with, relative to Earth's: the heat that drives its mantle.",
         },
@@ -82,6 +86,8 @@ class Tectonics(sh.models.Metaphysical):
     yield_stress: float = field(
         default=EARTH_YIELD_STRESS,
         metadata={
+            # 400 MPa: a dry, Venus-like lithosphere (test_physics); 10 MPa chosen
+            "plausible": sh.utils.span(10, 400, sh.utils.units.PressureUnit.MPA, "log"),
             "si_unit": sh.utils.units.PressureUnit.PA,
             "export_unit": sh.utils.units.PressureUnit.MPA,
             "description": "Stress at which the lithosphere breaks into "
@@ -92,6 +98,7 @@ class Tectonics(sh.models.Metaphysical):
     continental_fraction: float = field(
         default=0.3,
         metadata={
+            "domain": sh.utils.span(0, 1),
             "description": "Share of the surface that is continent, standing "
             "above the sea in the generated terrain. Earth: about 0.3 (0.4 with "
             "the drowned continental shelves).",

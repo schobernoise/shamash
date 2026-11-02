@@ -14,6 +14,7 @@ import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.edits import EDIT_ERRORS
+from shamash_gui.forms import displayed_span, gauged
 from shamash_gui.widgets import back_button, refill, scrolled
 
 NO_PARENT = "(none)"
@@ -45,14 +46,17 @@ def asked_field(type_name: str, name: str):
     return None, None
 
 
+def stand_in(cls, parent) -> SimpleNamespace:
+    return SimpleNamespace(**{f.name: parent for f in sh.utils.parent_fields(cls)})
+
+
 def export_symbol(cls, field, parent):
     units = sh.utils.field_units(field)
     if units is None:
         return None
     si_unit, export_unit = units
     if callable(export_unit):
-        stand_in = SimpleNamespace(**{f.name: parent for f in sh.utils.parent_fields(cls)})
-        export_unit = export_unit(stand_in)
+        export_unit = export_unit(stand_in(cls, parent))
     return (export_unit or si_unit).value
 
 
@@ -63,7 +67,7 @@ def shown_question(question: dict, type_name: str, parent) -> tuple:
     symbol = export_symbol(cls, field, parent)
     label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
     hint = sh.utils.field_description(field)
-    typed = {"hint": hint}
+    typed = {"hint": hint, "span": displayed_span(field, stand_in(cls, parent), symbol)}
     if field.type is dict:
         typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
     return dict(question, question=label, **typed), symbol
@@ -176,6 +180,9 @@ class AddPage(QWidget):
                 self.questions.addWidget(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
             self.inputs[question["name"]] = question_input(question)
             self.questions.addWidget(self.inputs[question["name"]])
+            gauge = gauged(self.inputs[question["name"]], question.get("span"))
+            if gauge:
+                self.questions.addWidget(gauge)
 
     def answer(self, questions: list) -> dict:
         pending = [question for question in questions if question["name"] not in self.inputs]

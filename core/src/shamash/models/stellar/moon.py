@@ -14,6 +14,8 @@ from naturedynamics.astrophysics import (
 class Moon(sh.models.Object, sh.models.Habitable):
     mass: float = field(
         metadata={
+            # Pan, https://en.wikipedia.org/wiki/Pan_(moon); Ganymede (unverified)
+            "plausible": sh.utils.span(4.3e15, 1.48e23, scale="log"),
             "si_unit": sh.utils.units.MassUnit.KG,
             "export_unit": sh.utils.units.MassUnit.MMOON,
             "required": True,
@@ -23,6 +25,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     )
     density: float = field(
         metadata={
+            # Pan, https://en.wikipedia.org/wiki/Pan_(moon); Io (unverified)
+            "plausible": sh.utils.span(400, 3530, sh.utils.units.DensityUnit.KG_M3),
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "required": True,
@@ -32,6 +36,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     )
     albedo_bond: float = field(
         metadata={
+            # Phobos (unverified); Enceladus, https://en.wikipedia.org/wiki/Bond_albedo
+            "plausible": sh.utils.span(0.02, 0.81),
             "required": True,
             "minimum": 0.0,
             "maximum": 1.0,
@@ -43,6 +49,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     )
     albedo_gemoetric: float = field(
         metadata={
+            # Phobos (unverified); Enceladus (Verbiscer 2007), https://en.wikipedia.org/wiki/Bond_albedo
+            "plausible": sh.utils.span(0.07, 1.375),
             "required": True,
             "description": "Geometric albedo: reflectivity at zero phase "
             "angle (full illumination), as commonly tabulated for solar "

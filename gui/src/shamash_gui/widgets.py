@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
+    QGridLayout,
     QLabel,
     QLayout,
     QLineEdit,
@@ -21,6 +22,8 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 from shamash.cli import number
+
+from shamash_gui import pipeline
 
 
 LOG_LINES = 1000
@@ -58,6 +61,10 @@ SLIDER_SPANS = {
 CHOICES = {
     ("terrain", "continents"): ((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),
 }
+STRIP_STEPS = ("tectonics", "terrain", "climate", "erosion", "hydrology", "deserts", "networks", "export")
+STRIP_LABELS = {"hydrology": "rivers"}
+STRIP_MARKS = {pipeline.BUILT: "✓", pipeline.STALE: "~", pipeline.READY: "·", pipeline.BLOCKED: "!", pipeline.OFF: "-"}
+STRIP_COLUMNS = 4
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
 DISABLED_COLOUR = "#5c5220"
 ICON_PIXEL_RATIO = 2.0
@@ -144,6 +151,45 @@ class ConfirmButton(QPushButton):
     def focusOutEvent(self, event) -> None:
         self.disarm()
         super().focusOutEvent(event)
+
+
+class StepStrip(QWidget):
+    def __init__(self, main):
+        super().__init__()
+        self.titles = {page: title for title, page in main.menu}
+        pages = {step.name: step.page for step in pipeline.STEPS}
+        grid = QGridLayout()
+        self.cells = {}
+        for index, name in enumerate(STRIP_STEPS):
+            cell = QPushButton(objectName="step", clicked=lambda _=False, page=pages[name]: main.show_page(page))
+            grid.addWidget(cell, index // STRIP_COLUMNS, index % STRIP_COLUMNS)
+            self.cells[name] = cell
+        self.next_label = QLabel(wordWrap=True, objectName="caveat")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(grid)
+        layout.addWidget(self.next_label)
+
+    def show_states(self, states: dict | None) -> None:
+        first = pipeline.first_open(states) if states else None
+        for name, cell in self.cells.items():
+            state = states[name] if states else None
+            label = STRIP_LABELS.get(name, name)
+            cell.setText("{} {}".format(STRIP_MARKS[state.state], label) if state else label)
+            cell.setToolTip((state.reason or state.state) if state else "")
+            set_state(cell, "first" if state is first and first else state.state if state else "")
+        if states is None:
+            self.next_label.setText("unknown while the world file does not load")
+            return
+        state = first
+        if state is None:
+            self.next_label.setText("everything is built")
+            return
+        self.next_label.setText("{}: {}: {}".format(
+            "start here" if state.state == pipeline.BLOCKED else "next",
+            self.titles.get(state.step.page, state.step.name),
+            state.reason or "ready to run",
+        ))
 
 
 def back_button(main, to: str = "home") -> QPushButton:

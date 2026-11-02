@@ -6,13 +6,14 @@ import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
 
 
 class RiversPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
+        self.strip = StepStrip(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.erosion_label = QLabel(wordWrap=True)
@@ -29,6 +30,7 @@ class RiversPage(QWidget):
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Erosion, Rivers & Deserts", objectName="heading"))
+        outer.addWidget(self.strip)
         outer.addWidget(scroll, 1)
         layout = QVBoxLayout(content)
         layout.addWidget(self.body)
@@ -50,7 +52,9 @@ class RiversPage(QWidget):
         body_id = self.body.currentText()
         if not body_id:
             return
-        states = pipeline.body_states(project, body_id) or {}
+        states = pipeline.body_states(project, body_id)
+        self.strip.show_states(states)
+        states = states or {}
         self.erosion_label.setText(erosion_status(states.get("erosion")))
         self.erosion_settings.show_settings(project, body_id)
         self.erosion_button.setEnabled(not self.main.busy)

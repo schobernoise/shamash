@@ -2,8 +2,9 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
+from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
 
 
 def phase_state(project, body_id: str) -> dict:
@@ -24,6 +25,7 @@ class TectonicsPage(QWidget):
         super().__init__()
         self.main = main
         self.state = {}
+        self.strip = StepStrip(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.phase_label = QLabel(wordWrap=True, objectName="phase")
@@ -35,6 +37,7 @@ class TectonicsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Simulate Tectonics", objectName="heading"))
+        outer.addWidget(self.strip)
         outer.addWidget(scrolled(content), 1)
         layout = QVBoxLayout(content)
         for widget in (self.body, self.phase_label, self.settings):
@@ -48,6 +51,7 @@ class TectonicsPage(QWidget):
         body_id = self.body.currentText()
         if not body_id:
             return
+        self.strip.show_states(pipeline.body_states(project, body_id))
         try:
             self.state = phase_state(project, body_id)
         except sh.core.exceptions.MapProjectError as error:

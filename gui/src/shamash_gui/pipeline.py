@@ -90,7 +90,7 @@ def state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
     inputs = (source(directory, body_id) for source in step.inputs)
     newer = [path for path in inputs if path.is_file() and path.stat().st_mtime > built.stat().st_mtime]
     if newer:
-        return State(step, STALE, "{} is newer".format(newer[0].relative_to(directory)), built)
+        return State(step, STALE, "{} is newer".format(newer[0].relative_to(directory).as_posix()), built)
     return State(step, BUILT, None, built)
 
 
@@ -108,6 +108,10 @@ def body_states(project, body_id: str) -> dict | None:
                 current = State(step, STALE, "{} is stale".format(stale[0]), current.built)
             states[step.name] = current
     return states
+
+
+def first_open(states: dict) -> State | None:
+    return next((s for s in states.values() if s.state in (BLOCKED, READY, STALE)), None)
 
 
 def waiting(state: State | None, not_yet: str) -> str | None:

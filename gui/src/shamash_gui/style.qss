@@ -120,6 +120,27 @@ QPushButton[state="armed"] {
     color: #000000;
 }
 
+QPushButton#step {
+    padding: 2px 4px;
+    text-align: left;
+}
+
+QPushButton#step[state="ready"],
+QPushButton#step[state="blocked"],
+QPushButton#step[state="off"] {
+    color: #8a7414;
+    border-color: #8a7414;
+}
+
+QPushButton#step[state="off"] {
+    border-style: dashed;
+}
+
+QPushButton#step[state="first"] {
+    background-color: #f2c318;
+    color: #000000;
+}
+
 QPushButton:disabled {
     background-color: #14120a;
     color: #5c5220;

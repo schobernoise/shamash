@@ -4,9 +4,9 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
 
-from shamash_gui import launchers
+from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project, run_streamed
-from shamash_gui.widgets import ConfirmButton, back_button
+from shamash_gui.widgets import ConfirmButton, StepStrip, back_button
 
 STEPS = (
     "Runs the project's build.sh: tectonics, terrain, climate, erosion, rivers, "
@@ -43,16 +43,21 @@ class WorldMapPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
+        self.strip = StepStrip(main)
         self.everything_button = ConfirmButton("build everything", self.build_everything, self.build_consequences)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Generate World Map", objectName="heading"))
+        layout.addWidget(self.strip)
         layout.addWidget(QLabel(STEPS, wordWrap=True))
         layout.addWidget(self.everything_button)
         layout.addWidget(self.everything_button.warning)
         layout.addStretch()
 
     def show_project(self, project) -> None:
+        self.strip.setVisible(project.is_project)
+        if project.is_project:
+            self.strip.show_states(pipeline.body_states(project, project.manifest["body"]))
         self.everything_button.setEnabled(project.is_project and not self.main.busy)
 
     def build_consequences(self) -> list:

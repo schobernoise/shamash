@@ -6,13 +6,14 @@ import shamash as sh
 
 from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
 
 
 class NetworksPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
+        self.strip = StepStrip(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.fixed_label = QLabel(wordWrap=True)
@@ -25,6 +26,7 @@ class NetworksPage(QWidget):
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Draw Networks", objectName="heading"))
+        outer.addWidget(self.strip)
         outer.addWidget(scrolled(content), 1)
         layout = QVBoxLayout(content)
         for widget in (
@@ -45,7 +47,9 @@ class NetworksPage(QWidget):
         body_id = self.body.currentText()
         if not body_id:
             return
-        self.cities_label.setText(cities_status((pipeline.body_states(project, body_id) or {}).get("networks")))
+        states = pipeline.body_states(project, body_id)
+        self.strip.show_states(states)
+        self.cities_label.setText(cities_status((states or {}).get("networks")))
         self.fixed_label.setText(fixed_status(project.directory, body_id))
         self.settings.show_settings(project, body_id)
         self.objects_label.setText(objects_status(project, body_id))

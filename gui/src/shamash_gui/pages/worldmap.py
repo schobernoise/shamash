@@ -6,7 +6,6 @@ import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.jobs import in_project, run_streamed
-from shamash_gui.pages.tectonics import phase_state
 from shamash_gui.widgets import back_button
 
 STEPS = (
@@ -22,7 +21,10 @@ NO_PLATES = (
 
 
 def has_plates(project) -> bool:
-    return any(state["drawn"] or state["seeded"] for state in (phase_state(project, b) for b in project.bodies))
+    return any(
+        sh.services.tectonics.missing(project.directory, body_id, entry) is None
+        for body_id, entry in project.manifest["bodies"].items()
+    )
 
 
 def setup_environment() -> dict:

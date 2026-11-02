@@ -20,23 +20,39 @@ def climate_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "climate"
 
 
+def missing(directory: Path, body_id: str, entry: dict) -> str | None:
+    if not sh.services.terrain.current_dem(directory, body_id, entry).is_file():
+        return "no DEM: run `shamash map terrain` first"
+    if sh.god.summons_companion(
+        body_id, sh.models.Atmosphere
+    ) is None or not sh.utils.provides(type(sh.god.summons(body_id)), "greenhouse_effect"):
+        return "no atmosphere with a greenhouse effect, so no climate"
+    return None
+
+
+def output(directory: Path, body_id: str) -> Path:
+    return climate_directory(directory, body_id) / "koppen.asc"
+
+
+def climate_missing(directory: Path, body_id: str, entry: dict) -> str | None:
+    if not sh.services.terrain.current_dem(directory, body_id, entry).is_file() or not output(
+        directory, body_id
+    ).is_file():
+        return "no DEM or no climate: run `shamash map terrain` and `shamash map climate` first"
+    return None
+
+
 class ClimateService:
 
     def build(self, directory: Path) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         built = []
         for body_id, entry in manifest["bodies"].items():
+            reason = missing(directory, body_id, entry)
+            if reason:
+                sh.logger.info("%s: %s", body_id, reason)
+                continue
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
-            if not dem.is_file():
-                continue
-            body = sh.god.summons(body_id)
-            if sh.god.summons_companion(
-                body_id, sh.models.Atmosphere
-            ) is None or not sh.utils.provides(type(body), "greenhouse_effect"):
-                sh.logger.info(
-                    "%s: no atmosphere with a greenhouse effect, so no climate", body_id
-                )
-                continue
             self._build_body(directory, body_id, entry, dem)
             built.append(body_id)
         if not built:

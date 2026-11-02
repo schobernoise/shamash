@@ -16,6 +16,10 @@ def hydrology_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "hydrology"
 
 
+def output(directory: Path, body_id: str) -> Path:
+    return hydrology_directory(directory, body_id) / "hydrology.json"
+
+
 class HydrologyService:
 
     def build(self, directory: Path, areas=None) -> list:
@@ -24,7 +28,7 @@ class HydrologyService:
         for body_id, entry in manifest["bodies"].items():
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
             climate = sh.services.climate.climate_directory(directory, body_id)
-            if dem.is_file() and (climate / "planet.json").is_file():
+            if not sh.services.climate.climate_missing(directory, body_id, entry):
                 area = sh.services.areas.chosen_area(entry, "hydrology", body_id, areas)
                 self._build_body(directory, body_id, entry, dem, climate, area)
                 built.append(body_id)

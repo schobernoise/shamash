@@ -57,6 +57,16 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
     return terrain
 
 
+def missing(directory: Path, body_id: str, entry: dict) -> str | None:
+    if sh.services.tectonics.reconstruction(directory, body_id) is None:
+        return "no reconstructed tectonics phase: run `shamash map tectonics` first"
+    return None
+
+
+def output(directory: Path, body_id: str) -> Path:
+    return terrain_directory(directory, body_id) / "dem.png"
+
+
 def dem_grid(dem: Path, heights) -> orogen.grid.Grid:
     height, width = heights.shape
     if width != 2 * height:
@@ -74,9 +84,9 @@ class TerrainService:
         manifest = sh.services.cartography.read_manifest(directory)
         sources = {
             body_id: sh.services.tectonics.reconstruction(directory, body_id)
-            for body_id in manifest["bodies"]
+            for body_id, entry in manifest["bodies"].items()
+            if not missing(directory, body_id, entry)
         }
-        sources = {body_id: phase for body_id, phase in sources.items() if phase}
         if not sources:
             sh.logger.warning(
                 "%s: no body has a reconstructed tectonics phase; run `shamash map "

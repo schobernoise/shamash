@@ -56,25 +56,39 @@ def reconstruction(directory: Path, body_id: str) -> Path | None:
     return None
 
 
+def plate_source(directory: Path, body_id: str) -> tuple | None:
+    latest = phases(directory, body_id)[-1]
+    if (latest / "plates.gpkg").is_file():
+        return latest / "plates.gpkg", sh.services.tectonics.gpkg.read_layer
+    if (latest / "seed" / "plates.geojson").is_file():
+        return latest / "seed", seed_layer
+    return None
+
+
+def missing(directory: Path, body_id: str, entry: dict) -> str | None:
+    found = plate_source(directory, body_id)
+    if found is None or not any(f["geometry"] for f in found[1](found[0], "plates")):
+        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(
+            phases(directory, body_id)[-1].relative_to(directory).as_posix()
+        )
+    return None
+
+
+def output(directory: Path, body_id: str) -> Path:
+    return phases(directory, body_id)[-1] / "reconstructed" / "plates_0Ma.geojson"
+
+
 class TectonicsService:
 
     def prepare(self, directory: Path) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
-            latest = phases(directory, body_id)[-1]
-            if (latest / "plates.gpkg").is_file():
-                source, read = (
-                    latest / "plates.gpkg",
-                    sh.services.tectonics.gpkg.read_layer,
-                )
-            elif (latest / "seed" / "plates.geojson").is_file():
-                source, read = latest / "seed", seed_layer
-            else:
+            reason = missing(directory, body_id, entry)
+            if reason:
+                sh.logger.info("%s: %s, skipped", body_id, reason)
                 continue
-            if not any(f["geometry"] for f in read(source, "plates")):
-                sh.logger.info("%s: no plates drawn in %s, skipped", body_id, source)
-                continue
+            source, read = plate_source(directory, body_id)
             timeline = sh.services.cartography.placement(
                 entry, "tectonics", sh.services.cartography.TECTONICS
             )

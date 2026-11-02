@@ -13,6 +13,10 @@ def deserts_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "deserts"
 
 
+def output(directory: Path, body_id: str) -> Path:
+    return deserts_directory(directory, body_id) / "deserts.json"
+
+
 class DesertService:
 
     def build(self, directory: Path, areas=None) -> list:
@@ -21,7 +25,7 @@ class DesertService:
         for body_id, entry in manifest["bodies"].items():
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
             climate = sh.services.climate.climate_directory(directory, body_id)
-            if dem.is_file() and (climate / "koppen.asc").is_file():
+            if not sh.services.climate.climate_missing(directory, body_id, entry):
                 area = sh.services.areas.chosen_area(entry, "deserts", body_id, areas)
                 self._build_body(directory, body_id, dem, climate, area)
                 built.append(body_id)

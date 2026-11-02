@@ -12,6 +12,7 @@ _EXPORTS = {
     "fixed_cities": _SERVICE,
     "fixed_cities_path": _SERVICE,
     "networks_directory": _SERVICE,
+    "output": _SERVICE,
 }
 
 
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
         fixed_cities,
         fixed_cities_path,
         networks_directory,
+        output,
     )
 
 __all__ = sorted(_EXPORTS)

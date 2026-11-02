@@ -39,6 +39,7 @@ def write_climate(folder: Path, climate: dict) -> None:
             ("temperature_warmest_c", climate["mean"] + climate["swing"]),
             ("temperature_coldest_c", climate["mean"] - climate["swing"]),
             ("precipitation_mm", climate["rain"]),
+            ("koppen", numpy.nan),
         ):
             coarse.write(folder / "{}.asc".format(name), numpy.full(shape, value))
     (folder / "planet.json").write_text(json.dumps(PLANET))

@@ -11,6 +11,8 @@ _EXPORTS = {
     "aoi_path": _SERVICE,
     "aoi_polygons": _SERVICE,
     "erosion_directory": _SERVICE,
+    "missing": _SERVICE,
+    "output": _SERVICE,
 }
 
 
@@ -33,6 +35,8 @@ if TYPE_CHECKING:
         aoi_path,
         aoi_polygons,
         erosion_directory,
+        missing,
+        output,
     )
 
 __all__ = sorted(_EXPORTS)

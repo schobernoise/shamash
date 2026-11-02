@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
+from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
 
@@ -32,9 +33,13 @@ class TopographyPage(QWidget):
         body_id = self.body.currentText()
         if not body_id:
             return
-        dem = sh.services.terrain.terrain_directory(project.directory, body_id) / "dem.png"
-        built = time.strftime("%Y-%m-%d %H:%M", time.localtime(dem.stat().st_mtime)) if dem.is_file() else None
-        self.dem_label.setText("DEM built {}".format(built) if built else "no DEM yet: reconstruct a phase first")
+        state = (pipeline.body_states(project, body_id) or {}).get("terrain")
+        waiting = pipeline.waiting(state, "no DEM yet")
+        if waiting:
+            self.dem_label.setText(waiting)
+        else:
+            built = time.strftime("%Y-%m-%d %H:%M", time.localtime(state.built.stat().st_mtime))
+            self.dem_label.setText("DEM built {}{}".format(built, pipeline.stale_note(state)))
         self.settings.show_settings(project, body_id)
         self.build_button.setEnabled(not self.main.busy)
 

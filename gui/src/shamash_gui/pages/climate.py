@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import edits
+from shamash_gui import edits, pipeline
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import displayed, field_named
 from shamash_gui.jobs import in_project
@@ -103,7 +103,11 @@ class ClimatePage(QWidget):
         if not body_id:
             return
         self.settings.show_settings(project, body_id)
-        self.show_koppen(sh.services.climate.climate_directory(project.directory, body_id))
+        state = (pipeline.body_states(project, body_id) or {}).get("climate")
+        self.show_koppen(
+            sh.services.climate.climate_directory(project.directory, body_id),
+            pipeline.waiting(state, "no climate yet: simulate it"),
+        )
         editable = project.editable
         self.notice.setText(edits.notice(project))
         self.save_button.setEnabled(editable and not self.main.busy)
@@ -182,12 +186,12 @@ class ClimatePage(QWidget):
             return
         self.show_lock(self.body.currentText())
 
-    def show_koppen(self, climate: Path) -> None:
+    def show_koppen(self, climate: Path, waiting: str | None) -> None:
         while self.legend.count():
             self.legend.takeAt(0).widget().setParent(None)
-        if not (climate / "koppen.asc").is_file():
+        if waiting:
             self.preview.setPixmap(QPixmap())
-            self.preview.setText("no climate yet: build the topography, then simulate")
+            self.preview.setText(waiting)
             return
         image, present = koppen_preview(climate)
         self.preview.setPixmap(QPixmap.fromImage(image).scaledToWidth(PREVIEW_WIDTH))

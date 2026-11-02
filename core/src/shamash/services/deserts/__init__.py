@@ -8,6 +8,7 @@ _SERVICE = "shamash.services.deserts.service"
 _EXPORTS = {
     "DesertService": _SERVICE,
     "deserts_directory": _SERVICE,
+    "output": _SERVICE,
 }
 
 
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
     from shamash.services.deserts.service import (
         DesertService,
         deserts_directory,
+        output,
     )
 
 __all__ = sorted(_EXPORTS)

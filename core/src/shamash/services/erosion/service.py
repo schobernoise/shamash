@@ -16,6 +16,18 @@ def erosion_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "erosion"
 
 
+def missing(directory: Path, body_id: str, entry: dict) -> str | None:
+    if not sh.services.terrain.output(directory, body_id).is_file() or not sh.services.climate.output(
+        directory, body_id
+    ).is_file():
+        return "erosion needs a DEM and a climate; run `shamash map terrain` and `shamash map climate` first"
+    return None
+
+
+def output(directory: Path, body_id: str) -> Path:
+    return erosion_directory(directory, body_id) / "erosion.json"
+
+
 def aoi_path(directory: Path, body_id: str) -> Path:
     return erosion_directory(directory, body_id) / "aoi.gpkg"
 
@@ -42,15 +54,12 @@ class ErosionService:
             )
             if settings["duration"] <= 0:
                 continue
-            dem = sh.services.terrain.terrain_directory(directory, body_id) / "dem.png"
-            climate = sh.services.climate.climate_directory(directory, body_id)
-            if not dem.is_file() or not (climate / "planet.json").is_file():
-                sh.logger.warning(
-                    "%s: erosion needs a DEM and a climate; run `shamash map terrain` "
-                    "and `shamash map climate` first",
-                    body_id,
-                )
+            reason = missing(directory, body_id, entry)
+            if reason:
+                sh.logger.warning("%s: %s", body_id, reason)
                 continue
+            dem = sh.services.terrain.output(directory, body_id)
+            climate = sh.services.climate.climate_directory(directory, body_id)
             area = sh.services.areas.chosen_area(entry, "erosion", body_id, areas)
             self._build_body(
                 directory,

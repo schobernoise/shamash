@@ -9,6 +9,7 @@ _EXPORTS = {
     "IMAGE_ID": _SERVICE,
     "HydrologyService": _SERVICE,
     "hydrology_directory": _SERVICE,
+    "output": _SERVICE,
 }
 
 
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
         IMAGE_ID,
         HydrologyService,
         hydrology_directory,
+        output,
     )
 
 __all__ = sorted(_EXPORTS)

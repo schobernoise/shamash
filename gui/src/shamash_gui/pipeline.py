@@ -1,0 +1,122 @@
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+import shamash as sh
+
+BLOCKED, READY, BUILT, STALE, OFF = "blocked", "ready", "built", "stale", "off"
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    page: str
+    missing: Callable
+    output: Callable
+    inputs: tuple
+    off: Callable | None = None
+
+
+@dataclass(frozen=True)
+class State:
+    step: Step
+    state: str
+    reason: str | None
+    built: Path | None
+
+
+def drawing(directory: Path, body_id: str) -> Path:
+    found = sh.services.tectonics.plate_source(directory, body_id)
+    if found is None:
+        return sh.services.tectonics.phases(directory, body_id)[-1] / "plates.gpkg"
+    source = found[0]
+    return source / "plates.geojson" if source.is_dir() else source
+
+
+def svg(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "map.svg"
+
+
+def png(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "map.png"
+
+
+def needs_export(directory: Path, body_id: str, entry: dict) -> str | None:
+    return None if png(directory, body_id).is_file() else "nothing exported yet: Generate World Map exports the SVGs"
+
+
+def erosion_off(entry: dict) -> str | None:
+    settings = sh.services.cartography.placement(entry, "erosion", sh.services.cartography.EROSION)
+    return "erosion is off: set a duration in Myr and save" if settings["duration"] <= 0 else None
+
+
+def nothing_missing(directory: Path, body_id: str, entry: dict) -> None:
+    return None
+
+
+def qgz(directory: Path, body_id: str) -> Path:
+    return directory / "qgis" / "{}.qgz".format(body_id)
+
+
+def blend(directory: Path, body_id: str) -> Path:
+    return directory / "blender" / "scene.blend"
+
+
+tectonics, terrain, climate = sh.services.tectonics, sh.services.terrain, sh.services.climate
+STEPS = (
+    Step("tectonics", "tectonics", tectonics.missing, tectonics.output, (drawing,)),
+    Step("terrain", "topography", terrain.missing, terrain.output, (tectonics.output,)),
+    Step("climate", "climate", climate.missing, climate.output, (terrain.output,)),
+    Step("erosion", "rivers", sh.services.erosion.missing, sh.services.erosion.output, (terrain.output,), erosion_off),
+    Step("hydrology", "rivers", climate.climate_missing, sh.services.hydrology.output, (climate.output,)),
+    Step("deserts", "rivers", climate.climate_missing, sh.services.deserts.output, (climate.output,)),
+    Step("networks", "networks", climate.climate_missing, sh.services.networks.output, (climate.output,)),
+    Step("export", "worldmap", nothing_missing, png, (svg,)),
+    Step("qgis", "worldmap", needs_export, qgz, (png,)),
+    Step("blender", "worldmap", nothing_missing, blend, (png,)),
+)
+
+
+def state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
+    reason = step.off(entry) if step.off else None
+    if reason:
+        return State(step, OFF, reason, None)
+    reason = step.missing(directory, body_id, entry)
+    if reason:
+        return State(step, BLOCKED, reason, None)
+    built = step.output(directory, body_id)
+    if not built.is_file():
+        return State(step, READY, None, None)
+    inputs = (source(directory, body_id) for source in step.inputs)
+    newer = [path for path in inputs if path.is_file() and path.stat().st_mtime > built.stat().st_mtime]
+    if newer:
+        return State(step, STALE, "{} is newer".format(newer[0].relative_to(directory)), built)
+    return State(step, BUILT, None, built)
+
+
+def body_states(project, body_id: str) -> dict | None:
+    if not project.is_project or project.world_error:
+        return None
+    entry = project.manifest["bodies"][body_id]
+    states = {}
+    with sh.god.scope():
+        sh.services.Worldloader().load(project.world or sh.services.BaseService.default_world_path())
+        for step in STEPS:
+            current = state(project.directory, body_id, entry, step)
+            stale = [s.step.name for s in states.values() if s.step.output in step.inputs and s.state == STALE]
+            if current.state == BUILT and stale:
+                current = State(step, STALE, "{} is stale".format(stale[0]), current.built)
+            states[step.name] = current
+    return states
+
+
+def waiting(state: State | None, not_yet: str) -> str | None:
+    if state is None:
+        return "unknown while the world file does not load"
+    if state.state in (BLOCKED, OFF):
+        return state.reason
+    return not_yet if state.state == READY else None
+
+
+def stale_note(state: State) -> str:
+    return "; stale: {}".format(state.reason) if state.state == STALE else ""

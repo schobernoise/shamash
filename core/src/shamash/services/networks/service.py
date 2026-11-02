@@ -19,6 +19,10 @@ def networks_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "networks"
 
 
+def output(directory: Path, body_id: str) -> Path:
+    return networks_directory(directory, body_id) / "settlements.json"
+
+
 def fixed_cities_path(directory: Path, body_id: str) -> Path:
     return networks_directory(directory, body_id) / "cities.gpkg"
 
@@ -59,7 +63,7 @@ class NetworkService:
         for body_id, entry in manifest["bodies"].items():
             dem = sh.services.terrain.current_dem(directory, body_id, entry)
             climate = sh.services.climate.climate_directory(directory, body_id)
-            if dem.is_file() and (climate / "koppen.asc").is_file():
+            if not sh.services.climate.climate_missing(directory, body_id, entry):
                 area = sh.services.areas.chosen_area(entry, "networks", body_id, areas)
                 self._build_body(directory, body_id, entry, dem, climate, area)
                 built.append(body_id)

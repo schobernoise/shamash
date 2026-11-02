@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
-from shamash_gui import launchers
+from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.widgets import BodyChooser, SettingsForm, back_button, scrolled
 
@@ -44,7 +44,7 @@ class NetworksPage(QWidget):
         body_id = self.body.currentText()
         if not body_id:
             return
-        self.cities_label.setText(cities_status(project.directory, body_id))
+        self.cities_label.setText(cities_status((pipeline.body_states(project, body_id) or {}).get("networks")))
         self.fixed_label.setText(fixed_status(project.directory, body_id))
         self.settings.show_settings(project, body_id)
         self.objects_label.setText(objects_status(project, body_id))
@@ -60,10 +60,11 @@ class NetworksPage(QWidget):
         self.main.run_job("place cities and roads", in_project(directory, sh.services.NetworkService().build))
 
 
-def cities_status(directory, body_id: str) -> str:
-    summary = sh.services.networks.networks_directory(directory, body_id) / "settlements.json"
-    if not summary.is_file():
-        return "no cities yet: build the topography and simulate the climate first"
+def cities_status(state) -> str:
+    waiting = pipeline.waiting(state, "no cities yet")
+    if waiting:
+        return waiting
+    summary = state.built
     found = json.loads(summary.read_text())
     cities = "{} cities, the largest of {:,} people, {:,} in all; {} ports{}".format(
         found["cities"], found["largest"], found["population"], found["ports"],
@@ -71,11 +72,11 @@ def cities_status(directory, body_id: str) -> str:
     )
     routes = summary.with_name("networks.json")
     if not routes.is_file():
-        return cities
+        return cities + pipeline.stale_note(state)
     roads = json.loads(routes.read_text())
     return cities + ". {highway} highways, {road} roads, {track} tracks, {lane} sea lanes".format(
         **roads["roads"]
-    ) + ("; {} cities unconnected".format(roads["unconnected"]) if roads["unconnected"] else "")
+    ) + ("; {} cities unconnected".format(roads["unconnected"]) if roads["unconnected"] else "") + pipeline.stale_note(state)
 
 
 def fixed_status(directory, body_id: str) -> str:

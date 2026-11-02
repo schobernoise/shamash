@@ -13,6 +13,8 @@ _EXPORTS = {
     "current_dem": _SERVICE,
     "dem_grid": _SERVICE,
     "drawn_continents": _SERVICE,
+    "missing": _SERVICE,
+    "output": _SERVICE,
     "terrain_directory": _SERVICE,
 }
 
@@ -38,6 +40,8 @@ if TYPE_CHECKING:
         current_dem,
         dem_grid,
         drawn_continents,
+        missing,
+        output,
         terrain_directory,
     )
 

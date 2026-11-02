@@ -10,6 +10,9 @@ _EXPORTS = {
     "LATITUDES": _SERVICE,
     "STEPS": _SERVICE,
     "climate_directory": _SERVICE,
+    "climate_missing": _SERVICE,
+    "missing": _SERVICE,
+    "output": _SERVICE,
     "planet_parameters": _SERVICE,
 }
 
@@ -32,6 +35,9 @@ if TYPE_CHECKING:
         LATITUDES,
         STEPS,
         climate_directory,
+        climate_missing,
+        missing,
+        output,
         planet_parameters,
     )
 

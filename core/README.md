@@ -173,6 +173,17 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.8.0
+
+- [x] Six climate settings in map.yml's `climate` section beside
+  `resolution`: `itcz_reach`, `dry_damping`, `rainfall`, `humidity`,
+  `inland_scale` and `mixed_layer`, settable with `shamash map set` and shown
+  as sliders on shamash-gui's climate page. Each is range-checked, and
+  climate.json records what a run used
+- [x] Needs shamash-orogen 0.4.0, whose default climate changed: dry land runs
+  hotter, and the rain belt follows the sun to the Hadley edge. Rebuild a
+  project's climate and everything after it to pick that up
+
 ### 2026.7.1
 
 - [x] `map plates` changes nothing in the project until the generation has

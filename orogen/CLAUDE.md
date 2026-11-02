@@ -588,11 +588,18 @@ crest trend maximises the gross bedform-normal transport (Rubin & Hunter
     the Thar, winter DP is 0.01 against summer's 203, so the resultant is
     0.99993 of the total and rounds to 1.00. Across the 26 ergs the weakest
     season's share of total DP falls to 3e-5.
-  So the cut-offs are unreachable by construction, and no change to the
-  climate can move them. The fix is in `drift()`: read the twelve monthly
-  wind arrays over the erg's own cells rather than two seasons at one
-  display point. Only 1 of 26 ergs has seasons more than 90 deg apart, so
-  expect this to show at the monsoon margins first, not everywhere.
+  The conclusion drawn from that, that the fix is in `drift()` and no
+  change to the climate can move the ratio, **did not hold up (measured
+  2026-11-02)**. climate.py wrote its twelve monthly wind arrays as grids and
+  `drift()` read every month over each erg's own cells. On the sample Earth
+  (sample height.png at 0.1 deg, climate at 1 deg, 28 ergs) the result was
+  byte for byte the same: all transverse, RDP/DP 1.00. Each erg's wind keeps
+  one azimuth all year (60, 240 or 300 deg). Only the Chaco erg sees a
+  reversal, for one month, and it scores 0.99992. The original reason
+  stands: the circulation cells give each place one direction, so the dune
+  types need winds that vary within a cell (topographic steering, a thermal
+  low), not a different reader. The change was reverted, since it cost 13 MB
+  of grids per body and 0.5 s and changed nothing.
 - **Timing**: ea 0.9 s, Earth 0.6 s at 0.1 deg.
 - **Cell boxes must share their edges exactly.** Built as centre +- half,
   neighbouring boxes differed in the last bits (only 38% of edges matched at

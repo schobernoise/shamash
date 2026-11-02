@@ -49,8 +49,25 @@ def computed_values(entity) -> list:
     for name, value, error in entity.iter_computed_properties():
         if error is None:
             dumped = loader._dump_value(entity, value, sh.utils.property_units(type(entity), name))
-            rows.append((name, shown(dumped)))
+            rows.append((name, shown(dumped), computed_gauge(entity, name, dumped)))
     return rows
+
+
+def computed_gauge(entity, name: str, dumped) -> tuple | None:
+    found = sh.utils.property_span(type(entity), name, entity)
+    if found is None:
+        return None
+    low, high, scale, plausible = found
+    band = sh.utils.property_band(type(entity), name)
+    number = dumped["value"] if isinstance(dumped, dict) else dumped
+    unit = sh.utils.units.unit_from_symbol(dumped["unit"]) if isinstance(dumped, dict) else None
+
+    def displayed(si: float) -> float:
+        return sh.utils.units.from_si(si, unit) if unit else si
+
+    values = tuple(number) if isinstance(number, list) else (number,)
+    band = (displayed(band[0]), displayed(band[1]), band[2]) if band else None
+    return values, displayed(low), displayed(high), scale, plausible, band
 
 
 def shown(dumped) -> str:

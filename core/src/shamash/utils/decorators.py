@@ -15,15 +15,17 @@ EXCLUSIVE_MINIMUM_KEY = "exclusive_minimum"
 MAXIMUM_KEY = "maximum"
 PLAUSIBLE_KEY = "plausible"
 DOMAIN_KEY = "domain"
+BAND_KEY = "band"
 LINEAR, LOG = "linear", "log"
 
 
-def PropertyMeta(si_unit, export_unit, description=None):
+def PropertyMeta(si_unit, export_unit, description=None, plausible=None, domain=None, band=None):
     def decorator(func):
         setattr(func, SI_UNIT_KEY, si_unit)
         setattr(func, EXPORT_UNIT_KEY, export_unit)
-        if description is not None:
-            setattr(func, DESCRIPTION_KEY, description)
+        for key, value in ((DESCRIPTION_KEY, description), (PLAUSIBLE_KEY, plausible), (DOMAIN_KEY, domain), (BAND_KEY, band)):
+            if value is not None:
+                setattr(func, key, value)
         return func
 
     return decorator
@@ -81,13 +83,27 @@ def span(low: float, high: float, unit=None, scale: str = LINEAR) -> tuple:
     return (low, high, scale)
 
 
-def field_span(field, entity=None) -> tuple | None:
+def _span(declared_for, entity) -> tuple | None:
     for key in (PLAUSIBLE_KEY, DOMAIN_KEY):
-        declared = field.metadata.get(key)
+        declared = declared_for(key)
         if declared is not None:
             low, high, scale = declared(entity) if callable(declared) else declared
             return low, high, scale, key == PLAUSIBLE_KEY
     return None
+
+
+def field_span(field, entity=None) -> tuple | None:
+    return _span(field.metadata.get, entity)
+
+
+def property_span(cls, name, entity=None) -> tuple | None:
+    func = _underlying_function(getattr(cls, name, None))
+    return None if func is None else _span(lambda key: getattr(func, key, None), entity)
+
+
+def property_band(cls, name) -> tuple | None:
+    func = _underlying_function(getattr(cls, name, None))
+    return None if func is None else getattr(func, BAND_KEY, None)
 
 
 def dimension_name(unit) -> str:

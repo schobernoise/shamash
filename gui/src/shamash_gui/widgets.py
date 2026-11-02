@@ -69,6 +69,7 @@ GAUGE_HEIGHT = 16
 GAUGE_BAR_INSET = 4
 GAUGE_TEXT_GAP = 6
 GAUGE_MARKER_WIDTH = 3
+GAUGE_BAND_INSET = 2
 GAUGE_COLOUR = "#f2c318"
 GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
@@ -160,22 +161,30 @@ class ConfirmButton(QPushButton):
 
 
 class Gauge(QWidget):
-    def __init__(self, low: float, high: float, scale: str, plausible: bool):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None):
         super().__init__(objectName="gauge")
-        self.low, self.high, self.scale, self.plausible = low, high, scale, plausible
-        self.value = None
+        self.low, self.high, self.scale, self.plausible, self.band = low, high, scale, plausible, band
+        self.values = ()
         self.setFixedHeight(GAUGE_HEIGHT)
 
     def set_value(self, value: float | None) -> None:
-        self.value = value
-        self.setToolTip(
-            "outside the plausible range {:.3g} to {:.3g}".format(self.low, self.high) if self.outside else ""
-        )
+        self.set_values(() if value is None else (value,))
+
+    def set_values(self, values: tuple) -> None:
+        self.values = values
+        notes = ["outside the plausible range {:.3g} to {:.3g}".format(self.low, self.high)] if self.outside else []
+        if self.band:
+            notes.append("band: {} ({:.4g} to {:.4g})".format(self.band[2], self.band[0], self.band[1]))
+        self.setToolTip("\n".join(notes))
         self.update()
 
     @property
+    def value(self) -> float | None:
+        return self.values[0] if self.values else None
+
+    @property
     def outside(self) -> bool:
-        return self.plausible and self.value is not None and not self.low <= self.value <= self.high
+        return self.plausible and any(not self.low <= value <= self.high for value in self.values)
 
     def position(self, value: float) -> float:
         low, high = self.low, self.high
@@ -200,8 +209,11 @@ class Gauge(QWidget):
         painter.setPen(bright if self.plausible else dim)
         painter.setBrush(bright if self.outside else Qt.BrushStyle.NoBrush)
         painter.drawRect(bar.adjusted(0, 0, -1, -1))
-        if self.value is not None:
-            x = bar.left() + round(self.position(self.value) * (bar.width() - GAUGE_MARKER_WIDTH))
+        if self.band:
+            left, right = (bar.left() + round(self.position(end) * bar.width()) for end in self.band[:2])
+            painter.fillRect(left, bar.top() + GAUGE_BAND_INSET, max(right - left, 1), bar.height() - 2 * GAUGE_BAND_INSET, dim)
+        for value in self.values:
+            x = bar.left() + round(self.position(value) * (bar.width() - GAUGE_MARKER_WIDTH))
             painter.fillRect(x, self.rect().top(), GAUGE_MARKER_WIDTH, self.height(), black if self.outside else bright)
         painter.end()
 

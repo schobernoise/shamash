@@ -1,6 +1,21 @@
 # shamash
 
-A toolbox for building a physically modelled world: stars, planets, moons and their atmospheres, then the planet's plates, terrain, climate, rivers and cities, mapped in Inkscape, QGIS and Blender.
+> A toolbox for building a physically modelled world: stars, planets, moons and their atmospheres, then the planet's plates, terrain, climate, rivers and cities, mapped in Inkscape, QGIS and Blender. A lot of these calculations are rather educated guesses than well-founded scientific principals, but they all have their foundation in recent scientific discoveries and laws of nature.
+
+Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith" I wanted to continue his journey. 
+
+## About
+
+Ok, look. This project comes from my heart and I am very greatful that this was able to happen. My worldbuilding travels started in 2019, manifesting as something completely different, now finally becoming the tool that they were supposed to be. **I am using Claude a lot to build it these days.** And I don't think I would have come this far without it. Tinkering with a script for days is fun at first. But I have a life as well, still. 
+
+The initial idea was to see if I can create a language. But without climate and topography it didn't seem plausible to argue about *why* a language sounds like it sounds. It needs facts! Since then I learned programming, became a programmer, became a scientific researcher, studied four semesters of geology and am now studying geography. The goal was never to have something *finished*. The goal is to learn about the universe and how our world works.
+
+Worldbuilding is an incredibly complex process. This application will never aim at calculating EVERYTHING, you know. I know some of you (including me) have those thoughts and it is only natural to desire a feeling of absolute control over reality. Understanding, caluclating, quantifiying everything to the smallest detail. But look into yourself. The motivation will most likely be fear, or some derivation of it. You are afraid to not be able to hold the world you are building in the palm of your hand.
+
+But the very thing you are seeking to do - describing a reality by natural laws - is something we humans perfected since 300.000 years by immitating our natural surroundings (impressions), using them to express our feelings, pain and pleasure (expressions). This enables you to describe your newly formed reality in a way far more complex than any table of figures can. **Put your world into writing and drawing rather than a table, so other humans can comprehend what you are creating.**
+
+So you should use this tool as a basis to argue why is something where, but not as a complete world-generation tool.
+
 
 | Directory           | Package                                                                       | Description                                                   |
 | ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -11,14 +26,7 @@ A toolbox for building a physically modelled world: stars, planets, moons and th
 
 The physics formulas live in [naturedynamics](https://codeberg.org/schobernoise/naturedynamics), a forked and greatly extended physics library.
 
-Each package has its own Makefile, README and CLAUDE.md.
-
-## About
-
-Ok, look. This project comes from my heart and I am very greatful that this was able to happen. This project started in 2019 as something completely different, now finally becoming the tool that it should be.
-
-The initial idea was the impulse to see if I can create a language. But without climate and topography it didn't seem plausible to have people speaking stuff. I needed facts!
 
 ## Releases
 
-Tags name the package they release: `core-v2026.6.0`, `orogen-v0.3.0`, `server-v2026.3.0`, `web-v2026.3.1` (the browser UI before it moved into `server/web`). A plain `v` tag, such as `v0.1.0`, is a release of the executables, attached to the [Releases](https://codeberg.org/schobernoise/shamash/releases) page. Until 2026-10-21 each package was its own repository; their history is all here.
+Tags name the package they release: `core-v2026.6.0`, `orogen-v0.3.0`, `server-v2026.3.0`, `web-v2026.3.1`. A plain `v` tag, such as `v0.1.0`, is a release of the executables, attached to the [Releases](https://codeberg.org/schobernoise/shamash/releases) page. 

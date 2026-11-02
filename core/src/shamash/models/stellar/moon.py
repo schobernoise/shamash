@@ -97,6 +97,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.RMOON,
+        # Pan and Ganymede (unverified)
+        plausible=sh.utils.span(14, 2634, sh.utils.units.LengthUnit.KM, "log"),
         description="Radius, from mass and density (sphere volume). Major "
         "moons (worth modelling for tides) typically exceed 0.173 R☾ -- "
         "our Moon defines that scale at 1 R☾.",
@@ -150,6 +152,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        # Pan and Ganymede, from the mass and radius ends of the moon's spans
+        plausible=sh.utils.span(6, 2740, scale="log"),
         description="Speed needed to escape the moon's gravity from the "
         "surface. Our Moon ≈ 2.38 km/s, against Earth's 11.2 km/s.",
     )

@@ -3,7 +3,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
-    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -14,7 +13,7 @@ import shamash as sh
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import ConfirmButton, back_button, refill, scrolled
+from shamash_gui.widgets import ConfirmButton, Gauge, back_button, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -27,24 +26,26 @@ class ObjectsPage(QWidget):
         self.form = EntityForm()
         self.debounce = QTimer(singleShot=True, interval=300, timeout=self.update_preview)
         self.form.edited.connect(self.debounce.start)
-        self.computed = QPlainTextEdit(
-            readOnly=True, maximumHeight=100, objectName="computed", lineWrapMode=QPlainTextEdit.LineWrapMode.NoWrap
-        )
+        self.computed = QVBoxLayout()
         self.save_button = QPushButton("save", clicked=self.save)
         self.delete_button = ConfirmButton("delete", self.delete, self.delete_consequence)
         self.add_button = QPushButton("add child…", clicked=self.add_child)
         self.new_button = QPushButton("add object…", clicked=self.add_object)
         self.type_filter.currentTextChanged.connect(lambda _: self.show_entities())
         self.entity.currentTextChanged.connect(lambda _: self.show_selected())
-        scroll = scrolled(self.form)
+        content = QWidget()
+        column = QVBoxLayout(content)
+        column.addWidget(self.form)
+        column.addWidget(QLabel("computed", objectName="heading"))
+        column.addLayout(self.computed)
+        column.addStretch()
+        scroll = scrolled(content)
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
         for widget in (self.notice, self.type_filter, self.entity):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
-        layout.addWidget(QLabel("computed"))
-        layout.addWidget(self.computed)
         for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
             buttons = QHBoxLayout()
             for widget in row:
@@ -94,8 +95,19 @@ class ObjectsPage(QWidget):
             self.form.show_entity(entity)
             self.show_computed(edits.computed_values(entity))
 
+    def clear_computed(self) -> None:
+        while self.computed.count():
+            self.computed.takeAt(0).widget().setParent(None)
+
     def show_computed(self, rows: list) -> None:
-        self.computed.setPlainText("\n".join("{:<28} {}".format(name, value) for name, value in rows))
+        self.clear_computed()
+        for name, text, gauge in sorted(rows, key=lambda row: row[2] is None):
+            self.computed.addWidget(QLabel("{}  {}".format(name, text), wordWrap=True))
+            if gauge:
+                values, low, high, scale, plausible, band = gauge
+                bar = Gauge(low, high, scale, plausible, band)
+                bar.set_values(values)
+                self.computed.addWidget(bar)
 
     def update_preview(self) -> None:
         entity_id = self.form.entity_id
@@ -106,7 +118,8 @@ class ObjectsPage(QWidget):
                 lambda: edits.computed_values(sh.god.summons(entity_id)),
             )
         except EDIT_ERRORS as error:
-            self.computed.setPlainText("✗ {}".format(error))
+            self.clear_computed()
+            self.computed.addWidget(QLabel("✗ {}".format(error), wordWrap=True))
             return
         self.show_computed(rows)
 

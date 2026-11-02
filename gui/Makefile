@@ -7,8 +7,11 @@ venv:
 run:
 	venv/bin/python -m shamash_gui.app $(DIR)
 
-dist:
+dist-linux:
 	packaging/build-linux.sh
+
+dist-win:
+	packaging/build-windows.ps1
 
 release-assets:
 	venv/bin/python packaging/release_assets.py

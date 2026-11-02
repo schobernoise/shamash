@@ -83,6 +83,9 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.RSOL,
+        # TRAPPIST-1, 0.119 RSol (Agol 2021), https://arxiv.org/pdf/2508.08416;
+        # this radius relation at 150 MSol, 17.4 RSol
+        plausible=sh.utils.span(0.1, 20, sh.utils.units.LengthUnit.RSOL, "log"),
         description="The star's radius. Computed from mass via Artifexian's "
         "simplified main-sequence relation, not an input.",
     )
@@ -97,6 +100,9 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.PowerUnit.W,
         export_unit=sh.utils.units.PowerUnit.W,
+        # 5.5e-4 LSol (TRAPPIST-1, https://arxiv.org/pdf/2508.08416) to 6e6 LSol (R136a1, unverified);
+        # L ~ M^3.5 overshoots it above ~80 MSol
+        plausible=sh.utils.span(2.1e23, 2.3e33, scale="log"),
         description="How much light the star emits, computed from its mass "
         "and age. Sol = 1 L☉ = 3.846e26 W.",
     )
@@ -107,6 +113,9 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        # TRAPPIST-1, 2566 K, https://arxiv.org/pdf/2508.08416;
+        # the hottest O dwarfs (Martins 2005, unverified), https://arxiv.org/abs/astro-ph/0503346
+        plausible=sh.utils.span(2500, 45000, scale="log"),
         description="The star's effective surface temperature, computed "
         "from its luminosity and radius.",
     )

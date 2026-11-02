@@ -52,6 +52,36 @@ class Spans(unittest.TestCase):
         ranges = {sh.utils.field_span(field, orbit)[:2] for orbit in orbits}
         self.assertEqual(len(ranges), 2)
 
+    def test_every_computed_span_is_ordered_and_holds_the_seed_world_at_both_ends(self):
+        checked = 0
+        for entity in self.world.values():
+            for name, value, error in entity.iter_computed_properties():
+                found = sh.utils.property_span(type(entity), name, entity)
+                if found is None or error is not None:
+                    continue
+                low, high, scale, plausible = found
+                checked += 1
+                with self.subTest(entity=entity._id, property=name):
+                    self.assertLess(low, high)
+                    self.assertIn(scale, ("linear", "log"))
+                    for end in value if isinstance(value, tuple) else (value,):
+                        self.assertLessEqual(low, end)
+                        self.assertLessEqual(end, high)
+        self.assertGreaterEqual(checked, 11)
+
+    def test_the_water_band_sits_inside_the_temperature_span(self):
+        low, high, label = sh.utils.property_band(sh.models.Planet, "surface_temperature")
+        span = sh.utils.property_span(sh.models.Planet, "surface_temperature")
+        self.assertEqual((low, high), (273.15, 373.15))
+        self.assertTrue(span[0] < low < high < span[1])
+        self.assertIn("water", label)
+
+    def test_the_luminosity_relation_overshoots_the_brightest_stars(self):
+        sol = next(e for e in self.world.values() if isinstance(e, sh.models.Star))
+        sol.mass *= 150
+        high = sh.utils.property_span(sh.models.Star, "luminosity")[1]
+        self.assertGreater(sol.luminosity, high)
+
     def test_a_density_typed_in_g_cm3_as_kg_m3_reads_out_of_range(self):
         field = next(f for f in dataclasses.fields(sh.models.Planet) if f.name == "density")
         low = sh.utils.field_span(field)[0]

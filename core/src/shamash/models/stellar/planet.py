@@ -182,6 +182,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.REARTH,
+        # Mercury, https://nssdc.gsfc.nasa.gov/planetary/factsheet/; HAT-P-67 b, 2.14 RJup, https://arxiv.org/abs/2504.13997
+        plausible=sh.utils.span(0.383, 24, sh.utils.units.LengthUnit.REARTH, "log"),
         description="Radius, from mass and density (sphere volume). "
         "Computed, not an input -- the opposite direction from the "
         "original spreadsheet, see Planet.density.",
@@ -209,6 +211,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.VelocityUnit.M_S,
         export_unit=sh.utils.units.VelocityUnit.M_S,
+        # Mercury, https://nssdc.gsfc.nasa.gov/planetary/factsheet/; 13 Jupiter masses at Jupiter's radius, 59.5 x sqrt(13)
+        plausible=sh.utils.span(4.3, 214, sh.utils.units.VelocityUnit.KM_S, "log"),
         description="Speed needed to escape the planet's gravity from the "
         "surface. Earth = 1 V⊕ = 11.2 km/s. Higher makes spaceflight "
         "harder and costlier.",
@@ -220,6 +224,8 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.AccelerationUnit.M_S2,
         export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        # Mercury, https://nssdc.gsfc.nasa.gov/planetary/factsheet/; 13 Jupiter masses at Jupiter's radius, 24.79 x 13
+        plausible=sh.utils.span(3.7, 322, scale="log"),
         description="Surface gravity at sea level (radius alone, no "
         "observer height). Earth = 1g = 9.8 m/s². Habitable Earth-like "
         "planets: roughly 0.4-1.6 g.",
@@ -287,6 +293,10 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
+        # Neptune (unverified); KELT-9b's dayside (Gaudi 2017),
+        # https://news.osu.edu/a-planet-hotter-than-most-stars/
+        plausible=sh.utils.span(72, 4600, scale="log"),
+        band=(*sh.utils.span(0, 100, sh.utils.units.TemperatureUnit.C)[:2], "liquid water at 1 atm"),
         description="Equilibrium surface temperature at (perihelion, "
         "aphelion), from stellar flux, albedo_bond, and greenhouse_effect. "
         "Earth models to 289 K against a real ~288 K.",

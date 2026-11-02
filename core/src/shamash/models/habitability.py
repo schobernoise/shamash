@@ -157,6 +157,7 @@ class Habitable:
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
+        domain=sh.utils.span(0, 1),
         description="Probability (0-1) this body could host life -- a "
         "weighted geometric mean of habitability_factors. A zero from any "
         "veto factor (atmosphere_present, orbital_stability) takes the "

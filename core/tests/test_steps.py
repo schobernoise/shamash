@@ -46,6 +46,14 @@ class Missing(unittest.TestCase):
             database.execute("DELETE FROM plates")
         self.assertIn("no plates drawn", self.missing(sh.services.tectonics))
 
+    def test_no_plates_names_what_generating_them_needs(self):
+        self.assertIn("map plates", self.missing(sh.services.tectonics))
+        sh.god.summons("earth").core_density = None
+        self.assertIn("earth's core_density", self.missing(sh.services.tectonics))
+        tectonics = sh.god.summons_companion("earth", sh.models.Tectonics)
+        del sh.god.world[tectonics._id]
+        self.assertIn("a Tectonics companion on earth", self.missing(sh.services.tectonics))
+
     def test_terrain_needs_a_reconstructed_phase(self):
         self.assertIn("map tectonics", self.missing(sh.services.terrain))
         self.touch(self.phase / "reconstructed" / "plates_0Ma.geojson")

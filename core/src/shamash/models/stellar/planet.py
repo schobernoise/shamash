@@ -31,10 +31,10 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "si_unit": sh.utils.units.DensityUnit.KG_M3,
             "export_unit": sh.utils.units.DensityUnit.KG_M3,
             "required": True,
-            "description": "Average density. An input here (unlike the "
-            "original spreadsheet, which computes it from mass and a "
-            "separately-input radius) -- radius is derived from mass and "
-            "density instead.",
+            "description": "Average density, in kg/m³. Earth = 5514 kg/m³, "
+            "Jupiter 1326. An input here (unlike the original spreadsheet, "
+            "which computes it from mass and a separately-input radius) -- "
+            "radius is derived from mass and density instead.",
         }
     )
     albedo_bond: float = field(

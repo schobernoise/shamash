@@ -65,12 +65,28 @@ def plate_source(directory: Path, body_id: str) -> tuple | None:
     return None
 
 
+def generation_needs(body_id: str) -> str | None:
+    tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
+    if tectonics is None:
+        return "a Tectonics companion on {}".format(body_id)
+    body, missing = sh.god.summons(body_id), []
+    for field in sh.utils.parent_fields(sh.models.Tectonics):
+        for need in sh.utils.field_parent_needs(field):
+            try:
+                getattr(body, need)
+            except sh.core.exceptions.MissingModelDataError as error:
+                missing += [name for name in error.details["missing"] if name not in missing]
+    return "{}'s {}".format(body_id, ", ".join(missing)) if missing else None
+
+
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     found = plate_source(directory, body_id)
     if found is None or not any(f["geometry"] for f in found[1](found[0], "plates")):
-        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(
-            phases(directory, body_id)[-1].relative_to(directory).as_posix()
-        )
+        phase = phases(directory, body_id)[-1].relative_to(directory).as_posix()
+        needs = generation_needs(body_id)
+        if needs:
+            return "no plates drawn in {}: draw them in QGIS, or add {} to generate them".format(phase, needs)
+        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(phase)
     return None
 
 

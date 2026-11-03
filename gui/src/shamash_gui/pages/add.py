@@ -20,6 +20,7 @@ from shamash_gui.widgets import back_button, refill, scrolled
 NO_PARENT = "(none)"
 MAPPING_FORMAT = "Type it as name=number pairs, separated by commas."
 MAPPING_EXAMPLE = "o_2=20.95, co_2=0.04"
+ASKED_MARGIN = 120
 
 
 def parent_choices(type_name: str, listing: list) -> list:
@@ -130,7 +131,10 @@ class AddPage(QWidget):
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main, "objects"))
         outer.addWidget(QLabel("Object Manager: add object", objectName="heading"))
-        outer.addWidget(scrolled(content), 1)
+        self.scroll = scrolled(content)
+        self.asked = None
+        self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: self.follow_asked())
+        outer.addWidget(self.scroll, 1)
         layout = QVBoxLayout(content)
         layout.addWidget(self.notice)
         for label, widget in (("type", self.entity_type), ("on", self.parent), ("id", self.entity_id)):
@@ -167,11 +171,13 @@ class AddPage(QWidget):
         )
 
     def clear_questions(self) -> None:
+        self.asked = None
         while self.questions.count():
             self.questions.takeAt(0).widget().setParent(None)
         self.inputs = {}
 
-    def show_questions(self, questions: list) -> None:
+    def show_questions(self, questions: list) -> list:
+        added = [question["name"] for question in questions if question["name"] not in self.inputs]
         for question in questions:
             if question["name"] in self.inputs:
                 continue
@@ -183,6 +189,12 @@ class AddPage(QWidget):
             gauge = gauged(self.inputs[question["name"]], question.get("span"))
             if gauge:
                 self.questions.addWidget(gauge)
+        return added
+
+    def follow_asked(self) -> None:
+        if self.asked in self.inputs:
+            self.scroll.ensureWidgetVisible(self.inputs[self.asked], 0, ASKED_MARGIN)
+            self.inputs[self.asked].setFocus()
 
     def answer(self, questions: list) -> dict:
         pending = [question for question in questions if question["name"] not in self.inputs]
@@ -200,6 +212,7 @@ class AddPage(QWidget):
         return True
 
     def create(self) -> None:
+        self.asked = None
         parent = self.chosen_parent()
         entity_type = self.entity_type.currentText()
         ask = in_export_units(self.answer, entity_type, parent)
@@ -218,7 +231,10 @@ class AddPage(QWidget):
         try:
             edits.save(self.main.project.world, change)
         except sh.core.exceptions.AdditionalInputRequiredError as asked:
-            self.show_questions(asked.details["questions"])
+            added = self.show_questions(asked.details["questions"])
+            if added:
+                self.asked = added[0]
+                self.follow_asked()
             return
         except EDIT_ERRORS as error:
             sh.logger.error("%s", error)

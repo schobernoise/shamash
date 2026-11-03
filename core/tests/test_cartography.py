@@ -3,9 +3,7 @@ import io
 import json
 import logging
 import math
-import os
 import re
-import shlex
 import struct
 import subprocess
 import sys
@@ -347,8 +345,11 @@ class Verb(unittest.TestCase):
             sh.services.cartography.read_manifest(project)["world"],
             str(world.resolve()),
         )
+        svg = project / "earth" / "map.svg"
+        written = svg.stat().st_mtime_ns
         self.assertEqual(run("map", "refresh", str(project)), (0, ""))
-        self.assertTrue((project / "earth" / "map.svg.bak").is_file())
+        self.assertEqual(svg.stat().st_mtime_ns, written, "an unchanged map is not rewritten")
+        self.assertFalse((project / "earth" / "map.svg.bak").exists())
 
     def test_a_relative_world_is_read_against_the_project(self):
         world = self.tmp / "world.yml"
@@ -543,22 +544,6 @@ class MapProject(unittest.TestCase):
         stack = [g.get("id") for g in ET.parse(path).getroot()]
         self.assertEqual(stack[-2:], ["shamash-grid", "shamash-orbits"])
 
-    def test_export_script_hides_the_grid_and_fills_height_with_sea_level(self):
-        script = (self.init() / "export.sh").read_text()
-        self.assertTrue(script.startswith("#!/usr/bin/env bash\n"))
-        self.assertIn("set -euo pipefail", script)
-        for body, extra in (("earth", ["shamash-orbits"]), ("earth_moon_1", [])):
-            colour = next(l for l in script.splitlines() if body + "/map.png" in l)
-            hidden = re.search(r"select-by-id:([^;]+);", colour).group(1).split(",")
-            channels = ["channel-" + n for n in sh.services.svg.CHANNELS]
-            with self.subTest(body=body):
-                self.assertEqual(
-                    sorted(hidden), sorted(channels + ["shamash-grid"] + extra)
-                )
-        height = next(l for l in script.splitlines() if "earth/height.png" in l)
-        self.assertIn("export-png-color-mode:Gray_16", height)
-        self.assertIn("export-background:#8C8C8C", height)
-
     def test_a_planet_map_carries_each_moons_ground_track_unbroken_by_the_seam(self):
         project = self.init()
         planet, moon = layers(project / "earth" / "map.svg"), layers(
@@ -572,84 +557,25 @@ class MapProject(unittest.TestCase):
             if command == "L":
                 self.assertLess(abs(float(x1) - float(x0)), 10000 / 2)
 
-    def test_build_regenerates_everything_through_the_python_that_wrote_it(self):
-        project = self.init()
-        script = project / sh.services.cartography.BUILD_SCRIPT
-        self.assertTrue(os.access(script, os.X_OK))
-        self.assertNotIn(b"\r", script.read_bytes())
-        text = script.read_text()
-        self.assertIn(
-            "SHAMASH=({} -m shamash)".format(shlex.quote(sys.executable)), text
-        )
-        order = [
-            "map tectonics",
-            "map refresh",
-            "map terrain",
-            "map climate",
-            "./export.sh",
-            "map georeference",
-            "map qgis",
-            "build_project.py",
-            "map blender",
-            "build_scene.py",
-        ]
-        commands = text[text.index("set -euo pipefail") :]
-        self.assertEqual(order, sorted(order, key=commands.index))
-        inode = script.stat().st_ino
-        with computed():
-            sh.services.CartographyService().refresh(project)
-        self.assertEqual(script.read_text(), text)
-        self.assertEqual(
-            script.stat().st_ino, inode, "unchanged, so not written at all"
-        )
-        with script.open("a", newline="\n") as file:
-            file.write("echo mine\n")
-        with computed():
-            sh.services.CartographyService().refresh(project)
-        self.assertEqual(script.read_text(), text)
-        self.assertNotEqual(
-            script.stat().st_ino, inode, "replaced, not rewritten in place"
-        )
-
-    def test_a_script_that_cannot_be_replaced_leaves_no_temporary_file(self):
-        script = self.init() / sh.services.cartography.BUILD_SCRIPT
-        before = script.read_bytes()
-        with (
-            mock.patch.object(os, "replace", side_effect=PermissionError),
-            self.assertRaises(PermissionError),
-        ):
-            sh.services.cartography.service._write_script(script, ["echo new"])
-        self.assertEqual(script.read_bytes(), before)
-        self.assertEqual(list(script.parent.glob("*.tmp")), [])
-
-    def test_every_build_step_announces_itself_in_order(self):
-        text = (self.init() / sh.services.cartography.BUILD_SCRIPT).read_text()
-        markers = re.findall(r'^echo "\[(\d+)/(\d+)\] (.+)"$', text, re.MULTILINE)
-        total = len(markers)
-        self.assertGreater(total, 10)
-        self.assertEqual(
-            [(int(i), int(n)) for i, n, _ in markers],
-            [(i, total) for i in range(1, total + 1)],
-        )
-        lines = text.splitlines()
-        for number, line in enumerate(lines):
-            if line.startswith('echo "['):
-                self.assertFalse(lines[number + 1].startswith("echo"))
-
-    def test_an_old_setup_script_shamash_wrote_is_replaced_and_a_foreign_one_kept(
-        self,
-    ):
+    def test_the_old_scripts_shamash_wrote_are_removed_and_a_foreign_one_kept(self):
         project = self.init()
         header = sh.services.cartography.SCRIPT_HEADER
-        old = project / "setup.sh"
-        old.write_text("#!/usr/bin/env bash\n{}\necho old\n".format(header))
-        with computed():
-            sh.services.CartographyService().refresh(project)
-        self.assertFalse(old.exists())
-        old.write_text("#!/usr/bin/env bash\necho mine\n")
-        with computed():
-            sh.services.CartographyService().refresh(project)
-        self.assertEqual(old.read_text(), "#!/usr/bin/env bash\necho mine\n")
+        for name in ("setup.sh", "build.sh", "export.sh"):
+            with self.subTest(script=name):
+                old = project / name
+                old.write_text("#!/usr/bin/env bash\n{}\necho old\n".format(header))
+                with computed():
+                    sh.services.CartographyService().refresh(project)
+                self.assertFalse(old.exists())
+                old.write_text("#!/usr/bin/env bash\necho mine\n")
+                with computed():
+                    sh.services.CartographyService().refresh(project)
+                self.assertEqual(old.read_text(), "#!/usr/bin/env bash\necho mine\n")
+                old.unlink()
+
+    def test_a_new_project_holds_no_scripts(self):
+        project = self.init()
+        self.assertEqual(sorted(p.name for p in project.glob("*.sh")), [])
 
     def test_a_map_may_start_beside_its_own_world_file_and_nothing_else(self):
         folder = self.tmp / "vesta"

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import io
 import os
 import re
+import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -252,7 +254,15 @@ def put_layer(tree: ET.ElementTree, layer: ET.Element) -> None:
     root.append(layer)
 
 
-def write(tree: ET.ElementTree, path: Path) -> None:
+def write(tree: ET.ElementTree, path: Path, backup: Path | None = None) -> bool:
+    buffer = io.BytesIO()
+    tree.write(buffer, encoding="utf-8", xml_declaration=True)
+    text = buffer.getvalue()
+    if path.is_file() and path.read_bytes() == text:
+        return False
+    if backup is not None and path.is_file():
+        shutil.copy2(path, backup)
     temporary = path.with_name(path.name + ".tmp")
-    tree.write(temporary, encoding="utf-8", xml_declaration=True)
+    temporary.write_bytes(text)
     os.replace(temporary, path)
+    return True

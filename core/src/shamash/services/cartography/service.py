@@ -4,10 +4,8 @@ import hashlib
 import json
 import math
 import os
-import shlex
 import shutil
 import struct
-import sys
 import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -373,7 +371,7 @@ class CartographyService:
             encoding="utf-8",
         )
         sh.logger.info("Wrote %s", directory / MANIFEST)
-        self._write_scripts(directory, manifest)
+        self._remove_scripts(directory)
 
     def refresh(self, directory: Path) -> None:
         manifest = read_manifest(directory)
@@ -386,14 +384,13 @@ class CartographyService:
                 body_id, body["width"], grid["major"], grid["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
-            shutil.copy2(path, path.with_name("map.svg.bak"))
-            sh.services.svg.write(document, path)
-            sh.logger.info(
-                "Refreshed %s%s",
-                path,
-                " (added {})".format(", ".join(added)) if added else "",
-            )
-        self._write_scripts(directory, manifest)
+            if sh.services.svg.write(document, path, backup=path.with_name("map.svg.bak")):
+                sh.logger.info(
+                    "Refreshed %s%s",
+                    path,
+                    " (added {})".format(", ".join(added)) if added else "",
+                )
+        self._remove_scripts(directory)
         record_refresh(directory)
 
     def georeference_exports(self, directory: Path) -> None:
@@ -514,119 +511,19 @@ class CartographyService:
             )
         return path
 
-    def _write_scripts(self, directory: Path, manifest: dict) -> None:
-        self._write_export_script(directory, manifest)
-        self._write_build_script(directory)
-
-    def _write_build_script(self, directory: Path) -> None:
-        shamash = shlex.quote(os.environ.get("SHAMASH_EXECUTABLE") or sys.executable)
-        if "SHAMASH_EXECUTABLE" not in os.environ and not getattr(sys, "frozen", False):
-            shamash += " -m shamash"
-        steps = [
-            ("reconstruct the tectonics", '"${SHAMASH[@]}" map tectonics .'),
-            ("redraw shamash's layers", '"${SHAMASH[@]}" map refresh .'),
-            ("build the terrain", '"${SHAMASH[@]}" map terrain .'),
-            ("simulate the climate", '"${SHAMASH[@]}" map climate .'),
-            ("erode", '"${SHAMASH[@]}" map erosion .'),
-            ("route rivers and lakes", '"${SHAMASH[@]}" map hydrology .'),
-            ("find sand seas", '"${SHAMASH[@]}" map deserts .'),
-            ("place cities and roads", '"${SHAMASH[@]}" map networks .'),
-            ("export the PNGs from Inkscape", "./{}".format(EXPORT_SCRIPT)),
-            ("georeference the PNGs", '"${SHAMASH[@]}" map georeference .'),
-            ("write the QGIS inputs", '"${SHAMASH[@]}" map qgis .'),
-            (
-                "build the QGIS projects",
-                'QT_QPA_PLATFORM=offscreen "$QGIS_PYTHON" qgis/build_project.py '
-                "--overwrite",
-            ),
-            ("write the Blender inputs", '"${SHAMASH[@]}" map blender .'),
-            (
-                "build the Blender scene",
-                '"$BLENDER" -b --python-exit-code 1 -P blender/build_scene.py -- '
-                "--overwrite",
-            ),
-        ]
-        _write_script(
-            directory / BUILD_SCRIPT,
-            [
-                "#!/usr/bin/env bash",
-                SCRIPT_HEADER,
-                "# Regenerates everything derived from the world, map.yml and the SVGs:",
-                "# the tectonics, terrain, climate, rivers, sand seas and cities, export.sh,",
-                "# the PNGs, their georeferencing, the QGIS projects and the Blender scene.",
-                "# Save and close the SVGs in Inkscape first. The .qgz and scene.blend are",
-                "# rebuilt from scratch: keep your own work in separate files. Every step",
-                "# first prints [step/steps] and what it does.",
-                "set -euo pipefail",
-                'cd "$(dirname "$0")"',
-                "SHAMASH=({})".format(shamash),
-                'QGIS_PYTHON="${QGIS_PYTHON:-python3}"',
-                'BLENDER="${BLENDER:-blender}"',
-                "",
-            ]
-            + [
-                line
-                for number, (label, command) in enumerate(steps, 1)
-                for line in (
-                    'echo "[{}/{}] {}"'.format(number, len(steps), label),
-                    command,
+    def _remove_scripts(self, directory: Path) -> None:
+        for name in (BUILD_SCRIPT, EXPORT_SCRIPT, OLD_BUILD_SCRIPT):
+            old = directory / name
+            if not old.is_file():
+                continue
+            if old.read_text(encoding="utf-8").splitlines()[1:2] == [SCRIPT_HEADER]:
+                old.unlink()
+                sh.logger.info("Removed %s: `shamash map build` replaces it", old)
+            else:
+                sh.logger.warning(
+                    "%s is not one shamash wrote, so it was left; `shamash map build` is the build now",
+                    old,
                 )
-            ],
-        )
-        old = directory / OLD_BUILD_SCRIPT
-        if not old.is_file():
-            return
-        if old.read_text(encoding="utf-8").splitlines()[1:2] == [SCRIPT_HEADER]:
-            old.unlink()
-            sh.logger.info("Removed %s: %s replaces it", old, BUILD_SCRIPT)
-        else:
-            sh.logger.warning(
-                "%s is not one shamash wrote, so it was left; %s is the build script now",
-                old,
-                BUILD_SCRIPT,
-            )
-
-    def _write_export_script(self, directory: Path, manifest: dict) -> None:
-        channels = sh.services.svg.CHANNELS
-        lines = [
-            "#!/usr/bin/env bash",
-            SCRIPT_HEADER,
-            "# Exports each body's map.png (no grid, no channels) and one PNG per",
-            "# channel, from Inkscape. Then: shamash map georeference, map qgis, map blender.",
-            "set -euo pipefail",
-            'cd "$(dirname "$0")"',
-            'command -v inkscape >/dev/null || { echo "inkscape not found" >&2; exit 1; }',
-            "",
-        ]
-        for body_id, body in manifest["bodies"].items():
-            grey = snapped_elevation(body_id, body["elevation"])[1]
-            svg = "{}/map.svg".format(body_id)
-            hide = ",".join(
-                sh.services.svg.generated_layers(
-                    sh.services.svg.read(self._template(directory, body_id))
-                )
-            )
-            lines.append(
-                'inkscape {} --actions="select-by-id:{};object-set-attribute:style,'
-                "display:none;select-clear;export-area-page;"
-                'export-filename:{}/map.png;export-do"'.format(svg, hide, body_id)
-            )
-            for name in channels:
-                extra = (
-                    "export-png-color-mode:Gray_16;export-background:#{0:02X}{0:02X}{0:02X};"
-                    "export-background-opacity:1;".format(grey)
-                    if name == "height"
-                    else ""
-                )
-                lines.append(
-                    'inkscape {svg} --actions="select-by-id:channel-{n};'
-                    "object-set-attribute:style,display:inline;select-clear;"
-                    "export-id:channel-{n};export-id-only;export-area-page;{extra}"
-                    'export-filename:{body}/{n}.png;export-do"'.format(
-                        svg=svg, n=name, extra=extra, body=body_id
-                    )
-                )
-        _write_script(directory / EXPORT_SCRIPT, lines)
 
     def _surface(self, entity_id: str):
         body = sh.god.summons(entity_id)
@@ -932,22 +829,6 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
         )
         root = document.getroot()
         root.insert(list(root).index(layers["surface"]) + 1, land)
-
-
-def _write_script(path: Path, lines: list) -> None:
-    text = "\n".join(lines) + "\n"
-    if path.is_file() and path.read_bytes() == text.encode("utf-8"):
-        sh.logger.debug("%s is unchanged", path)
-        return
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8", newline="\n")
-    try:
-        temporary.chmod(0o755)
-        os.replace(temporary, path)
-    except OSError:
-        temporary.unlink()
-        raise
-    sh.logger.info("Wrote %s", path)
 
 
 def png_header(path: Path) -> tuple:

@@ -1,17 +1,15 @@
-import os
-
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
 
-from shamash_gui import launchers, pipeline
-from shamash_gui.jobs import in_project, run_streamed
+from shamash_gui import jobs, pipeline
 from shamash_gui.widgets import ConfirmButton, StepStrip, back_button
 
 STEPS = (
-    "Runs the project's build.sh: tectonics, terrain, climate, erosion, rivers, "
+    "Runs every step in order: tectonics, terrain, climate, erosion, rivers, "
     "sand seas, cities and roads, the Inkscape export, georeferencing, and "
-    "rebuilds the QGIS projects and scene.blend from scratch."
+    "rebuilds the QGIS projects and scene.blend from scratch. The export, QGIS "
+    "and Blender also follow every change by themselves."
 )
 NO_PLATES = (
     "No body has plates yet, so tectonics, terrain, climate, erosion, rivers, sand seas "
@@ -26,17 +24,6 @@ def has_plates(project) -> bool:
         sh.services.tectonics.missing(project.directory, body_id, entry) is None
         for body_id, entry in project.manifest["bodies"].items()
     )
-
-
-def setup_environment() -> dict:
-    env = launchers.host_environment()
-    for variable, program in (("QGIS_PYTHON", launchers.qgis_python()), ("BLENDER", launchers.find("blender"))):
-        if program:
-            env[variable] = program
-    inkscape = launchers.find("inkscape")
-    if inkscape:
-        env["PATH"] = os.pathsep.join((os.path.dirname(inkscape), env.get("PATH", "")))
-    return env
 
 
 class WorldMapPage(QWidget):
@@ -64,15 +51,4 @@ class WorldMapPage(QWidget):
         return [FROM_SCRATCH if has_plates(self.main.project) else NO_PLATES, self.main.inkscape_warning()]
 
     def build_everything(self) -> None:
-        bash = launchers.find("bash")
-        if bash is None:
-            sh.logger.error("bash not found: build.sh needs bash (Git Bash on Windows)")
-            return
-        directory = self.main.project.directory
-        refresh = in_project(directory, sh.services.CartographyService().refresh)
-
-        def run():
-            refresh()
-            run_streamed([bash, sh.services.cartography.BUILD_SCRIPT], directory, setup_environment())
-
-        self.main.run_job("build everything", run, rebuild=False)
+        self.main.run_job("build everything", jobs.build(self.main.project.directory), rebuild=False)

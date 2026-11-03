@@ -21,11 +21,13 @@ Once the world has a planet or moon, **map a body** starts the map project in th
 On **Simulate Tectonics**, **generate plate layout** creates phase-1 plates, their motion and continents from the planet's Tectonics; or draw them yourself in the QGIS project's phase-1 `plates.gpkg`. Terrain, climate, erosion, rivers, sand seas and cities all start from the plates: without them, build everything only runs the export, QGIS and Blender.
 
 ### 5. Generate World Map
-**build everything** runs the project's `build.sh`, every step in order, with the progress bar showing which step is running:
+**build everything** runs every step in order, with the progress bar showing which step is running:
 
 - the tectonics, terrain, climate, erosion, rivers, sand seas, cities and roads
 - the PNG export from Inkscape and its georeferencing
 - the QGIS projects and the Blender scene
+
+The last part keeps itself up to date: after every step you run, every edit in the Object Manager, and every time a map.svg or world.yml is saved outside the window, shamash redraws its layers, exports what changed, and rebuilds the QGIS projects and the Blender scene by itself. Only the simulations wait for their buttons.
 
 ### 6. The steps on their own
 Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "↻ reopen".
@@ -41,12 +43,12 @@ objects:
 A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coast, lake, arid and city (near the cities). A negative weight means "avoid". `spacing` keeps objects of one kind that many km apart. Cities also glow on the night side: their lights go into the night channel, and from there into the export and the Blender scene.
 
 ### Indicators
-- **◐ world changed**: `world.yml` is newer than `build.sh`. Refresh redraws the layers and scripts.
-- **◐ drawings not exported**: an SVG is newer than its PNGs. Generate World Map exports them.
+- **◐ world changed**: the layers were not drawn from this `world.yml` yet. They are redrawn by themselves.
+- **◐ drawings not exported**: an SVG is newer than its PNGs. The export runs by itself.
 - **log**: everything shamash reports. Lines with `!` are warnings, inverted lines are errors.
 
 ### Programs
-shamash finds Inkscape, QGIS and Blender on your PATH. `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.
+shamash finds Inkscape, QGIS and Blender in their install folders or on your PATH. `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.
 
 ### Updates
 **check for updates** on this page asks Codeberg for the latest release; shamash never goes online otherwise. **update to …** downloads `shamash` and `shamash-gui`, checks both against the release's checksums and replaces them where they are. Restart the window afterwards. From a terminal, `shamash self-update` does the same (`--check` only asks). A copy installed by a package manager is updated through that instead.

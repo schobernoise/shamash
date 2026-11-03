@@ -7,7 +7,7 @@ import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.project import STALE_REASONS
-from shamash_gui.widgets import BodyChooser, ConfirmButton, scrolled, set_state, tinted_icon
+from shamash_gui.widgets import BodyChooser, scrolled, set_state, tinted_icon
 
 WORLD_PAGES = {"objects", "about"}
 ICONS = Path(__file__).resolve().parent.parent / "icons"
@@ -48,12 +48,6 @@ class HomePage(QWidget):
         self.init_button = QPushButton("new world", clicked=lambda: main.show_page("init"))
         self.map_button = QPushButton("map a body", clicked=lambda: main.show_page("mapping"))
         self.edit_button = QPushButton("edit world file", clicked=self.edit_world)
-        self.refresh_button = ConfirmButton(
-            "refresh",
-            lambda: main.rebuild(),
-            lambda: [main.inkscape_warning()],
-            toolTip="redraw shamash's layers and scripts, rebuild the QGIS projects",
-        )
         self.menu_buttons = {
             name: QPushButton(
                 title.replace("&", "&&"),
@@ -78,7 +72,7 @@ class HomePage(QWidget):
         for widget in (self.indicator, self.stale_label):
             layout.addWidget(widget)
         layout.addLayout(cards)
-        for widget in (self.init_button, self.map_button, self.edit_button, self.refresh_button, self.refresh_button.warning):
+        for widget in (self.init_button, self.map_button, self.edit_button):
             layout.addWidget(widget)
         layout.addSpacing(16)
         for button in self.menu_buttons.values():
@@ -106,7 +100,7 @@ class HomePage(QWidget):
         self.show_files()
         idle = not self.main.busy
         mapped = project.is_project and idle
-        for widget in (self.qgis, self.inkscape, self.blender, self.refresh_button):
+        for widget in (self.qgis, self.inkscape, self.blender):
             widget.setEnabled(mapped)
         for name, button in self.menu_buttons.items():
             button.setEnabled(idle and (project.is_project or name in WORLD_PAGES and project.world is not None or name == "about"))

@@ -59,6 +59,10 @@ class MappingPage(QWidget):
         self.main.run_job(
             "map {}".format(self.body.currentText()),
             initialize(self.body.currentText(), project),
-            then=lambda: self.main.show_page("home"),
+            then=self.mapped,
             rebuild=False,
         )
+
+    def mapped(self) -> None:
+        self.main.show_page("home")
+        self.main.rebuild()

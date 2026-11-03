@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 _EXPORTS = {
     "BaseService": ("shamash.services.base.service", "BaseService"),
+    "BuildService": ("shamash.services.build.service", "BuildService"),
     "CartographyService": (
         "shamash.services.cartography.service",
         "CartographyService",
@@ -31,6 +32,7 @@ _EXPORTS = {
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
     "Worldloader": ("shamash.services.world.service", "Worldloader"),
     "WorldFile": ("shamash.services.world.file", "WorldFile"),
+    "build": ("shamash.services.build", None),
     "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
@@ -61,6 +63,8 @@ def __dir__() -> list[str]:
 
 if TYPE_CHECKING:
     from shamash.services.base.service import BaseService
+    from shamash.services.build.service import BuildService
+    from shamash.services import build
     from shamash.services.cartography.service import CartographyService
     from shamash.services import cartography
     from shamash.services.celestial.service import CelestialService
@@ -98,6 +102,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BaseService",
+    "BuildService",
     "CartographyService",
     "CelestialService",
     "CreateService",

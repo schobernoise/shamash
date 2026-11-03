@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import shamash as sh
+
+LAYERS = ("refresh", "export", "georeference", "qgis-inputs", "qgis", "blender-inputs", "blender")
+PROGRAMS = {"INKSCAPE": "inkscape", "QGIS_PYTHON": "python3", "BLENDER": "blender"}
+
+
+def run_logged(command: list, cwd: Path, env: dict) -> None:
+    process = subprocess.Popen(
+        command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    for line in process.stdout:
+        sh.logger.info("%s", line.rstrip())
+    if process.wait() != 0:
+        raise subprocess.CalledProcessError(process.returncode, command)
+
+
+def exported(directory: Path, body_id: str) -> list:
+    return [directory / body_id / "map.png"] + [
+        directory / body_id / "{}.png".format(name) for name in sh.services.svg.CHANNELS
+    ]
+
+
+def needs_export(directory: Path, body_id: str) -> bool:
+    drawn = (directory / body_id / "map.svg").stat().st_mtime
+    return any(not png.is_file() or png.stat().st_mtime < drawn for png in exported(directory, body_id))
+
+
+def export_commands(directory: Path, manifest: dict, inkscape: str) -> list:
+    commands = []
+    for body_id, body in manifest["bodies"].items():
+        if not needs_export(directory, body_id):
+            continue
+        grey = sh.services.cartography.snapped_elevation(body_id, body["elevation"])[1]
+        svg = "{}/map.svg".format(body_id)
+        hide = ",".join(sh.services.svg.generated_layers(sh.services.svg.read(directory / svg)))
+        commands.append([
+            inkscape,
+            svg,
+            "--actions=select-by-id:{};object-set-attribute:style,display:none;select-clear;"
+            "export-area-page;export-filename:{}/map.png;export-do".format(hide, body_id),
+        ])
+        for name in sh.services.svg.CHANNELS:
+            extra = (
+                "export-png-color-mode:Gray_16;export-background:#{0:02X}{0:02X}{0:02X};"
+                "export-background-opacity:1;".format(grey)
+                if name == "height"
+                else ""
+            )
+            commands.append([
+                inkscape,
+                svg,
+                "--actions=select-by-id:channel-{n};object-set-attribute:style,display:inline;"
+                "select-clear;export-id:channel-{n};export-id-only;export-area-page;{extra}"
+                "export-filename:{body}/{n}.png;export-do".format(n=name, extra=extra, body=body_id),
+            ])
+    return commands
+
+
+class BuildService:
+    def __init__(self, run=run_logged, env: dict | None = None):
+        self.run = run
+        self.env = dict(os.environ if env is None else env)
+
+    def steps(self) -> list:
+        cartography = sh.services.CartographyService()
+        return [
+            ("tectonics", "reconstruct the tectonics", sh.services.TectonicsService().prepare),
+            ("refresh", "redraw shamash's layers", cartography.refresh),
+            ("terrain", "build the terrain", sh.services.TerrainService().build),
+            ("climate", "simulate the climate", sh.services.ClimateService().build),
+            ("erosion", "erode", sh.services.ErosionService().build),
+            ("hydrology", "route rivers and lakes", sh.services.HydrologyService().build),
+            ("deserts", "find sand seas", sh.services.DesertService().build),
+            ("networks", "place cities and roads", sh.services.NetworkService().build),
+            ("export", "export the PNGs from Inkscape", self.export),
+            ("georeference", "georeference the PNGs", cartography.georeference_exports),
+            ("qgis-inputs", "write the QGIS inputs", cartography.write_qgis),
+            ("qgis", "build the QGIS projects", self.qgis),
+            ("blender-inputs", "write the Blender inputs", sh.services.SceneService().write_blender),
+            ("blender", "build the Blender scene", self.blender),
+        ]
+
+    def build(self, directory: Path, names=None) -> None:
+        steps = self.steps()
+        unknown = sorted(set(names or ()) - {name for name, _, _ in steps})
+        if unknown:
+            raise ValueError("no build step {}; the steps are {}".format(", ".join(unknown), ", ".join(n for n, _, _ in steps)))
+        chosen = [step for step in steps if names is None or step[0] in names]
+        for number, (name, label, action) in enumerate(chosen, 1):
+            sh.logger.info("[%d/%d] %s", number, len(chosen), label)
+            action(directory)
+
+    def program(self, variable: str) -> str:
+        found = shutil.which(self.env.get(variable) or PROGRAMS[variable], path=self.env.get("PATH"))
+        if found is None:
+            raise FileNotFoundError(
+                "{} not found: install it, put it on PATH or set {}".format(PROGRAMS[variable], variable)
+            )
+        return found
+
+    def export(self, directory: Path) -> None:
+        manifest = sh.services.cartography.read_manifest(directory)
+        commands = export_commands(directory, manifest, self.program("INKSCAPE"))
+        if not commands:
+            sh.logger.info("every map is exported already")
+        for command in commands:
+            self.run(command, directory, self.env)
+
+    def qgis(self, directory: Path) -> None:
+        manifest = sh.services.cartography.read_manifest(directory)
+        if not any((directory / body / "map.png").is_file() for body in manifest["bodies"]):
+            sh.logger.info("the QGIS projects wait for the first export")
+            return
+        command = [self.program("QGIS_PYTHON"), "qgis/build_project.py", "--overwrite"]
+        self.run(command, directory, {**self.env, "QT_QPA_PLATFORM": "offscreen"})
+
+    def blender(self, directory: Path) -> None:
+        command = [self.program("BLENDER"), "-b", "--python-exit-code", "1", "-P", "blender/build_scene.py", "--", "--overwrite"]
+        self.run(command, directory, self.env)

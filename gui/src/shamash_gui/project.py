@@ -8,8 +8,8 @@ import shamash as sh
 
 WORLD_FILE = "world.yml"
 STALE_REASONS = {
-    "world changed": "the layers were not drawn from this world.yml: refresh redraws the layers and scripts",
-    "drawings not exported": "an SVG is newer than its PNGs: Generate World Map exports them",
+    "world changed": "the layers were not drawn from this world.yml yet: they are redrawn by themselves",
+    "drawings not exported": "an SVG is newer than its PNGs: the export runs by itself",
 }
 
 

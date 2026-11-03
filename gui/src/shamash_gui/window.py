@@ -27,7 +27,7 @@ LOG_HEIGHT = 90
 TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
 TITLE_LOGO_SIZE = 28
 STEP = re.compile(r"^\[(\d+)/(\d+)\] (.+)$")
-REBUILD = "rebuild layers and QGIS"
+REBUILD = "update the layers, export, QGIS and Blender"
 
 
 class TitleBar(QFrame):
@@ -100,7 +100,11 @@ class Window(QWidget):
         layout.addWidget(title_bar)
         layout.addWidget(panel, 1)
         layout.addWidget(log_panel)
+        self.retried = False
         self.show_project(self.project)
+        self.seen = self.snapshot()
+        if self.project.stale:
+            self.rebuild()
 
     @property
     def busy(self) -> bool:
@@ -113,9 +117,27 @@ class Window(QWidget):
 
     def open_directory(self, directory: Path) -> None:
         self.show_project(projects.load(directory.resolve()))
+        self.seen = self.snapshot()
+        if self.project.stale:
+            self.rebuild()
 
     def reload_project(self) -> None:
+        if self.busy:
+            return
         self.show_project(projects.load(self.project.directory))
+        if self.snapshot() == self.seen:
+            return
+        self.seen = self.snapshot()
+        self.rebuild()
+
+    def reload_quietly(self) -> None:
+        self.show_project(projects.load(self.project.directory))
+        self.seen = self.snapshot()
+
+    def snapshot(self) -> dict:
+        drawn = [self.project.svg(body_id) for body_id in self.project.bodies]
+        inputs = drawn + ([self.project.world] if self.project.world else [])
+        return {path: path.stat().st_mtime_ns for path in inputs if path.is_file()}
 
     def show_project(self, project: projects.Project) -> None:
         self.project = project
@@ -172,20 +194,22 @@ class Window(QWidget):
         self.progress.setFormat("{}: {}".format("done" if succeeded else "failed", description))
         if succeeded and description == REBUILD:
             self.rebuilt = {name for name, process in self.programs.items() if process.poll() is None}
-        self.reload_project()
-        if rebuild:
-            self.rebuild(then)
+        self.reload_quietly()
+        retry = succeeded and description == REBUILD and bool(self.project.stale) and not self.retried
+        if rebuild or retry:
+            self.rebuild(then, retried=retry)
         elif succeeded and then:
             then()
 
     def world_edited(self) -> None:
-        self.reload_project()
+        self.reload_quietly()
         self.rebuild()
 
-    def rebuild(self, then=None) -> None:
-        if not self.project.is_project:
+    def rebuild(self, then=None, retried: bool = False) -> None:
+        if not self.project.is_project or self.busy:
             return
-        self.run_job(REBUILD, jobs.rebuild(self.project.directory), then=then, rebuild=False)
+        self.retried = retried
+        self.run_job(REBUILD, jobs.build(self.project.directory, sh.services.build.LAYERS), then=then, rebuild=False)
 
     def inkscape_warning(self) -> str | None:
         open_svgs = [svg for svg, process in self.inkscapes.items() if process.poll() is None]

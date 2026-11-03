@@ -1,5 +1,4 @@
 import logging
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -39,22 +38,12 @@ def use_bundled_font(app: QApplication) -> None:
     app.setFont(QFont(QFontDatabase.applicationFontFamilies(font_id)[0], FONT_SIZE))
 
 
-def point_build_scripts_at_cli() -> None:
-    if not getattr(sys, "frozen", False):
-        return
-    cli = Path(sys.executable).with_name("shamash.exe" if sys.platform == "win32" else "shamash")
-    if not cli.is_file():
-        raise RuntimeError("{} is missing: shamash-gui writes it into each project's build.sh".format(cli))
-    os.environ["SHAMASH_EXECUTABLE"] = str(cli)
-
-
 def log_uncaught(kind, error, trace) -> None:
     traceback.print_exception(kind, error, trace)
     sh.logger.error("uncaught %s", kind.__name__, exc_info=(kind, error, trace))
 
 
 def main() -> int:
-    point_build_scripts_at_cli()
     app = QApplication(sys.argv)
     app.setApplicationName("shamash")
     app.setWindowIcon(QIcon(str(ICON)))

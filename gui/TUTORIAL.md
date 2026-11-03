@@ -7,10 +7,10 @@ The example world is *kaelis* (the star), *tarn* (the planet), *ira* and *osk* (
 ## What you need
 
 - `shamash-gui` and `shamash`, the two executables, in one folder.
-- Inkscape, QGIS and Blender in their default install folders, and Git for Windows (its bash runs the build). shamash finds them by itself.
+- Inkscape, QGIS and Blender in their default install folders. shamash finds them by itself.
 - An empty folder for the world.
 
-One habit helps throughout: **after every change, wait until the progress bar under the log says `done`**. Each save starts a rebuild of the layers and the QGIS projects that can take a minute, and buttons stay grey until it ends.
+One habit helps throughout: **after every change, wait until the progress bar under the log says `done`**. Once the planet is mapped (step 8), each save brings the map layers, the Inkscape export, the QGIS projects and the Blender scene up to date by itself. That takes a minute or two, and buttons stay grey until it ends. There is no refresh button to remember.
 
 ## 1. A world
 
@@ -76,7 +76,7 @@ The strip shows two ticks under the planet, one per moon.
 1. Go back to the home page. It shows *◐ world, no map yet* and the button **map a body**.
 2. Press **map a body**, keep *tarn* (its moons come along) and press **map this body**.
 
-The home page reads *● mapped: tarn, ira, osk*, and the rest of the menu opens up. It also shows *◐ drawings not exported* before anything is drawn: the build in step 10 exports them.
+The home page reads *● mapped: tarn, ira, osk*, and the rest of the menu opens up. Right after mapping, shamash exports the new templates and builds the QGIS projects and the Blender scene by itself; wait for `done`.
 
 From here on, every pipeline page has a strip of eight cells at the top: tectonics, terrain, climate, erosion, rivers, deserts, networks, export. The inverted cell, and the line under the strip, say where to go next. Click a cell to open its page.
 
@@ -92,7 +92,7 @@ From here on, every pipeline page has a strip of eight cells at the top: tectoni
 
 While it runs, the log shows inverted lines like *ERROR 1: map.png, band 1: Failed to compute statistics*. They come from QGIS reading the still-unpainted map and are harmless. A real failure ends the build with *build everything failed* in the progress bar.
 
-On Windows the build has once stopped at step 2 with *PermissionError: … 'map.yml.tmp' -> 'map.yml'*, which looks like a race with the window re-reading the project. Pressing **build everything** again went through.
+The build runs inside shamash: it needs no Git Bash, and Inkscape, QGIS and Blender are started directly.
 
 ## 11. Look at it
 
@@ -103,10 +103,10 @@ When the progress bar says *done: build everything*, every strip reads *everythi
 - **Erosion, Rivers & Deserts**: about 5500 river stretches and 2200 lakes, and 15 sand seas. Erosion is off until you give it a duration.
 - **Draw Networks**: 100 cities with highways, roads, tracks and sea lanes between them.
 
-On the home page the three cards now say *● built*: **open QGIS** for the data layers and the plates, **open Inkscape** to paint the map (the next build exports what you paint), **open Blender** for the system and the view from the ground.
+On the home page the three cards now say *● built*: **open QGIS** for the data layers and the plates, **open Inkscape** to paint the map (save, and the export follows by itself), **open Blender** for the system and the view from the ground.
 
 ## Where to go from here
 
-- Paint the surface in Inkscape, save, close Inkscape, and build again: the export, QGIS and Blender pick it up.
+- Paint the surface in Inkscape and save: the export, QGIS and Blender pick it up by themselves.
 - Each pipeline page runs its own step with its own settings, in the order of the strip. After a change upstream, the cells further along turn `~` (stale) until you rerun them.
 - The About page has the guide and the sources of every model.

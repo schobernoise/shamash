@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -65,19 +66,19 @@ def run_streamed(command: list, cwd: Path, env: dict) -> None:
         raise subprocess.CalledProcessError(process.returncode, command)
 
 
-def rebuild(directory: Path):
-    def run():
-        in_project(directory, sh.services.CartographyService().refresh)()
-        in_project(directory, sh.services.CartographyService().write_qgis)()
-        manifest = sh.services.cartography.read_manifest(directory)
-        if not any((directory / body / "map.png").is_file() for body in manifest["bodies"]):
-            sh.logger.info("QGIS projects wait for the first export: Generate World Map")
-            return
-        python = launchers.qgis_python()
-        if python is None:
-            sh.logger.warning("QGIS's Python not found; set QGIS_PYTHON to rebuild the QGIS projects")
-            return
-        environment = {**launchers.host_environment(), "QT_QPA_PLATFORM": "offscreen"}
-        run_streamed([python, "qgis/build_project.py", "--overwrite"], directory, environment)
+def program_environment() -> dict:
+    env = launchers.host_environment()
+    for variable, program in (("QGIS_PYTHON", launchers.qgis_python()), ("BLENDER", launchers.find("blender"))):
+        if program:
+            env[variable] = program
+    inkscape = launchers.find("inkscape")
+    if inkscape:
+        env["PATH"] = os.pathsep.join((os.path.dirname(inkscape), env.get("PATH", "")))
+    return env
 
-    return run
+
+def build(directory: Path, names=None):
+    def run(path: Path) -> None:
+        sh.services.BuildService(run=run_streamed, env=program_environment()).build(path, names)
+
+    return in_project(directory, run)

@@ -259,10 +259,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "refresh",
         help="Bring the templates up to date with the world and this shamash.",
         description="Redraw the layers shamash owns in every template (grid, "
-        "tropics, moon tracks, the tectonics guide), add any channel layer a "
-        "template lacks, and rewrite export.sh and build.sh. Run it after "
-        "changing the world (axial_tilt, a moon's orbit) or updating shamash. "
-        "Each SVG is copied to map.svg.bak first; your layers are left alone.",
+        "tropics, moon tracks, the tectonics guide) and add any channel layer a "
+        "template lacks. Run it after changing the world (axial_tilt, a moon's "
+        "orbit) or updating shamash. An SVG that changes is copied to "
+        "map.svg.bak first; your layers are left alone.",
     )
     refresh.add_argument(
         "directory",
@@ -327,6 +327,33 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_common_args(blender, suppress=True)
+
+    build = actions.add_parser(
+        "build",
+        help="Regenerate everything derived from the world, map.yml and the SVGs.",
+        description="Run every step in order: the tectonics, the layers, the "
+        "terrain, climate, erosion, rivers, sand seas and cities, the Inkscape "
+        "export (only maps whose SVG is newer than their PNGs), the "
+        "georeferencing, the QGIS projects and the Blender scene. Each step "
+        "prints [step/steps] first. Save and close the SVGs in Inkscape "
+        "first; the .qgz and scene.blend are rebuilt from scratch. Inkscape, "
+        "QGIS's Python and Blender come from PATH, or INKSCAPE, QGIS_PYTHON "
+        "and BLENDER.",
+    )
+    build.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    build.add_argument(
+        "--layers",
+        action="store_true",
+        help="only the layers, the export, georeferencing, QGIS and Blender, not the simulations",
+    )
+    add_common_args(build, suppress=True)
 
     generate = actions.add_parser(
         "plates",
@@ -856,6 +883,11 @@ MAP_ACTIONS = {
     "next-phase": in_project_world(
         lambda directory: sh.services.TectonicsService().next_phase(directory)
     ),
+    "build": lambda args: in_project_world(
+        lambda directory: sh.services.BuildService().build(
+            directory, sh.services.build.LAYERS if args.layers else None
+        )
+    )(args),
     "set": map_set,
 }
 

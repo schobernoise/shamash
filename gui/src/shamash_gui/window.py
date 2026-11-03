@@ -179,9 +179,9 @@ class Window(QWidget):
         self.progress.setRange(0, 0)
         self.progress.setFormat(description)
         self.job.finished.connect(self.job_over)
+        self.show_project(self.project)
         self.job.start()
         self.clock.start()
-        self.show_project(self.project)
 
     def job_over(self) -> None:
         self.job.wait()

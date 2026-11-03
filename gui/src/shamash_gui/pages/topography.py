@@ -41,8 +41,10 @@ class TopographyPage(QWidget):
         waiting = pipeline.waiting(state, "no DEM yet")
         if waiting:
             self.dem_label.setText(waiting)
+        elif pipeline.modified(state.built) is None:
+            self.dem_label.setText("no DEM yet")
         else:
-            built = time.strftime("%Y-%m-%d %H:%M", time.localtime(state.built.stat().st_mtime))
+            built = time.strftime("%Y-%m-%d %H:%M", time.localtime(pipeline.modified(state.built)))
             self.dem_label.setText("DEM built {}{}".format(built, pipeline.stale_note(state)))
         self.settings.show_settings(project, body_id)
         self.build_button.setEnabled(not self.main.busy)

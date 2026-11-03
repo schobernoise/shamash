@@ -1,5 +1,3 @@
-import json
-
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
@@ -69,16 +67,16 @@ def cities_status(state) -> str:
     waiting = pipeline.waiting(state, "no cities yet")
     if waiting:
         return waiting
-    summary = state.built
-    found = json.loads(summary.read_text())
+    found = pipeline.summary(state.built)
+    if found is None:
+        return "no cities yet"
     cities = "{} cities, the largest of {:,} people, {:,} in all; {} ports{}".format(
         found["cities"], found["largest"], found["population"], found["ports"],
         "; {} found no room".format(found["unplaced"]) if found["unplaced"] else "",
     )
-    routes = summary.with_name("networks.json")
-    if not routes.is_file():
+    roads = pipeline.summary(state.built.with_name("networks.json"))
+    if roads is None:
         return cities + pipeline.stale_note(state)
-    roads = json.loads(routes.read_text())
     return cities + ". {highway} highways, {road} roads, {track} tracks, {lane} sea lanes".format(
         **roads["roads"]
     ) + ("; {} cities unconnected".format(roads["unconnected"]) if roads["unconnected"] else "") + pipeline.stale_note(state)
@@ -98,7 +96,7 @@ def objects_status(project, body_id: str) -> str:
     if not recipes:
         return "no objects: add recipes under bodies.{}.objects in map.yml, e.g. mines: {{count: 30, spacing: 150, weights: {{steep: 1, high: 1, city: 0.3}}}}".format(body_id)
     summary = sh.services.networks.networks_directory(project.directory, body_id) / "settlements.json"
-    placed = json.loads(summary.read_text()).get("objects", {}) if summary.is_file() else {}
+    placed = (pipeline.summary(summary) or {}).get("objects", {})
     return "objects: " + ", ".join(
         "{} {}{}".format(recipe["count"], kind, " ({} placed)".format(placed[kind]) if kind in placed else "")
         for kind, recipe in recipes.items()

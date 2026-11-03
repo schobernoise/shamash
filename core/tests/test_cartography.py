@@ -409,6 +409,27 @@ class MapProject(unittest.TestCase):
             )
         return self.tmp / "earth-map"
 
+    def test_unmapping_drops_a_body_and_keeps_its_folder(self):
+        project = self.init()
+        sh.services.cartography.unmap_bodies(project, ["earth_moon_1"])
+        manifest = sh.services.cartography.read_manifest(project)
+        self.assertEqual(list(manifest["bodies"]), ["earth"])
+        self.assertTrue((project / "earth_moon_1" / "map.svg").is_file())
+
+    def test_the_maps_own_body_cannot_be_unmapped(self):
+        project = self.init()
+        before = (project / "map.yml").read_bytes()
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "map of earth"):
+            sh.services.cartography.unmap_bodies(project, ["earth", "earth_moon_1"])
+        self.assertEqual((project / "map.yml").read_bytes(), before)
+
+    def test_refresh_names_a_mapped_body_the_world_no_longer_has(self):
+        project = self.init()
+        with computed():
+            sh.services.EditService().delete("earth_moon_1", cascade=True)
+            with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "lists earth_moon_1, which the world no longer has"):
+                sh.services.CartographyService().refresh(project)
+
     def test_one_template_per_body_and_a_manifest(self):
         project = self.init()
         manifest = sh.services.cartography.read_manifest(project)

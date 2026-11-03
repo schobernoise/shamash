@@ -1,3 +1,5 @@
+import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -5,6 +7,22 @@ from typing import Callable
 import shamash as sh
 
 BLOCKED, READY, BUILT, STALE, OFF = "blocked", "ready", "built", "stale", "off"
+COMMAND = re.compile(r"`shamash (map [a-z-]+|create)[^`]*`")
+COMMANDS = {
+    "map plates": "generate plate layout on Simulate Tectonics",
+    "map tectonics": "Simulate Tectonics",
+    "map terrain": "Shape Topography",
+    "map climate": "Simulate Climate Zones",
+    "map erosion": "Erosion, Rivers & Deserts",
+    "map hydrology": "Erosion, Rivers & Deserts",
+    "map deserts": "Erosion, Rivers & Deserts",
+    "map networks": "Draw Networks",
+    "map init": "map this body on the home page",
+    "map refresh": "the automatic rebuild",
+    "map qgis": "the automatic rebuild",
+    "map blender": "the automatic rebuild",
+    "create": "the Object Manager",
+}
 
 
 @dataclass(frozen=True)
@@ -84,13 +102,20 @@ def modified(path: Path) -> float | None:
         return None
 
 
+def summary(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return None
+
+
 def state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
     reason = step.off(entry) if step.off else None
     if reason:
         return State(step, OFF, reason, None)
     reason = step.missing(directory, body_id, entry)
     if reason:
-        return State(step, BLOCKED, reason, None)
+        return State(step, BLOCKED, worded(reason), None)
     built = step.output(directory, body_id)
     built_at = modified(built)
     if built_at is None:
@@ -116,6 +141,10 @@ def body_states(project, body_id: str) -> dict | None:
                 current = State(step, STALE, "{} is stale".format(stale[0]), current.built)
             states[step.name] = current
     return states
+
+
+def worded(text: str) -> str:
+    return COMMAND.sub(lambda found: COMMANDS.get(found[1], found[0]), text)
 
 
 def first_open(states: dict) -> State | None:

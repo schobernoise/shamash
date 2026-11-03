@@ -374,6 +374,12 @@ class CartographyService:
 
     def refresh(self, directory: Path) -> None:
         manifest = read_manifest(directory)
+        gone = [body_id for body_id in manifest["bodies"] if body_id not in sh.god.world]
+        if gone:
+            raise sh.core.exceptions.MapProjectError(
+                str(directory / MANIFEST),
+                "lists {}, which the world no longer has: remove them from bodies".format(", ".join(gone)),
+            )
         grid = manifest["grid"]
         for body_id, body in manifest["bodies"].items():
             path = self._template(directory, body_id)
@@ -1145,6 +1151,24 @@ def set_body_settings(
     body[section].update(values)
     _write_manifest(path, round_trip, document)
     sh.logger.info("Set bodies.%s.%s %s in %s", body_id, section, values, path)
+
+
+def unmap_bodies(directory: Path, body_ids: list) -> None:
+    path = directory / MANIFEST
+    read_manifest(directory)
+    round_trip = _round_trip()
+    document = round_trip.load(path.read_text(encoding="utf-8"))
+    if document["body"] in body_ids:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "is the map of {}, which cannot be unmapped".format(document["body"])
+        )
+    mapped = [body_id for body_id in body_ids if body_id in document["bodies"]]
+    if not mapped:
+        return
+    for body_id in mapped:
+        del document["bodies"][body_id]
+    _write_manifest(path, round_trip, document)
+    sh.logger.info("Unmapped %s in %s; their folders stay", ", ".join(mapped), path)
 
 
 def world_digest(path: Path) -> str:

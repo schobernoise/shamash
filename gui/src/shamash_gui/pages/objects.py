@@ -146,16 +146,41 @@ class ObjectsPage(QWidget):
             self.world, lambda service: None, lambda: sh.services.EditService().dependents(entity_id)
         )
 
+    def doomed(self) -> list:
+        entity_id = self.form.entity_id
+        return edits.preview(self.world, lambda service: None, lambda: everything_under(entity_id))
+
+    def mapped(self, doomed: list) -> list:
+        return [body_id for body_id in doomed if body_id in self.main.project.bodies]
+
+    def map_body(self, doomed: list) -> str | None:
+        project = self.main.project
+        return project.manifest["body"] if project.is_project and project.manifest["body"] in doomed else None
+
     def delete_consequence(self) -> list:
-        entity_id, dependents = self.form.entity_id, self.dependents()
-        if dependents:
-            return ["Deletes {} and everything hanging off it: {}.".format(entity_id, ", ".join(dependents))]
-        return ["Deletes {} from the world file.".format(entity_id)]
+        entity_id, dependents, doomed = self.form.entity_id, self.dependents(), self.doomed()
+        if self.map_body(doomed):
+            return []
+        lines = [
+            "Deletes {} and everything hanging off it: {}.".format(entity_id, ", ".join(dependents))
+            if dependents
+            else "Deletes {} from the world file.".format(entity_id)
+        ]
+        mapped = self.mapped(doomed)
+        if mapped:
+            lines.append("Unmaps {}; {} on disk.".format(", ".join(mapped), "its folder stays" if len(mapped) == 1 else "their folders stay"))
+        return lines
 
     def delete(self) -> None:
-        entity_id, dependents = self.form.entity_id, self.dependents()
+        entity_id, dependents, doomed = self.form.entity_id, self.dependents(), self.doomed()
+        map_body = self.map_body(doomed)
+        if map_body:
+            sh.logger.error("%s is the body this folder maps: it cannot be deleted here", map_body)
+            return
         try:
             edits.save(self.world, lambda service: service.delete(entity_id, cascade=bool(dependents)))
+            if self.mapped(doomed):
+                sh.services.cartography.unmap_bodies(self.main.project.directory, self.mapped(doomed))
         except EDIT_ERRORS as error:
             sh.logger.error("%s", error)
             return
@@ -174,3 +199,7 @@ class ObjectsPage(QWidget):
     def add_object(self) -> None:
         self.main.show_page("add")
 
+
+def everything_under(entity_id: str) -> list:
+    dependents = sh.services.EditService().dependents(entity_id)
+    return [entity_id] + [below for dependent in dependents for below in everything_under(dependent)]

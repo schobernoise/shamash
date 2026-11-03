@@ -1,5 +1,3 @@
-import json
-
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 import shamash as sh
@@ -88,7 +86,9 @@ def water_status(state) -> str:
     waiting = pipeline.waiting(state, "no rivers yet")
     if waiting:
         return waiting
-    found = json.loads(state.built.read_text())
+    found = pipeline.summary(state.built)
+    if found is None:
+        return "no rivers yet"
     return "{} river stretches up to order {}, the largest {:.0f} m³/s; {} lakes, {} terminal, {} salt flats".format(
         found["rivers"], found["highest_order"], found["largest_discharge"],
         found["lakes"], found["terminal_lakes"], found["salt_flats"],
@@ -99,7 +99,9 @@ def erosion_status(state) -> str:
     waiting = pipeline.waiting(state, "not eroded yet")
     if waiting:
         return waiting
-    found = json.loads(state.built.read_text())
+    found = pipeline.summary(state.built)
+    if found is None:
+        return "not eroded yet"
     return "{:.0f} km³ eroded, {:.0f} km³ deposited, deepest valley {:.0f} m, {:.0f}% of the land under ice ({:.0f} s)".format(
         found["eroded_km3"], found["deposited_km3"], found["deepest_incision_m"],
         100 * found["glaciated_share"], found["seconds"],
@@ -110,7 +112,9 @@ def deserts_status(state) -> str:
     waiting = pipeline.waiting(state, "no sand seas yet")
     if waiting:
         return waiting
-    found = json.loads(state.built.read_text())
+    found = pipeline.summary(state.built)
+    if found is None:
+        return "no sand seas yet"
     types = ", ".join("{} {}".format(count, kind) for kind, count in found["dune_types"].items() if count)
     return "{} sand seas on {:.0f}% of the arid land ({}); drawn on the locked layer 'shamash: deserts'".format(
         found["ergs"], 100 * found["erg_share_of_arid"], types or "no dunes"

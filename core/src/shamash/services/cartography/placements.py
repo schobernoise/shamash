@@ -1,0 +1,312 @@
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass
+
+import shamash as sh
+
+LOG = sh.utils.decorators.LOG
+
+AREA = "Only inside this area of the body's areas.gpkg; 0 is everywhere."
+
+
+def setting(default, description, unit=None, plausible=None, domain=None, choices=None):
+    declared = {
+        sh.utils.decorators.DESCRIPTION_KEY: description,
+        sh.utils.decorators.STORED_UNIT_KEY: unit,
+        sh.utils.decorators.PLAUSIBLE_KEY: plausible,
+        sh.utils.decorators.DOMAIN_KEY: domain,
+        sh.utils.decorators.CHOICES_KEY: choices,
+    }
+    return dataclasses.field(
+        default=default, metadata={k: v for k, v in declared.items() if v is not None}
+    )
+
+
+def area():
+    return setting(0, AREA, unit="fid")
+
+
+@dataclass(frozen=True)
+class Camera:
+    lat: float = setting(
+        0.0,
+        "Where the rotation-locked camera sits over the body.",
+        unit="°",
+        domain=sh.utils.span(-90, 90),
+    )
+    lon: float = setting(
+        0.0,
+        "Where the rotation-locked camera sits over the body.",
+        unit="°",
+        domain=sh.utils.span(-180, 180),
+    )
+    distance: float = setting(
+        3.0,
+        "Distance of the camera from the body's centre, in body radii.",
+        unit="body radii",
+        plausible=sh.utils.span(1.2, 20, scale=LOG),
+    )
+
+
+@dataclass(frozen=True)
+class Observer:
+    lat: float = setting(
+        0.0,
+        "Where the observer stands.",
+        unit="°",
+        domain=sh.utils.span(-90, 90),
+    )
+    lon: float = setting(
+        0.0,
+        "Where the observer stands.",
+        unit="°",
+        domain=sh.utils.span(-180, 180),
+    )
+    azimuth: float = setting(
+        90.0,
+        "Where they look, clockwise from north. 90 faces sunrise.",
+        unit="°",
+        domain=sh.utils.span(0, 360),
+    )
+
+
+@dataclass(frozen=True)
+class Tectonics:
+    duration: float = setting(
+        200.0,
+        "How long the phase being worked on lasts. The drawing is the state this "
+        "long ago; the plates turn at constant rates from there to 0 Ma.",
+        unit="Myr",
+        plausible=sh.utils.span(10, 1000, scale=LOG),
+    )
+    step: float = setting(
+        10.0,
+        "Time between reconstructed snapshots. Smaller "
+        "gives more frames in QGIS and GPlates, not a different present.",
+        unit="Myr",
+        plausible=sh.utils.span(1, 50),
+    )
+    seed: int = setting(
+        0,
+        "Picks one of many plate layouts that generating plates can make from "
+        "the same Tectonics. Change it for another layout; the same seed always "
+        "gives the same plates.",
+    )
+    resolution: float = setting(
+        1.0,
+        "Grid cell size of the generated plates. Generating Earth's takes about "
+        "1 s at 5°, 3 s at 1° and 47 s at 0.5°.",
+        unit="°/cell",
+        plausible=sh.utils.span(0.5, 5),
+    )
+
+
+@dataclass(frozen=True)
+class Terrain:
+    resolution: float = setting(
+        0.1,
+        "Pixel size of the DEM. Climate, rivers and networks read this DEM, so "
+        "a finer one makes them slower too. Earth's takes about 5 s at 1°, "
+        "5 min at 0.1° and 20 min at 0.05°.",
+        unit="°/px",
+        plausible=sh.utils.span(0.05, 1),
+    )
+    seed: int = setting(
+        0,
+        "Picks the noise that roughens the generated relief. Same seed, same "
+        "mountains.",
+    )
+    area: int = area()
+    continents: int = setting(
+        0,
+        "Where the land comes from: the latest phase's continents at 0 Ma, or "
+        "your own drawing in the body's continents.gpkg. Mountains still rise "
+        "where the reconstructed plates converge.",
+        choices=((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),
+    )
+    fresh: int = setting(
+        0,
+        "Build on the DEM already there (an area run blends in), or start a new "
+        "one.",
+        choices=((0, "on the existing topography"), (1, "a new one")),
+    )
+    clip: int = setting(
+        1,
+        "For a new DEM with an area: generated terrain only inside it and sea "
+        "level outside, or over the whole globe.",
+        choices=(
+            (1, "only in the area, sea level elsewhere"),
+            (0, "over the whole globe"),
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class Climate:
+    resolution: float = setting(
+        1.0,
+        "Grid cell size of the climate model. Earth's climate takes about 2 s "
+        "at 5°, 20 s at 1° and 27 min at 0.25°.",
+        unit="°/cell",
+        plausible=sh.utils.span(0.25, 5),
+    )
+    itcz_reach: float = setting(
+        1.0,
+        "How far the rain belt follows the sun, as a share of the Hadley cell's "
+        "width. Lower keeps it near the equator.",
+        plausible=sh.utils.span(0.1, 1),
+    )
+    dry_damping: float = setting(
+        0.5,
+        "How much hotter dry land runs than wet land; 1.0 turns the feedback " "off.",
+        plausible=sh.utils.span(0.2, 1),
+    )
+    rainfall: float = setting(
+        3.7,
+        "Global rainfall scale in mm per Earth day. The default 3.7 gives Earth "
+        "about 1000 mm a year.",
+        unit="mm/day",
+        plausible=sh.utils.span(1, 10),
+    )
+    humidity: float = setting(
+        0.8,
+        "Relative humidity the moist heat transport assumes. Higher carries "
+        "more heat poleward.",
+        plausible=sh.utils.span(0.3, 1),
+    )
+    inland_scale: float = setting(
+        3000.0,
+        "Distance over which air loses its moisture inland. Shorter gives drier "
+        "continental interiors.",
+        unit="km",
+        plausible=sh.utils.span(500, 10000, scale=LOG),
+    )
+    mixed_layer: float = setting(
+        50.0,
+        "Depth of ocean that takes part in the seasonal cycle. Deeper gives "
+        "milder seasons by the sea.",
+        unit="m",
+        plausible=sh.utils.span(10, 200, scale=LOG),
+    )
+
+
+@dataclass(frozen=True)
+class Hydrology:
+    river_discharge: float = setting(
+        50.0,
+        "Smallest discharge that is drawn as a river. Lower draws more, smaller "
+        "rivers.",
+        unit="m³/s",
+        plausible=sh.utils.span(10, 5000, scale=LOG),
+    )
+    area: int = area()
+
+
+@dataclass(frozen=True)
+class Erosion:
+    duration: float = setting(
+        0.0,
+        "How long rivers and glaciers carve the terrain; 0 is off. Each run "
+        "starts again from the terrain's DEM, so runs do not stack.",
+        unit="Myr",
+        plausible=sh.utils.span(0, 10),
+    )
+    erodibility: float = setting(
+        1.0,
+        "How easily rock gives way to flowing water; ×1 is the calibrated "
+        "default. Higher cuts deeper valleys in the same time.",
+        unit="×",
+        plausible=sh.utils.span(0.1, 10, scale=LOG),
+    )
+    deposition: float = setting(
+        1.0,
+        "How readily carried sediment settles out (G in Yuan et al. 2019's "
+        "law). 0 erodes only; higher fills valleys and plains.",
+        plausible=sh.utils.span(0, 3),
+    )
+    glacial: float = setting(
+        2.0,
+        "How much harder ice erodes than water, as a multiple of erodibility. "
+        "0 turns glaciers off.",
+        unit="×",
+        plausible=sh.utils.span(0, 5),
+    )
+    steps: int = setting(
+        10,
+        "Time steps the duration is split into. More is slower and more "
+        "accurate; the result depends on it a little.",
+        plausible=sh.utils.span(1, 50),
+    )
+    area: int = area()
+
+
+@dataclass(frozen=True)
+class Deserts:
+    area: int = area()
+
+
+@dataclass(frozen=True)
+class Networks:
+    cities: int = setting(
+        100,
+        "How many cities to place, best-suited ground first.",
+        plausible=sh.utils.span(1, 1000, scale=LOG),
+    )
+    largest: float = setting(
+        1000000.0,
+        "Population of the largest city; the rest follow Zipf's law from it.",
+        unit="people",
+        plausible=sh.utils.span(1e4, 1e8, scale=LOG),
+    )
+    zipf: float = setting(
+        1.0,
+        "Zipf exponent: the r-th city has largest / r^zipf people. 1 is the "
+        "classic rank-size rule; higher makes the largest city dominate.",
+        plausible=sh.utils.span(0.5, 2),
+    )
+    spacing: float = setting(
+        300.0,
+        "Exclusion radius around the largest city, scaled down for smaller "
+        "ones, so cities keep their distance.",
+        unit="km",
+        plausible=sh.utils.span(0, 1000),
+    )
+    seed: int = setting(
+        0,
+        "Picks among equally suitable sites. Same seed, same cities.",
+    )
+    navigable: float = setting(
+        500.0,
+        "Discharge from which a river carries boats, making routes along it "
+        "cheaper.",
+        unit="m³/s",
+        plausible=sh.utils.span(50, 10000, scale=LOG),
+    )
+    sea_lanes: int = setting(
+        1,
+        "Draw shipping routes between ports.",
+        choices=((1, "on"), (0, "off")),
+    )
+    area: int = area()
+
+
+SECTIONS = {
+    "camera": Camera,
+    "observer": Observer,
+    "tectonics": Tectonics,
+    "terrain": Terrain,
+    "climate": Climate,
+    "hydrology": Hydrology,
+    "erosion": Erosion,
+    "deserts": Deserts,
+    "networks": Networks,
+}
+
+
+def defaults(section: type) -> dict:
+    return {f.name: f.default for f in dataclasses.fields(section)}
+
+
+def setting_field(section: str, key: str) -> dataclasses.Field:
+    return next(f for f in dataclasses.fields(SECTIONS[section]) if f.name == key)

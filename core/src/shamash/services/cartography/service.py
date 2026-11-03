@@ -14,7 +14,7 @@ import yaml
 
 import shamash as sh
 
-from shamash.services.cartography import samples
+from shamash.services.cartography import placements, samples
 
 PROJECTIONS = (
     "geographic",
@@ -37,38 +37,20 @@ SCRIPT_HEADER = (
 
 ELEVATION_RANGE = (-11200.0, 9200.0)
 
-CAMERA = {"lat": 0.0, "lon": 0.0, "distance": 3.0}
-
-OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
-
-TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
-
-TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0, "continents": 0, "fresh": 0, "clip": 1}
-
-CLIMATE = {
-    "resolution": 1.0,
-    "itcz_reach": 1.0,
-    "dry_damping": 0.5,
-    "rainfall": 3.7,
-    "humidity": 0.8,
-    "inland_scale": 3000.0,
-    "mixed_layer": 50.0,
+PLACEMENTS = {
+    name: placements.defaults(section) for name, section in placements.SECTIONS.items()
 }
+CAMERA = PLACEMENTS["camera"]
+OBSERVER = PLACEMENTS["observer"]
+TECTONICS = PLACEMENTS["tectonics"]
+TERRAIN = PLACEMENTS["terrain"]
+CLIMATE = PLACEMENTS["climate"]
+HYDROLOGY = PLACEMENTS["hydrology"]
+DESERTS = PLACEMENTS["deserts"]
+EROSION = PLACEMENTS["erosion"]
+NETWORKS = PLACEMENTS["networks"]
 
 WHOLE_CELL_RESOLUTIONS = tuple(n / 100 for n in range(1, 501) if 18000 % n == 0)
-
-HYDROLOGY = {"river_discharge": 50.0, "area": 0}
-
-DESERTS = {"area": 0}
-
-EROSION = {
-    "duration": 0.0,
-    "erodibility": 1.0,
-    "deposition": 1.0,
-    "glacial": 2.0,
-    "steps": 10,
-    "area": 0,
-}
 
 CITY_RADIUS = (0.12, 0.6)
 OBJECT_SIZE = 0.15
@@ -80,16 +62,6 @@ ROAD_STYLES = (
     ("highway", "fill:none;stroke:#8a2a1a;stroke-width:0.14"),
 )
 
-NETWORKS = {
-    "cities": 100,
-    "largest": 1000000.0,
-    "zipf": 1.0,
-    "spacing": 300.0,
-    "seed": 0,
-    "navigable": 500.0,
-    "sea_lanes": 1,
-    "area": 0,
-}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_ALPHA_CHANNELS = {4: 2, 6: 4}
 
@@ -1122,18 +1094,6 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
             )
     return manifest
 
-
-PLACEMENTS = {
-    "camera": CAMERA,
-    "observer": OBSERVER,
-    "tectonics": TECTONICS,
-    "terrain": TERRAIN,
-    "climate": CLIMATE,
-    "hydrology": HYDROLOGY,
-    "erosion": EROSION,
-    "deserts": DESERTS,
-    "networks": NETWORKS,
-}
 
 AREA_SECTIONS = tuple(
     name for name, defaults in PLACEMENTS.items() if "area" in defaults

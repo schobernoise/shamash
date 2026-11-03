@@ -4,6 +4,7 @@ import importlib
 from typing import TYPE_CHECKING
 
 _SERVICE = "shamash.services.cartography.service"
+_PLACEMENTS = "shamash.services.cartography.placements"
 
 _EXPORTS = {
     "APPS": _SERVICE,
@@ -18,6 +19,8 @@ _EXPORTS = {
     "OBSERVER": _SERVICE,
     "PROJECTIONS": _SERVICE,
     "PLACEMENTS": _SERVICE,
+    "SECTIONS": _PLACEMENTS,
+    "setting_field": _PLACEMENTS,
     "BUILD_SCRIPT": _SERVICE,
     "SCRIPT_HEADER": _SERVICE,
     "TECTONICS": _SERVICE,
@@ -86,5 +89,6 @@ if TYPE_CHECKING:
         world_digest,
         world_file,
     )
+    from shamash.services.cartography.placements import SECTIONS, setting_field
 
 __all__ = sorted(_EXPORTS)

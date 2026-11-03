@@ -16,6 +16,8 @@ MAXIMUM_KEY = "maximum"
 PLAUSIBLE_KEY = "plausible"
 DOMAIN_KEY = "domain"
 BAND_KEY = "band"
+STORED_UNIT_KEY = "stored_unit"
+CHOICES_KEY = "choices"
 LINEAR, LOG = "linear", "log"
 
 
@@ -67,6 +69,14 @@ def property_description(cls, name):
 
 def field_description(field):
     return field.metadata.get(DESCRIPTION_KEY)
+
+
+def field_stored_unit(field) -> str | None:
+    return field.metadata.get(STORED_UNIT_KEY)
+
+
+def field_choices(field) -> tuple | None:
+    return field.metadata.get(CHOICES_KEY)
 
 
 def field_bounds(field) -> tuple:

@@ -120,6 +120,8 @@ def build(
 
 def regrid(heights, grid: Grid) -> tuple:
     rows, cols = heights.shape
+    if rows < grid.height:
+        return sampled(heights, grid)
     lat = 90 - 180 * (numpy.arange(rows) + 0.5) / rows
     row = numpy.minimum(((90 - lat) / grid.resolution).astype(int), grid.height - 1)
     col = numpy.minimum(
@@ -137,6 +139,15 @@ def regrid(heights, grid: Grid) -> tuple:
         land > 0, land_height / numpy.maximum(land, 1e-12), all_height / total
     )
     return (land / total).reshape(grid.height, -1), mean.reshape(grid.height, -1)
+
+
+def sampled(heights, grid: Grid) -> tuple:
+    rows, cols = heights.shape
+    lon, lat = grid.centres()
+    row = numpy.minimum(((90 - lat) / 180 * rows).astype(int), rows - 1)
+    col = numpy.minimum(((lon + 180) / 360 * cols).astype(int), cols - 1)
+    picked = heights[row, col]
+    return (picked > 0).astype(float), picked
 
 
 # Budyko 1969, Sellers 1969; seasonal and two-dimensional as in North,

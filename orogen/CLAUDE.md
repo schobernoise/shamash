@@ -664,6 +664,7 @@ on Earth. What calibrating against Black Marble's night lights on Earth
   basins. Wrong with the climate: India nearly empty (no monsoon, so dry),
   false cities in Kazakhstan, and the wet tropics over-settled because
   cultivability saturates there while real populations are thin.
+- **A DEM coarser than the grid is sampled, not binned** (2026-11-03). `climate.regrid` sums every fine cell into the coarse cell holding its centre, which needs the fine grid to be finer: a 1 deg DEM on the 0.25 deg network grid filled 1 cell in 16, the other 15 came out NaN and so sea (an all-land globe read 6.2% land), and the land left was isolated dots no road could join. The sample Earth at 1 deg had 0 roads and 54 of 100 cities unconnected. `climate.sampled` gives each grid cell the DEM cell it lies in when the DEM has fewer rows than the grid; now 20 highways, 47 roads, 66 tracks, 4 unconnected. A finer DEM takes the old path unchanged.
 - **Timing**: Earth 6.7 s, ea 5.7 s (STRtree point queries for lakes; a
   union of Earth's 68 000 old per-cell lake polygons took 3.8 s).
 
@@ -1264,6 +1265,9 @@ Functions:
 - `upwelling()`: Offshore Ekman transport (m2/s) of every coastal sea cell, where the wind drives the surface water away from the coast; 0 elsewhere.
 
 ### `orogeny.py`
+
+**Round discs with hard edges** (measured 2026-11-03 on a generated two-moon world, tarn, 6582 km, one 200 Myr phase; not changed): `collision`'s half-width 150 + 0.15 S km grows without bound with the shortening S = closing rate x duration, here median 11 284 km and up to 26 974 km, so half-widths of 1800-4200 km. The profile is still ~6 km at `REACH` (1500 km), where `nearest` stops, so the plateau ends in a circle of radius REACH (13 deg on tarn) around isolated collision samples. Whether shortening should saturate (real ranges spread and erode) or REACH follow the half-width is a model decision.
+
 
 Relief raised or cut by the plate boundaries, in metres on an Earth-like world (dem.py scales it by gravity).
 

@@ -10,11 +10,13 @@ from shamash_gui.pages.plantcolour import PlantColourPage
 from shamash_gui.pages.rivers import RiversPage
 from shamash_gui.pages.tectonics import TectonicsPage
 from shamash_gui.pages.topography import TopographyPage
+from shamash_gui.pages.wizard import WizardPage
 from shamash_gui.pages.worldmap import WorldMapPage
 
 PAGES = {
     "home": HomePage,
     "init": InitPage,
+    "wizard": WizardPage,
     "mapping": MappingPage,
     "worldmap": WorldMapPage,
     "objects": ObjectsPage,

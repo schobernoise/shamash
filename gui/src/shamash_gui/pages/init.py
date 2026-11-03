@@ -13,7 +13,8 @@ class InitPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.empty = QRadioButton("empty: build it up in the Object Manager", checked=True)
+        self.guided = QRadioButton("guided: a star, a planet, its moons", checked=True)
+        self.empty = QRadioButton("empty: build it up in the Object Manager")
         self.sample = QRadioButton("sample Earth: Sol, Earth and the Moon")
         self.existing = QRadioButton("existing world file, copied in")
         self.source_field = QLineEdit(placeholderText="path of a .yml world file")
@@ -23,7 +24,7 @@ class InitPage(QWidget):
         self.create_button = QPushButton("create world", clicked=self.create)
         self.subfolder.textChanged.connect(lambda _: self.show_target())
         self.source_field.textChanged.connect(lambda _: self.show_target())
-        for button in (self.empty, self.sample, self.existing):
+        for button in (self.guided, self.empty, self.sample, self.existing):
             button.toggled.connect(lambda _: self.show_target())
         source = QHBoxLayout()
         source.addWidget(self.source_field, 1)
@@ -31,7 +32,7 @@ class InitPage(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("New world", objectName="heading"))
-        for widget in (self.empty, self.sample, self.existing):
+        for widget in (self.guided, self.empty, self.sample, self.existing):
             layout.addWidget(widget)
         layout.addLayout(source)
         layout.addWidget(
@@ -76,10 +77,15 @@ class InitPage(QWidget):
         else:
             ready, message = True, "World goes to {}".format(breakable(target / WORLD_FILE))
         self.target_label.setText(message)
+        self.create_button.setText("start" if self.guided.isChecked() else "create world")
         self.create_button.setEnabled(ready and not self.main.busy)
 
     def create(self) -> None:
         target = self.target()
+        if self.guided.isChecked():
+            self.main.pages["wizard"].start(target)
+            self.main.show_page("wizard")
+            return
         target.mkdir(parents=True, exist_ok=True)
         world = target / WORLD_FILE
         source = self.source()

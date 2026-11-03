@@ -2,7 +2,7 @@ import html
 import math
 import time
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -70,6 +70,12 @@ GAUGE_BAR_INSET = 4
 GAUGE_TEXT_GAP = 6
 GAUGE_MARKER_WIDTH = 3
 GAUGE_BAND_INSET = 2
+SYSTEM_HEIGHT = 70
+SYSTEM_PAD = 6
+SYSTEM_STAR = 8
+SYSTEM_PLANET = 4
+SYSTEM_MARGIN = 2.0
+SYSTEM_ZONE_COLOUR = "#3a3310"
 GAUGE_COLOUR = "#f2c318"
 GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
@@ -215,6 +221,64 @@ class Gauge(QWidget):
         for value in self.values:
             x = bar.left() + round(self.position(value) * (bar.width() - GAUGE_MARKER_WIDTH))
             painter.fillRect(x, self.rect().top(), GAUGE_MARKER_WIDTH, self.height(), black if self.outside else bright)
+        painter.end()
+
+
+class SystemStrip(QWidget):
+    def __init__(self):
+        super().__init__(objectName="system")
+        self.system, self.selected = None, None
+        self.setFixedHeight(SYSTEM_HEIGHT)
+
+    def show_system(self, system: dict | None, selected: str | None) -> None:
+        self.system, self.selected = system, selected
+        self.update()
+
+    def span(self) -> tuple:
+        distances = [planet[1] for planet in self.system["planets"]] + list(self.system["zone"])
+        return math.log10(min(distances) / SYSTEM_MARGIN), math.log10(max(distances) * SYSTEM_MARGIN)
+
+    def x_of(self, distance: float, left: int, width: int) -> int:
+        low, high = self.span()
+        return left + round((math.log10(distance) - low) / (high - low) * width)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
+        painter.setPen(dim)
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        if self.system is None:
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "no star yet: add one in the Object Manager")
+            painter.end()
+            return
+        middle = self.height() // 2
+        star = QRect(SYSTEM_PAD, middle - SYSTEM_STAR, 2 * SYSTEM_STAR, 2 * SYSTEM_STAR)
+        painter.setPen(bright)
+        painter.setBrush(black if self.selected == self.system["star"] else bright)
+        painter.drawEllipse(star)
+        left = star.right() + SYSTEM_PAD
+        width = self.width() - left - SYSTEM_PAD
+        inner, outer = (self.x_of(d, left, width) for d in self.system["zone"])
+        painter.fillRect(inner, SYSTEM_PAD, max(outer - inner, 1), self.height() - 2 * SYSTEM_PAD, QColor(SYSTEM_ZONE_COLOUR))
+        painter.setPen(dim)
+        painter.drawText(QRect(inner, 0, max(outer - inner, 1), SYSTEM_PAD + 12), Qt.AlignmentFlag.AlignCenter, "HZ")
+        if not self.system["planets"]:
+            painter.drawText(QRect(left, middle, width, middle), Qt.AlignmentFlag.AlignCenter, "no planet yet")
+        for planet_id, distance, radius, companions in self.system["planets"]:
+            x = self.x_of(distance, left, width)
+            size = min(max(round(SYSTEM_PLANET + 2 * math.log10(max(radius, 1e-3))), 2), SYSTEM_STAR)
+            chosen = self.selected == planet_id or self.selected in companions
+            painter.setPen(bright)
+            painter.setBrush(black if chosen else bright)
+            painter.drawEllipse(QRect(x - size, middle - size, 2 * size, 2 * size))
+            for index, _ in enumerate(companions[1:]):
+                painter.fillRect(x - size + 3 * index, middle + size + 3, 2, 4, bright)
+            if chosen:
+                painter.drawText(QRect(x - 60, middle - size - 16, 120, 14), Qt.AlignmentFlag.AlignCenter, planet_id)
+        low, high = self.span()
+        painter.setPen(dim)
+        painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignLeft, "{:.2g} AU".format(10 ** low))
+        painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignRight, "{:.2g} AU".format(10 ** high))
         painter.end()
 
 

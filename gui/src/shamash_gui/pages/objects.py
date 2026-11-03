@@ -13,7 +13,7 @@ import shamash as sh
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import ConfirmButton, Gauge, back_button, refill, scrolled
+from shamash_gui.widgets import ConfirmButton, Gauge, SystemStrip, back_button, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -27,6 +27,7 @@ class ObjectsPage(QWidget):
         self.debounce = QTimer(singleShot=True, interval=300, timeout=self.update_preview)
         self.form.edited.connect(self.debounce.start)
         self.computed = QVBoxLayout()
+        self.system_strip = SystemStrip()
         self.save_button = QPushButton("save", clicked=self.save)
         self.delete_button = ConfirmButton("delete", self.delete, self.delete_consequence)
         self.add_button = QPushButton("add child…", clicked=self.add_child)
@@ -43,7 +44,7 @@ class ObjectsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
-        for widget in (self.notice, self.type_filter, self.entity):
+        for widget in (self.notice, self.type_filter, self.entity, self.system_strip):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
         for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
@@ -88,12 +89,14 @@ class ObjectsPage(QWidget):
     def show_selected(self) -> None:
         entity_id = self.entity.currentText()
         if not entity_id or self.world is None:
+            self.system_strip.show_system(None, None)
             return
         with sh.god.scope():
             sh.services.Worldloader().load(self.world)
             entity = sh.god.summons(entity_id)
             self.form.show_entity(entity)
             self.show_computed(edits.computed_values(entity))
+            self.system_strip.show_system(edits.system(), entity_id)
 
     def clear_computed(self) -> None:
         while self.computed.count():
@@ -112,16 +115,17 @@ class ObjectsPage(QWidget):
     def update_preview(self) -> None:
         entity_id = self.form.entity_id
         try:
-            rows = edits.preview(
+            rows, system = edits.preview(
                 self.world,
                 edits.apply_typed({entity_id: self.form.typed()}),
-                lambda: edits.computed_values(sh.god.summons(entity_id)),
+                lambda: (edits.computed_values(sh.god.summons(entity_id)), edits.system()),
             )
         except EDIT_ERRORS as error:
             self.clear_computed()
             self.computed.addWidget(QLabel("✗ {}".format(error), wordWrap=True))
             return
         self.show_computed(rows)
+        self.system_strip.show_system(system, entity_id)
 
     def save(self) -> None:
         typed = self.form.typed()

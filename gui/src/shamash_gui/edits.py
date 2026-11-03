@@ -53,6 +53,21 @@ def computed_values(entity) -> list:
     return rows
 
 
+def system() -> dict | None:
+    stars = list(sh.god.summons_all_of_type(sh.models.Star))
+    if not stars:
+        return None
+    star, au, earth = stars[0], sh.utils.units.LengthUnit.ASOL, sh.utils.units.LengthUnit.REARTH
+    planets = []
+    for planet_id in star.planets:
+        planet = sh.god.summons(planet_id)
+        distance = sh.god.summons(planet.parent_orbit).semi_major_axis
+        companions = [planet.parent_orbit, *planet.moons]
+        planets.append((planet_id, sh.utils.units.from_si(distance, au), sh.utils.units.from_si(planet.radius, earth), companions))
+    zone = tuple(sh.utils.units.from_si(d, au) for d in star.habitable_zone)
+    return {"star": star._id, "zone": zone, "planets": planets}
+
+
 def computed_gauge(entity, name: str, dumped) -> tuple | None:
     found = sh.utils.property_span(type(entity), name, entity)
     if found is None:

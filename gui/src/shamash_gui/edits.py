@@ -3,6 +3,8 @@ from pathlib import Path
 
 import shamash as sh
 
+from shamash_gui import info
+
 EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError, OSError)
 SEED_WORLD_NOTICE = (
     "This project uses the built-in seed world, which lives inside shamash and "
@@ -50,7 +52,12 @@ def computed_values(entity) -> list:
     for name, value, error in entity.iter_computed_properties():
         if error is None:
             dumped = loader._dump_value(entity, value, sh.utils.property_units(type(entity), name))
-            rows.append((name, shown(dumped), computed_gauge(entity, name, dumped)))
+            gauge = computed_gauge(entity, name, dumped)
+            unit = dumped.get("unit") if isinstance(dumped, dict) else None
+            carried = info.of_computed(
+                type(entity), entity._id, name, unit, gauge[1:5] if gauge else None, gauge[5] if gauge else None
+            )
+            rows.append((name, shown(dumped), gauge, carried))
     return rows
 
 

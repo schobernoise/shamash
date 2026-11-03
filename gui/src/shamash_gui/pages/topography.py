@@ -6,7 +6,8 @@ import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
+from shamash_gui.forms import SettingsForm
+from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
 
 
 class TopographyPage(QWidget):
@@ -21,6 +22,7 @@ class TopographyPage(QWidget):
         self.settings.choices["fresh"].changed.connect(self.show_clip)
         self.settings.area.currentIndexChanged.connect(lambda _: self.show_clip())
         self.build_button = ConfirmButton("build topography", self.build, lambda: [main.inkscape_warning()])
+        self.strip.run_by("terrain", self.build_button)
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))

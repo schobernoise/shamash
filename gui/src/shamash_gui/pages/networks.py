@@ -4,7 +4,8 @@ import shamash as sh
 
 from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
+from shamash_gui.forms import SettingsForm
+from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
 
 
 class NetworksPage(QWidget):
@@ -20,6 +21,7 @@ class NetworksPage(QWidget):
         self.objects_label = QLabel(wordWrap=True)
         self.recipes_button = QPushButton("edit object recipes (map.yml)", clicked=self.edit_recipes)
         self.build_button = ConfirmButton("place cities and roads", self.build, lambda: [main.inkscape_warning()])
+        self.strip.run_by("networks", self.build_button)
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))

@@ -5,6 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -19,6 +20,7 @@ import shamash as sh
 
 from shamash_gui import jobs
 from shamash_gui import project as projects
+from shamash_gui.info import InfoPane, InfoView
 from shamash_gui.jobs import Job
 from shamash_gui.pages import MENU, PAGES
 from shamash_gui.widgets import ConfirmButton, LogView
@@ -62,7 +64,14 @@ class Window(QWidget):
         self.project_name = QLabel(objectName="project-name")
         self.changed_marker = QLabel(objectName="changed-marker")
         self.log_view = LogView()
-        self.log_view.setFixedHeight(LOG_HEIGHT)
+        self.info_pane = InfoPane()
+        self.footer = QStackedWidget()
+        self.footer.addWidget(self.log_view)
+        self.footer.addWidget(self.info_pane)
+        self.footer.setFixedHeight(LOG_HEIGHT)
+        self.footer_title = QLabel("log", objectName="panel-title")
+        self.info_view = InfoView(self.show_info, lambda: self.busy, self.show_docs)
+        QApplication.instance().installEventFilter(self.info_view)
         self.job_state = QLabel(objectName="job-state")
         self.progress = QProgressBar(objectName="progress", textVisible=True, maximum=1)
         self.progress.setFormat("idle")
@@ -87,7 +96,7 @@ class Window(QWidget):
         log_panel = QFrame(objectName="panel")
         log_bar = QFrame(objectName="panel-bar")
         bar = QHBoxLayout(log_bar)
-        bar.addWidget(QLabel("log", objectName="panel-title"))
+        bar.addWidget(self.footer_title)
         bar.addStretch()
         bar.addWidget(self.job_state)
         footer = QVBoxLayout(log_panel)
@@ -95,7 +104,7 @@ class Window(QWidget):
         footer.setSpacing(0)
         footer.addWidget(log_bar)
         footer.addWidget(self.progress)
-        footer.addWidget(self.log_view)
+        footer.addWidget(self.footer)
         layout = QVBoxLayout(self)
         layout.addWidget(title_bar)
         layout.addWidget(panel, 1)
@@ -156,6 +165,18 @@ class Window(QWidget):
             button.disarm()
         self.stack.setCurrentWidget(self.pages[name])
 
+    def show_info(self, shown) -> None:
+        if shown is not None:
+            self.info_pane.show_info(shown)
+        self.footer.setCurrentWidget(self.log_view if shown is None else self.info_pane)
+        self.progress.setVisible(shown is None)
+        self.footer.setFixedHeight(LOG_HEIGHT if shown is None else LOG_HEIGHT + self.progress.height())
+        self.footer_title.setText("log" if shown is None else "info")
+
+    def show_docs(self, page: Path) -> None:
+        self.pages["about"].show_docs(page)
+        self.show_page("about")
+
     def show_job_state(self) -> None:
         if not self.busy:
             self.job_state.setText("● idle")
@@ -179,6 +200,7 @@ class Window(QWidget):
         self.progress.setRange(0, 0)
         self.progress.setFormat(description)
         self.job.finished.connect(self.job_over)
+        self.info_view.refresh()
         self.show_project(self.project)
         self.job.start()
         self.clock.start()
@@ -188,6 +210,7 @@ class Window(QWidget):
         succeeded, then, description = self.job.ok, self.after_job, self.job.description
         rebuild = self.rebuild_after and succeeded
         self.job, self.after_job = None, None
+        self.info_view.refresh()
         self.clock.stop()
         self.progress.setRange(0, 1)
         self.progress.setValue(1 if succeeded else 0)

@@ -1,12 +1,14 @@
 import dataclasses
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QWidget
+from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QWidget
 
 import shamash as sh
+from shamash.cli import number
 
+from shamash_gui import info
 from shamash_gui.edits import shown
-from shamash_gui.widgets import Gauge
+from shamash_gui.widgets import Gauge, Toggle, chooser, drawn_areas, show_areas
 
 VALUE_WIDTH = 80
 
@@ -48,17 +50,17 @@ def typed_number(text: str) -> float | None:
         return None
 
 
-def gauged(edit, span: tuple | None) -> Gauge | None:
+def gauged(edit, span: tuple | None, whole: bool = False) -> Gauge | None:
     if span is None:
         return None
-    gauge = Gauge(*span, edit=edit)
+    gauge = Gauge(*span, edit=edit, whole=whole)
     gauge.set_value(typed_number(edit.text()))
     edit.textChanged.connect(lambda text: gauge.set_value(typed_number(text)))
     return gauge
 
 
-def slider_row(edit, span: tuple | None) -> QWidget | None:
-    gauge = gauged(edit, span)
+def slider_row(edit, span: tuple | None, whole: bool = False) -> QWidget | None:
+    gauge = gauged(edit, span, whole)
     if gauge is None:
         return None
     row = QWidget()
@@ -97,10 +99,13 @@ class EntityForm(QWidget):
                 self.layout_.addRow(field.name, QLabel(str(value)))
                 continue
             text, unit = displayed(entity, field)
-            edit = QLineEdit(text, placeholderText="unset", toolTip=sh.utils.field_description(field) or "")
+            edit = QLineEdit(text, placeholderText="unset")
             edit.textEdited.connect(lambda _: self.edited.emit())
-            slider = slider_row(edit, displayed_span(field, entity, unit))
+            span = displayed_span(field, entity, unit)
+            slider = slider_row(edit, span)
+            info.attach(edit, info.of_field(type(entity), entity._id, field, unit, span))
             if slider:
+                info.attach(slider, edit.property(info.PROPERTY))
                 self.layout_.addRow(QLabel(labelled(field.name, unit)))
                 self.layout_.addRow(slider)
             else:
@@ -118,3 +123,89 @@ class EntityForm(QWidget):
             if text != original:
                 values[name] = "{}:{}".format(text, unit) if unit and text else text
         return values
+
+
+class SettingsForm(QWidget):
+    def __init__(self, section: str):
+        super().__init__()
+        self.section = section
+        self.defaults = sh.services.cartography.PLACEMENTS[section]
+        self.fields = {key: sh.services.cartography.setting_field(section, key) for key in self.defaults}
+        self.choices = {}
+        for key, field in self.fields.items():
+            options = sh.utils.field_choices(field)
+            if options:
+                self.choices[key] = Toggle() if len(options) == 2 else chooser()
+                for value, label in options:
+                    self.choices[key].addItem(label, value)
+        self.edits = {key: QLineEdit() for key in self.defaults if key != "area" and key not in self.choices}
+        self.area = chooser() if "area" in self.defaults else None
+        self.areas = None
+        self.carriers = {}
+        self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
+        self.directory, self.body_id, self.current = None, None, None
+        layout = QFormLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        for key, edit in self.edits.items():
+            field = self.fields[key]
+            unit = sh.utils.field_stored_unit(field)
+            row = slider_row(edit, sh.utils.field_span(field), whole=isinstance(self.defaults[key], int))
+            label = QLabel(labelled(key, unit))
+            if row is None:
+                layout.addRow(label, edit)
+                self.carriers[key] = [label, edit]
+                continue
+            layout.addRow(label)
+            layout.addRow(row)
+            self.carriers[key] = [label, edit, row]
+        for key, combo in self.choices.items():
+            label = QLabel(key)
+            layout.addRow(label, combo)
+            self.carriers[key] = [label, combo]
+        if self.area is not None:
+            label = QLabel("area")
+            layout.addRow(label, self.area)
+            self.carriers["area"] = [label, self.area]
+        layout.addRow(self.save_button)
+        self.describe(None)
+
+    def describe(self, body_id: str | None) -> None:
+        for key, widgets in self.carriers.items():
+            carried = info.of_setting(self.section, key, body_id)
+            for widget in widgets:
+                info.attach(widget, carried)
+
+    def show_settings(self, project, body_id: str) -> None:
+        entry = project.manifest["bodies"].get(body_id, {}) if project.is_project else {}
+        values = sh.services.cartography.placement(entry, self.section, self.defaults)
+        areas = drawn_areas(project.directory, body_id) if self.area is not None else None
+        if (project.directory, body_id, values, areas) == (self.directory, self.body_id, self.current, self.areas):
+            return
+        if body_id != self.body_id:
+            self.describe(body_id)
+        self.directory, self.body_id, self.current, self.areas = project.directory, body_id, values, areas
+        for key, edit in self.edits.items():
+            edit.setText(shown(values[key]))
+        for key, combo in self.choices.items():
+            combo.setCurrentIndex(combo.findData(int(values[key])))
+        if self.area is not None:
+            show_areas(self.area, areas, int(values["area"]))
+
+    def save(self) -> None:
+        if self.commit() == {}:
+            sh.logger.info("%s settings unchanged", self.section)
+
+    def commit(self) -> dict | None:
+        try:
+            typed = {key: number(edit.text()) for key, edit in self.edits.items()}
+            typed.update({key: combo.currentData() for key, combo in self.choices.items()})
+            if self.area is not None:
+                typed["area"] = self.area.currentData()
+            changed = {key: value for key, value in typed.items() if value != self.current[key]}
+            if changed:
+                sh.services.cartography.set_body_settings(self.directory, self.body_id, self.section, changed)
+            return changed
+        except (ValueError, sh.core.exceptions.MapProjectError) as error:
+            sh.logger.error("%s", error)
+            return None

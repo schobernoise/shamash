@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import edits
+from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.widgets import ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, back_button, refill, scrolled
@@ -110,12 +110,15 @@ class ObjectsPage(QWidget):
 
     def show_computed(self, rows: list) -> None:
         self.clear_computed()
-        for name, text, gauge in sorted(rows, key=lambda row: row[2] is None):
-            self.computed.addWidget(QLabel("{}  {}".format(name, text), wordWrap=True))
+        for name, text, gauge, carried in sorted(rows, key=lambda row: row[2] is None):
+            label = QLabel("{}  {}".format(name, text), wordWrap=True)
+            info.attach(label, carried)
+            self.computed.addWidget(label)
             if gauge:
                 values, low, high, scale, plausible, band = gauge
                 bar = Gauge(low, high, scale, plausible, band)
                 bar.set_values(values)
+                info.attach(bar, carried)
                 self.computed.addWidget(bar)
 
     def update_preview(self) -> None:

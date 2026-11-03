@@ -62,6 +62,7 @@ class AboutPage(QWidget):
         self.available = None
         self.check_button = QPushButton("check for updates", clicked=self.check)
         self.install_button = QPushButton(visible=False, clicked=self.install)
+        self.guide_button = QPushButton("← guide", visible=False, clicked=self.show_guide)
         self.text = QTextBrowser(openExternalLinks=True, objectName="about")
         self.text.setMarkdown(about_text())
         layout = QVBoxLayout(self)
@@ -72,7 +73,16 @@ class AboutPage(QWidget):
         layout.addWidget(logo)
         layout.addWidget(self.check_button)
         layout.addWidget(self.install_button)
+        layout.addWidget(self.guide_button)
         layout.addWidget(self.text, 1)
+
+    def show_docs(self, page: Path) -> None:
+        self.text.setMarkdown(page.read_text(encoding="utf-8"))
+        self.guide_button.show()
+
+    def show_guide(self) -> None:
+        self.text.setMarkdown(about_text())
+        self.guide_button.hide()
 
     def check(self) -> None:
         self.main.run_job("check for updates", self.find_release, then=self.offer, rebuild=False)

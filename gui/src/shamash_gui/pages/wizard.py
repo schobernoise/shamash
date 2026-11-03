@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushBu
 
 import shamash as sh
 
-from shamash_gui import edits
+from shamash_gui import edits, info
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import displayed, displayed_span, labelled, slider_row, typed_number
 from shamash_gui.jobs import in_project
@@ -89,10 +89,13 @@ class Section(QWidget):
     def add_row(self, layout, entity, fields, name: str, label: str | None = None) -> tuple:
         field = next(f for f in fields if f.name == name)
         text, unit = displayed(entity, field)
-        edit = QLineEdit("" if name in BLANK else text, placeholderText="unset", toolTip=sh.utils.field_description(field) or "")
+        edit = QLineEdit("" if name in BLANK else text, placeholderText="unset")
         edit.textEdited.connect(lambda _: self.changed.emit())
-        slider = slider_row(edit, displayed_span(field, entity, unit))
+        span = displayed_span(field, entity, unit)
+        slider = slider_row(edit, span)
+        info.attach(edit, info.of_field(type(entity), None, field, unit, span))
         if slider:
+            info.attach(slider, edit.property(info.PROPERTY))
             layout.addWidget(QLabel(labelled(label or name, unit)))
             layout.addWidget(slider)
             return edit, unit

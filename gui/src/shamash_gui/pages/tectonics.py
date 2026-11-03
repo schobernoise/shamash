@@ -4,7 +4,8 @@ import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
+from shamash_gui.forms import SettingsForm
+from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
 
 
 def phase_state(project, body_id: str) -> dict:
@@ -33,6 +34,7 @@ class TectonicsPage(QWidget):
         self.generate_button = ConfirmButton("generate plate layout", self.generate, self.generate_consequence)
         self.reconstruct_button = QPushButton("reconstruct latest phase", clicked=self.reconstruct)
         self.next_button = QPushButton("start next phase", clicked=self.next_phase)
+        self.strip.run_by("tectonics", self.generate_button, self.reconstruct_button, self.next_button)
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main))

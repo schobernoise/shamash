@@ -7,64 +7,24 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
-    QFormLayout,
     QGridLayout,
     QLabel,
-    QLayout,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QRadioButton,
     QScrollArea,
     QSizePolicy,
-    QSlider,
     QVBoxLayout,
     QWidget,
 )
 
 import shamash as sh
-from shamash.cli import number
 
-from shamash_gui import pipeline
+from shamash_gui import info, pipeline
 
 
 LOG_LINES = 1000
-SLIDER_STEPS = 1000
-SLIDER_SPANS = {
-    ("tectonics", "duration"): (10.0, 1000.0, "log"),
-    ("tectonics", "step"): (1.0, 50.0, "linear"),
-    ("tectonics", "resolution"): (0.5, 5.0, "linear"),
-    ("terrain", "resolution"): (0.05, 1.0, "linear"),
-    ("climate", "resolution"): (0.25, 5.0, "linear"),
-    ("climate", "itcz_reach"): (0.1, 1.0, "linear"),
-    ("climate", "dry_damping"): (0.2, 1.0, "linear"),
-    ("climate", "rainfall"): (1.0, 10.0, "linear"),
-    ("climate", "humidity"): (0.3, 1.0, "linear"),
-    ("climate", "inland_scale"): (500.0, 10000.0, "log"),
-    ("climate", "mixed_layer"): (10.0, 200.0, "log"),
-    ("hydrology", "river_discharge"): (10.0, 5000.0, "log"),
-    ("erosion", "duration"): (0.0, 10.0, "linear"),
-    ("erosion", "erodibility"): (0.1, 10.0, "log"),
-    ("erosion", "deposition"): (0.0, 3.0, "linear"),
-    ("erosion", "glacial"): (0.0, 5.0, "linear"),
-    ("erosion", "steps"): (1.0, 50.0, "linear"),
-    ("networks", "cities"): (1.0, 1000.0, "log"),
-    ("networks", "largest"): (1e4, 1e8, "log"),
-    ("networks", "zipf"): (0.5, 2.0, "linear"),
-    ("networks", "spacing"): (0.0, 1000.0, "linear"),
-    ("networks", "navigable"): (50.0, 10000.0, "log"),
-    ("camera", "lat"): (-90.0, 90.0, "linear"),
-    ("camera", "lon"): (-180.0, 180.0, "linear"),
-    ("camera", "distance"): (1.2, 20.0, "log"),
-    ("observer", "lat"): (-90.0, 90.0, "linear"),
-    ("observer", "lon"): (-180.0, 180.0, "linear"),
-    ("observer", "azimuth"): (0.0, 360.0, "linear"),
-}
-CHOICES = {
-    ("terrain", "continents"): ((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),
-    ("terrain", "fresh"): ((0, "on the existing topography"), (1, "a new one")),
-    ("terrain", "clip"): ((1, "only in the area, sea level elsewhere"), (0, "over the whole globe")),
-}
 STRIP_STEPS = ("tectonics", "terrain", "climate", "erosion", "hydrology", "deserts", "networks", "export")
 STRIP_LABELS = {"hydrology": "rivers"}
 STRIP_MARKS = {pipeline.BUILT: "✓", pipeline.STALE: "~", pipeline.READY: "·", pipeline.BLOCKED: "!", pipeline.OFF: "-"}
@@ -177,10 +137,10 @@ class ConfirmButton(QPushButton):
 
 
 class Gauge(QWidget):
-    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None, edit: QLineEdit | None = None):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None, edit: QLineEdit | None = None, whole: bool = False):
         super().__init__(objectName="gauge")
         self.low, self.high, self.scale, self.plausible, self.band = low, high, scale, plausible, band
-        self.edit = edit
+        self.edit, self.whole = edit, whole
         self.values = ()
         self.setFixedHeight(GAUGE_HEIGHT)
         if edit is not None:
@@ -234,7 +194,8 @@ class Gauge(QWidget):
         return self.position(self.value) if self.value is not None else 0.0
 
     def set_share(self, share: float) -> None:
-        text = "{:g}".format(float("{:.3g}".format(self.value_at(share))))
+        value = self.value_at(share)
+        text = str(round(value)) if self.whole else "{:g}".format(float("{:.3g}".format(value)))
         self.edit.setText(text)
         self.edit.textEdited.emit(text)
 
@@ -452,6 +413,7 @@ class StepStrip(QWidget):
     def __init__(self, main):
         super().__init__()
         self.titles = {page: title for title, page in main.menu}
+        self.runs = {}
         pages = {step.name: step.page for step in pipeline.STEPS}
         grid = QGridLayout()
         self.cells = {}
@@ -465,13 +427,18 @@ class StepStrip(QWidget):
         layout.addLayout(grid)
         layout.addWidget(self.next_label)
 
+    def run_by(self, name: str, *buttons) -> None:
+        self.runs.setdefault(name, []).extend(buttons)
+
     def show_states(self, states: dict | None) -> None:
         first = pipeline.first_open(states) if states else None
         for name, cell in self.cells.items():
             state = states[name] if states else None
             label = STRIP_LABELS.get(name, name)
             cell.setText("{} {}".format(STRIP_MARKS[state.state], label) if state else label)
-            cell.setToolTip((state.reason or state.state) if state else "")
+            carried = info.of_step(state, self.titles.get(state.step.page, state.step.page)) if state else None
+            for widget in [cell] + self.runs.get(name, []):
+                info.attach(widget, carried)
             set_state(cell, "first" if state is first and first else state.state if state else "")
         if states is None:
             self.next_label.setText("unknown while the world file does not load")
@@ -513,22 +480,6 @@ class BodyChooser(QComboBox):
         refill(self, bodies)
 
 
-def slider_position(value: float, span: tuple) -> int:
-    low, high, scale = span
-    value = min(max(value, low), high)
-    share = (
-        math.log(value / low) / math.log(high / low) if scale == "log" else (value - low) / (high - low)
-    )
-    return round(share * SLIDER_STEPS)
-
-
-def slider_value(position: int, span: tuple, whole: bool) -> float:
-    low, high, scale = span
-    share = position / SLIDER_STEPS
-    value = low * (high / low) ** share if scale == "log" else low + (high - low) * share
-    return round(value) if whole else float("{:.3g}".format(value))
-
-
 def shown(value) -> str:
     return str(int(value)) if isinstance(value, float) and value.is_integer() and abs(value) >= 1e5 else str(value)
 
@@ -550,7 +501,6 @@ def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
     if chosen and chosen not in [fid for fid, _ in areas]:
         chooser.addItem("{} (not drawn)".format(chosen), chosen)
     chooser.setCurrentIndex(chooser.findData(chosen))
-    chooser.setToolTip("draw areas in QGIS's areas layer; they are labelled by fid")
     chooser.blockSignals(False)
 
 
@@ -588,97 +538,3 @@ def chooser() -> QComboBox:
         sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
         minimumContentsLength=CHOOSER_CHARACTERS,
     )
-
-
-class SettingsForm(QWidget):
-    def __init__(self, section: str):
-        super().__init__()
-        self.section = section
-        self.defaults = sh.services.cartography.PLACEMENTS[section]
-        self.choices = {
-            key: Toggle() if len(CHOICES[(section, key)]) == 2 else chooser()
-            for key in self.defaults
-            if (section, key) in CHOICES
-        }
-        for key, combo in self.choices.items():
-            for value, label in CHOICES[(section, key)]:
-                combo.addItem(label, value)
-        self.edits = {key: QLineEdit() for key in self.defaults if key != "area" and key not in self.choices}
-        self.area = chooser() if "area" in self.defaults else None
-        self.areas = None
-        self.sliders = {
-            key: QSlider(Qt.Orientation.Horizontal, maximum=SLIDER_STEPS, objectName="setting")
-            for key in self.defaults
-            if (section, key) in SLIDER_SPANS
-        }
-        self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
-        self.directory, self.body_id, self.current = None, None, None
-        layout = QFormLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
-        for key, edit in self.edits.items():
-            if key not in self.sliders:
-                layout.addRow(key, edit)
-                continue
-            field = QWidget()
-            stacked = QVBoxLayout(field)
-            stacked.setContentsMargins(0, 0, 0, 0)
-            stacked.addWidget(edit)
-            stacked.addWidget(self.sliders[key])
-            layout.addRow(key, field)
-            self.sliders[key].valueChanged.connect(lambda position, key=key: self.slid(key, position))
-            edit.textEdited.connect(lambda text, key=key: self.typed(key, text))
-        for key, combo in self.choices.items():
-            layout.addRow(key, combo)
-        if self.area is not None:
-            layout.addRow("area", self.area)
-        layout.addRow(self.save_button)
-
-    def show_settings(self, project, body_id: str) -> None:
-        entry = project.manifest["bodies"].get(body_id, {}) if project.is_project else {}
-        values = sh.services.cartography.placement(entry, self.section, self.defaults)
-        areas = drawn_areas(project.directory, body_id) if self.area is not None else None
-        if (project.directory, body_id, values, areas) == (self.directory, self.body_id, self.current, self.areas):
-            return
-        self.directory, self.body_id, self.current, self.areas = project.directory, body_id, values, areas
-        for key, edit in self.edits.items():
-            edit.setText(shown(values[key]))
-            self.typed(key, edit.text())
-        for key, combo in self.choices.items():
-            combo.setCurrentIndex(combo.findData(int(values[key])))
-        if self.area is not None:
-            show_areas(self.area, areas, int(values["area"]))
-
-    def slid(self, key: str, position: int) -> None:
-        whole = isinstance(self.defaults[key], int)
-        self.edits[key].setText(shown(slider_value(position, SLIDER_SPANS[(self.section, key)], whole)))
-
-    def typed(self, key: str, text: str) -> None:
-        if key not in self.sliders:
-            return
-        try:
-            value = float(number(text))
-        except ValueError:
-            return
-        slider = self.sliders[key]
-        slider.blockSignals(True)
-        slider.setValue(slider_position(value, SLIDER_SPANS[(self.section, key)]))
-        slider.blockSignals(False)
-
-    def save(self) -> None:
-        if self.commit() == {}:
-            sh.logger.info("%s settings unchanged", self.section)
-
-    def commit(self) -> dict | None:
-        try:
-            typed = {key: number(edit.text()) for key, edit in self.edits.items()}
-            typed.update({key: combo.currentData() for key, combo in self.choices.items()})
-            if self.area is not None:
-                typed["area"] = self.area.currentData()
-            changed = {key: value for key, value in typed.items() if value != self.current[key]}
-            if changed:
-                sh.services.cartography.set_body_settings(self.directory, self.body_id, self.section, changed)
-            return changed
-        except (ValueError, sh.core.exceptions.MapProjectError) as error:
-            sh.logger.error("%s", error)
-            return None

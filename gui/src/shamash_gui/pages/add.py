@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import edits
+from shamash_gui import edits, info
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import displayed_span, slider_row
 from shamash_gui.widgets import back_button, refill, scrolled
@@ -68,9 +68,11 @@ def shown_question(question: dict, type_name: str, parent) -> tuple:
     symbol = export_symbol(cls, field, parent)
     label = "{} {}".format(cls.__name__, field.name) + (" ({})".format(symbol) if symbol else "")
     hint = sh.utils.field_description(field)
-    typed = {"hint": hint, "span": displayed_span(field, stand_in(cls, parent), symbol)}
+    span = displayed_span(field, stand_in(cls, parent), symbol)
+    typed = {"hint": hint, "span": span}
     if field.type is dict:
         typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
+    typed["info"] = info.of_field(cls, None, field, symbol, span)
     return dict(question, question=label, **typed), symbol
 
 
@@ -185,7 +187,10 @@ class AddPage(QWidget):
             if question.get("hint"):
                 self.questions.addWidget(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
             self.inputs[question["name"]] = question_input(question)
-            self.questions.addWidget(slider_row(self.inputs[question["name"]], question.get("span")) or self.inputs[question["name"]])
+            row = slider_row(self.inputs[question["name"]], question.get("span")) or self.inputs[question["name"]]
+            for widget in {row, self.inputs[question["name"]]}:
+                info.attach(widget, question.get("info"))
+            self.questions.addWidget(row)
         return added
 
     def follow_asked(self) -> None:

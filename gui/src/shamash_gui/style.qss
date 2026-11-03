@@ -187,6 +187,12 @@ QPlainTextEdit#log {
     font-size: 9pt;
 }
 
+QLabel#info {
+    background-color: #14120a;
+    font-size: 9pt;
+    padding: 2px 4px;
+}
+
 QScrollArea {
     border: none;
 }

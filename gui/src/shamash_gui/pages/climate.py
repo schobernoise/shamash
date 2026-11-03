@@ -19,9 +19,9 @@ import shamash as sh
 
 from shamash_gui import edits, pipeline
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import displayed, field_named
+from shamash_gui.forms import SettingsForm, displayed, field_named
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, SettingsForm, StepStrip, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, StepStrip, back_button, scrolled
 
 PREVIEW_WIDTH = 370
 CAVEAT = "Pins the sea-level mean; the climate run's land mean comes out lower by the lapse rate."
@@ -75,6 +75,7 @@ class ClimatePage(QWidget):
             self.rows[name] = {"radio": radio, "edit": edit, "unit": unit}
         self.save_button = QPushButton("save locked climate", clicked=self.save)
         self.climate_button = QPushButton("simulate climate", clicked=self.simulate_climate)
+        self.strip.run_by("climate", self.climate_button)
         self.preview = QLabel(alignment=Qt.AlignmentFlag.AlignCenter, objectName="preview")
         self.legend = QGridLayout()
         content = QWidget()

@@ -4,7 +4,8 @@ import shamash as sh
 
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, ConfirmButton, SettingsForm, StepStrip, back_button, scrolled
+from shamash_gui.forms import SettingsForm
+from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
 
 
 class RiversPage(QWidget):
@@ -23,6 +24,9 @@ class RiversPage(QWidget):
         self.deserts_label = QLabel(wordWrap=True)
         self.deserts_settings = SettingsForm("deserts")
         self.deserts_button = ConfirmButton("find sand seas", self.find_deserts, lambda: [main.inkscape_warning()])
+        self.strip.run_by("erosion", self.erosion_button)
+        self.strip.run_by("hydrology", self.water_button)
+        self.strip.run_by("deserts", self.deserts_button)
         content = QWidget()
         scroll = scrolled(content)
         outer = QVBoxLayout(self)

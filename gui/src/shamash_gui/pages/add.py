@@ -14,7 +14,7 @@ import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import displayed_span, gauged
+from shamash_gui.forms import displayed_span, slider_row
 from shamash_gui.widgets import back_button, refill, scrolled
 
 NO_PARENT = "(none)"
@@ -185,10 +185,7 @@ class AddPage(QWidget):
             if question.get("hint"):
                 self.questions.addWidget(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
             self.inputs[question["name"]] = question_input(question)
-            self.questions.addWidget(self.inputs[question["name"]])
-            gauge = gauged(self.inputs[question["name"]], question.get("span"))
-            if gauge:
-                self.questions.addWidget(gauge)
+            self.questions.addWidget(slider_row(self.inputs[question["name"]], question.get("span")) or self.inputs[question["name"]])
         return added
 
     def follow_asked(self) -> None:

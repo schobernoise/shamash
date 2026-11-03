@@ -13,7 +13,7 @@ class InitPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.guided = QRadioButton("guided: a star, a planet, its moons", checked=True)
+        self.guided = QRadioButton("New World Wizard: a star, a planet, its moons", checked=True)
         self.empty = QRadioButton("empty: build it up in the Object Manager")
         self.sample = QRadioButton("sample Earth: Sol, Earth and the Moon")
         self.existing = QRadioButton("existing world file, copied in")

@@ -2,13 +2,13 @@ import dataclasses
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import edits
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import displayed, displayed_span, gauged, typed_number
+from shamash_gui.forms import displayed, displayed_span, labelled, slider_row, typed_number
 from shamash_gui.jobs import in_project
 from shamash_gui.pages.mapping import initialize
 from shamash_gui.project import WORLD_FILE
@@ -91,11 +91,15 @@ class Section(QWidget):
         text, unit = displayed(entity, field)
         edit = QLineEdit("" if name in BLANK else text, placeholderText="unset", toolTip=sh.utils.field_description(field) or "")
         edit.textEdited.connect(lambda _: self.changed.emit())
-        layout.addWidget(QLabel("{}{}".format(label or name, " ({})".format(unit) if unit else "")))
-        layout.addWidget(edit)
-        gauge = gauged(edit, displayed_span(field, entity, unit))
-        if gauge:
-            layout.addWidget(gauge)
+        slider = slider_row(edit, displayed_span(field, entity, unit))
+        if slider:
+            layout.addWidget(QLabel(labelled(label or name, unit)))
+            layout.addWidget(slider)
+            return edit, unit
+        row = QHBoxLayout()
+        row.addWidget(QLabel(labelled(label or name, unit)))
+        row.addWidget(edit, 1)
+        layout.addLayout(row)
         return edit, unit
 
     @property
@@ -173,7 +177,7 @@ class WizardPage(QWidget):
         content = QWidget()
         outer = QVBoxLayout(self)
         outer.addWidget(back_button(main, "init"))
-        outer.addWidget(QLabel("New world: guided", objectName="heading"))
+        outer.addWidget(QLabel("New World Wizard", objectName="heading"))
         outer.addWidget(self.system_strip)
         outer.addWidget(self.water_note)
         outer.addWidget(scrolled(content), 1)

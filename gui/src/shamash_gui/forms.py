@@ -8,6 +8,8 @@ import shamash as sh
 from shamash_gui.edits import shown
 from shamash_gui.widgets import Gauge
 
+VALUE_WIDTH = 80
+
 
 def field_named(entity, name: str):
     return next(field for field in dataclasses.fields(entity) if field.name == name)
@@ -55,6 +57,23 @@ def gauged(edit, span: tuple | None) -> Gauge | None:
     return gauge
 
 
+def slider_row(edit, span: tuple | None) -> QWidget | None:
+    gauge = gauged(edit, span)
+    if gauge is None:
+        return None
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(gauge, 1)
+    edit.setFixedWidth(VALUE_WIDTH)
+    layout.addWidget(edit)
+    return row
+
+
+def labelled(name: str, unit: str | None) -> str:
+    return "{} ({})".format(name, unit) if unit else name
+
+
 class EntityForm(QWidget):
     edited = Signal()
 
@@ -80,14 +99,16 @@ class EntityForm(QWidget):
             text, unit = displayed(entity, field)
             edit = QLineEdit(text, placeholderText="unset", toolTip=sh.utils.field_description(field) or "")
             edit.textEdited.connect(lambda _: self.edited.emit())
-            row = QHBoxLayout()
-            row.addWidget(edit, 1)
-            if unit:
-                row.addWidget(QLabel(unit))
-            self.layout_.addRow(field.name, row)
-            gauge = gauged(edit, displayed_span(field, entity, unit))
-            if gauge:
-                self.layout_.addRow(gauge)
+            slider = slider_row(edit, displayed_span(field, entity, unit))
+            if slider:
+                self.layout_.addRow(QLabel(labelled(field.name, unit)))
+                self.layout_.addRow(slider)
+            else:
+                row = QHBoxLayout()
+                row.addWidget(edit, 1)
+                if unit:
+                    row.addWidget(QLabel(unit))
+                self.layout_.addRow(field.name, row)
             self.rows[field.name] = (edit, unit, text)
 
     def typed(self) -> dict:

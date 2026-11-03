@@ -5,7 +5,7 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 ### 1. A folder and a world
 Choose a folder on the home page. An empty folder offers **new world**:
 
-- **guided**: one page for a star, a planet with its atmosphere and tectonics, and as many moons as you add, every field starting from Sol, Earth and the Moon. Each section shows ✓ or why it stops, and nothing is written until **create world**, which then maps the planet and generates its plates
+- **New World Wizard**: one page for a star, a planet with its atmosphere and tectonics, and as many moons as you add, every field starting from Sol, Earth and the Moon. Each section shows ✓ or why it stops, and nothing is written until **create world**, which then maps the planet and generates its plates
 - **empty**: nothing at all, built up in the Object Manager
 - **sample Earth**: Sol, Earth and the Moon, as an editable copy
 - **existing world file**: copied in

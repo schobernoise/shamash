@@ -34,6 +34,7 @@ _EXPORTS = {
     "resolve_export_unit": ("shamash.utils.decorators", "resolve_export_unit"),
     "describe_config": ("shamash.utils.schema", "describe_config"),
     "describe_entities": ("shamash.utils.schema", "describe_entities"),
+    "replace_file": ("shamash.utils.helpers", "replace_file"),
 }
 
 
@@ -74,6 +75,7 @@ if TYPE_CHECKING:
         required_fields,
         resolve_export_unit,
     )
+    from shamash.utils.helpers import replace_file
     from shamash.utils.schema import describe_config, describe_entities
 
 from shamash.utils.logger import configure_logging, logger  # noqa: E402

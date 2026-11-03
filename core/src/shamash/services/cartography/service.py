@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import os
 import shutil
 import struct
 import zlib
@@ -1180,7 +1179,7 @@ def _write_manifest(path: Path, round_trip: ruamel.yaml.YAML, document) -> None:
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("w", encoding="utf-8") as stream:
         round_trip.dump(document, stream)
-    os.replace(temporary, path)
+    sh.utils.replace_file(temporary, path)
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:

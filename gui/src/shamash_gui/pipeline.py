@@ -77,6 +77,13 @@ STEPS = (
 )
 
 
+def modified(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
 def state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
     reason = step.off(entry) if step.off else None
     if reason:
@@ -85,10 +92,11 @@ def state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
     if reason:
         return State(step, BLOCKED, reason, None)
     built = step.output(directory, body_id)
-    if not built.is_file():
+    built_at = modified(built)
+    if built_at is None:
         return State(step, READY, None, None)
     inputs = (source(directory, body_id) for source in step.inputs)
-    newer = [path for path in inputs if path.is_file() and path.stat().st_mtime > built.stat().st_mtime]
+    newer = [path for path in inputs if (modified(path) or 0) > built_at]
     if newer:
         return State(step, STALE, "{} is newer".format(newer[0].relative_to(directory).as_posix()), built)
     return State(step, BUILT, None, built)

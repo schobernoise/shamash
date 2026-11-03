@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
 import zlib
@@ -717,3 +718,37 @@ class MapProject(unittest.TestCase):
                 "earth", self.tmp / "odd", width=9999
             )
         self.assertFalse((self.tmp / "odd").exists())
+
+
+@unittest.skipUnless(
+    sys.platform == "win32", "only Windows refuses to replace an open file"
+)
+class ManifestHeldOpen(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        self.project = Path(self.enterContext(tempfile.TemporaryDirectory())) / "m"
+        with computed():
+            sh.services.CartographyService().init_project("earth", self.project)
+        self.manifest = self.project / "map.yml"
+
+    def set_seed_while_held(self, seconds: float) -> None:
+        held = open(self.manifest, encoding="utf-8")
+        timer = threading.Timer(seconds, held.close)
+        timer.start()
+        self.addCleanup(timer.cancel)
+        self.addCleanup(held.close)
+        sh.services.cartography.set_body_settings(
+            self.project, "earth", "terrain", {"seed": 7}
+        )
+
+    def test_a_manifest_held_for_a_moment_is_written_once_it_is_free(self):
+        self.set_seed_while_held(0.3)
+        manifest = sh.services.cartography.read_manifest(self.project)
+        self.assertEqual(manifest["bodies"]["earth"]["terrain"]["seed"], 7)
+
+    def test_a_manifest_held_for_good_fails_and_leaves_no_temporary(self):
+        before = self.manifest.read_bytes()
+        with self.assertRaises(PermissionError):
+            self.set_seed_while_held(30)
+        self.assertFalse(self.manifest.with_name("map.yml.tmp").exists())
+        self.assertEqual(self.manifest.read_bytes(), before)

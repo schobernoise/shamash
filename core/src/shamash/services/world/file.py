@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import math
-import os
-import time
 from pathlib import Path
 
 import yaml
@@ -12,8 +10,6 @@ from ruamel.yaml.util import load_yaml_guess_indent
 import shamash as sh
 
 SIGNIFICANT_DIGITS = 12
-REPLACE_ATTEMPTS = 10
-REPLACE_PAUSE = 0.1
 
 
 class WorldFile:
@@ -65,15 +61,7 @@ class WorldFile:
         target = Path(path or self.path)
         temporary = target.with_name(target.name + ".tmp")
         temporary.write_text(self.text, encoding="utf-8")
-        for attempt in range(REPLACE_ATTEMPTS):
-            try:
-                os.replace(temporary, target)
-                break
-            except PermissionError:
-                if attempt == REPLACE_ATTEMPTS - 1:
-                    temporary.unlink(missing_ok=True)
-                    raise
-                time.sleep(REPLACE_PAUSE)
+        sh.utils.replace_file(temporary, target)
         sh.logger.info("Wrote %s", target)
 
     def _field_edits(self, index: int, entity) -> list:

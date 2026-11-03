@@ -281,16 +281,19 @@ class Moon(sh.models.Object, sh.models.Habitable):
     ) -> sh.utils.enums.EclipsesPossible:
         observer = observer or self.parent_planet
         star = sh.god.summons(sh.god.summons(self.parent_planet).parent_star)
-        ratio = self.apparent_size(observer) / star.apparent_size(observer)
-        if 0.9 <= ratio <= 1.1:
+        ratios = [self.apparent_size(observer) / size for size in star.apparent_size(observer)]
+        if any(0.9 <= ratio <= 1.1 for ratio in ratios):
             return sh.utils.enums.EclipsesPossible.YES
-        if 0.5 <= ratio <= 2.0:
+        if any(0.5 <= ratio <= 2.0 for ratio in ratios):
             return sh.utils.enums.EclipsesPossible.PARTLY
         return sh.utils.enums.EclipsesPossible.NO
 
     def apparent_size(self, observer: str | None = None) -> float:
         observer = observer or self.parent_planet
-        distance = math.dist(self.position, sh.god.summons(observer).position)
+        if observer == self.parent_planet:
+            distance = sh.god.summons(self.parent_orbit).semi_major_axis
+        else:
+            distance = math.dist(self.position, sh.god.summons(observer).position)
         return photometry.angular_diameter(self.radius, distance)
 
     def apparent_magnitude(self, observer: str | None = None) -> float:

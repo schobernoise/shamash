@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -13,7 +14,7 @@ import shamash as sh
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import ConfirmButton, Gauge, SystemStrip, back_button, refill, scrolled
+from shamash_gui.widgets import ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, back_button, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -27,7 +28,11 @@ class ObjectsPage(QWidget):
         self.debounce = QTimer(singleShot=True, interval=300, timeout=self.update_preview)
         self.form.edited.connect(self.debounce.start)
         self.computed = QVBoxLayout()
-        self.system_strip = SystemStrip()
+        self.system_strip, self.moon_strip, self.sky_strip = SystemStrip(), MoonStrip(), SkyStrip()
+        self.views = {"system": self.system_strip, "moons": self.moon_strip, "sky": self.sky_strip}
+        self.strip = QStackedWidget()
+        for view in self.views.values():
+            self.strip.addWidget(view)
         self.water_note = QLabel(wordWrap=True, objectName="caveat", visible=False)
         self.save_button = QPushButton("save", clicked=self.save)
         self.delete_button = ConfirmButton("delete", self.delete, self.delete_consequence)
@@ -45,7 +50,7 @@ class ObjectsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
-        for widget in (self.notice, self.type_filter, self.entity, self.system_strip, self.water_note):
+        for widget in (self.notice, self.type_filter, self.entity, self.strip, self.water_note):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
         for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
@@ -90,14 +95,14 @@ class ObjectsPage(QWidget):
     def show_selected(self) -> None:
         entity_id = self.entity.currentText()
         if not entity_id or self.world is None:
-            self.show_system(None, None)
+            self.show_strips(None)
             return
         with sh.god.scope():
             sh.services.Worldloader().load(self.world)
             entity = sh.god.summons(entity_id)
             self.form.show_entity(entity)
             self.show_computed(edits.computed_values(entity))
-            self.show_system(edits.system(), entity_id)
+            self.show_strips(edits.strips(entity_id))
 
     def clear_computed(self) -> None:
         while self.computed.count():
@@ -116,20 +121,24 @@ class ObjectsPage(QWidget):
     def update_preview(self) -> None:
         entity_id = self.form.entity_id
         try:
-            rows, system = edits.preview(
+            rows, strips = edits.preview(
                 self.world,
                 edits.apply_typed({entity_id: self.form.typed()}),
-                lambda: (edits.computed_values(sh.god.summons(entity_id)), edits.system()),
+                lambda: (edits.computed_values(sh.god.summons(entity_id)), edits.strips(entity_id)),
             )
         except EDIT_ERRORS as error:
             self.clear_computed()
             self.computed.addWidget(QLabel("✗ {}".format(error), wordWrap=True))
             return
         self.show_computed(rows)
-        self.show_system(system, entity_id)
+        self.show_strips(strips)
 
-    def show_system(self, system: dict | None, entity_id: str | None) -> None:
-        self.system_strip.show_system(system, entity_id)
+    def show_strips(self, strips: dict | None) -> None:
+        system, selected = (strips["system"], strips["selected"]) if strips else (None, None)
+        self.system_strip.show_system(system, selected)
+        self.moon_strip.show_moons(strips["moons"] if strips else None, selected)
+        self.sky_strip.show_sky(strips["sky"] if strips else None)
+        self.strip.setCurrentWidget(self.views[strips["view"] if strips else "system"])
         notes = system["notes"] if system else []
         self.water_note.setText("\n".join(notes))
         self.water_note.setVisible(bool(notes))

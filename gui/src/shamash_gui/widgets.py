@@ -76,6 +76,12 @@ SYSTEM_STAR = 8
 SYSTEM_PLANET = 4
 SYSTEM_MARGIN = 2.0
 SYSTEM_ZONE_COLOUR = "#3a3310"
+MOON_MARGIN = 1.3
+MOON_DOT = 4
+SKY_GROUND = 14
+SKY_LARGEST = 40
+SKY_SMALLEST = 2
+SUN_FROM_EARTH = 0.53
 GAUGE_COLOUR = "#f2c318"
 GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
@@ -339,6 +345,102 @@ class SystemStrip(QWidget):
         painter.setPen(dim)
         painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignLeft, "{:.2g} AU".format(10 ** low))
         painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignRight, "{:.2g} AU".format(10 ** high))
+        painter.end()
+
+
+class MoonStrip(QWidget):
+    def __init__(self):
+        super().__init__(objectName="system")
+        self.moons, self.selected = None, None
+        self.setFixedHeight(SYSTEM_HEIGHT)
+
+    def show_moons(self, moons: dict | None, selected: str | None) -> None:
+        self.moons, self.selected = moons, selected
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
+        painter.setPen(dim)
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        if self.moons is None:
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "no moons yet")
+            painter.end()
+            return
+        middle = self.height() // 2
+        planet = QRect(SYSTEM_PAD, middle - SYSTEM_STAR, 2 * SYSTEM_STAR, 2 * SYSTEM_STAR)
+        left = planet.right() + SYSTEM_PAD
+        width = self.width() - left - SYSTEM_PAD
+        high = math.log10(max([self.moons["outer"]] + [row[4] for row in self.moons["moons"]]) * MOON_MARGIN)
+
+        def x_of(radii: float) -> int:
+            return left + round(math.log10(max(radii, 1.0)) / high * width)
+
+        inner, outer = x_of(self.moons["inner"]), x_of(self.moons["outer"])
+        painter.fillRect(inner, SYSTEM_PAD, max(outer - inner, 1), self.height() - 2 * SYSTEM_PAD, QColor(SYSTEM_ZONE_COLOUR))
+        painter.drawText(QRect(left, 0, max(inner - left, 1), SYSTEM_PAD + 12), Qt.AlignmentFlag.AlignCenter, "Roche")
+        painter.drawText(QRect(inner, 0, max(outer - inner, 1), SYSTEM_PAD + 12), Qt.AlignmentFlag.AlignCenter, "stable")
+        painter.setPen(bright)
+        painter.setBrush(black if self.selected == self.moons["planet"] else bright)
+        painter.drawEllipse(planet)
+        for moon_id, orbit_id, periapsis, semi_major, apoapsis, stable in self.moons["moons"]:
+            chosen = self.selected in (moon_id, orbit_id)
+            painter.setPen(bright)
+            painter.drawLine(x_of(periapsis), middle, x_of(apoapsis), middle)
+            painter.setBrush(black if chosen or not stable else bright)
+            x = x_of(semi_major)
+            painter.drawEllipse(QRect(x - MOON_DOT, middle - MOON_DOT, 2 * MOON_DOT, 2 * MOON_DOT))
+            if chosen:
+                painter.drawText(QRect(x - 60, middle - MOON_DOT - 16, 120, 14), Qt.AlignmentFlag.AlignCenter, moon_id)
+        painter.setPen(dim)
+        painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignLeft, "1")
+        painter.drawText(QRect(left, self.height() - 14, width, 12), Qt.AlignmentFlag.AlignHCenter, "planet radii")
+        painter.drawText(QRect(left, self.height() - 14, width - 2, 12), Qt.AlignmentFlag.AlignRight, "{:.3g}".format(10 ** high))
+        painter.end()
+
+
+class SkyStrip(QWidget):
+    def __init__(self):
+        super().__init__(objectName="system")
+        self.sky = None
+        self.setFixedHeight(SYSTEM_HEIGHT)
+
+    def show_sky(self, sky: dict | None) -> None:
+        self.sky = sky
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        dim = QColor(GAUGE_DIM_COLOUR)
+        if self.sky is None:
+            painter.setPen(dim)
+            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "no sky yet")
+            painter.end()
+            return
+        painter.fillRect(self.rect(), QColor(self.sky["sky"] or "#000000"))
+        text = QColor("#000000") if self.sky["sky"] else dim
+        ground = self.height() - SKY_GROUND
+        painter.setPen(dim)
+        painter.drawLine(0, ground, self.width(), ground)
+        star_id, star_size, star_colour = self.sky["star"]
+        bodies = [(star_id, star_size, star_colour)] + self.sky["moons"]
+        scale = SKY_LARGEST / max([size for _, size, _ in bodies] + [SUN_FROM_EARTH])
+        slot = self.width() / (len(bodies) + 1)
+        middle = ground // 2 + 2
+        for index, (name, size, colour) in enumerate(bodies):
+            centre = round(slot * (index + 0.5))
+            radius = max(round(size * scale / 2), SKY_SMALLEST)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colour))
+            painter.drawEllipse(QRect(centre - radius, middle - radius, 2 * radius, 2 * radius))
+            painter.setPen(text)
+            painter.drawText(QRect(centre - slot // 2, ground, round(slot), SKY_GROUND), Qt.AlignmentFlag.AlignCenter, "{} {:.2f}°".format(name, size))
+        centre, radius = round(slot * (len(bodies) + 0.5)), round(SUN_FROM_EARTH * scale / 2)
+        painter.setPen(QPen(text, 1, Qt.PenStyle.DashLine))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawEllipse(QRect(centre - radius, middle - radius, 2 * radius, 2 * radius))
+        painter.drawText(QRect(centre - slot // 2, ground, round(slot), SKY_GROUND), Qt.AlignmentFlag.AlignCenter, "Sun from Earth")
         painter.end()
 
 

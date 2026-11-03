@@ -12,7 +12,7 @@ from shamash_gui.forms import displayed, displayed_span, gauged, typed_number
 from shamash_gui.jobs import in_project
 from shamash_gui.pages.mapping import initialize
 from shamash_gui.project import WORLD_FILE
-from shamash_gui.widgets import SystemStrip, back_button, scrolled
+from shamash_gui.widgets import MoonStrip, SkyStrip, SystemStrip, back_button, scrolled
 
 SEEDS = {
     "Star": "sol",
@@ -160,6 +160,8 @@ class WizardPage(QWidget):
         self.ready = False
         self.debounce = QTimer(singleShot=True, interval=300, timeout=self.check)
         self.system_strip = SystemStrip()
+        self.moon_strip = MoonStrip()
+        self.sky_strip = SkyStrip()
         self.water_note = QLabel(wordWrap=True, objectName="caveat", visible=False)
         self.target_label = QLabel(wordWrap=True)
         self.sections_layout = QVBoxLayout()
@@ -178,8 +180,10 @@ class WizardPage(QWidget):
         layout = QVBoxLayout(content)
         layout.addWidget(self.target_label)
         layout.addLayout(self.sections_layout)
+        layout.addWidget(self.moon_strip)
         layout.addLayout(self.moons_layout)
         layout.addWidget(self.add_moon_button)
+        layout.addWidget(self.sky_strip)
         layout.addWidget(self.create_button)
         layout.addStretch()
 
@@ -237,7 +241,7 @@ class WizardPage(QWidget):
             with sh.god.scope():
                 failed, reason = build(sections)
                 needs = None if failed else sh.services.tectonics.generation_needs(self.planet.entity_id)
-                system = edits.system() if self.star.entity_id in sh.god.world else None
+                strips = edits.strips(self.planet.entity_id)
         finally:
             sh.logger.disabled = False
         stopped = sections.index(failed) if failed else len(sections)
@@ -250,7 +254,11 @@ class WizardPage(QWidget):
         for section in self.sections():
             if not section.included:
                 section.status.setText("left out")
+        system = strips["system"]
         self.system_strip.show_system(system, self.planet.entity_id)
+        self.moon_strip.show_moons(strips["moons"], None)
+        self.moon_strip.setVisible(bool(self.moons))
+        self.sky_strip.show_sky(strips["sky"])
         notes = system["notes"] if system else []
         self.water_note.setText("\n".join(notes))
         self.water_note.setVisible(bool(notes))

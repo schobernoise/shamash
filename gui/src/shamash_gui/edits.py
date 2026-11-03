@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import shamash as sh
@@ -67,6 +68,69 @@ def system() -> dict | None:
     zone = tuple(sh.utils.units.from_si(d, au) for d in star.habitable_zone)
     notes = [note for note in (water_note(sh.god.summons(p)) for p in star.planets) if note]
     return {"star": star._id, "zone": zone, "planets": planets, "notes": notes}
+
+
+def strips(selected: str | None) -> dict:
+    entity = sh.god.world.get(selected)
+    planet = planet_of(entity)
+    return {
+        "system": system(),
+        "moons": moon_system(planet) if planet else None,
+        "sky": sky(planet) if planet else None,
+        "view": view_of(entity),
+        "selected": selected,
+    }
+
+
+def planet_of(entity):
+    if entity is None:
+        return None
+    if isinstance(entity, sh.models.Planet):
+        return entity
+    for name in ("parent_planet", "parent_celestial_object", "parent_moon_or_planet"):
+        parent = sh.god.world.get(getattr(entity, name, None))
+        if isinstance(parent, sh.models.Planet):
+            return parent
+    return None
+
+
+def view_of(entity) -> str:
+    if isinstance(entity, sh.models.Moon):
+        return "moons"
+    if isinstance(entity, sh.models.Orbit) and isinstance(sh.god.world.get(entity.parent_celestial_object), sh.models.Planet):
+        return "moons"
+    if isinstance(entity, (sh.models.Atmosphere, sh.models.Biosphere)) and planet_of(entity):
+        return "sky"
+    return "system"
+
+
+def moon_system(planet) -> dict | None:
+    moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
+    if not moons:
+        return None
+    try:
+        rows = []
+        for moon in moons:
+            orbit = sh.god.summons(moon.parent_orbit)
+            distances = (orbit.perihelion_distance, orbit.semi_major_axis, orbit.aphelion_distance)
+            rows.append((moon._id, moon.parent_orbit, *(d / planet.radius for d in distances), moon.stable))
+        inner = max(moon.inner_moon_zone for moon in moons) / planet.radius
+        outer = moons[0].outer_moon_zone / planet.radius
+    except sh.core.exceptions.AppError:
+        return None
+    return {"planet": planet._id, "moons": rows, "inner": inner, "outer": outer}
+
+
+def sky(planet) -> dict | None:
+    star = sh.god.summons(planet.parent_star)
+    atmosphere = sh.god.summons_companion(planet._id, sh.models.Atmosphere)
+    try:
+        star_size = sum(star.apparent_size(planet._id)) / 2
+        moons = [(moon._id, math.degrees(moon.apparent_size()), star.star_color[1]) for moon in map(sh.god.summons, planet.moons)]
+        colour = atmosphere.sky_color[1] if atmosphere else None
+    except sh.core.exceptions.AppError:
+        return None
+    return {"planet": planet._id, "star": (star._id, math.degrees(star_size), star.star_color[1]), "moons": moons, "sky": colour}
 
 
 def water_note(planet) -> str | None:

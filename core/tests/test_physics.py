@@ -76,6 +76,26 @@ class EarthReferenceValues(unittest.TestCase):
                 sh.god.summons("earth").surface_temperature[0], 289.3, delta=0.1
             )
 
+    def test_the_moon_from_earth_and_its_eclipses(self):
+        with computed():
+            moon = sh.god.summons("earth_moon_1")
+            self.assertAlmostEqual(moon.apparent_size(), 2 * 1737.4e3 / 384_400e3, delta=1e-5)
+            self.assertEqual(moon.eclipses_possible(), sh.utils.enums.EclipsesPossible.YES)
+
+    def test_a_moon_twice_the_suns_size_hides_it_only_partly(self):
+        with computed(seed_world(Moon={"density": {"value": 3344 / 8, "unit": "kg/m³"}})):
+            moon, sun = sh.god.summons("earth_moon_1"), sh.god.summons("sol")
+            self.assertGreater(moon.apparent_size() / max(sun.apparent_size("earth")), 1.1)
+            self.assertEqual(moon.eclipses_possible(), sh.utils.enums.EclipsesPossible.PARTLY)
+
+    def test_a_total_eclipse_at_one_end_of_the_orbit_counts(self):
+        with computed(seed_world(Moon={"density": {"value": 2307, "unit": "kg/m³"}})):
+            moon, sun = sh.god.summons("earth_moon_1"), sh.god.summons("sol")
+            ratios = sorted(moon.apparent_size() / size for size in sun.apparent_size("earth"))
+            self.assertLess(ratios[0], 1.1)
+            self.assertGreater(ratios[1], 1.1)
+            self.assertEqual(moon.eclipses_possible(), sh.utils.enums.EclipsesPossible.YES)
+
     def test_tectonics(self):
         with computed():
             t = sh.god.summons("earth_tectonics")

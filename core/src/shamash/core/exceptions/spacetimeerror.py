@@ -149,22 +149,27 @@ class OrbitCollisionError(AdditionalInputRequiredError):
         parent_id: str,
         existing_orbit_ids: list,
         details: Optional[Dict[str, Any]] = None,
+        users: Optional[Dict[str, list]] = None,
     ) -> None:
-        message = (
-            "'{}' already has {} orbit(s) ({}); a strategy is required to "
-            "add another.".format(
-                parent_id, len(existing_orbit_ids), ", ".join(existing_orbit_ids)
-            )
+        named = ", ".join(
+            "{} ({})".format(orbit_id, ", ".join(users[orbit_id]))
+            if users and users.get(orbit_id)
+            else orbit_id
+            for orbit_id in existing_orbit_ids
         )
+        message = "'{}' already has {} orbit(s): {}. How should the new orbit fit in?".format(
+            parent_id, len(existing_orbit_ids), named
+        )
+        first = existing_orbit_ids[0]
         if len(existing_orbit_ids) == 1:
             options = {
-                "add": "keep it and add the new orbit alongside",
-                "reuse_first": "wipe it and recreate it as the first orbit",
+                "add": "keep {} and add the new orbit alongside".format(first),
+                "reuse_first": "move {} to the new values and put the new body on it too".format(first),
             }
         else:
             options = {
                 "add": "add the new orbit alongside the existing ones",
-                "regenerate": "respace the existing orbits, reusing their ids",
+                "regenerate": "respace the existing orbits outwards from the new distance, reusing their ids, and put the new body on {}".format(first),
             }
         super().__init__(
             questions=[{"name": "strategy", "question": message, "options": options}],

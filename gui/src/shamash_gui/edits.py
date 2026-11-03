@@ -65,7 +65,26 @@ def system() -> dict | None:
         companions = [planet.parent_orbit, *planet.moons]
         planets.append((planet_id, sh.utils.units.from_si(distance, au), sh.utils.units.from_si(planet.radius, earth), companions))
     zone = tuple(sh.utils.units.from_si(d, au) for d in star.habitable_zone)
-    return {"star": star._id, "zone": zone, "planets": planets}
+    notes = [note for note in (water_note(sh.god.summons(p)) for p in star.planets) if note]
+    return {"star": star._id, "zone": zone, "planets": planets, "notes": notes}
+
+
+def water_note(planet) -> str | None:
+    distance = sh.god.summons(planet.parent_orbit).semi_major_axis
+    inner, outer = sh.god.summons(planet.parent_star).habitable_zone
+    if not inner <= distance <= outer:
+        return None
+    try:
+        temperatures = planet.surface_temperature
+    except sh.core.exceptions.AppError:
+        return None
+    freezing, boiling, _ = sh.utils.property_band(type(planet), "surface_temperature")
+    shown = " to ".join("{:.0f} K".format(t) for t in sorted(set(round(t) for t in temperatures)))
+    if max(temperatures) < freezing:
+        return "{}: {}, below freezing although inside the habitable zone: lower greenhouse_effect or albedo_bond warms it".format(planet._id, shown)
+    if min(temperatures) > boiling:
+        return "{}: {}, above boiling although inside the habitable zone: raise greenhouse_effect or albedo_bond cools it".format(planet._id, shown)
+    return None
 
 
 def computed_gauge(entity, name: str, dumped) -> tuple | None:

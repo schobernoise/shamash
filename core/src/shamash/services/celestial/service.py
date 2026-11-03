@@ -72,7 +72,9 @@ class CelestialService:
 
         if strategy is None:
             raise sh.core.exceptions.OrbitCollisionError(
-                parent_id, [o._id for o in existing]
+                parent_id,
+                [o._id for o in existing],
+                users={o._id: sh.services.EditService().dependents(o._id) for o in existing},
             )
 
         if strategy == "add":

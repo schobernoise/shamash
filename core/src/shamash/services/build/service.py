@@ -32,6 +32,22 @@ def needs_export(directory: Path, body_id: str) -> bool:
     return any(not png.is_file() or png.stat().st_mtime < drawn for png in exported(directory, body_id))
 
 
+def newest(directory: Path, manifest: dict, own: list) -> float:
+    read = [
+        path
+        for body_id in manifest["bodies"]
+        for path in (directory / body_id).rglob("*")
+        if path.is_file() and not path.name.endswith(".aux.xml")
+    ]
+    return max(path.stat().st_mtime for path in read + own)
+
+
+def current(outputs: list, directory: Path, manifest: dict, own: list) -> bool:
+    return all(path.is_file() for path in outputs) and min(
+        path.stat().st_mtime for path in outputs
+    ) > newest(directory, manifest, own)
+
+
 def export_commands(directory: Path, manifest: dict, inkscape: str) -> list:
     commands = []
     for body_id, body in manifest["bodies"].items():
@@ -68,7 +84,7 @@ class BuildService:
         self.run = run
         self.env = dict(os.environ if env is None else env)
 
-    def steps(self) -> list:
+    def steps(self, incremental: bool = False) -> list:
         cartography = sh.services.CartographyService()
         return [
             ("tectonics", "reconstruct the tectonics", sh.services.TectonicsService().prepare),
@@ -82,13 +98,13 @@ class BuildService:
             ("export", "export the PNGs from Inkscape", self.export),
             ("georeference", "georeference the PNGs", cartography.georeference_exports),
             ("qgis-inputs", "write the QGIS inputs", cartography.write_qgis),
-            ("qgis", "build the QGIS projects", self.qgis),
+            ("qgis", "build the QGIS projects", lambda d: self.qgis(d, incremental)),
             ("blender-inputs", "write the Blender inputs", sh.services.SceneService().write_blender),
-            ("blender", "build the Blender scene", self.blender),
+            ("blender", "build the Blender scene", lambda d: self.blender(d, incremental)),
         ]
 
     def build(self, directory: Path, names=None) -> None:
-        steps = self.steps()
+        steps = self.steps(incremental=names is not None)
         unknown = sorted(set(names or ()) - {name for name, _, _ in steps})
         if unknown:
             raise ValueError("no build step {}; the steps are {}".format(", ".join(unknown), ", ".join(n for n, _, _ in steps)))
@@ -113,14 +129,24 @@ class BuildService:
         for command in commands:
             self.run(command, directory, self.env)
 
-    def qgis(self, directory: Path) -> None:
+    def qgis(self, directory: Path, incremental: bool = False) -> None:
         manifest = sh.services.cartography.read_manifest(directory)
         if not any((directory / body / "map.png").is_file() for body in manifest["bodies"]):
             sh.logger.info("the QGIS projects wait for the first export")
             return
+        projects = [directory / "qgis" / "{}.qgz".format(body_id) for body_id in manifest["bodies"]]
+        own = [directory / "qgis" / "project.json", directory / "qgis" / "build_project.py"]
+        if incremental and current(projects, directory, manifest, own):
+            sh.logger.info("the QGIS projects are newer than everything they read")
+            return
         command = [self.program("QGIS_PYTHON"), "qgis/build_project.py", "--overwrite"]
         self.run(command, directory, {**self.env, "QT_QPA_PLATFORM": "offscreen"})
 
-    def blender(self, directory: Path) -> None:
+    def blender(self, directory: Path, incremental: bool = False) -> None:
+        manifest = sh.services.cartography.read_manifest(directory)
+        own = [directory / "blender" / "scene.json", directory / "blender" / "build_scene.py"]
+        if incremental and current([directory / "blender" / "scene.blend"], directory, manifest, own):
+            sh.logger.info("the Blender scene is newer than everything it reads")
+            return
         command = [self.program("BLENDER"), "-b", "--python-exit-code", "1", "-P", "blender/build_scene.py", "--", "--overwrite"]
         self.run(command, directory, self.env)

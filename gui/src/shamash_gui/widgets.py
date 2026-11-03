@@ -220,6 +220,8 @@ class Gauge(QWidget):
             painter.fillRect(left, bar.top() + GAUGE_BAND_INSET, max(right - left, 1), bar.height() - 2 * GAUGE_BAND_INSET, dim)
         for value in self.values:
             x = bar.left() + round(self.position(value) * (bar.width() - GAUGE_MARKER_WIDTH))
+            if self.outside:
+                painter.fillRect(x - 1, self.rect().top(), GAUGE_MARKER_WIDTH + 2, self.height(), bright)
             painter.fillRect(x, self.rect().top(), GAUGE_MARKER_WIDTH, self.height(), black if self.outside else bright)
         painter.end()
 

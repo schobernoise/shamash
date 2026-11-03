@@ -10,7 +10,7 @@ The example world is *kaelis* (the star), *tarn* (the planet), *ira* and *osk* (
 - Inkscape, QGIS and Blender in their default install folders. shamash finds them by itself.
 - An empty folder for the world.
 
-One habit helps throughout: **after every change, wait until the progress bar under the log says `done`**. Once the planet is mapped (step 8), each save brings the map layers, the Inkscape export, the QGIS projects and the Blender scene up to date by itself. That takes a minute or two, and buttons stay grey until it ends. There is no refresh button to remember.
+One habit helps throughout: **after every change, wait until the progress bar under the log says `done`**. Once the planet is mapped (step 8), each save brings the map layers, the Inkscape export, the QGIS projects and the Blender scene up to date by itself. That takes from a quarter of a minute (a change to a field, which rebuilds only the Blender scene) to about a minute and a half (a repainted map, which also rebuilds the QGIS projects), and buttons stay grey until it ends. There is no refresh button to remember.
 
 ## 1. A world
 
@@ -67,7 +67,7 @@ The plates are generated from it. Without it, the Tectonics page says *add a Tec
 1. Select *tarn* in the Object Manager and press **add child…**. The page opens on **Moon** on *tarn*.
 2. Fill in **mass** in Moon masses (0.5), **density** in kg/m³ (3300; the Moon is 3344), and the two albedos (0.12 each). Press **create**.
 3. As for the planet, the page scrolls to *Orbit semi_major_axis*, now in **km**. Type 300000 and press **create**.
-4. Repeat for the second moon (*osk*: mass 0.05, density 2000, albedos 0.1, at 120000 km). It asks one more thing: *'tarn' already has 1 orbit(s); a strategy is required to add another*. Keep **keep it and add the new orbit alongside**. The other choice, *wipe it and recreate it as the first orbit*, replaces the first moon's orbit.
+4. Repeat for the second moon (*osk*: mass 0.05, density 2000, albedos 0.1, at 120000 km). It asks one more thing: *'tarn' already has 1 orbit(s): orbit_2 (ira). How should the new orbit fit in?* Choose **keep orbit_2 and add the new orbit alongside**. The other choice, *move orbit_2 to the new values and put the new body on it too*, would put both moons on one orbit.
 
 The strip shows two ticks under the planet, one per moon.
 

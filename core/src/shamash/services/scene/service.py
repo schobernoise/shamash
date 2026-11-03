@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-import shutil
 from pathlib import Path
 
 import shamash as sh
@@ -196,10 +195,11 @@ class SceneService:
         }
         blender = directory / "blender"
         blender.mkdir(exist_ok=True)
-        (blender / "scene.json").write_text(json.dumps(scene) + "\n", encoding="utf-8")
+        sh.utils.write_if_changed(blender / "scene.json", json.dumps(scene) + "\n")
         script = blender / "build_scene.py"
-        shutil.copyfile(
-            sh.services.cartography.APPS / "blender" / "build_scene.py", script
+        sh.utils.write_if_changed(
+            script,
+            (sh.services.cartography.APPS / "blender" / "build_scene.py").read_text(encoding="utf-8"),
         )
         sh.logger.info(
             "Wrote %s (%s in %d frames). Build the scene with: "

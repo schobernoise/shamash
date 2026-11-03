@@ -48,7 +48,7 @@ class Build(unittest.TestCase):
 
     def test_each_step_announces_itself_and_runs_in_order(self):
         service, called = self.service(), []
-        service.steps = lambda: [(name, "do " + name, lambda d, n=name: called.append(n)) for name in ORDER]
+        service.steps = lambda incremental=False: [(name, "do " + name, lambda d, n=name: called.append(n)) for name in ORDER]
         logging.disable(logging.NOTSET)
         with self.assertLogs(sh.logger, "INFO") as logs:
             service.build(self.directory, sh.services.build.LAYERS)
@@ -87,6 +87,35 @@ class Build(unittest.TestCase):
         command, cwd, env = self.ran[0]
         self.assertEqual(command[1:], ["qgis/build_project.py", "--overwrite"])
         self.assertEqual(env["QT_QPA_PLATFORM"], "offscreen")
+
+    def outputs_newer_than_their_inputs(self) -> float:
+        for path in ("earth/map.png", "qgis/project.json", "qgis/build_project.py", "blender/scene.json", "blender/build_scene.py"):
+            (self.directory / path).parent.mkdir(exist_ok=True)
+            (self.directory / path).write_bytes(b"")
+        later = time.time() + 60
+        for path in ("qgis/earth.qgz", "qgis/earth_moon_1.qgz", "blender/scene.blend"):
+            (self.directory / path).write_bytes(b"")
+            os.utime(self.directory / path, (later, later))
+        return later
+
+    def test_the_layer_build_skips_qgis_and_blender_newer_than_what_they_read(self):
+        later = self.outputs_newer_than_their_inputs()
+        statistics = self.directory / "earth" / "map.png.aux.xml"
+        statistics.write_bytes(b"")
+        os.utime(statistics, (later + 60, later + 60))
+        self.service().qgis(self.directory, incremental=True)
+        self.service().blender(self.directory, incremental=True)
+        self.assertEqual(self.ran, [])
+        self.service().qgis(self.directory)
+        self.service().blender(self.directory)
+        self.assertEqual(len(self.ran), 2)
+
+    def test_a_changed_input_rebuilds_them_in_the_layer_build(self):
+        later = self.outputs_newer_than_their_inputs()
+        os.utime(self.directory / "earth_moon_1" / "map.svg", (later + 60, later + 60))
+        self.service().qgis(self.directory, incremental=True)
+        self.service().blender(self.directory, incremental=True)
+        self.assertEqual(len(self.ran), 2)
 
     def test_a_missing_program_is_named_with_its_variable(self):
         service = self.service(PATH="", QGIS_PYTHON="no-such-qgis-python")

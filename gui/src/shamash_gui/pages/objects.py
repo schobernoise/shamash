@@ -28,6 +28,7 @@ class ObjectsPage(QWidget):
         self.form.edited.connect(self.debounce.start)
         self.computed = QVBoxLayout()
         self.system_strip = SystemStrip()
+        self.water_note = QLabel(wordWrap=True, objectName="caveat", visible=False)
         self.save_button = QPushButton("save", clicked=self.save)
         self.delete_button = ConfirmButton("delete", self.delete, self.delete_consequence)
         self.add_button = QPushButton("add child…", clicked=self.add_child)
@@ -44,7 +45,7 @@ class ObjectsPage(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
-        for widget in (self.notice, self.type_filter, self.entity, self.system_strip):
+        for widget in (self.notice, self.type_filter, self.entity, self.system_strip, self.water_note):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
         for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
@@ -89,14 +90,14 @@ class ObjectsPage(QWidget):
     def show_selected(self) -> None:
         entity_id = self.entity.currentText()
         if not entity_id or self.world is None:
-            self.system_strip.show_system(None, None)
+            self.show_system(None, None)
             return
         with sh.god.scope():
             sh.services.Worldloader().load(self.world)
             entity = sh.god.summons(entity_id)
             self.form.show_entity(entity)
             self.show_computed(edits.computed_values(entity))
-            self.system_strip.show_system(edits.system(), entity_id)
+            self.show_system(edits.system(), entity_id)
 
     def clear_computed(self) -> None:
         while self.computed.count():
@@ -125,7 +126,13 @@ class ObjectsPage(QWidget):
             self.computed.addWidget(QLabel("✗ {}".format(error), wordWrap=True))
             return
         self.show_computed(rows)
+        self.show_system(system, entity_id)
+
+    def show_system(self, system: dict | None, entity_id: str | None) -> None:
         self.system_strip.show_system(system, entity_id)
+        notes = system["notes"] if system else []
+        self.water_note.setText("\n".join(notes))
+        self.water_note.setVisible(bool(notes))
 
     def save(self) -> None:
         typed = self.form.typed()

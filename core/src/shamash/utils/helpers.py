@@ -31,6 +31,13 @@ def _to_plain(value):
     return value
 
 
+def write_if_changed(path: Path, text: str) -> bool:
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
 def replace_file(temporary: Path, target: Path) -> None:
     for attempt in range(REPLACE_ATTEMPTS):
         try:

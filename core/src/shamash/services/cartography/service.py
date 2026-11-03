@@ -492,12 +492,14 @@ class CartographyService:
             )
         qgis = directory / "qgis"
         qgis.mkdir(exist_ok=True)
-        (qgis / "project.json").write_text(
-            json.dumps({"shamash_core": sh.__version__, "bodies": bodies}, indent=2)
-            + "\n",
-            encoding="utf-8",
+        sh.utils.write_if_changed(
+            qgis / "project.json",
+            json.dumps({"shamash_core": sh.__version__, "bodies": bodies}, indent=2) + "\n",
         )
-        shutil.copyfile(APPS / "qgis" / "build_project.py", qgis / "build_project.py")
+        sh.utils.write_if_changed(
+            qgis / "build_project.py",
+            (APPS / "qgis" / "build_project.py").read_text(encoding="utf-8"),
+        )
         sh.logger.info(
             "Wrote %s. Build the projects with QGIS's Python: "
             "QT_QPA_PLATFORM=offscreen python3 %s -- or in QGIS's Python console: "
@@ -923,13 +925,13 @@ def georeference(png: Path, radius: float, wkt: str, elevation=None) -> None:
                 low, (high - low) / (2**depth - 1)
             )
         )
-    png.with_suffix(".pgw").write_text(
-        "\n".join(map(repr, world_file(radius, width))) + "\n", encoding="utf-8"
+    sh.utils.write_if_changed(
+        png.with_suffix(".pgw"), "\n".join(map(repr, world_file(radius, width))) + "\n"
     )
-    png.with_name(png.name + ".aux.xml").write_text(
+    sh.utils.write_if_changed(
+        png.with_name(png.name + ".aux.xml"),
         '<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">{}</SRS>\n{}'
         "</PAMDataset>\n".format(escape(wkt), band),
-        encoding="utf-8",
     )
     sh.logger.info("Georeferenced %s (%d x %d px)", png, width, height)
 

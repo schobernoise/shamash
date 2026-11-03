@@ -119,6 +119,21 @@ class Conflicts(unittest.TestCase):
             self.assertEqual(orbit._id, "second_orbit")
             self.assertEqual(len(sh.god.summons_all_of_type(sh.models.Orbit)), 3)
 
+    def test_an_orbit_collision_names_who_uses_the_existing_orbit(self):
+        with computed():
+            with self.assertRaises(sh.core.exceptions.AdditionalInputRequiredError) as caught:
+                sh.services.CreateService(ask=sh.services.refuse_to_ask).create(
+                    "Orbit",
+                    "sol",
+                    entity_id="second_orbit",
+                    values={"semi_major_axis": "1.5:ASol"},
+                )
+            existing = sh.god.summons("earth").parent_orbit
+        (question,) = caught.exception.details["questions"]
+        self.assertIn("{} (earth)".format(existing), question["question"])
+        self.assertEqual(list(question["options"]), ["add", "reuse_first"])
+        self.assertIn("move {}".format(existing), question["options"]["reuse_first"])
+
     def test_a_free_orbit_is_offered_before_making_another(self):
         with computed():
             service = sh.services.CreateService(

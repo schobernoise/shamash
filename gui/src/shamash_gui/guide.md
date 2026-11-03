@@ -31,7 +31,7 @@ On **Simulate Tectonics**, **generate plate layout** creates phase-1 plates, the
 The last part keeps itself up to date: after every step you run, every edit in the Object Manager, and every time a map.svg or world.yml is saved outside the window, shamash redraws its layers, exports what changed, and rebuilds the QGIS projects and the Blender scene by itself. Only the simulations wait for their buttons.
 
 ### 6. The steps on their own
-Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "↻ reopen".
+Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. On Shape Topography, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "↻ reopen".
 
 ### Cities, objects and lights
 Draw Networks places the cities (sizes by Zipf's rule, places by how well the land would feed them), routes roads and sea lanes between them, and places other objects from recipes in `map.yml`, under `bodies.<id>.objects`:

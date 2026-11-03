@@ -790,6 +790,7 @@ exactly the old code path. Two meanings, decided with Fabian:
     `largest`), so ranks are renumbered over the merged list. A fixed city
     moved in cities.gpkg outside the area stays at its old place too until a
     global run.
+- **A new DEM in an area** (2026-11-03): `dem.build(area=, fresh=True)` blends the area's terrain into `sea_level()` (heights 0, their 8-bit greys) instead of the DEM already in `out`, so nothing earlier is needed and outside the area is sea level; `--fresh` on the CLI's `dem`. Without an area `fresh` changes nothing.
 - **Not climate**: an energy balance and moisture transport are global, so a
   regional climate does not make sense. It is rebuilt globally on the changed
   DEM.

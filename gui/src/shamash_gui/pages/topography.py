@@ -18,6 +18,8 @@ class TopographyPage(QWidget):
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.dem_label = QLabel(wordWrap=True)
         self.settings = SettingsForm("terrain")
+        self.settings.choices["fresh"].changed.connect(self.show_clip)
+        self.settings.area.currentIndexChanged.connect(lambda _: self.show_clip())
         self.build_button = ConfirmButton("build topography", self.build, lambda: [main.inkscape_warning()])
         content = QWidget()
         outer = QVBoxLayout(self)
@@ -47,7 +49,12 @@ class TopographyPage(QWidget):
             built = time.strftime("%Y-%m-%d %H:%M", time.localtime(pipeline.modified(state.built)))
             self.dem_label.setText("DEM built {}{}".format(built, pipeline.stale_note(state)))
         self.settings.show_settings(project, body_id)
+        self.show_clip()
         self.build_button.setEnabled(not self.main.busy)
+
+    def show_clip(self) -> None:
+        fresh, area = self.settings.choices["fresh"].currentData(), self.settings.area.currentData()
+        self.settings.choices["clip"].setEnabled(fresh == 1 and bool(area))
 
     def build(self) -> None:
         if self.settings.commit() is None:

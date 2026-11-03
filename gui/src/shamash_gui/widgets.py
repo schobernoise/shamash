@@ -2,9 +2,10 @@ import html
 import math
 import time
 
-from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QComboBox,
     QFormLayout,
     QGridLayout,
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QSizePolicy,
     QSlider,
@@ -60,6 +62,8 @@ SLIDER_SPANS = {
 }
 CHOICES = {
     ("terrain", "continents"): ((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),
+    ("terrain", "fresh"): ((0, "on the existing topography"), (1, "a new one")),
+    ("terrain", "clip"): ((1, "only in the area, sea level elsewhere"), (0, "over the whole globe")),
 }
 STRIP_STEPS = ("tectonics", "terrain", "climate", "erosion", "hydrology", "deserts", "networks", "export")
 STRIP_LABELS = {"hydrology": "rivers"}
@@ -550,6 +554,35 @@ def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
     chooser.blockSignals(False)
 
 
+class Toggle(QWidget):
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.group = QButtonGroup(self)
+        self.group.idToggled.connect(lambda _, checked: checked and self.changed.emit())
+        self.values = []
+        self.layout_ = QVBoxLayout(self)
+        self.layout_.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, label: str, value) -> None:
+        button = QRadioButton(label)
+        self.group.addButton(button, len(self.values))
+        self.values.append(value)
+        self.layout_.addWidget(button)
+
+    def findData(self, value) -> int:
+        return self.values.index(value) if value in self.values else -1
+
+    def setCurrentIndex(self, index: int) -> None:
+        if index >= 0:
+            self.group.button(index).setChecked(True)
+
+    def currentData(self):
+        index = self.group.checkedId()
+        return self.values[index] if index >= 0 else None
+
+
 def chooser() -> QComboBox:
     return QComboBox(
         sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
@@ -562,7 +595,11 @@ class SettingsForm(QWidget):
         super().__init__()
         self.section = section
         self.defaults = sh.services.cartography.PLACEMENTS[section]
-        self.choices = {key: chooser() for key in self.defaults if (section, key) in CHOICES}
+        self.choices = {
+            key: Toggle() if len(CHOICES[(section, key)]) == 2 else chooser()
+            for key in self.defaults
+            if (section, key) in CHOICES
+        }
         for key, combo in self.choices.items():
             for value, label in CHOICES[(section, key)]:
                 combo.addItem(label, value)

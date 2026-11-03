@@ -43,7 +43,7 @@ OBSERVER = {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
 
 TECTONICS = {"duration": 200.0, "step": 10.0, "seed": 0, "resolution": 1.0}
 
-TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0, "continents": 0}
+TERRAIN = {"resolution": 0.1, "seed": 0, "area": 0, "continents": 0, "fresh": 0, "clip": 1}
 
 CLIMATE = {
     "resolution": 1.0,
@@ -1091,6 +1091,14 @@ def checked_manifest(path: Path, manifest: dict) -> dict:
                 "at 0 Ma or 1 for those drawn in {}/continents.gpkg".format(
                     body_id, body_id
                 ),
+            )
+        terrain = placement(body, "terrain", TERRAIN)
+        if terrain["fresh"] not in (0, 1) or terrain["clip"] not in (0, 1):
+            raise sh.core.exceptions.MapProjectError(
+                str(path),
+                "bodies.{}.terrain.fresh is 0 to build on the existing DEM or 1 for a "
+                "new one, and terrain.clip 1 to clip a new one to the area or 0 to "
+                "build it over the whole globe".format(body_id),
             )
         timeline = placement(body, "tectonics", TECTONICS)
         if not 0 < timeline["resolution"] <= 5:

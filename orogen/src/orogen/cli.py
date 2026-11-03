@@ -65,6 +65,7 @@ def run_dem(args, grid, crs):
         crs,
         aoi(args),
         None if args.continents is None else polygons(args.continents),
+        args.fresh,
     )
     print(
         "elevation {:.0f}..{:.0f} m, land {:.1%} of cells".format(
@@ -360,6 +361,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         type=Path,
         help="dem: a GeoJSON of lon/lat polygons, the land instead of the phase's "
         "continents at 0 Ma; the boundaries stay the phase's",
+    )
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="dem with --aoi: a new DEM, the area's terrain at sea level elsewhere, "
+        "instead of the area blended into the DEM already in OUT",
     )
     parser.add_argument(
         "--input",

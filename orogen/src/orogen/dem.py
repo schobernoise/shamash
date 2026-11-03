@@ -95,6 +95,11 @@ def previous(out, grid, elevation) -> dict:
     }
 
 
+def sea_level(grid, elevation) -> dict:
+    heights = numpy.zeros((grid.height, grid.width))
+    return {"heights": heights, "grey": grid.png8_grey(heights, *elevation)}
+
+
 def build(
     directory,
     out,
@@ -107,8 +112,12 @@ def build(
     crs=None,
     area=None,
     continents=None,
+    fresh=False,
 ):
-    kept = None if area is None else previous(out, grid, elevation)
+    if area is None:
+        kept = None
+    else:
+        kept = sea_level(grid, elevation) if fresh else previous(out, grid, elevation)
     land = (
         phase.present_land(directory)
         if continents is None

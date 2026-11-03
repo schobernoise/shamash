@@ -110,6 +110,9 @@ class TerrainService:
             body_id, entry["elevation"]
         )[0]
         out = terrain_directory(directory, body_id)
+        fresh = bool(settings["fresh"])
+        if fresh and not settings["clip"]:
+            area = 0
         polygons = sh.services.areas.area_polygons(directory, body_id, area)
         continents = (
             None
@@ -117,10 +120,11 @@ class TerrainService:
             else drawn_continents(directory, body_id)
         )
         sh.logger.info(
-            "%s: building the terrain of %s %s, on %s",
+            "%s: building the terrain of %s %s%s, on %s",
             body_id,
             phase,
             sh.services.areas.described(directory, body_id, area),
+            "" if polygons is None else " as a new DEM, at sea level outside" if fresh else " on the existing DEM",
             (
                 "its continents at 0 Ma"
                 if continents is None
@@ -138,6 +142,7 @@ class TerrainService:
             int(settings["seed"]),
             area=polygons,
             continents=continents,
+            fresh=fresh,
         )
         sh.logger.info(
             "%s: elevation %.0f..%.0f m, land %.1f%% of cells",

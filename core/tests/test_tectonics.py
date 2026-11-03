@@ -736,6 +736,44 @@ class Terrain(SeedProject, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "build the terrain everywhere first"):
             self.build()
 
+    def heights(self):
+        out = self.project / "earth" / "terrain"
+        return read_png16(out / "dem.png", *json.loads((out / "dem.json").read_text())["elevation"])
+
+    def area_weight(self):
+        with computed():
+            radius = sh.god.summons("earth").radius
+        return Grid(1.0).area_weight([WEST], radius)
+
+    def test_a_new_dem_clipped_to_an_area_is_sea_level_outside_it(self):
+        self.draw()
+        self.prepare()
+        draw_areas(self.project, "earth", WEST)
+        self.built_dem(resolution=1, seed=0, area=1, fresh=1)
+        clipped = self.heights()
+        self.built_dem(area=0, fresh=0)
+        everywhere = self.heights()
+        weight = self.area_weight()
+        self.assertTrue((abs(clipped[weight == 0]) < 1e-6).all())
+        self.assertTrue((clipped[weight == 1] == everywhere[weight == 1]).all())
+        self.assertFalse((everywhere[weight == 0] == 0).all())
+
+    def test_a_new_dem_not_clipped_is_the_whole_globe(self):
+        self.draw()
+        self.prepare()
+        draw_areas(self.project, "earth", WEST)
+        everywhere = self.built_dem(resolution=1, seed=0)
+        unclipped = self.built_dem(area=1, fresh=1, clip=0)
+        self.assertTrue((unclipped[0] == everywhere[0]).all())
+        self.assertTrue((unclipped[1] == everywhere[1]).all())
+
+    def test_fresh_and_clip_are_0_or_1(self):
+        for key in ("fresh", "clip"):
+            with self.subTest(key=key), self.assertRaisesRegex(
+                sh.core.exceptions.MapProjectError, "terrain.fresh is 0"
+            ):
+                sh.services.cartography.set_body_settings(self.project, "earth", "terrain", {key: 2})
+
     def land_share(self, inside) -> tuple:
         out = self.project / "earth" / "terrain"
         elevation = json.loads((out / "dem.json").read_text())["elevation"]

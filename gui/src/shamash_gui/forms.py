@@ -49,7 +49,7 @@ def typed_number(text: str) -> float | None:
 def gauged(edit, span: tuple | None) -> Gauge | None:
     if span is None:
         return None
-    gauge = Gauge(*span)
+    gauge = Gauge(*span, edit=edit)
     gauge.set_value(typed_number(edit.text()))
     edit.textChanged.connect(lambda text: gauge.set_value(typed_number(text)))
     return gauge

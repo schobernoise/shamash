@@ -3,7 +3,7 @@ import math
 import time
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -167,11 +167,15 @@ class ConfirmButton(QPushButton):
 
 
 class Gauge(QWidget):
-    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None, edit: QLineEdit | None = None):
         super().__init__(objectName="gauge")
         self.low, self.high, self.scale, self.plausible, self.band = low, high, scale, plausible, band
+        self.edit = edit
         self.values = ()
         self.setFixedHeight(GAUGE_HEIGHT)
+        if edit is not None:
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
 
     def set_value(self, value: float | None) -> None:
         self.set_values(() if value is None else (value,))
@@ -200,19 +204,73 @@ class Gauge(QWidget):
             low, high, value = math.log10(low), math.log10(high), math.log10(value)
         return min(max((value - low) / (high - low), 0.0), 1.0)
 
+    def value_at(self, share: float) -> float:
+        share = min(max(share, 0.0), 1.0)
+        if self.scale == "log":
+            return self.low * (self.high / self.low) ** share
+        return self.low + (self.high - self.low) * share
+
+    def ends(self) -> tuple:
+        return "{:.3g}".format(self.low), "{:.3g}".format(self.high)
+
+    def bar(self) -> QRect:
+        metrics, (low_text, high_text) = self.fontMetrics(), self.ends()
+        gap = GAUGE_TEXT_GAP
+        return self.rect().adjusted(
+            metrics.horizontalAdvance(low_text) + gap, GAUGE_BAR_INSET, -metrics.horizontalAdvance(high_text) - gap, -GAUGE_BAR_INSET
+        )
+
+    def share(self) -> float:
+        return self.position(self.value) if self.value is not None else 0.0
+
+    def set_share(self, share: float) -> None:
+        text = "{:g}".format(float("{:.3g}".format(self.value_at(share))))
+        self.edit.setText(text)
+        self.edit.textEdited.emit(text)
+
+    def mousePressEvent(self, event) -> None:
+        if self.edit is None:
+            return super().mousePressEvent(event)
+        self.dragged(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.edit is None or not event.buttons() & Qt.MouseButton.LeftButton:
+            return super().mouseMoveEvent(event)
+        self.dragged(event)
+
+    def dragged(self, event) -> None:
+        bar = self.bar()
+        self.set_share((event.position().x() - bar.left()) / max(bar.width(), 1))
+
+    def keyPressEvent(self, event) -> None:
+        step = 0.1 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0.01
+        moves = {
+            Qt.Key.Key_Left: self.share() - step,
+            Qt.Key.Key_Right: self.share() + step,
+            Qt.Key.Key_Home: 0.0,
+            Qt.Key.Key_End: 1.0,
+        }
+        if self.edit is None or event.key() not in moves:
+            return super().keyPressEvent(event)
+        self.set_share(moves[event.key()])
+
+    def focusInEvent(self, event) -> None:
+        self.update()
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event) -> None:
+        self.update()
+        super().focusOutEvent(event)
+
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
-        low_text, high_text = "{:.3g}".format(self.low), "{:.3g}".format(self.high)
-        metrics = painter.fontMetrics()
-        gap = GAUGE_TEXT_GAP
-        bar = self.rect().adjusted(
-            metrics.horizontalAdvance(low_text) + gap, GAUGE_BAR_INSET, -metrics.horizontalAdvance(high_text) - gap, -GAUGE_BAR_INSET
-        )
+        low_text, high_text = self.ends()
+        bar = self.bar()
         painter.setPen(dim)
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, low_text)
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, high_text)
-        painter.setPen(bright if self.plausible else dim)
+        painter.setPen(QPen(bright if self.plausible or self.hasFocus() else dim, 2 if self.hasFocus() else 1))
         painter.setBrush(bright if self.outside else Qt.BrushStyle.NoBrush)
         painter.drawRect(bar.adjusted(0, 0, -1, -1))
         if self.band:

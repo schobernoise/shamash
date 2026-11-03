@@ -13,7 +13,7 @@ Choose a folder on the home page. An empty folder offers **new world**:
 The world is saved as `world.yml` in the folder.
 
 ### 2. Object Manager
-Pick an object to edit its fields; computed values update as you type. **add object…** creates a new one (a star first, then planets, moons, atmospheres and other companions). **add child…** creates one hanging off the selected object. **delete…** removes it, and with confirmation everything that hangs off it.
+Pick an object to edit its fields; computed values update as you type. The bar under a field shows where its value sits among real bodies, and you can drag it, or click it and use the arrow keys (Shift for bigger steps), instead of typing; a precise value or one outside the bar is still typed. **add object…** creates a new one (a star first, then planets, moons, atmospheres and other companions). **add child…** creates one hanging off the selected object. **delete…** removes it, and with confirmation everything that hangs off it.
 
 ### 3. Map a body
 Once the world has a planet or moon, **map a body** starts the map project in the same folder: `map.yml`, one Inkscape template per body (its moons come along) and the build scripts.

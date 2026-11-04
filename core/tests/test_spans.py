@@ -46,6 +46,17 @@ class Spans(unittest.TestCase):
                     self.assertLessEqual(value, high)
         self.assertGreater(checked, 20)
 
+    def test_every_field_with_choices_holds_one_of_them(self):
+        checked = 0
+        for entity in self.world.values():
+            for field in dataclasses.fields(entity):
+                choices = sh.utils.field_choices(field)
+                if choices is not None:
+                    checked += 1
+                    with self.subTest(entity=entity._id, field=field.name):
+                        self.assertIn(getattr(entity, field.name), [value for value, _ in choices])
+        self.assertGreater(checked, 0)
+
     def test_an_orbit_is_judged_by_its_parent(self):
         orbits = [e for e in self.world.values() if isinstance(e, sh.models.Orbit)]
         field = next(f for f in dataclasses.fields(sh.models.Orbit) if f.name == "semi_major_axis")

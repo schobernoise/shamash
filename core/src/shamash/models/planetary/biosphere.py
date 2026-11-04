@@ -26,6 +26,9 @@ class Biosphere(sh.models.Metaphysical):
     photosynthesis_type: str = field(
         default=sh.utils.enums.PhotosynthesisType.OXYGENIC.value,
         metadata={
+            "choices": tuple(
+                (kind.value, kind.value) for kind in sh.utils.enums.PhotosynthesisType
+            ),
             "description": "\"oxygenic\" or \"anoxygenic\" -- sets the red "
             "limit pigments can usefully absorb (700 nm oxygenic, further "
             "into the near-infrared for anoxygenic). Plain str, not an "

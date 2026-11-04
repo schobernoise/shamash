@@ -72,6 +72,7 @@ class Orbit(sh.models.Metaphysical):
     raan: float | None = field(
         default=None,
         metadata={
+            "domain": sh.utils.span(0, 360, sh.utils.units.AngleUnit.DEG),
             "si_unit": sh.utils.units.AngleUnit.RAD,
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "description": "Longitude of the ascending node, 0-360°: where "

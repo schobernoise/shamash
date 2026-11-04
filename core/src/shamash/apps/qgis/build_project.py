@@ -18,6 +18,7 @@ from qgis.core import (
     QgsFillSymbol,
     QgsHillshadeRenderer,
     QgsLineSymbol,
+    QgsMapLayer,
     QgsMarkerLineSymbolLayer,
     QgsMarkerSymbol,
     QgsMultiBandColorRenderer,
@@ -51,6 +52,7 @@ except (ImportError, AttributeError):
 from qgis.PyQt.QtGui import QColor
 
 HERE = Path(__file__).resolve().parent
+REFRESH_MS = 5000
 
 MOTION_COLUMNS = (("direction", DOUBLE), ("speed", DOUBLE), ("spin", DOUBLE))
 
@@ -647,6 +649,20 @@ def wind_symbol(colour):
     return symbol
 
 
+def refreshed(project):
+    if not hasattr(QgsMapLayer, "setAutoRefreshMode"):
+        print(
+            "QGIS {} has no reload-data auto-refresh (3.34+): reopen the project to see rebuilt layers".format(
+                Qgis.QGIS_VERSION
+            )
+        )
+        return
+    for layer in project.mapLayers().values():
+        if ".gpkg" not in layer.source():
+            layer.setAutoRefreshMode(Qgis.AutoRefreshMode.ReloadData)
+            layer.setAutoRefreshInterval(REFRESH_MS)
+
+
 def add_phase(project, body, phase, crs, latest):
     gpkg = (HERE / phase["gpkg"]).resolve()
     phase_group = project.layerTreeRoot().insertGroup(
@@ -709,6 +725,21 @@ def add_phase(project, body, phase, crs, latest):
         layer.setReadOnly(not latest)
         project.addMapLayer(layer, False)
         drawn.addLayer(layer)
+    seed = (HERE / phase["seed"]).resolve()
+    if (seed / "plates.json").is_file():
+        generated = phase_group.insertGroup(1, "generated")
+        for name, _, _ in reversed(TECTONIC_LAYERS):
+            layer = QgsVectorLayer(
+                str(seed / (name + ".geojson")), "generated {}".format(name), "ogr"
+            )
+            if not layer.isValid():
+                raise RuntimeError("{}: QGIS cannot read {}.geojson".format(seed, name))
+            layer.setCrs(crs)
+            layer.setReadOnly(True)
+            project.addMapLayer(styled(layer, name), False)
+            generated.addLayer(layer)
+        generated.setItemVisibilityChecked(False)
+        generated.setExpanded(False)
 
 
 def build(overwrite):
@@ -760,6 +791,7 @@ def build(overwrite):
             add_continents(project, body, geographic)
         if "areas" in body:
             add_areas(project, body, geographic)
+        refreshed(project)
         if not project.write(str(targets[body["id"]])):
             raise RuntimeError("{}: {}".format(targets[body["id"]], project.error()))
         print("wrote", targets[body["id"]])

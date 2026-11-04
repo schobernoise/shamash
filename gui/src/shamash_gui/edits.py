@@ -2,9 +2,12 @@ import math
 from pathlib import Path
 
 import shamash as sh
+from naturedynamics.astrophysics import planetary
 
 from shamash_gui import info
 
+PAD_SAMPLES = 24
+PAD_RADII = {"Planet": (0.5, 1, 2, 4, 10), "Moon": (0.25, 0.5, 1, 1.5)}
 EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError, OSError)
 SEED_WORLD_NOTICE = (
     "This project uses the built-in seed world, which lives inside shamash and "
@@ -137,6 +140,27 @@ def cycles(planet, selected) -> dict | None:
         "window": window,
         "channels": [(label, period, period_text(period), seconds / period) for label, period in channels],
     }
+
+
+def pad_marks(cls, mass_unit: str, density_unit: str, mass_span: tuple, density_span: tuple) -> dict:
+    units = sh.utils.units
+    to_mass, to_density = units.unit_from_symbol(mass_unit), units.unit_from_symbol(density_unit)
+    _, radius_unit = sh.utils.property_units(cls, "radius")
+    references = [
+        (name, units.from_si(mass, to_mass), units.from_si(density, to_density))
+        for name, mass, density in sh.utils.reference_bodies(cls.__name__)
+    ]
+    low, high = mass_span[0], mass_span[1]
+    masses = [low * (high / low) ** (step / PAD_SAMPLES) for step in range(PAD_SAMPLES + 1)]
+    lines = []
+    for radius in PAD_RADII[cls.__name__]:
+        metres = units.to_si(radius, radius_unit)
+        points = [
+            (mass, units.from_si(planetary.density_from_mass_radius(units.to_si(mass, to_mass), metres), to_density))
+            for mass in masses
+        ]
+        lines.append(("{:g} {}".format(radius, radius_unit.value), points))
+    return {"references": references, "lines": lines}
 
 
 def moon_system(planet) -> dict | None:

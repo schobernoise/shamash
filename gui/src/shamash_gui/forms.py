@@ -9,14 +9,15 @@ import shamash as sh
 from shamash.cli import number
 
 from shamash_gui import info
-from shamash_gui.edits import shown
-from shamash_gui.widgets import Composition, Dial, Fader, Gauge, Stepper, Toggle, drawn_areas, show_areas
+from shamash_gui.edits import pad_marks, shown
+from shamash_gui.widgets import Composition, Dial, Fader, Gauge, Stepper, Toggle, XYPad, drawn_areas, show_areas
 
 VALUE_WIDTH = 80
 ANGLE_UNITS = ("deg", "°")
 SEED_RANGE = 1_000_000
 STEPPER_MOST = 50
 COMPOSITION_REST = "n_2"
+PADDED = {"Planet": ("mass", "density"), "Moon": ("mass", "density")}
 BANK_SPACING = 4
 BANKS = {
     "climate": ("itcz_reach", "dry_damping", "rainfall", "humidity", "inland_scale", "mixed_layer"),
@@ -192,6 +193,31 @@ class Bank(QWidget):
         return [label, fader, edit]
 
 
+class PadRow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.pad = XYPad()
+        self.side = QVBoxLayout()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.pad, 1)
+        layout.addLayout(self.side)
+        self.units, self.spans = {}, {}
+
+    def add(self, axis: str, name: str, unit: str | None, edit, span: tuple) -> list:
+        label = QLabel(labelled(name, unit))
+        edit.setFixedWidth(VALUE_WIDTH)
+        self.side.addWidget(label)
+        self.side.addWidget(edit)
+        self.pad.set_axis(axis, edit, span)
+        self.units[axis], self.spans[axis] = unit, span
+        return [label, edit]
+
+    def mark(self, cls) -> None:
+        if len(self.units) == 2:
+            self.pad.set_marks(pad_marks(cls, self.units["x"], self.units["y"], self.spans["x"], self.spans["y"]))
+
+
 def labelled(name: str, unit: str | None) -> str:
     return "{} ({})".format(name, unit) if unit else name
 
@@ -212,6 +238,7 @@ class EntityForm(QWidget):
         self.entity_id, self.rows = entity._id, {}
         parents = {f.name for f in sh.utils.parent_fields(type(entity))}
         banked, bank = BANKS.get(type(entity).__name__, ()), None
+        padded, pad = PADDED.get(type(entity).__name__, ()), None
         for field in dataclasses.fields(entity):
             value = getattr(entity, field.name)
             if field.name == "_id" or isinstance(value, (list, tuple)) or (only and field.name not in only):
@@ -225,6 +252,13 @@ class EntityForm(QWidget):
             span = displayed_span(field, entity, unit)
             carried = info.of_field(type(entity), entity._id, field, unit, span)
             self.rows[field.name] = (edit, unit, text)
+            if field.name in padded and span is not None:
+                if pad is None:
+                    pad = PadRow()
+                    self.layout_.addRow(pad)
+                for widget in pad.add("x" if field.name == padded[0] else "y", field.name, unit, edit, span):
+                    info.attach(widget, carried)
+                continue
             if field.name in banked and span is not None:
                 if bank is None:
                     bank = Bank()
@@ -244,6 +278,8 @@ class EntityForm(QWidget):
                 if unit:
                     row.addWidget(QLabel(unit))
                 self.layout_.addRow(field.name, row)
+        if pad is not None:
+            pad.mark(type(entity))
 
     def typed(self) -> dict:
         values = {}

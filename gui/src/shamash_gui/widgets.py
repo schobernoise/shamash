@@ -3,7 +3,7 @@ import math
 import textwrap
 import time
 
-from PySide6.QtCore import QPointF, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon, QKeyEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -67,6 +67,9 @@ CYCLE_PAD = 4
 CYCLE_LABEL = 150
 CYCLE_RATIO = 44
 CYCLE_DENSEST = 4
+PAD_HEIGHT = 150
+PAD_INSET = 2
+PAD_DOT = 2
 GAUGE_COLOUR = "#f2c318"
 GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
@@ -475,6 +478,137 @@ class CycleStrip(QWidget):
                 for x in range(left, right + 1)
             ]
             painter.drawPolyline(points)
+        painter.end()
+
+
+def axis_share(value: float, low: float, high: float, scale: str) -> float:
+    if scale == "log":
+        if value <= 0:
+            return 0.0
+        low, high, value = math.log10(low), math.log10(high), math.log10(value)
+    return (value - low) / (high - low)
+
+
+def axis_value(share: float, low: float, high: float, scale: str) -> float:
+    share = min(max(share, 0.0), 1.0)
+    return low * (high / low) ** share if scale == "log" else low + (high - low) * share
+
+
+class XYPad(QWidget):
+    def __init__(self):
+        super().__init__(objectName="pad")
+        self.axes, self.marks = {}, {"references": [], "lines": []}
+        self.setFixedHeight(PAD_HEIGHT)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+    def set_axis(self, axis: str, edit: QLineEdit, span: tuple) -> None:
+        self.axes[axis] = (edit, span)
+        edit.textChanged.connect(lambda _: self.update())
+        self.update()
+
+    def set_marks(self, marks: dict) -> None:
+        self.marks = marks
+        self.update()
+
+    def area(self) -> QRect:
+        return self.rect().adjusted(PAD_INSET, PAD_INSET, -PAD_INSET, -PAD_INSET)
+
+    def point(self, x: float, y: float) -> QPointF:
+        area, (_, xs), (_, ys) = self.area(), self.axes["x"], self.axes["y"]
+        sx, sy = axis_share(x, xs[0], xs[1], xs[2]), axis_share(y, ys[0], ys[1], ys[2])
+        return QPointF(area.left() + sx * area.width(), area.bottom() - sy * area.height())
+
+    def current(self) -> tuple | None:
+        try:
+            return tuple(float(self.axes[axis][0].text()) for axis in ("x", "y"))
+        except ValueError:
+            return None
+
+    def set_shares(self, sx: float, sy: float) -> None:
+        for axis, share in (("x", sx), ("y", sy)):
+            edit, span = self.axes[axis]
+            text = "{:g}".format(float("{:.3g}".format(axis_value(share, span[0], span[1], span[2]))))
+            edit.setText(text)
+            edit.textEdited.emit(text)
+
+    def shares(self) -> tuple:
+        value = self.current()
+        if value is None:
+            return 0.5, 0.5
+        (_, xs), (_, ys) = self.axes["x"], self.axes["y"]
+        return axis_share(value[0], xs[0], xs[1], xs[2]), axis_share(value[1], ys[0], ys[1], ys[2])
+
+    def mousePressEvent(self, event) -> None:
+        self.dragged(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self.dragged(event)
+
+    def dragged(self, event) -> None:
+        if len(self.axes) < 2:
+            return
+        area = self.area()
+        self.set_shares(
+            (event.position().x() - area.left()) / max(area.width(), 1),
+            (area.bottom() - event.position().y()) / max(area.height(), 1),
+        )
+
+    def keyPressEvent(self, event) -> None:
+        step = 0.1 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0.01
+        moves = {Qt.Key.Key_Left: (-step, 0), Qt.Key.Key_Right: (step, 0), Qt.Key.Key_Up: (0, step), Qt.Key.Key_Down: (0, -step)}
+        if len(self.axes) < 2 or event.key() not in moves:
+            return super().keyPressEvent(event)
+        sx, sy = self.shares()
+        dx, dy = moves[event.key()]
+        self.set_shares(sx + dx, sy + dy)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bright, dim = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR)
+        area = self.area()
+        value = self.current()
+        outside = value is not None and len(self.axes) == 2 and any(not 0.0 <= share <= 1.0 for share in self.shares())
+        painter.setPen(QPen(bright if self.hasFocus() or outside else dim, 3 if outside else 2 if self.hasFocus() else 1))
+        painter.drawRect(area)
+        if len(self.axes) < 2:
+            painter.end()
+            return
+        painter.setClipRect(area)
+        metrics, taken = painter.fontMetrics(), []
+
+        def label(text: str, at: QPointF, right_aligned: bool = False) -> bool:
+            box = metrics.boundingRect(text).translated(at.toPoint())
+            box.translate(-box.width() if right_aligned else 0, 0)
+            if not area.contains(box) or any(box.intersects(other) for other in taken):
+                return False
+            taken.append(box)
+            painter.drawText(box.bottomLeft() - QPoint(0, metrics.descent()), text)
+            return True
+
+        painter.setPen(dim)
+        for name, x, y in self.marks["references"]:
+            spot = self.point(x, y)
+            painter.setBrush(dim)
+            painter.drawEllipse(spot, PAD_DOT, PAD_DOT)
+            label(name, spot + QPointF(PAD_DOT + 1, metrics.ascent() // 2))
+        painter.setPen(QPen(dim, 1, Qt.PenStyle.DashLine))
+        for text, points in self.marks["lines"]:
+            drawn = [self.point(*point) for point in points]
+            painter.drawPolyline(drawn)
+            inside = [p for p in drawn if area.contains(p.toPoint())]
+            if inside and not label(text, inside[-1] + QPointF(-4, metrics.ascent() + 2), right_aligned=True):
+                label(text, inside[0] + QPointF(4, -2))
+        if value is not None:
+            spot = self.point(*value)
+            spot = QPointF(min(max(spot.x(), area.left()), area.right()), min(max(spot.y(), area.top()), area.bottom()))
+            painter.setPen(QPen(bright, 1))
+            painter.drawLine(QPointF(area.left(), spot.y()), QPointF(area.right(), spot.y()))
+            painter.drawLine(QPointF(spot.x(), area.top()), QPointF(spot.x(), area.bottom()))
+            painter.setBrush(bright)
+            painter.drawEllipse(spot, PAD_DOT + 2, PAD_DOT + 2)
         painter.end()
 
 

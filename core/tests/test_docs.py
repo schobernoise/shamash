@@ -63,3 +63,19 @@ class MapSettingDocs(unittest.TestCase):
                 choices = sh.utils.field_choices(field)
                 if choices is not None:
                     self.assertIn(field.default, [value for value, _ in choices])
+
+    def test_presets_are_ordered_whole_cells_in_the_span_and_hold_the_default(self):
+        checked = 0
+        for section, key, field in map_settings():
+            presets = sh.utils.field_presets(field)
+            if presets is None:
+                continue
+            checked += 1
+            with self.subTest(setting=f"{section}.{key}"):
+                low, high, _, _ = sh.utils.field_span(field)
+                self.assertEqual(list(presets), sorted(set(presets)))
+                self.assertTrue(low <= presets[0] and presets[-1] <= high)
+                self.assertIn(field.default, presets)
+                for preset in presets:
+                    self.assertAlmostEqual(180 / preset, round(180 / preset))
+        self.assertEqual(checked, 3)

@@ -10,13 +10,22 @@ LOG = sh.utils.decorators.LOG
 AREA = "Only inside this area of the body's areas.gpkg; 0 is everywhere."
 
 
-def setting(default, description, unit=None, plausible=None, domain=None, choices=None):
+def setting(
+    default,
+    description,
+    unit=None,
+    plausible=None,
+    domain=None,
+    choices=None,
+    presets=None,
+):
     declared = {
         sh.utils.decorators.DESCRIPTION_KEY: description,
         sh.utils.decorators.STORED_UNIT_KEY: unit,
         sh.utils.decorators.PLAUSIBLE_KEY: plausible,
         sh.utils.decorators.DOMAIN_KEY: domain,
         sh.utils.decorators.CHOICES_KEY: choices,
+        sh.utils.decorators.PRESETS_KEY: presets,
     }
     return dataclasses.field(
         default=default, metadata={k: v for k, v in declared.items() if v is not None}
@@ -99,6 +108,7 @@ class Tectonics:
         "1 s at 5°, 3 s at 1° and 47 s at 0.5°.",
         unit="°/cell",
         plausible=sh.utils.span(0.5, 5),
+        presets=(0.5, 1.0, 2.0, 4.0, 5.0),
     )
 
 
@@ -111,6 +121,7 @@ class Terrain:
         "5 min at 0.1° and 20 min at 0.05°.",
         unit="°/px",
         plausible=sh.utils.span(0.05, 1),
+        presets=(0.05, 0.1, 0.2, 0.25, 0.5, 1.0),
     )
     seed: int = setting(
         0,
@@ -150,6 +161,7 @@ class Climate:
         "at 5°, 20 s at 1° and 27 min at 0.25°.",
         unit="°/cell",
         plausible=sh.utils.span(0.25, 5),
+        presets=(0.25, 0.5, 1.0, 2.0, 5.0),
     )
     itcz_reach: float = setting(
         1.0,

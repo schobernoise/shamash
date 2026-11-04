@@ -18,6 +18,7 @@ DOMAIN_KEY = "domain"
 BAND_KEY = "band"
 STORED_UNIT_KEY = "stored_unit"
 CHOICES_KEY = "choices"
+PRESETS_KEY = "presets"
 LINEAR, LOG = "linear", "log"
 
 
@@ -77,6 +78,10 @@ def field_stored_unit(field) -> str | None:
 
 def field_choices(field) -> tuple | None:
     return field.metadata.get(CHOICES_KEY)
+
+
+def field_presets(field) -> tuple | None:
+    return field.metadata.get(PRESETS_KEY)
 
 
 def field_bounds(field) -> tuple:

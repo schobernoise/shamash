@@ -90,6 +90,11 @@ def build(
     model = spin_up(planet, grid, land, lapse * height, height, settings)
     surface = model["months"] - lapse * height
     winds, circulation = model["winds"], model["circulation"]
+    if circulation["gradient"] <= 0:
+        print(
+            "warning: the poles are as warm as the tropics over a year (gradient {:.3f}); "
+            "Hadley cells reach the poles".format(circulation["gradient"])
+        )
     rain = precipitation(
         model["months"], winds, circulation, land, height, grid, planet, settings
     )
@@ -107,6 +112,7 @@ def build(
         "orbits": model["orbits"],
         "converged": model["converged"],
         "hadley_width": circulation["hadley"],
+        "annual_gradient": round(circulation["gradient"], 3),
         "cells_per_hemisphere": len(circulation["edges"]),
         "gyre_transport_sv": round(model["gyre_sv"], 1),
         "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
@@ -453,7 +459,10 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
         / planet["molar_mass"]
         / (planet["rotation_rate"] * planet["radius"]) ** 2
     ) / (EARTH_GRADIENT / EARTH_MOLAR_MASS / (EARTH_ROTATION_RATE * EARTH_RADIUS) ** 2)
-    hadley = float(min(90.0, EARTH_HADLEY * math.sqrt(max(ratio, 0.0))))
+    # Ferreira et al. 2014, Climate at high-obliquity, Icarus 243, https://doi.org/10.1016/j.icarus.2014.09.015 (DOI checked, text unverified)
+    hadley = (
+        90.0 if gradient <= 0 else float(min(90.0, EARTH_HADLEY * math.sqrt(ratio)))
+    )
     pairs = max(0, round((90 / hadley - 1) / 2)) if hadley < 90 else 0
     edges = [hadley] + [
         hadley + (90 - hadley) * k / (2 * pairs) for k in range(1, 2 * pairs + 1)
@@ -488,7 +497,13 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
             [(line + m / 90 * (90 - line), w) for m, w in zip(middles, widths)]
             + [(line - m / 90 * (90 + line), w) for m, w in zip(middles, widths)]
         )
-    return winds, {"hadley": hadley, "edges": edges, "itcz": itcz, "storms": storms}
+    return winds, {
+        "hadley": hadley,
+        "edges": edges,
+        "itcz": itcz,
+        "storms": storms,
+        "gradient": float(gradient),
+    }
 
 
 def convergence_line(months, lats, hadley, grid: Grid, itcz_reach) -> numpy.ndarray:

@@ -15,7 +15,7 @@ import yaml
 from naturedynamics.astrophysics import insolation
 
 import shamash as sh
-from tests.worlds import computed, quiet_logging
+from tests.worlds import computed, quiet_logging, seed_world
 
 SOLAR_CONSTANT = 1361.0
 
@@ -85,6 +85,23 @@ class Parameters(unittest.TestCase):
             self.planet["albedo"],
             "ice is brighter, so open sea is darker than the Bond albedo",
         )
+
+
+class HighObliquity(unittest.TestCase):
+    def test_poles_warmer_than_the_tropics_give_cells_reaching_the_poles(self):
+        quiet_logging(self)
+        tilted = seed_world(Planet={"axial_tilt": {"value": 60.4, "unit": "deg"}})
+        with computed(tilted):
+            planet = sh.services.climate.planet_parameters("earth", True)
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(printed):
+            summary = orogen.climate.build(
+                numpy.full((36, 72), -1000.0), planet, orogen.grid.Grid(5.0), Path(tmp)
+            )
+        self.assertEqual(summary["hadley_width"], 90.0)
+        self.assertEqual(summary["cells_per_hemisphere"], 1)
+        self.assertEqual(printed.getvalue().count("as warm as the tropics"), 1)
+        self.assertLessEqual(summary["annual_gradient"], 0)
 
 
 class Currents(unittest.TestCase):

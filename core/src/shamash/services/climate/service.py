@@ -96,6 +96,13 @@ class ClimateService:
             summary["orbits"],
             "" if summary["converged"] else ", NOT settled",
         )
+        if summary["annual_gradient"] <= 0:
+            sh.logger.warning(
+                "%s: the poles are as warm as the tropics over a year (gradient "
+                "%.3f, a high axial tilt), so its Hadley cells reach the poles",
+                body_id,
+                summary["annual_gradient"],
+            )
 
 
 def planet_parameters(body_id: str, ocean: bool) -> dict:

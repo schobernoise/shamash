@@ -57,6 +57,23 @@ class Spans(unittest.TestCase):
                         self.assertIn(getattr(entity, field.name), [value for value, _ in choices])
         self.assertGreater(checked, 0)
 
+    def test_every_reference_body_lies_in_its_types_span_to_its_three_figures(self):
+        for type_name in ("Planet", "Moon"):
+            fields = {f.name: f for f in dataclasses.fields(sh.models.ENTITY_TYPES[type_name])}
+            for name, mass, density in sh.utils.reference_bodies(type_name):
+                for field, value in (("mass", mass), ("density", density)):
+                    low, high, _, _ = sh.utils.field_span(fields[field])
+                    shown = float("{:.3g}".format(value))
+                    with self.subTest(body=name, field=field):
+                        self.assertLessEqual(float("{:.3g}".format(low)), shown)
+                        self.assertLessEqual(shown, float("{:.3g}".format(high)))
+
+    def test_earth_among_the_references_is_the_seed_worlds_earth(self):
+        _, mass, density = next(body for body in sh.utils.reference_bodies("Planet") if body[0] == "Earth")
+        earth = self.world["earth"]
+        self.assertAlmostEqual(mass / earth.mass, 1.0, delta=0.005)
+        self.assertAlmostEqual(density / earth.density, 1.0, delta=0.005)
+
     def test_an_orbit_is_judged_by_its_parent(self):
         orbits = [e for e in self.world.values() if isinstance(e, sh.models.Orbit)]
         field = next(f for f in dataclasses.fields(sh.models.Orbit) if f.name == "semi_major_axis")

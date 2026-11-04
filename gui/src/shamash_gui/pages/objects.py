@@ -1,6 +1,7 @@
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -14,7 +15,7 @@ import shamash as sh
 from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, refill, scrolled
+from shamash_gui.widgets import TILE_COLUMNS, ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, Tile, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -109,16 +110,24 @@ class ObjectsPage(QWidget):
 
     def show_computed(self, rows: list) -> None:
         self.clear_computed()
-        for name, text, gauge, carried in sorted(rows, key=lambda row: row[2] is None):
-            label = QLabel("{}  {}".format(name, text), wordWrap=True)
-            info.attach(label, carried)
-            self.computed.addWidget(label)
-            if gauge:
-                values, low, high, scale, plausible, band = gauge
-                bar = Gauge(low, high, scale, plausible, band)
-                bar.set_values(values)
-                info.attach(bar, carried)
-                self.computed.addWidget(bar)
+        tiles = QWidget()
+        grid = QGridLayout(tiles)
+        grid.setContentsMargins(0, 0, 0, 0)
+        gauged = [row for row in rows if row[3] is not None]
+        for index, (name, text, brief, gauge, carried) in enumerate(gauged):
+            values, low, high, scale, plausible, band = gauge
+            bar = Gauge(low, high, scale, plausible, band, bare=True)
+            bar.set_values(values)
+            tile = Tile(name, brief, bar)
+            info.attach(tile, carried)
+            grid.addWidget(tile, index // TILE_COLUMNS, index % TILE_COLUMNS)
+        if gauged:
+            self.computed.addWidget(tiles)
+        for name, text, brief, gauge, carried in rows:
+            if gauge is None:
+                label = QLabel("{}  {}".format(name, text), wordWrap=True)
+                info.attach(label, carried)
+                self.computed.addWidget(label)
 
     def update_preview(self) -> None:
         entity_id = self.form.entity_id

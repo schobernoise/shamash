@@ -3,19 +3,20 @@ import random
 
 from PySide6.QtCore import Signal
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 from shamash.cli import number
 
 from shamash_gui import info
 from shamash_gui.edits import shown
-from shamash_gui.widgets import Dial, Fader, Gauge, Stepper, Toggle, drawn_areas, show_areas
+from shamash_gui.widgets import Composition, Dial, Fader, Gauge, Stepper, Toggle, drawn_areas, show_areas
 
 VALUE_WIDTH = 80
 ANGLE_UNITS = ("deg", "°")
 SEED_RANGE = 1_000_000
 STEPPER_MOST = 50
+COMPOSITION_REST = "n_2"
 BANK_SPACING = 4
 BANKS = {
     "climate": ("itcz_reach", "dry_damping", "rainfall", "humidity", "inland_scale", "mixed_layer"),
@@ -141,7 +142,18 @@ def stepper_row(edit, values: tuple, plausible: bool, whole: bool) -> QWidget:
     )
 
 
+def composition_row(edit) -> QWidget:
+    row = QWidget()
+    layout = QVBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(Composition(edit, COMPOSITION_REST))
+    layout.addWidget(edit)
+    return row
+
+
 def control(edit, field, span: tuple | None, unit: str | None, whole: bool = False) -> QWidget | None:
+    if field is not None and field.type is dict:
+        return composition_row(edit)
     choices = sh.utils.field_choices(field) if field is not None else None
     if choices:
         return choice_row(edit, choices)

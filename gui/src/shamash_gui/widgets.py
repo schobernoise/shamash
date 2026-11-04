@@ -38,6 +38,11 @@ DIAL_PAD = 3
 STEP_GAP = 2
 FADER_HEIGHT = 110
 FADER_KNOB = 4
+TILE_PAD = 4
+TILE_SPACING = 2
+TILE_COLUMNS = 3
+COMPOSITION_HEIGHT = 24
+COMPOSITION_GRIP = 6
 FKEY_ICON = 16
 FKEY_SPACING = 2
 GAUGE_HEIGHT = 16
@@ -153,8 +158,9 @@ class ConfirmButton(QPushButton):
 
 
 class Gauge(QWidget):
-    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None, edit: QLineEdit | None = None, whole: bool = False):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool, band: tuple | None = None, edit: QLineEdit | None = None, whole: bool = False, bare: bool = False):
         super().__init__(objectName="gauge")
+        self.bare = bare
         self.low, self.high, self.scale, self.plausible, self.band = low, high, scale, plausible, band
         self.edit, self.whole = edit, whole
         self.values = ()
@@ -197,11 +203,11 @@ class Gauge(QWidget):
         return self.low + (self.high - self.low) * share
 
     def ends(self) -> tuple:
-        return "{:.3g}".format(self.low), "{:.3g}".format(self.high)
+        return ("", "") if self.bare else ("{:.3g}".format(self.low), "{:.3g}".format(self.high))
 
     def bar(self) -> QRect:
         metrics, (low_text, high_text) = self.fontMetrics(), self.ends()
-        gap = GAUGE_TEXT_GAP
+        gap = 0 if self.bare else GAUGE_TEXT_GAP
         return self.rect().adjusted(
             metrics.horizontalAdvance(low_text) + gap, GAUGE_BAR_INSET, -metrics.horizontalAdvance(high_text) - gap, -GAUGE_BAR_INSET
         )
@@ -639,6 +645,92 @@ class Fader(Gauge):
         for value in self.values:
             y = bar.bottom() - round(self.position(value) * (bar.height() - GAUGE_MARKER_WIDTH))
             painter.fillRect(bar.left() - FADER_KNOB, y - GAUGE_MARKER_WIDTH, bar.width() + 2 * FADER_KNOB, GAUGE_MARKER_WIDTH, black if self.outside else bright)
+        painter.end()
+
+
+class Tile(QFrame):
+    def __init__(self, name: str, value: str, gauge: Gauge):
+        super().__init__(objectName="tile")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(TILE_PAD, TILE_PAD, TILE_PAD, TILE_PAD)
+        layout.setSpacing(TILE_SPACING)
+        layout.addWidget(QLabel(name.replace("_", " "), wordWrap=True, objectName="tile-name"))
+        layout.addWidget(QLabel(value, wordWrap=True, objectName="tile-value"))
+        layout.addWidget(gauge)
+
+
+def parsed_mapping(text: str) -> dict | None:
+    try:
+        pairs = [part.split("=") for part in text.split(",") if part.strip()]
+        return {key.strip(): float(value) for key, value in pairs}
+    except ValueError:
+        return None
+
+
+class Composition(QWidget):
+    def __init__(self, edit: QLineEdit, rest: str):
+        super().__init__(objectName="composition")
+        self.edit, self.rest = edit, rest
+        self.shares, self.held = {}, None
+        self.setFixedHeight(COMPOSITION_HEIGHT)
+        self.setCursor(Qt.CursorShape.SplitHCursor)
+        self.read(edit.text())
+        edit.textChanged.connect(self.read)
+
+    def read(self, text: str) -> None:
+        self.shares = parsed_mapping(text) or {}
+        self.update()
+
+    def segments(self) -> list:
+        listed = list(self.shares.items())
+        return listed + [(self.rest, max(100.0 - sum(share for _, share in listed), 0.0))]
+
+    def edges(self) -> list:
+        segments = self.segments()
+        total, right, edges = sum(share for _, share in segments) or 100.0, 0.0, []
+        for _, share in segments:
+            right += share
+            edges.append(right / total)
+        return edges
+
+    def mousePressEvent(self, event) -> None:
+        x = event.position().x() / max(self.width(), 1)
+        edges = self.edges()[: len(self.shares)]
+        nearest = min(range(len(edges)), key=lambda index: abs(edges[index] - x), default=None)
+        self.held = nearest if nearest is not None and abs(edges[nearest] - x) * self.width() <= COMPOSITION_GRIP else None
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.held is None:
+            return
+        names = list(self.shares)
+        held = names[self.held]
+        before = sum(self.shares[name] for name in names[: self.held])
+        room = 100.0 - sum(share for name, share in self.shares.items() if name != held)
+        share = min(max(event.position().x() / max(self.width(), 1) * 100.0 - before, 0.0), max(room, 0.0))
+        self.shares[held] = float("{:.4g}".format(share))
+        text = ", ".join("{}={:g}".format(name, value) for name, value in self.shares.items())
+        self.edit.setText(text)
+        self.edit.textEdited.emit(text)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self.held = None
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
+        left = 0
+        for index, ((name, _), edge) in enumerate(zip(self.segments(), self.edges())):
+            right = round(edge * self.width())
+            block = QRect(left, 0, max(right - left, 1), self.height())
+            listed = index < len(self.shares)
+            painter.fillRect(block, bright if listed and index % 2 == 0 else dim if listed else QBrush(dim, Qt.BrushStyle.Dense5Pattern))
+            if block.width() > painter.fontMetrics().horizontalAdvance(name) + 4:
+                painter.setPen(black if listed else bright)
+                painter.drawText(block, Qt.AlignmentFlag.AlignCenter, name if listed else "{} (rest)".format(name))
+            left = right
+        painter.setPen(dim)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
         painter.end()
 
 

@@ -57,7 +57,7 @@ def computed_values(entity) -> list:
             carried = info.of_computed(
                 type(entity), entity._id, name, unit, gauge[1:5] if gauge else None, gauge[5] if gauge else None
             )
-            rows.append((name, shown(dumped), gauge, carried))
+            rows.append((name, shown(dumped), brief(gauge, unit), gauge, carried))
     return rows
 
 
@@ -173,6 +173,12 @@ def computed_gauge(entity, name: str, dumped) -> tuple | None:
     values = tuple(number) if isinstance(number, list) else (number,)
     band = (displayed(band[0]), displayed(band[1]), band[2]) if band else None
     return values, displayed(low), displayed(high), scale, plausible, band
+
+
+def brief(gauge: tuple | None, unit: str | None) -> str | None:
+    if gauge is None:
+        return None
+    return "{}{}".format(" / ".join(info.figure(value) for value in gauge[0]), " " + unit if unit else "")
 
 
 def shown(dumped) -> str:

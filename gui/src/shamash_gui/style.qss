@@ -348,3 +348,21 @@ QSlider#setting::handle:horizontal {
 QSlider#setting::handle:horizontal:hover {
     background-color: #ffffff;
 }
+
+QFrame#tile {
+    border: 1px solid #8a7414;
+    background-color: #14120a;
+}
+
+QFrame#tile QLabel {
+    background-color: #14120a;
+}
+
+QLabel#tile-name {
+    color: #8a7414;
+    font-size: 9pt;
+}
+
+QLabel#tile-value {
+    font-size: 15px;
+}

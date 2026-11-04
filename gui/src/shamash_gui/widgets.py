@@ -3,7 +3,7 @@ import math
 import textwrap
 import time
 
-from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon, QKeyEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QStackedWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -62,6 +63,10 @@ SKY_GROUND = 14
 SKY_LARGEST = 40
 SKY_SMALLEST = 2
 SUN_FROM_EARTH = 0.53
+CYCLE_PAD = 4
+CYCLE_LABEL = 150
+CYCLE_RATIO = 44
+CYCLE_DENSEST = 4
 GAUGE_COLOUR = "#f2c318"
 GAUGE_DIM_COLOUR = "#8a7414"
 ALERT_STYLE = "background-color:#f2c318;color:#000000"
@@ -429,6 +434,55 @@ class SkyStrip(QWidget):
         painter.drawEllipse(QRect(centre - radius, middle - radius, 2 * radius, 2 * radius))
         painter.drawText(QRect(centre - slot // 2, ground, round(slot), SKY_GROUND), Qt.AlignmentFlag.AlignCenter, "Sun from Earth")
         painter.end()
+
+
+class CycleStrip(QWidget):
+    def __init__(self):
+        super().__init__(objectName="system")
+        self.cycles = None
+        self.setFixedHeight(SYSTEM_HEIGHT)
+
+    def show_cycles(self, cycles: dict | None) -> None:
+        self.cycles = cycles
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR)
+        painter.setPen(dim)
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        if self.cycles is None:
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "no cycles yet: a planet needs a rotation and an orbit")
+            painter.end()
+            return
+        channels = self.cycles["channels"]
+        row = (self.height() - 2 * CYCLE_PAD) / len(channels)
+        left, right = CYCLE_PAD + CYCLE_LABEL, self.width() - CYCLE_PAD - CYCLE_RATIO
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for index, (label, _, period, per_window) in enumerate(channels):
+            top = CYCLE_PAD + index * row
+            middle, amplitude = top + row / 2, max(row / 2 - 2, 1)
+            framed = QRect(CYCLE_PAD, round(top), CYCLE_LABEL, round(row))
+            colour = bright if label == self.cycles["window"] else dim
+            painter.setPen(colour)
+            painter.drawText(framed, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "{} {}".format(label, period))
+            painter.drawText(QRect(right, round(top), CYCLE_RATIO, round(row)), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "x{:.3g}".format(per_window))
+            if (right - left) / per_window < CYCLE_DENSEST:
+                painter.fillRect(QRect(left, round(middle - amplitude), right - left, round(2 * amplitude)), QBrush(colour, Qt.BrushStyle.Dense4Pattern))
+                continue
+            points = [
+                QPointF(x, middle - amplitude * math.sin(2 * math.pi * per_window * (x - left) / (right - left)))
+                for x in range(left, right + 1)
+            ]
+            painter.drawPolyline(points)
+        painter.end()
+
+
+class StripStack(QStackedWidget):
+    clicked = Signal()
+
+    def mousePressEvent(self, event) -> None:
+        self.clicked.emit()
 
 
 class NextStep(QLabel):

@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -15,7 +14,7 @@ import shamash as sh
 from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import TILE_COLUMNS, ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, Tile, refill, scrolled
+from shamash_gui.widgets import TILE_COLUMNS, ConfirmButton, CycleStrip, Gauge, MoonStrip, SkyStrip, StripStack, SystemStrip, Tile, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -29,9 +28,11 @@ class ObjectsPage(QWidget):
         self.debounce = QTimer(singleShot=True, interval=300, timeout=self.update_preview)
         self.form.edited.connect(self.debounce.start)
         self.computed = QVBoxLayout()
-        self.system_strip, self.moon_strip, self.sky_strip = SystemStrip(), MoonStrip(), SkyStrip()
-        self.views = {"system": self.system_strip, "moons": self.moon_strip, "sky": self.sky_strip}
-        self.strip = QStackedWidget()
+        self.system_strip, self.moon_strip, self.sky_strip, self.cycle_strip = SystemStrip(), MoonStrip(), SkyStrip(), CycleStrip()
+        self.views = {"system": self.system_strip, "moons": self.moon_strip, "sky": self.sky_strip, "cycles": self.cycle_strip}
+        self.strip = StripStack()
+        self.strip.clicked.connect(self.flip)
+        self.flipped, self.strips = False, None
         for view in self.views.values():
             self.strip.addWidget(view)
         self.water_note = QLabel(wordWrap=True, objectName="caveat", visible=False)
@@ -144,12 +145,19 @@ class ObjectsPage(QWidget):
         self.show_computed(rows)
         self.show_strips(strips)
 
+    def flip(self) -> None:
+        self.flipped = not self.flipped
+        self.show_strips(self.strips)
+
     def show_strips(self, strips: dict | None) -> None:
+        self.strips = strips
         system, selected = (strips["system"], strips["selected"]) if strips else (None, None)
         self.system_strip.show_system(system, selected)
         self.moon_strip.show_moons(strips["moons"] if strips else None, selected)
         self.sky_strip.show_sky(strips["sky"] if strips else None)
-        self.strip.setCurrentWidget(self.views[strips["view"] if strips else "system"])
+        self.cycle_strip.show_cycles(strips["cycles"] if strips else None)
+        view = strips["view"] if strips else "system"
+        self.strip.setCurrentWidget(self.views["cycles" if self.flipped and strips and strips["cycles"] else view])
         notes = system["notes"] if system else []
         self.water_note.setText("\n".join(notes))
         self.water_note.setVisible(bool(notes))

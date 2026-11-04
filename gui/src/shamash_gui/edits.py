@@ -84,6 +84,7 @@ def strips(selected: str | None) -> dict:
         "system": system(),
         "moons": moon_system(planet) if planet else None,
         "sky": sky(planet) if planet else None,
+        "cycles": cycles(planet, entity) if planet else None,
         "view": view_of(entity),
         "selected": selected,
     }
@@ -109,6 +110,33 @@ def view_of(entity) -> str:
     if isinstance(entity, (sh.models.Atmosphere, sh.models.Biosphere)) and planet_of(entity):
         return "sky"
     return "system"
+
+
+def period_text(seconds: float) -> str:
+    units = sh.utils.units.TimeUnit
+    unit = units.H if seconds < 2 * 86400 else units.DAY if seconds < 2 * 3.15576e7 else units.YEAR
+    return "{:.3g} {}".format(sh.utils.units.from_si(seconds, unit), unit.value)
+
+
+def cycles(planet, selected) -> dict | None:
+    moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
+    channels = []
+    try:
+        channels.append(("day", abs(planet.rotation_period)))
+        channels.append(("year", sh.god.summons(planet.parent_orbit).orbital_period))
+        for moon in moons:
+            channels.append(("{} month".format(moon._id), sh.god.summons(moon.parent_orbit).orbital_period))
+            channels.append(("{} tide".format(moon._id), abs(moon.main_planet_tidal_period)))
+    except EDIT_ERRORS:
+        if len(channels) < 2:
+            return None
+    chosen = next((moon for moon in moons if getattr(selected, "_id", None) in (moon._id, moon.parent_orbit)), None)
+    window = "{} month".format(chosen._id) if chosen is not None else "year"
+    seconds = dict(channels).get(window, channels[1][1])
+    return {
+        "window": window,
+        "channels": [(label, period, period_text(period), seconds / period) for label, period in channels],
+    }
 
 
 def moon_system(planet) -> dict | None:

@@ -16,9 +16,9 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import edits, pipeline
+from shamash_gui import edits, info, pipeline
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import SettingsForm, displayed, field_named
+from shamash_gui.forms import SettingsForm, displayed, displayed_span, field_named
 from shamash_gui.jobs import in_project
 from shamash_gui.widgets import BodyChooser, NextStep, scrolled, word
 
@@ -131,6 +131,10 @@ class ClimatePage(QWidget):
                 entity = solver.free_entity(body_id, name)
                 text, unit = displayed(entity, field_named(entity, name))
                 row.update(entity_id=entity._id, original=text, unit_symbol=unit)
+                field = field_named(entity, name)
+                carried = info.of_field(type(entity), entity._id, field, unit, displayed_span(field, entity, unit))
+                for widget in (row["radio"], row["edit"], row["unit"]):
+                    info.attach(widget, carried)
                 row["edit"].setText(text)
                 row["unit"].setText(unit or "")
             self.result.setText("perihelion {} °C, aphelion {} °C".format(*map(celsius, planet.surface_temperature)))

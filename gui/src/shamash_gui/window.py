@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import jobs, pipeline
+from shamash_gui import info, jobs, pipeline
 from shamash_gui import project as projects
 from shamash_gui.info import InfoPane, InfoView
 from shamash_gui.jobs import Job
@@ -163,9 +163,7 @@ class Window(QWidget):
         self.watcher.watch(project)
         self.project_name.setText(project.directory.name)
         self.changed_marker.setText("◐" if project.stale else "")
-        self.changed_marker.setToolTip(
-            "\n".join("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale)
-        )
+        info.attach(self.changed_marker, info.of_gui("out of date", tuple("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale)))
         self.show_job_state()
         for page in self.pages.values():
             page.show_project(project)

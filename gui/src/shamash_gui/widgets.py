@@ -183,6 +183,7 @@ class Gauge(QWidget):
     def set_values(self, values: tuple) -> None:
         self.values = values
         notes = ["outside the plausible range {:.3g} to {:.3g}".format(self.low, self.high)] if self.outside else []
+        self.setProperty("note", notes[0] if notes else None)
         if self.band:
             notes.append("band: {} ({:.4g} to {:.4g})".format(self.band[2], self.band[0], self.band[1]))
         self.setToolTip("\n".join(notes))

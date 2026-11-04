@@ -1,5 +1,5 @@
 import html
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -108,6 +108,19 @@ def of_step(state: pipeline.State, page_title: str) -> Info:
     )
 
 
+def of_gui(title: str, lines: tuple) -> Info:
+    return Info(title, lines, "shamash-gui")
+
+
+def noted(widget, info: Info) -> Info:
+    top = widget
+    while isinstance(QObject.parent(top), QWidget) and QObject.parent(top).property(PROPERTY) is info:
+        top = QObject.parent(top)
+    gauge = top if top.objectName() == "gauge" else top.findChild(QWidget, "gauge")
+    note = gauge.property("note") if gauge is not None else None
+    return replace(info, lines=info.lines + (note,)) if note else info
+
+
 def attach(widget: QObject, info: Info | None) -> None:
     widget.setProperty(PROPERTY, info)
 
@@ -157,12 +170,12 @@ class InfoView(QObject):
         if not isinstance(watched, QWidget):
             return False
         if kind == QEvent.Type.Enter and carried(watched):
-            self.hovered = carried(watched)
+            self.hovered = noted(watched, carried(watched))
         elif kind == QEvent.Type.Leave and watched.isWindow():
             self.hovered = None
         elif kind == QEvent.Type.FocusIn:
-            self.focused = carried(watched)
-        elif kind == QEvent.Type.FocusOut and carried(watched) is self.focused:
+            self.focused = carried(watched) and noted(watched, carried(watched))
+        elif kind == QEvent.Type.FocusOut:
             self.focused = None
         else:
             return False

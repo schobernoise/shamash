@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QVBoxLayout, QWidg
 
 import shamash as sh
 
-from shamash_gui import edits
+from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.widgets import refill, scrolled
@@ -73,6 +73,9 @@ class PlantColourPage(QWidget):
         biosphere_id = self.biosphere.currentText()
         if not biosphere_id:
             return
+        carried = info.of_computed(sh.models.Biosphere, biosphere_id, "plant_color", None, None, None)
+        for widget in (self.swatch, self.hex_label):
+            info.attach(widget, carried)
         with sh.god.scope():
             sh.services.Worldloader().load(self.world)
             biosphere = sh.god.summons(biosphere_id)

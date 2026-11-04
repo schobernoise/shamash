@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdi
 
 import shamash as sh
 
-from shamash_gui import launchers
+from shamash_gui import info, launchers
 from shamash_gui.project import STALE_REASONS
 from shamash_gui.widgets import BodyChooser, scrolled, set_state
 
@@ -22,7 +22,7 @@ class AppCard(QFrame):
     def show_file(self, path: Path | None, rebuilt: bool = False) -> None:
         exists = path is not None and path.is_file()
         self.status.setText("↻ reopen" if rebuilt else "● built" if exists else "○ not built")
-        self.status.setToolTip("rebuilt since you opened it: reopen to see the change" if rebuilt else "")
+        info.attach(self.status, info.of_gui("reopen", ("rebuilt since you opened it: reopen to see the change",)) if rebuilt else None)
         set_state(self.status, "bad" if rebuilt else "ok" if exists else "missing")
 
 
@@ -73,9 +73,7 @@ class HomePage(QWidget):
         )
         set_state(self.indicator, {"mapped": "ok", "world": "ok", "empty": "missing"}[project.state])
         self.stale_label.setText("   ".join("◐ {}".format(reason) for reason in project.stale))
-        self.stale_label.setToolTip(
-            "\n".join("{}: {}".format(reason, STALE_REASONS[reason]) for reason in project.stale)
-        )
+        info.attach(self.stale_label, info.of_gui("out of date", tuple("{}: {}".format(reason, STALE_REASONS[reason]) for reason in project.stale)))
         self.stale_label.setVisible(bool(project.stale))
         for card in (self.qgis, self.inkscape):
             card.body.show_bodies(project.bodies)
@@ -85,7 +83,7 @@ class HomePage(QWidget):
         for widget in (self.qgis, self.inkscape, self.blender):
             widget.setEnabled(mapped)
         self.edit_button.setEnabled(idle and project.world is not None)
-        self.edit_button.setToolTip("" if project.world else "this project uses the built-in seed world")
+        info.attach(self.edit_button, None if project.world else info.of_gui("edit world file", ("this project uses the built-in seed world",)))
         self.init_button.setVisible(project.state == "empty")
         self.map_button.setVisible(project.state == "world")
         for widget in (self.init_button, self.map_button, self.choose_button, self.path_field):

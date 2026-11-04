@@ -1,5 +1,6 @@
 import html
 import math
+import textwrap
 import time
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
@@ -13,7 +14,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
-    QRadioButton,
     QScrollArea,
     QSizePolicy,
     QToolButton,
@@ -29,6 +29,12 @@ from shamash_gui import info, pipeline
 LOG_LINES = 1000
 STRIP_MARKS = {pipeline.BUILT: "✓", pipeline.STALE: "~", pipeline.READY: "·", pipeline.BLOCKED: "!", pipeline.OFF: "-"}
 FKEY_COLUMNS = 5
+WORD_COLUMNS = 4
+WORD_SHORT = 14
+WORD_WRAP = 46
+WORD_SPACING = 2
+DIAL_SIZE = 48
+DIAL_PAD = 3
 FKEY_ICON = 16
 FKEY_SPACING = 2
 GAUGE_HEIGHT = 16
@@ -531,7 +537,7 @@ def drawn_areas(directory, body_id: str):
         return ()
 
 
-def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
+def show_areas(chooser, areas: tuple, chosen: int) -> None:
     chooser.blockSignals(True)
     chooser.clear()
     chooser.addItem("everywhere", 0)
@@ -543,6 +549,10 @@ def show_areas(chooser: QComboBox, areas: tuple, chosen: int) -> None:
     chooser.blockSignals(False)
 
 
+def word(text: str, checked: bool = False) -> QPushButton:
+    return QPushButton(text, checkable=True, checked=checked, autoExclusive=True, objectName="word")
+
+
 class Toggle(QWidget):
     changed = Signal()
 
@@ -551,14 +561,27 @@ class Toggle(QWidget):
         self.group = QButtonGroup(self)
         self.group.idToggled.connect(lambda _, checked: checked and self.changed.emit())
         self.values = []
-        self.layout_ = QVBoxLayout(self)
+        self.layout_ = QGridLayout(self)
         self.layout_.setContentsMargins(0, 0, 0, 0)
+        self.layout_.setSpacing(WORD_SPACING)
+
+    def buttons(self) -> list:
+        return [self.group.button(index) for index in range(len(self.values))]
 
     def addItem(self, label: str, value) -> None:
-        button = QRadioButton(label)
-        self.group.addButton(button, len(self.values))
+        self.group.addButton(word(textwrap.fill(label, WORD_WRAP)), len(self.values))
         self.values.append(value)
-        self.layout_.addWidget(button)
+        buttons = self.buttons()
+        columns = WORD_COLUMNS if all(len(button.text()) <= WORD_SHORT for button in buttons) else 1
+        for index, button in enumerate(buttons):
+            self.layout_.removeWidget(button)
+            self.layout_.addWidget(button, index // columns, index % columns)
+
+    def clear(self) -> None:
+        for button in self.buttons():
+            self.group.removeButton(button)
+            button.setParent(None)
+        self.values = []
 
     def findData(self, value) -> int:
         return self.values.index(value) if value in self.values else -1
@@ -572,8 +595,42 @@ class Toggle(QWidget):
         return self.values[index] if index >= 0 else None
 
 
-def chooser() -> QComboBox:
-    return QComboBox(
-        sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon,
-        minimumContentsLength=CHOOSER_CHARACTERS,
-    )
+class Dial(Gauge):
+    def __init__(self, low: float, high: float, edit: QLineEdit):
+        super().__init__(low, high, "linear", False, edit=edit)
+        self.sweep = 360.0 if high - low >= 359.0 else 180.0
+        self.setFixedSize(DIAL_SIZE if self.sweep == 360.0 else DIAL_SIZE // 2 + DIAL_PAD, DIAL_SIZE)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+    def centre(self) -> tuple:
+        radius = DIAL_SIZE // 2 - DIAL_PAD
+        x = self.width() // 2 if self.sweep == 360.0 else DIAL_PAD
+        return x, self.height() // 2, radius
+
+    def dragged(self, event) -> None:
+        x, y, _ = self.centre()
+        angle = math.degrees(math.atan2(event.position().x() - x, y - event.position().y())) % 360.0
+        if self.sweep == 180.0 and angle > 180.0:
+            angle = 0.0 if angle > 270.0 else 180.0
+        self.set_share(angle / self.sweep)
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bright, dim = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR)
+        x, y, radius = self.centre()
+        box = QRect(x - radius, y - radius, 2 * radius, 2 * radius)
+        painter.setPen(QPen(bright if self.hasFocus() else dim, 2 if self.hasFocus() else 1))
+        if self.sweep == 360.0:
+            painter.drawEllipse(box)
+        else:
+            painter.drawArc(box, 90 * 16, -180 * 16)
+            painter.drawLine(x, y - radius, x, y + radius)
+        for tick in range(0, int(self.sweep) + 1, 90):
+            dx, dy = math.sin(math.radians(tick)), -math.cos(math.radians(tick))
+            painter.drawLine(round(x + dx * (radius - 4)), round(y + dy * (radius - 4)), round(x + dx * radius), round(y + dy * radius))
+        if self.value is not None:
+            angle = math.radians(self.position(self.value) * self.sweep)
+            painter.setPen(QPen(bright, GAUGE_MARKER_WIDTH))
+            painter.drawLine(x, y, round(x + math.sin(angle) * radius), round(y - math.cos(angle) * radius))
+        painter.end()

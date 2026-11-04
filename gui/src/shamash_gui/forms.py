@@ -1,4 +1,5 @@
 import dataclasses
+import random
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QWidget
@@ -8,9 +9,11 @@ from shamash.cli import number
 
 from shamash_gui import info
 from shamash_gui.edits import shown
-from shamash_gui.widgets import Gauge, Toggle, chooser, drawn_areas, show_areas
+from shamash_gui.widgets import Dial, Gauge, Toggle, drawn_areas, show_areas
 
 VALUE_WIDTH = 80
+ANGLE_UNITS = ("deg", "°")
+SEED_RANGE = 1_000_000
 
 
 def field_named(entity, name: str):
@@ -72,6 +75,61 @@ def slider_row(edit, span: tuple | None, whole: bool = False) -> QWidget | None:
     return row
 
 
+def typed_into(edit, text: str) -> None:
+    edit.setText(text)
+    edit.textEdited.emit(text)
+
+
+def row_of(*widgets) -> QWidget:
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    for widget in widgets:
+        layout.addWidget(widget) if widget is not None else layout.addStretch()
+    return row
+
+
+def choice_row(edit, choices: tuple) -> QWidget:
+    toggle = Toggle()
+    for value, label in choices:
+        toggle.addItem(label, value)
+    toggle.setCurrentIndex(toggle.findData(edit.text()))
+    toggle.changed.connect(lambda: typed_into(edit, str(toggle.currentData())))
+    edit.hide()
+    return row_of(toggle, edit)
+
+
+def dial_row(edit, span: tuple) -> QWidget:
+    dial = Dial(span[0], span[1], edit)
+    dial.set_value(typed_number(edit.text()))
+    edit.textChanged.connect(lambda text: dial.set_value(typed_number(text)))
+    edit.setFixedWidth(VALUE_WIDTH)
+    return row_of(dial, None, edit)
+
+
+def seed_row(edit) -> QWidget:
+    def stepped(change: int) -> None:
+        typed_into(edit, str(int(typed_number(edit.text()) or 0) + change))
+
+    return row_of(
+        edit,
+        QPushButton("-", objectName="nudge", clicked=lambda: stepped(-1)),
+        QPushButton("+", objectName="nudge", clicked=lambda: stepped(1)),
+        QPushButton("new", clicked=lambda: typed_into(edit, str(random.randrange(SEED_RANGE)))),
+    )
+
+
+def control(edit, field, span: tuple | None, unit: str | None, whole: bool = False) -> QWidget | None:
+    choices = sh.utils.field_choices(field) if field is not None else None
+    if choices:
+        return choice_row(edit, choices)
+    if field is not None and field.name == "seed":
+        return seed_row(edit)
+    if span is not None and unit in ANGLE_UNITS and not span[3]:
+        return dial_row(edit, span)
+    return slider_row(edit, span, whole)
+
+
 def labelled(name: str, unit: str | None) -> str:
     return "{} ({})".format(name, unit) if unit else name
 
@@ -102,7 +160,7 @@ class EntityForm(QWidget):
             edit = QLineEdit(text, placeholderText="unset")
             edit.textEdited.connect(lambda _: self.edited.emit())
             span = displayed_span(field, entity, unit)
-            slider = slider_row(edit, span)
+            slider = control(edit, field, span, unit)
             info.attach(edit, info.of_field(type(entity), entity._id, field, unit, span))
             if slider:
                 info.attach(slider, edit.property(info.PROPERTY))
@@ -135,11 +193,11 @@ class SettingsForm(QWidget):
         for key, field in self.fields.items():
             options = sh.utils.field_choices(field)
             if options:
-                self.choices[key] = Toggle() if len(options) == 2 else chooser()
+                self.choices[key] = Toggle()
                 for value, label in options:
                     self.choices[key].addItem(label, value)
         self.edits = {key: QLineEdit() for key in self.defaults if key != "area" and key not in self.choices}
-        self.area = chooser() if "area" in self.defaults else None
+        self.area = Toggle() if "area" in self.defaults else None
         self.areas = None
         self.carriers = {}
         self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
@@ -150,7 +208,7 @@ class SettingsForm(QWidget):
         for key, edit in self.edits.items():
             field = self.fields[key]
             unit = sh.utils.field_stored_unit(field)
-            row = slider_row(edit, sh.utils.field_span(field), whole=isinstance(self.defaults[key], int))
+            row = control(edit, field, sh.utils.field_span(field), unit, whole=isinstance(self.defaults[key], int))
             label = QLabel(labelled(key, unit))
             if row is None:
                 layout.addRow(label, edit)

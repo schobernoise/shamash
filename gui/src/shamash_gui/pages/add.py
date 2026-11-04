@@ -14,8 +14,8 @@ import shamash as sh
 
 from shamash_gui import edits, info
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import displayed_span, slider_row
-from shamash_gui.widgets import back_button, refill, scrolled
+from shamash_gui.forms import control, displayed_span
+from shamash_gui.widgets import Toggle, back_button, refill, scrolled
 
 NO_PARENT = "(none)"
 MAPPING_FORMAT = "Type it as name=number pairs, separated by commas."
@@ -72,7 +72,7 @@ def shown_question(question: dict, type_name: str, parent) -> tuple:
     typed = {"hint": hint, "span": span}
     if field.type is dict:
         typed = {"hint": "{} {}".format(MAPPING_FORMAT, hint), "placeholder": MAPPING_EXAMPLE}
-    typed["info"] = info.of_field(cls, None, field, symbol, span)
+    typed.update(info=info.of_field(cls, None, field, symbol, span), field=field, unit=symbol)
     return dict(question, question=label, **typed), symbol
 
 
@@ -100,9 +100,10 @@ def in_export_units(ask, type_name: str, parent):
 
 def question_input(question: dict) -> QWidget:
     if question.get("options"):
-        widget = QComboBox()
+        widget = Toggle()
         for value, label in question["options"].items():
             widget.addItem(label, value)
+        widget.setCurrentIndex(0)
         return widget
     return QLineEdit(
         "" if question.get("default") is None else str(question["default"]),
@@ -111,7 +112,7 @@ def question_input(question: dict) -> QWidget:
 
 
 def answer_of(widget: QWidget) -> str:
-    return widget.currentData() if isinstance(widget, QComboBox) else widget.text()
+    return widget.currentData() if isinstance(widget, Toggle) else widget.text()
 
 
 class AddPage(QWidget):
@@ -187,7 +188,8 @@ class AddPage(QWidget):
             if question.get("hint"):
                 self.questions.addWidget(QLabel(question["hint"], wordWrap=True, objectName="caveat"))
             self.inputs[question["name"]] = question_input(question)
-            row = slider_row(self.inputs[question["name"]], question.get("span")) or self.inputs[question["name"]]
+            edit = self.inputs[question["name"]]
+            row = (control(edit, question.get("field"), question.get("span"), question.get("unit")) if isinstance(edit, QLineEdit) else None) or edit
             for widget in {row, self.inputs[question["name"]]}:
                 info.attach(widget, question.get("info"))
             self.questions.addWidget(row)

@@ -8,7 +8,7 @@ import shamash as sh
 
 from shamash_gui import edits, info
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.forms import displayed, displayed_span, labelled, slider_row, typed_number
+from shamash_gui.forms import control, displayed, displayed_span, labelled, typed_number
 from shamash_gui.jobs import in_project
 from shamash_gui.pages.mapping import initialize
 from shamash_gui.project import WORLD_FILE
@@ -92,7 +92,7 @@ class Section(QWidget):
         edit = QLineEdit("" if name in BLANK else text, placeholderText="unset")
         edit.textEdited.connect(lambda _: self.changed.emit())
         span = displayed_span(field, entity, unit)
-        slider = slider_row(edit, span)
+        slider = control(edit, field, span, unit)
         info.attach(edit, info.of_field(type(entity), None, field, unit, span))
         if slider:
             info.attach(slider, edit.property(info.PROPERTY))

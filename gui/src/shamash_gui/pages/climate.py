@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
@@ -21,7 +20,7 @@ from shamash_gui import edits, pipeline
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import SettingsForm, displayed, field_named
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, NextStep, scrolled
+from shamash_gui.widgets import BodyChooser, NextStep, scrolled, word
 
 PREVIEW_WIDTH = 370
 CAVEAT = "Pins the sea-level mean; the climate run's land mean comes out lower by the lapse rate."
@@ -65,7 +64,7 @@ class ClimatePage(QWidget):
         lock.addWidget(QLabel("global mean °C (locked)", wordWrap=True), 0, 0)
         lock.addWidget(self.target, 0, 1)
         for row, name in enumerate(sh.services.SolveService.FREE, start=1):
-            radio = QRadioButton(name, checked=row == 1)
+            radio = word(name, checked=row == 1)
             edit = QLineEdit(textEdited=lambda _: self.debounce.start())
             unit = QLabel()
             self.free.addButton(radio)

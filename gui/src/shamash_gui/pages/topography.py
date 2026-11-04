@@ -20,7 +20,7 @@ class TopographyPage(QWidget):
         self.dem_label = QLabel(wordWrap=True)
         self.settings = SettingsForm("terrain")
         self.settings.choices["fresh"].changed.connect(self.show_clip)
-        self.settings.area.currentIndexChanged.connect(lambda _: self.show_clip())
+        self.settings.area.changed.connect(self.show_clip)
         self.build_button = ConfirmButton("build topography", self.build, lambda: [main.inkscape_warning()])
         self.strip.run_by("terrain", self.build_button)
         content = QWidget()

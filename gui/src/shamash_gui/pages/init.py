@@ -1,22 +1,22 @@
 import shutil
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui.project import WORLD_FILE
-from shamash_gui.widgets import back_button, breakable
+from shamash_gui.widgets import back_button, breakable, word
 
 
 class InitPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.guided = QRadioButton("New World Wizard: a star, a planet, its moons", checked=True)
-        self.empty = QRadioButton("empty: build it up in the Object Manager")
-        self.sample = QRadioButton("sample Earth: Sol, Earth and the Moon")
-        self.existing = QRadioButton("existing world file, copied in")
+        self.guided = word("New World Wizard: a star, a planet, its moons", checked=True)
+        self.empty = word("empty: build it up in the Object Manager")
+        self.sample = word("sample Earth: Sol, Earth and the Moon")
+        self.existing = word("existing world file, copied in")
         self.source_field = QLineEdit(placeholderText="path of a .yml world file")
         self.browse_button = QPushButton("browse", clicked=self.browse)
         self.subfolder = QLineEdit(placeholderText="subfolder name")

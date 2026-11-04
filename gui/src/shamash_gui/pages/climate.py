@@ -21,7 +21,7 @@ from shamash_gui import edits, pipeline
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import SettingsForm, displayed, field_named
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, StepStrip, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, NextStep, scrolled
 
 PREVIEW_WIDTH = 370
 CAVEAT = "Pins the sea-level mean; the climate run's land mean comes out lower by the lapse rate."
@@ -50,7 +50,7 @@ class ClimatePage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.strip = StepStrip(main)
+        self.strip = NextStep(main)
         self.rows = {}
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
@@ -81,7 +81,6 @@ class ClimatePage(QWidget):
         content = QWidget()
         scroll = scrolled(content)
         outer = QVBoxLayout(self)
-        outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Simulate Climate Zones", objectName="heading"))
         outer.addWidget(self.strip)
         outer.addWidget(scroll, 1)

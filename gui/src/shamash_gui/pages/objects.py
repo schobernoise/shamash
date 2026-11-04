@@ -14,7 +14,7 @@ import shamash as sh
 from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, back_button, refill, scrolled
+from shamash_gui.widgets import ConfirmButton, Gauge, MoonStrip, SkyStrip, SystemStrip, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -48,7 +48,6 @@ class ObjectsPage(QWidget):
         column.addStretch()
         scroll = scrolled(content)
         layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Object Manager", objectName="heading"))
         for widget in (self.notice, self.type_filter, self.entity, self.strip, self.water_note):
             layout.addWidget(widget)

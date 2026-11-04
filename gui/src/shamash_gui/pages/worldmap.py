@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 import shamash as sh
 
 from shamash_gui import jobs, pipeline
-from shamash_gui.widgets import ConfirmButton, StepStrip, back_button
+from shamash_gui.widgets import ConfirmButton, NextStep
 
 STEPS = (
     "Runs every step in order: tectonics, terrain, climate, erosion, rivers, "
@@ -30,10 +30,9 @@ class WorldMapPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.strip = StepStrip(main)
+        self.strip = NextStep(main)
         self.everything_button = ConfirmButton("build everything", self.build_everything, self.build_consequences)
         layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Generate World Map", objectName="heading"))
         layout.addWidget(self.strip)
         layout.addWidget(QLabel(STEPS, wordWrap=True))

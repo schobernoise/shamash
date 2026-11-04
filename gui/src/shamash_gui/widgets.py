@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
+    QFrame,
     QGridLayout,
     QLabel,
     QLineEdit,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QScrollArea,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -25,10 +27,10 @@ from shamash_gui import info, pipeline
 
 
 LOG_LINES = 1000
-STRIP_STEPS = ("tectonics", "terrain", "climate", "erosion", "hydrology", "deserts", "networks", "export")
-STRIP_LABELS = {"hydrology": "rivers"}
 STRIP_MARKS = {pipeline.BUILT: "✓", pipeline.STALE: "~", pipeline.READY: "·", pipeline.BLOCKED: "!", pipeline.OFF: "-"}
-STRIP_COLUMNS = 4
+FKEY_COLUMNS = 5
+FKEY_ICON = 16
+FKEY_SPACING = 2
 GAUGE_HEIGHT = 16
 GAUGE_BAR_INSET = 4
 GAUGE_TEXT_GAP = 6
@@ -79,16 +81,21 @@ def scrolled(content: QWidget) -> QScrollArea:
     return scroll
 
 
-def tinted_icon(path, size: int) -> QIcon:
-    normal = QIcon(str(path)).pixmap(QSize(size, size), ICON_PIXEL_RATIO)
-    disabled = QPixmap(normal)
-    painter = QPainter(disabled)
+def tinted(pixmap: QPixmap, colour: str) -> QPixmap:
+    tinted = QPixmap(pixmap)
+    painter = QPainter(tinted)
     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-    painter.fillRect(disabled.rect(), QColor(DISABLED_COLOUR))
+    painter.fillRect(tinted.rect(), QColor(colour))
     painter.end()
+    return tinted
+
+
+def tinted_icon(path, size: int, colour: str | None = None) -> QIcon:
+    normal = QIcon(str(path)).pixmap(QSize(size, size), ICON_PIXEL_RATIO)
+    normal = tinted(normal, colour) if colour else normal
     icon = QIcon()
     icon.addPixmap(normal, QIcon.Mode.Normal)
-    icon.addPixmap(disabled, QIcon.Mode.Disabled)
+    icon.addPixmap(tinted(normal, DISABLED_COLOUR), QIcon.Mode.Disabled)
     return icon
 
 
@@ -409,49 +416,81 @@ class SkyStrip(QWidget):
         painter.end()
 
 
-class StepStrip(QWidget):
+class NextStep(QLabel):
     def __init__(self, main):
-        super().__init__()
-        self.titles = {page: title for title, page in main.menu}
+        super().__init__(wordWrap=True, objectName="caveat")
+        self.titles = {page: title for title, page, _ in main.menu}
         self.runs = {}
-        pages = {step.name: step.page for step in pipeline.STEPS}
-        grid = QGridLayout()
-        self.cells = {}
-        for index, name in enumerate(STRIP_STEPS):
-            cell = QPushButton(objectName="step", clicked=lambda _=False, page=pages[name]: main.show_page(page))
-            grid.addWidget(cell, index // STRIP_COLUMNS, index % STRIP_COLUMNS)
-            self.cells[name] = cell
-        self.next_label = QLabel(wordWrap=True, objectName="caveat")
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(grid)
-        layout.addWidget(self.next_label)
 
     def run_by(self, name: str, *buttons) -> None:
         self.runs.setdefault(name, []).extend(buttons)
 
     def show_states(self, states: dict | None) -> None:
-        first = pipeline.first_open(states) if states else None
-        for name, cell in self.cells.items():
+        for name, buttons in self.runs.items():
             state = states[name] if states else None
-            label = STRIP_LABELS.get(name, name)
-            cell.setText("{} {}".format(STRIP_MARKS[state.state], label) if state else label)
-            carried = info.of_step(state, self.titles.get(state.step.page, state.step.page)) if state else None
-            for widget in [cell] + self.runs.get(name, []):
-                info.attach(widget, carried)
-            set_state(cell, "first" if state is first and first else state.state if state else "")
+            for button in buttons:
+                info.attach(button, info.of_step(state, self.titles.get(state.step.page, state.step.page)) if state else None)
         if states is None:
-            self.next_label.setText("unknown while the world file does not load")
+            self.setText("unknown while the world file does not load")
             return
-        state = first
+        state = pipeline.first_open(states)
         if state is None:
-            self.next_label.setText("everything is built")
+            self.setText("everything is built")
             return
-        self.next_label.setText("{}: {}: {}".format(
+        self.setText("{}: {}: {}".format(
             "start here" if state.state == pipeline.BLOCKED else "next",
             self.titles.get(state.step.page, state.step.name),
             state.reason or "ready to run",
         ))
+
+
+def page_state(states: dict, page: str) -> pipeline.State | None:
+    steps = [state for state in states.values() if state.step.page == page]
+    if not steps:
+        return None
+    opened = [state for state in steps if state.state in (pipeline.BLOCKED, pipeline.READY, pipeline.STALE)]
+    if opened:
+        return opened[0]
+    built = [state for state in steps if state.state == pipeline.BUILT]
+    return built[0] if built else steps[0]
+
+
+class FunctionBar(QFrame):
+    def __init__(self, main, keys: list, reachable):
+        super().__init__(objectName="fkeys")
+        self.reachable = reachable
+        self.keys = {}
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(FKEY_SPACING)
+        for index, (key, page, label, title, icon) in enumerate(keys):
+            button = QToolButton(
+                objectName="fkey",
+                toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextUnderIcon,
+                iconSize=QSize(FKEY_ICON, FKEY_ICON),
+                sizePolicy=QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred),
+            )
+            button.clicked.connect(lambda _=False, page=page: main.show_page(page))
+            icons = (tinted_icon(icon, FKEY_ICON), tinted_icon(icon, FKEY_ICON, "#000000"))
+            self.keys[page] = (button, key, label, title, icons)
+            grid.addWidget(button, index // FKEY_COLUMNS, index % FKEY_COLUMNS)
+
+    def show_states(self, project, states: dict | None, busy: bool) -> None:
+        first = pipeline.first_open(states) if states else None
+        for page, (button, key, label, title, icons) in self.keys.items():
+            state = page_state(states, page) if states else None
+            inverted = first is not None and first.step.page == page
+            button.setText("{} {}{}".format(key, STRIP_MARKS[state.state] + " " if state else "", label))
+            button.setIcon(icons[1] if inverted else icons[0])
+            button.setEnabled(self.reachable(page, project, busy))
+            set_state(button, "first" if inverted else state.state if state else "")
+            info.attach(button, info.of_step(state, title) if state else info.Info(title, (), "{}: opens this page".format(key)))
+
+    def show_current(self, page: str) -> None:
+        for name, (button, *_) in self.keys.items():
+            button.setProperty("current", name == page)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
 
 def back_button(main, to: str = "home") -> QPushButton:

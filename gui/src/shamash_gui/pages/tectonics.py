@@ -5,7 +5,7 @@ import shamash as sh
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
 
 
 def phase_state(project, body_id: str) -> dict:
@@ -26,7 +26,7 @@ class TectonicsPage(QWidget):
         super().__init__()
         self.main = main
         self.state = {}
-        self.strip = StepStrip(main)
+        self.strip = NextStep(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.phase_label = QLabel(wordWrap=True, objectName="phase")
@@ -37,7 +37,6 @@ class TectonicsPage(QWidget):
         self.strip.run_by("tectonics", self.generate_button, self.reconstruct_button, self.next_button)
         content = QWidget()
         outer = QVBoxLayout(self)
-        outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Simulate Tectonics", objectName="heading"))
         outer.addWidget(self.strip)
         outer.addWidget(scrolled(content), 1)

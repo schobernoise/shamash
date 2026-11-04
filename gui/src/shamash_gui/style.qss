@@ -85,8 +85,7 @@ QFrame#app-card {
 }
 
 QFrame#app-card QLabel,
-QFrame#app-card QPushButton,
-QFrame#app-card QComboBox {
+QFrame#app-card QPushButton {
     background-color: #14120a;
 }
 
@@ -120,25 +119,42 @@ QPushButton[state="armed"] {
     color: #000000;
 }
 
-QPushButton#step {
-    padding: 2px 4px;
-    text-align: left;
+QToolButton#fkey {
+    background-color: #2b2710;
+    color: #f2c318;
+    border: 1px solid #f2c318;
+    padding: 1px 2px;
+    font-size: 9pt;
 }
 
-QPushButton#step[state="ready"],
-QPushButton#step[state="blocked"],
-QPushButton#step[state="off"] {
+QToolButton#fkey:hover {
+    background-color: #4a4218;
+}
+
+QToolButton#fkey[state="ready"],
+QToolButton#fkey[state="blocked"],
+QToolButton#fkey[state="off"] {
     color: #8a7414;
     border-color: #8a7414;
 }
 
-QPushButton#step[state="off"] {
+QToolButton#fkey[state="off"] {
     border-style: dashed;
 }
 
-QPushButton#step[state="first"] {
+QToolButton#fkey[state="first"] {
     background-color: #f2c318;
     color: #000000;
+}
+
+QToolButton#fkey[current="true"] {
+    border: 3px solid #f2c318;
+}
+
+QToolButton#fkey:disabled {
+    background-color: #14120a;
+    color: #5c5220;
+    border-color: #5c5220;
 }
 
 QPushButton:disabled {
@@ -147,19 +163,10 @@ QPushButton:disabled {
     border-color: #5c5220;
 }
 
-QPushButton#menu {
-    text-align: left;
-    padding: 6px 10px;
-    min-height: 40px;
-    font-size: 13px;
-}
-
 QPushButton#back {
     border-width: 1px;
 }
 
-QLineEdit,
-QComboBox,
 QPlainTextEdit,
 QTextEdit {
     background-color: #000000;
@@ -168,9 +175,32 @@ QTextEdit {
     padding: 2px 4px;
 }
 
+QLineEdit,
+QComboBox {
+    background-color: #f2c318;
+    color: #000000;
+    border: 1px solid #f2c318;
+    padding: 2px 4px;
+    selection-background-color: #000000;
+    selection-color: #f2c318;
+    placeholder-text-color: #8a7414;
+}
+
 QLineEdit:focus,
 QComboBox:focus {
-    border-color: #f2c318;
+    border: 2px solid #8a7414;
+}
+
+QLineEdit[readOnly="true"] {
+    background-color: #8a7414;
+    border-color: #8a7414;
+}
+
+QLineEdit:disabled,
+QComboBox:disabled {
+    background-color: #14120a;
+    color: #5c5220;
+    border: 1px solid #5c5220;
 }
 
 QComboBox QAbstractItemView {

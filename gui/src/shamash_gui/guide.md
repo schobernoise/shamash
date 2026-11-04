@@ -2,6 +2,8 @@
 
 shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
 
+The keys along the bottom open the pages: **Esc** home, **F2**–**F10** the nine pages from Generate World Map to About. Each key shows its page's state (✓ built, ~ stale, · ready, ! blocked, - off), and the inverted one is where to go next. Hover or focus any field, setting or key and the log panel shows what it is, its unit and range, and where it is stored; **F1** opens the field's documentation page.
+
 ### 1. A folder and a world
 Choose a folder on the home page. An empty folder offers **new world**:
 

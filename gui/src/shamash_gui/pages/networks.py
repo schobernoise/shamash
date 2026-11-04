@@ -5,14 +5,14 @@ import shamash as sh
 from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
 
 
 class NetworksPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.strip = StepStrip(main)
+        self.strip = NextStep(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.fixed_label = QLabel(wordWrap=True)
@@ -24,7 +24,6 @@ class NetworksPage(QWidget):
         self.strip.run_by("networks", self.build_button)
         content = QWidget()
         outer = QVBoxLayout(self)
-        outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Draw Networks", objectName="heading"))
         outer.addWidget(self.strip)
         outer.addWidget(scrolled(content), 1)

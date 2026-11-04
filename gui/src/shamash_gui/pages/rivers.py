@@ -5,14 +5,14 @@ import shamash as sh
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, StepStrip, back_button, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
 
 
 class RiversPage(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
-        self.strip = StepStrip(main)
+        self.strip = NextStep(main)
         self.body = BodyChooser()
         self.body.currentTextChanged.connect(lambda _: self.show_project(main.project))
         self.erosion_label = QLabel(wordWrap=True)
@@ -30,7 +30,6 @@ class RiversPage(QWidget):
         content = QWidget()
         scroll = scrolled(content)
         outer = QVBoxLayout(self)
-        outer.addWidget(back_button(main))
         outer.addWidget(QLabel("Erosion, Rivers & Deserts", objectName="heading"))
         outer.addWidget(self.strip)
         outer.addWidget(scroll, 1)

@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -18,12 +18,12 @@ from PySide6.QtWidgets import (
 
 import shamash as sh
 
-from shamash_gui import jobs
+from shamash_gui import jobs, pipeline
 from shamash_gui import project as projects
 from shamash_gui.info import InfoPane, InfoView
 from shamash_gui.jobs import Job
-from shamash_gui.pages import MENU, PAGES
-from shamash_gui.widgets import ConfirmButton, LogView
+from shamash_gui.pages import KEYS, MENU, PAGES, PARENTS, reachable
+from shamash_gui.widgets import ConfirmButton, FunctionBar, LogView
 
 LOG_HEIGHT = 90
 TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
@@ -77,6 +77,9 @@ class Window(QWidget):
         self.progress.setFormat("idle")
         self.clock = QTimer(interval=1000, timeout=self.show_job_state)
         self.stack = QStackedWidget()
+        self.bar = FunctionBar(self, KEYS, reachable)
+        for key, page, *_ in KEYS:
+            QShortcut(QKeySequence(key), self, activated=lambda page=page: self.go(page))
         self.pages = {name: page(self) for name, page in PAGES.items()}
         for page in self.pages.values():
             self.stack.addWidget(page)
@@ -109,6 +112,8 @@ class Window(QWidget):
         layout.addWidget(title_bar)
         layout.addWidget(panel, 1)
         layout.addWidget(log_panel)
+        layout.addWidget(self.bar)
+        self.bar.show_current("home")
         self.retried = False
         self.show_project(self.project)
         self.seen = self.snapshot()
@@ -159,11 +164,18 @@ class Window(QWidget):
         self.show_job_state()
         for page in self.pages.values():
             page.show_project(project)
+        states = pipeline.body_states(project, project.manifest["body"]) if project.is_project else None
+        self.bar.show_states(project, states, self.busy)
 
     def show_page(self, name: str) -> None:
         for button in self.findChildren(ConfirmButton):
             button.disarm()
         self.stack.setCurrentWidget(self.pages[name])
+        self.bar.show_current(PARENTS.get(name, name))
+
+    def go(self, page: str) -> None:
+        if self.bar.keys[page][0].isEnabled():
+            self.show_page(page)
 
     def show_info(self, shown) -> None:
         if shown is not None:

@@ -1,17 +1,12 @@
 from pathlib import Path
 
-from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 import shamash as sh
 
 from shamash_gui import launchers
 from shamash_gui.project import STALE_REASONS
-from shamash_gui.widgets import BodyChooser, scrolled, set_state, tinted_icon
-
-WORLD_PAGES = {"objects", "about"}
-ICONS = Path(__file__).resolve().parent.parent / "icons"
-MENU_ICON_SIZE = 36
+from shamash_gui.widgets import BodyChooser, scrolled, set_state
 
 
 class AppCard(QFrame):
@@ -48,16 +43,6 @@ class HomePage(QWidget):
         self.init_button = QPushButton("new world", clicked=lambda: main.show_page("init"))
         self.map_button = QPushButton("map a body", clicked=lambda: main.show_page("mapping"))
         self.edit_button = QPushButton("edit world file", clicked=self.edit_world)
-        self.menu_buttons = {
-            name: QPushButton(
-                title.replace("&", "&&"),
-                objectName="menu",
-                icon=tinted_icon(ICONS / "{}.svg".format(name), MENU_ICON_SIZE),
-                iconSize=QSize(MENU_ICON_SIZE, MENU_ICON_SIZE),
-                clicked=lambda _=False, name=name: main.show_page(name),
-            )
-            for title, name in main.menu
-        }
         cards = QHBoxLayout()
         for card in (self.qgis, self.inkscape, self.blender):
             cards.addWidget(card)
@@ -74,9 +59,6 @@ class HomePage(QWidget):
         layout.addLayout(cards)
         for widget in (self.init_button, self.map_button, self.edit_button):
             layout.addWidget(widget)
-        layout.addSpacing(16)
-        for button in self.menu_buttons.values():
-            layout.addWidget(button)
         layout.addStretch()
 
     def show_project(self, project) -> None:
@@ -102,8 +84,6 @@ class HomePage(QWidget):
         mapped = project.is_project and idle
         for widget in (self.qgis, self.inkscape, self.blender):
             widget.setEnabled(mapped)
-        for name, button in self.menu_buttons.items():
-            button.setEnabled(idle and (project.is_project or name in WORLD_PAGES and project.world is not None or name == "about"))
         self.edit_button.setEnabled(idle and project.world is not None)
         self.edit_button.setToolTip("" if project.world else "this project uses the built-in seed world")
         self.init_button.setVisible(project.state == "empty")

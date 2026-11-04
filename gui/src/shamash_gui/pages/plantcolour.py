@@ -7,7 +7,7 @@ import shamash as sh
 from shamash_gui import edits
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import back_button, refill, scrolled
+from shamash_gui.widgets import refill, scrolled
 
 FEEDS = {
     "star": ("mass", "current_age"),
@@ -48,7 +48,6 @@ class PlantColourPage(QWidget):
         scroll = scrolled(holder)
         self.save_button = QPushButton("save", clicked=self.save)
         layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main))
         layout.addWidget(QLabel("Plant Colour", objectName="heading"))
         for widget in (self.notice, self.biosphere, self.swatch, self.hex_label, self.copy_button):
             layout.addWidget(widget)

@@ -10,7 +10,6 @@ from PySide6.QtWidgets import QLabel, QPushButton, QTextBrowser, QVBoxLayout, QW
 import shamash as sh
 
 from shamash_gui import update
-from shamash_gui.widgets import back_button
 
 HERE = Path(__file__).resolve().parent.parent
 GUIDE = HERE / "guide.md"
@@ -66,7 +65,6 @@ class AboutPage(QWidget):
         self.text = QTextBrowser(openExternalLinks=True, objectName="about")
         self.text.setMarkdown(about_text())
         layout = QVBoxLayout(self)
-        layout.addWidget(back_button(main))
         layout.addWidget(QLabel("About", objectName="heading"))
         logo = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
         logo.setPixmap(QIcon(str(LOGO)).pixmap(LOGO_SIZE, LOGO_SIZE))

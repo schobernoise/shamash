@@ -153,6 +153,31 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.9.0
+
+- [x] `map build` replaces `build.sh` and `export.sh`: one Python build
+  (tectonics, refresh, terrain, climate, erosion, hydrology, deserts,
+  networks, export, georeference, QGIS, Blender) with no shell, and
+  `--layers` for the fast tail, which skips QGIS and Blender when nothing
+  they read changed. `map init` and `map refresh` delete the old scripts
+- [x] Shape a new DEM or build on the existing one: `terrain.fresh` and
+  `terrain.clip`, a new DEM clipped to an area with sea level outside
+- [x] Every map.yml setting declares a description, the unit map.yml
+  stores it in, a plausible span or domain and, where they apply, choices
+  or preset values (`sh.services.cartography.setting_field`); fields and
+  computed values declare plausible spans, domains and bands
+  (`field_span`, `property_span`, `property_band`), and
+  `photosynthesis_type` its choices
+- [x] `sh.utils.reference_bodies`: the planets and the large moons, mass
+  and density from the NASA fact sheets
+- [x] Each pipeline step has one test (`missing`, `output`), shared with
+  shamash-gui; deleting a mapped body unmaps it, and `map refresh` names a
+  listed body the world lacks
+- [x] A moon's apparent size seen from its planet uses its orbit; map.yml's
+  replace retries on Windows like the world file's
+- [x] Needs shamash-orogen 0.5.0 (`dem.build(fresh=)`, and a DEM coarser
+  than the climate grid sampled instead of binned)
+
 ### 2026.8.0
 
 - [x] Six climate settings in map.yml's `climate` section beside

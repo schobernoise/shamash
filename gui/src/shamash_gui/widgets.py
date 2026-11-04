@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
@@ -46,6 +47,8 @@ COMPOSITION_HEIGHT = 24
 COMPOSITION_GRIP = 6
 FKEY_ICON = 16
 FKEY_SPACING = 2
+FKEY_DOT = 8
+FKEY_DOT_INSET = 4
 GAUGE_HEIGHT = 16
 GAUGE_BAR_INSET = 4
 GAUGE_TEXT_GAP = 6
@@ -659,6 +662,35 @@ def page_state(states: dict, page: str) -> pipeline.State | None:
     return built[0] if built else steps[0]
 
 
+class FunctionKey(QToolButton):
+    def __init__(self, icons: tuple):
+        super().__init__(
+            objectName="fkey",
+            toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextUnderIcon,
+            iconSize=QSize(FKEY_ICON, FKEY_ICON),
+            sizePolicy=QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred),
+        )
+        self.icons, self.next_step, self.current = icons, False, False
+
+    def show_current(self, current: bool) -> None:
+        self.current = current
+        self.setIcon(self.icons[1] if current else self.icons[0])
+        self.setProperty("current", current)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if not self.next_step:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#000000" if self.current else GAUGE_COLOUR if self.isEnabled() else DISABLED_COLOUR))
+        painter.drawEllipse(QRect(self.width() - FKEY_DOT - FKEY_DOT_INSET, FKEY_DOT_INSET, FKEY_DOT, FKEY_DOT))
+        painter.end()
+
+
 class FunctionBar(QFrame):
     def __init__(self, main, keys: list, reachable):
         super().__init__(objectName="fkeys")
@@ -668,33 +700,36 @@ class FunctionBar(QFrame):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(FKEY_SPACING)
         for index, (key, page, label, title, icon) in enumerate(keys):
-            button = QToolButton(
-                objectName="fkey",
-                toolButtonStyle=Qt.ToolButtonStyle.ToolButtonTextUnderIcon,
-                iconSize=QSize(FKEY_ICON, FKEY_ICON),
-                sizePolicy=QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred),
-            )
+            button = FunctionKey((tinted_icon(icon, FKEY_ICON), tinted_icon(icon, FKEY_ICON, "#000000")))
             button.clicked.connect(lambda _=False, page=page: main.show_page(page))
-            icons = (tinted_icon(icon, FKEY_ICON), tinted_icon(icon, FKEY_ICON, "#000000"))
-            self.keys[page] = (button, key, label, title, icons)
+            button.show_current(False)
+            self.keys[page] = (button, key, label, title)
             grid.addWidget(button, index // FKEY_COLUMNS, index % FKEY_COLUMNS)
 
     def show_states(self, project, states: dict | None, busy: bool) -> None:
         first = pipeline.first_open(states) if states else None
-        for page, (button, key, label, title, icons) in self.keys.items():
+        for page, (button, key, label, title) in self.keys.items():
             state = page_state(states, page) if states else None
-            inverted = first is not None and first.step.page == page
             button.setText("{} {}{}".format(key, STRIP_MARKS[state.state] + " " if state else "", label))
-            button.setIcon(icons[1] if inverted else icons[0])
             button.setEnabled(self.reachable(page, project, busy))
-            set_state(button, "first" if inverted else state.state if state else "")
+            button.next_step = first is not None and first.step.page == page
+            set_state(button, state.state if state else "")
+            button.update()
             info.attach(button, info.of_step(state, title) if state else info.Info(title, (), "{}: opens this page".format(key)))
 
     def show_current(self, page: str) -> None:
         for name, (button, *_) in self.keys.items():
-            button.setProperty("current", name == page)
-            button.style().unpolish(button)
-            button.style().polish(button)
+            button.show_current(name == page)
+
+
+def button_row(*buttons) -> QWidget:
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    for button in buttons:
+        button.setObjectName("tight")
+        layout.addWidget(button)
+    return row
 
 
 def back_button(main, to: str = "home") -> QPushButton:
@@ -916,6 +951,9 @@ class Composition(QWidget):
             if block.width() > painter.fontMetrics().horizontalAdvance(name) + 4:
                 painter.setPen(black if listed else bright)
                 painter.drawText(block, Qt.AlignmentFlag.AlignCenter, name if listed else "{} (rest)".format(name))
+            if index:
+                painter.setPen(black)
+                painter.drawLine(left, 0, left, self.height())
             left = right
         painter.setPen(dim)
         painter.setBrush(Qt.BrushStyle.NoBrush)

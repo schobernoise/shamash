@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPush
 
 import shamash as sh
 
+from shamash_gui import info
 from shamash_gui.project import WORLD_FILE
 from shamash_gui.widgets import back_button, breakable, word
 
@@ -26,6 +27,16 @@ class InitPage(QWidget):
         self.source_field.textChanged.connect(lambda _: self.show_target())
         for button in (self.guided, self.empty, self.sample, self.existing):
             button.toggled.connect(lambda _: self.show_target())
+        for widget, title, lines in (
+            (self.guided, "New World Wizard", ("One page for a star, a planet with its atmosphere and tectonics, and any moons, each field starting from Sol, Earth and the Moon.", "Nothing is written until create world; then the planet is mapped and its plates generated.")),
+            (self.empty, "empty world", ("Writes a world.yml with no objects; add a star first in the Object Manager.",)),
+            (self.sample, "sample Earth", ("Writes an editable copy of the seed world: Sol, Earth and the Moon.",)),
+            (self.existing, "existing world file", ("Copies the world file you name into the folder as world.yml; the original is left as it is.",)),
+            (self.browse_button, "browse", ("Picks the world file to copy.",)),
+            (self.subfolder, "subfolder", ("The folder is not empty, so the world goes into a new subfolder of this name.",)),
+            (self.create_button, "create world / start", ("Writes the world into the folder shown above it; with the wizard chosen, opens the wizard instead.",)),
+        ):
+            info.attach(widget, info.of_gui(title, lines))
         source = QHBoxLayout()
         source.addWidget(self.source_field, 1)
         source.addWidget(self.browse_button)

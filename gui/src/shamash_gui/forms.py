@@ -307,7 +307,7 @@ class SettingsForm(QWidget):
         self.area = Toggle() if "area" in self.defaults else None
         self.areas = None
         self.carriers = {}
-        self.save_button = QPushButton("save {} settings".format(section), clicked=self.save)
+        self.save_button = QPushButton("save settings", clicked=self.save)
         self.directory, self.body_id, self.current = None, None, None
         layout = QFormLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -340,7 +340,6 @@ class SettingsForm(QWidget):
             label = QLabel("area")
             layout.addRow(label, self.area)
             self.carriers["area"] = [label, self.area]
-        layout.addRow(self.save_button)
         self.describe(None)
 
     def describe(self, body_id: str | None) -> None:

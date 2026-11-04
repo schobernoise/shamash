@@ -5,7 +5,7 @@ import shamash as sh
 from shamash_gui import launchers, pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, button_row, scrolled
 
 
 class NetworksPage(QWidget):
@@ -35,7 +35,7 @@ class NetworksPage(QWidget):
             self.settings,
             self.objects_label,
             self.recipes_button,
-            self.build_button,
+            button_row(self.settings.save_button, self.build_button),
             self.build_button.warning,
         ):
             layout.addWidget(widget)

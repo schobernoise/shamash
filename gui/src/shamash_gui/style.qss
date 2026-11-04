@@ -142,13 +142,10 @@ QToolButton#fkey[state="off"] {
     border-style: dashed;
 }
 
-QToolButton#fkey[state="first"] {
+QToolButton#fkey[current="true"] {
     background-color: #f2c318;
     color: #000000;
-}
-
-QToolButton#fkey[current="true"] {
-    border: 3px solid #f2c318;
+    border-color: #f2c318;
 }
 
 QToolButton#fkey:disabled {
@@ -391,4 +388,19 @@ QLabel#last-line {
 QLabel#last-line[state="bad"] {
     color: #000000;
     background-color: #f2c318;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 16px;
+}
+
+QComboBox::down-arrow {
+    image: url(@ICONS@/triangle-down.svg);
+    width: 10px;
+    height: 6px;
+}
+
+QComboBox::down-arrow:disabled {
+    image: none;
 }

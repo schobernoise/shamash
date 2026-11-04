@@ -20,7 +20,7 @@ from shamash_gui import edits, info, pipeline
 from shamash_gui.edits import EDIT_ERRORS
 from shamash_gui.forms import SettingsForm, displayed, displayed_span, field_named
 from shamash_gui.jobs import in_project
-from shamash_gui.widgets import BodyChooser, NextStep, scrolled, word
+from shamash_gui.widgets import BodyChooser, NextStep, button_row, scrolled, word
 
 PREVIEW_WIDTH = 370
 CAVEAT = "Pins the sea-level mean; the climate run's land mean comes out lower by the lapse rate."
@@ -89,7 +89,7 @@ class ClimatePage(QWidget):
         layout.addLayout(lock)
         for widget in (self.result, QLabel(CAVEAT, wordWrap=True, objectName="caveat"), self.save_button):
             layout.addWidget(widget)
-        for widget in (self.settings, self.climate_button, self.preview):
+        for widget in (self.settings, button_row(self.settings.save_button, self.climate_button), self.preview):
             layout.addWidget(widget)
         layout.addLayout(self.legend)
         layout.addStretch()

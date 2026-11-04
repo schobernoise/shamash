@@ -5,7 +5,7 @@ import shamash as sh
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, button_row, scrolled
 
 
 class RiversPage(QWidget):
@@ -36,15 +36,15 @@ class RiversPage(QWidget):
         layout = QVBoxLayout(content)
         layout.addWidget(self.body)
         layout.addWidget(QLabel("Erosion", objectName="heading"))
-        for widget in (self.erosion_label, self.erosion_settings, self.erosion_button, self.erosion_button.warning):
+        for widget in (self.erosion_label, self.erosion_settings, button_row(self.erosion_settings.save_button, self.erosion_button), self.erosion_button.warning):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Rivers and lakes", objectName="heading"))
-        for widget in (self.water_label, self.water_settings, self.water_button, self.water_button.warning):
+        for widget in (self.water_label, self.water_settings, button_row(self.water_settings.save_button, self.water_button), self.water_button.warning):
             layout.addWidget(widget)
         layout.addSpacing(16)
         layout.addWidget(QLabel("Deserts", objectName="heading"))
-        for widget in (self.deserts_label, self.deserts_settings, self.deserts_button, self.deserts_button.warning):
+        for widget in (self.deserts_label, self.deserts_settings, button_row(self.deserts_settings.save_button, self.deserts_button), self.deserts_button.warning):
             layout.addWidget(widget)
         layout.addStretch()
 

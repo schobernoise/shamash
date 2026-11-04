@@ -2,7 +2,6 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QGridLayout,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -14,7 +13,7 @@ import shamash as sh
 from shamash_gui import edits, info
 from shamash_gui.forms import EntityForm
 from shamash_gui.edits import EDIT_ERRORS
-from shamash_gui.widgets import TILE_COLUMNS, ConfirmButton, CycleStrip, Gauge, MoonStrip, SkyStrip, StripStack, SystemStrip, Tile, refill, scrolled
+from shamash_gui.widgets import TILE_COLUMNS, ConfirmButton, CycleStrip, Gauge, MoonStrip, SkyStrip, StripStack, SystemStrip, Tile, button_row, refill, scrolled
 
 class ObjectsPage(QWidget):
     def __init__(self, main):
@@ -54,11 +53,7 @@ class ObjectsPage(QWidget):
         for widget in (self.notice, self.type_filter, self.entity, self.strip, self.water_note):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
-        buttons = QHBoxLayout()
-        for widget in (self.new_button, self.add_button, self.save_button, self.delete_button):
-            widget.setObjectName("tight")
-            buttons.addWidget(widget)
-        layout.addLayout(buttons)
+        layout.addWidget(button_row(self.new_button, self.add_button, self.save_button, self.delete_button))
         layout.addWidget(self.delete_button.warning)
 
     @property

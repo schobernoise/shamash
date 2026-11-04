@@ -56,6 +56,9 @@ class Section(QWidget):
         self.id_edit = QLineEdit(entity_id or "", placeholderText="id (default: the next free one)")
         self.id_required = entity_id is not None
         self.include = QCheckBox("include", checked=True, enabled=bool(optional))
+        info.attach(self.include, info.of_gui("include {}".format(type_name), (
+            "Adds this optional companion to the world when it is created; unticked, no {} is written.".format(type_name),
+        )))
         self.status = QLabel(wordWrap=True, objectName="caveat")
         self.more = QWidget(visible=False)
         self.more_button = QPushButton("more", checkable=True, toggled=self.more.setVisible)

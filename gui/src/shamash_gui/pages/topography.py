@@ -7,7 +7,7 @@ import shamash as sh
 from shamash_gui import pipeline
 from shamash_gui.jobs import in_project
 from shamash_gui.forms import SettingsForm
-from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, scrolled
+from shamash_gui.widgets import BodyChooser, ConfirmButton, NextStep, button_row, scrolled
 
 
 class TopographyPage(QWidget):
@@ -29,7 +29,7 @@ class TopographyPage(QWidget):
         outer.addWidget(self.strip)
         outer.addWidget(scrolled(content), 1)
         layout = QVBoxLayout(content)
-        for widget in (self.body, self.dem_label, self.settings, self.build_button, self.build_button.warning):
+        for widget in (self.body, self.dem_label, self.settings, button_row(self.settings.save_button, self.build_button), self.build_button.warning):
             layout.addWidget(widget)
         layout.addStretch()
 

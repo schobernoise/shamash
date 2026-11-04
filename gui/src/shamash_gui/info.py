@@ -12,8 +12,6 @@ from shamash_gui import pipeline
 
 DOCS = Path(sh.__file__).resolve().parent / "docs" / "properties"
 PROPERTY = "info"
-WATCHED_ENTER = (QEvent.Type.Enter, QEvent.Type.FocusIn)
-WATCHED_LEAVE = (QEvent.Type.Leave, QEvent.Type.FocusOut)
 
 
 @dataclass(frozen=True)
@@ -156,15 +154,24 @@ class InfoView(QObject):
         if kind == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_F1 and self.shown and self.shown.docs:
             self.open_docs(self.shown.docs)
             return True
-        if (kind in WATCHED_ENTER or kind in WATCHED_LEAVE) and isinstance(watched, QWidget):
-            info = carried(watched)
-            hover = kind in (QEvent.Type.Enter, QEvent.Type.Leave)
-            if kind in WATCHED_ENTER:
-                setattr(self, "hovered" if hover else "focused", info)
-            elif info is (self.hovered if hover else self.focused):
-                setattr(self, "hovered" if hover else "focused", None)
-            self.refresh()
+        if not isinstance(watched, QWidget):
+            return False
+        if kind == QEvent.Type.Enter and carried(watched):
+            self.hovered = carried(watched)
+        elif kind == QEvent.Type.Leave and watched.isWindow():
+            self.hovered = None
+        elif kind == QEvent.Type.FocusIn:
+            self.focused = carried(watched)
+        elif kind == QEvent.Type.FocusOut and carried(watched) is self.focused:
+            self.focused = None
+        else:
+            return False
+        self.refresh()
         return False
+
+    def dismiss(self) -> None:
+        self.hovered, self.focused = None, None
+        self.refresh()
 
     @property
     def shown(self) -> Info | None:

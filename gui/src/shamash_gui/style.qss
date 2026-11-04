@@ -185,6 +185,10 @@ QPushButton#word:checked:disabled {
     color: #000000;
 }
 
+QPushButton#tight {
+    padding: 4px 2px;
+}
+
 QPushButton#nudge {
     padding: 2px 0;
     min-width: 22px;
@@ -365,4 +369,26 @@ QLabel#tile-name {
 
 QLabel#tile-value {
     font-size: 15px;
+}
+
+QPushButton#log-toggle {
+    background-color: #f2c318;
+    color: #000000;
+    border: none;
+    padding: 2px 6px;
+    font-size: 16px;
+}
+
+QPushButton#log-toggle:hover {
+    background-color: #8a7414;
+}
+
+QLabel#last-line {
+    color: #8a7414;
+    padding: 0 6px;
+}
+
+QLabel#last-line[state="bad"] {
+    color: #000000;
+    background-color: #f2c318;
 }

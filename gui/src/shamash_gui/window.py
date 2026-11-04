@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QProgressBar,
+    QSizePolicy,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -23,7 +24,7 @@ from shamash_gui import project as projects
 from shamash_gui.info import InfoPane, InfoView
 from shamash_gui.jobs import Job
 from shamash_gui.pages import KEYS, MENU, PAGES, PARENTS, reachable
-from shamash_gui.widgets import ConfirmButton, FunctionBar, LogView
+from shamash_gui.widgets import ConfirmButton, FunctionBar, LogView, set_state
 
 LOG_HEIGHT = 90
 TITLE_LOGO = Path(__file__).parent / "logo" / "logo-black.svg"
@@ -69,7 +70,10 @@ class Window(QWidget):
         self.footer.addWidget(self.log_view)
         self.footer.addWidget(self.info_pane)
         self.footer.setFixedHeight(LOG_HEIGHT)
-        self.footer_title = QLabel("log", objectName="panel-title")
+        self.footer_title = QPushButton("log +", objectName="log-toggle", clicked=self.toggle_log)
+        self.last_line = QLabel(objectName="last-line")
+        self.last_line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.expanded, self.shown_info = False, None
         self.info_view = InfoView(self.show_info, lambda: self.busy, self.show_docs)
         QApplication.instance().installEventFilter(self.info_view)
         self.job_state = QLabel(objectName="job-state")
@@ -100,7 +104,7 @@ class Window(QWidget):
         log_bar = QFrame(objectName="panel-bar")
         bar = QHBoxLayout(log_bar)
         bar.addWidget(self.footer_title)
-        bar.addStretch()
+        bar.addWidget(self.last_line, 1)
         bar.addWidget(self.job_state)
         footer = QVBoxLayout(log_panel)
         footer.setContentsMargins(0, 0, 0, 0)
@@ -113,6 +117,7 @@ class Window(QWidget):
         layout.addWidget(panel, 1)
         layout.addWidget(log_panel)
         layout.addWidget(self.bar)
+        self.arrange_footer()
         self.bar.show_current("home")
         self.retried = False
         self.show_project(self.project)
@@ -178,12 +183,25 @@ class Window(QWidget):
             self.show_page(page)
 
     def show_info(self, shown) -> None:
+        self.shown_info = shown
         if shown is not None:
             self.info_pane.show_info(shown)
+        self.arrange_footer()
+
+    def toggle_log(self) -> None:
+        if self.shown_info is not None:
+            self.info_view.dismiss()
+            return
+        self.expanded = not self.expanded
+        self.arrange_footer()
+
+    def arrange_footer(self) -> None:
+        shown = self.shown_info
         self.footer.setCurrentWidget(self.log_view if shown is None else self.info_pane)
+        self.footer.setVisible(shown is not None or self.expanded)
         self.progress.setVisible(shown is None)
         self.footer.setFixedHeight(LOG_HEIGHT if shown is None else LOG_HEIGHT + self.progress.height())
-        self.footer_title.setText("log" if shown is None else "info")
+        self.footer_title.setText("info" if shown is not None else "log -" if self.expanded else "log +")
 
     def show_docs(self, page: Path) -> None:
         self.pages["about"].show_docs(page)
@@ -197,6 +215,11 @@ class Window(QWidget):
 
     def log(self, level: str, message: str) -> None:
         self.log_view.add(level, message)
+        failed = level in ("ERROR", "CRITICAL")
+        self.last_line.setText(self.last_line.fontMetrics().elidedText(message, Qt.TextElideMode.ElideRight, self.last_line.width()))
+        set_state(self.last_line, "bad" if failed else "")
+        if failed and not self.expanded:
+            self.toggle_log()
         step = STEP.match(message)
         if step and self.busy:
             number, total, label = int(step[1]), int(step[2]), step[3]

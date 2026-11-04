@@ -54,11 +54,11 @@ class ObjectsPage(QWidget):
         for widget in (self.notice, self.type_filter, self.entity, self.strip, self.water_note):
             layout.addWidget(widget)
         layout.addWidget(scroll, 1)
-        for row in ((self.new_button, self.add_button), (self.save_button, self.delete_button)):
-            buttons = QHBoxLayout()
-            for widget in row:
-                buttons.addWidget(widget)
-            layout.addLayout(buttons)
+        buttons = QHBoxLayout()
+        for widget in (self.new_button, self.add_button, self.save_button, self.delete_button):
+            widget.setObjectName("tight")
+            buttons.addWidget(widget)
+        layout.addLayout(buttons)
         layout.addWidget(self.delete_button.warning)
 
     @property

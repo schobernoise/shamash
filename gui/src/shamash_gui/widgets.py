@@ -4,7 +4,7 @@ import textwrap
 import time
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QIcon, QKeyEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -35,6 +35,9 @@ WORD_WRAP = 46
 WORD_SPACING = 2
 DIAL_SIZE = 48
 DIAL_PAD = 3
+STEP_GAP = 2
+FADER_HEIGHT = 110
+FADER_KNOB = 4
 FKEY_ICON = 16
 FKEY_SPACING = 2
 GAUGE_HEIGHT = 16
@@ -547,6 +550,96 @@ def show_areas(chooser, areas: tuple, chosen: int) -> None:
         chooser.addItem("{} (not drawn)".format(chosen), chosen)
     chooser.setCurrentIndex(chooser.findData(chosen))
     chooser.blockSignals(False)
+
+
+class Stepper(Gauge):
+    def __init__(self, values: tuple, plausible: bool, edit: QLineEdit, whole: bool):
+        super().__init__(values[0], values[-1], "linear", plausible, edit=edit, whole=whole)
+        self.steps = values
+
+    def index(self) -> int:
+        value = self.value if self.value is not None else self.steps[0]
+        return min(range(len(self.steps)), key=lambda index: abs(self.steps[index] - value))
+
+    def set_index(self, index: int) -> None:
+        value = self.steps[min(max(index, 0), len(self.steps) - 1)]
+        text = str(round(value)) if self.whole else "{:g}".format(value)
+        self.edit.setText(text)
+        self.edit.textEdited.emit(text)
+
+    def dragged(self, event) -> None:
+        bar = self.bar()
+        self.set_index(int((event.position().x() - bar.left()) / max(bar.width(), 1) * len(self.steps)))
+
+    def keyPressEvent(self, event) -> None:
+        moves = {
+            Qt.Key.Key_Left: self.index() - 1,
+            Qt.Key.Key_Right: self.index() + 1,
+            Qt.Key.Key_Home: 0,
+            Qt.Key.Key_End: len(self.steps) - 1,
+        }
+        if event.key() not in moves:
+            return super().keyPressEvent(event)
+        self.set_index(moves[event.key()])
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR)
+        low_text, high_text = self.ends()
+        bar = self.bar()
+        painter.setPen(dim)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, low_text)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, high_text)
+        chosen = self.index() if self.value is not None else -1
+        gap = STEP_GAP if bar.width() / len(self.steps) > 2 * STEP_GAP else 0
+        for index in range(len(self.steps)):
+            left = bar.left() + round(index * bar.width() / len(self.steps))
+            right = bar.left() + round((index + 1) * bar.width() / len(self.steps)) - gap
+            block = QRect(left, bar.top(), max(right - left, 1), bar.height())
+            painter.fillRect(block, bright if index <= chosen else QBrush(dim, Qt.BrushStyle.Dense5Pattern))
+        if self.hasFocus() or self.outside:
+            painter.setPen(QPen(bright, 2 if self.hasFocus() else 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(bar.adjusted(-2, -2, 1, 1))
+        painter.end()
+
+
+class Fader(Gauge):
+    def __init__(self, low: float, high: float, scale: str, plausible: bool, edit: QLineEdit):
+        super().__init__(low, high, scale, plausible, edit=edit)
+        self.setFixedHeight(FADER_HEIGHT)
+        self.setCursor(Qt.CursorShape.SizeVerCursor)
+
+    def bar(self) -> QRect:
+        text = self.fontMetrics().height() + GAUGE_TEXT_GAP // 2
+        middle = self.width() // 2
+        return QRect(middle - GAUGE_HEIGHT // 2 + GAUGE_BAR_INSET, text, GAUGE_HEIGHT - 2 * GAUGE_BAR_INSET, self.height() - 2 * text)
+
+    def dragged(self, event) -> None:
+        bar = self.bar()
+        self.set_share((bar.bottom() - event.position().y()) / max(bar.height(), 1))
+
+    def keyPressEvent(self, event) -> None:
+        turned = {Qt.Key.Key_Up: Qt.Key.Key_Right, Qt.Key.Key_Down: Qt.Key.Key_Left}.get(event.key())
+        if turned is None:
+            return super().keyPressEvent(event)
+        super().keyPressEvent(QKeyEvent(event.type(), turned, event.modifiers()))
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bright, dim, black = QColor(GAUGE_COLOUR), QColor(GAUGE_DIM_COLOUR), QColor("#000000")
+        low_text, high_text = self.ends()
+        bar = self.bar()
+        painter.setPen(dim)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, high_text)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, low_text)
+        painter.setPen(QPen(bright if self.plausible or self.hasFocus() else dim, 2 if self.hasFocus() else 1))
+        painter.setBrush(bright if self.outside else Qt.BrushStyle.NoBrush)
+        painter.drawRect(bar.adjusted(0, 0, -1, -1))
+        for value in self.values:
+            y = bar.bottom() - round(self.position(value) * (bar.height() - GAUGE_MARKER_WIDTH))
+            painter.fillRect(bar.left() - FADER_KNOB, y - GAUGE_MARKER_WIDTH, bar.width() + 2 * FADER_KNOB, GAUGE_MARKER_WIDTH, black if self.outside else bright)
+        painter.end()
 
 
 def word(text: str, checked: bool = False) -> QPushButton:

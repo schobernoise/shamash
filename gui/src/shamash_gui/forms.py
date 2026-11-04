@@ -2,18 +2,27 @@ import dataclasses
 import random
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QWidget
 
 import shamash as sh
 from shamash.cli import number
 
 from shamash_gui import info
 from shamash_gui.edits import shown
-from shamash_gui.widgets import Dial, Gauge, Toggle, drawn_areas, show_areas
+from shamash_gui.widgets import Dial, Fader, Gauge, Stepper, Toggle, drawn_areas, show_areas
 
 VALUE_WIDTH = 80
 ANGLE_UNITS = ("deg", "°")
 SEED_RANGE = 1_000_000
+STEPPER_MOST = 50
+BANK_SPACING = 4
+BANKS = {
+    "climate": ("itcz_reach", "dry_damping", "rainfall", "humidity", "inland_scale", "mixed_layer"),
+    "erosion": ("erodibility", "deposition", "glacial"),
+    "Tectonics": ("mantle_viscosity", "radiogenic_abundance", "yield_stress", "continental_fraction"),
+    "Planet": ("core_mass_fraction", "core_density", "core_liquid_fraction"),
+}
 
 
 def field_named(entity, name: str):
@@ -119,15 +128,56 @@ def seed_row(edit) -> QWidget:
     )
 
 
+def stepper_row(edit, values: tuple, plausible: bool, whole: bool) -> QWidget:
+    stepper = Stepper(values, plausible, edit, whole)
+    stepper.set_value(typed_number(edit.text()))
+    edit.textChanged.connect(lambda text: stepper.set_value(typed_number(text)))
+    edit.setFixedWidth(VALUE_WIDTH)
+    return row_of(
+        QPushButton("<", objectName="nudge", clicked=lambda: stepper.set_index(stepper.index() - 1)),
+        stepper,
+        QPushButton(">", objectName="nudge", clicked=lambda: stepper.set_index(stepper.index() + 1)),
+        edit,
+    )
+
+
 def control(edit, field, span: tuple | None, unit: str | None, whole: bool = False) -> QWidget | None:
     choices = sh.utils.field_choices(field) if field is not None else None
     if choices:
         return choice_row(edit, choices)
     if field is not None and field.name == "seed":
         return seed_row(edit)
+    presets = sh.utils.field_presets(field) if field is not None else None
+    if presets and span is not None:
+        return stepper_row(edit, presets, span[3], whole)
+    if whole and span is not None and span[1] - span[0] <= STEPPER_MOST:
+        return stepper_row(edit, tuple(range(round(span[0]), round(span[1]) + 1)), span[3], whole)
     if span is not None and unit in ANGLE_UNITS and not span[3]:
         return dial_row(edit, span)
     return slider_row(edit, span, whole)
+
+
+class Bank(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(BANK_SPACING)
+        self.columns = 0
+
+    def add(self, name: str, unit: str | None, edit, span: tuple) -> list:
+        label = QLabel(
+            "\n".join(name.split("_") + (["({})".format(unit)] if unit else [])),
+            alignment=Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
+        )
+        fader = Fader(*span, edit=edit)
+        fader.set_value(typed_number(edit.text()))
+        edit.textChanged.connect(lambda text: fader.set_value(typed_number(text)))
+        edit.setMinimumWidth(0)
+        for row, widget in enumerate((label, fader, edit)):
+            self.grid.addWidget(widget, row, self.columns)
+        self.columns += 1
+        return [label, fader, edit]
 
 
 def labelled(name: str, unit: str | None) -> str:
@@ -149,6 +199,7 @@ class EntityForm(QWidget):
             self.layout_.removeRow(0)
         self.entity_id, self.rows = entity._id, {}
         parents = {f.name for f in sh.utils.parent_fields(type(entity))}
+        banked, bank = BANKS.get(type(entity).__name__, ()), None
         for field in dataclasses.fields(entity):
             value = getattr(entity, field.name)
             if field.name == "_id" or isinstance(value, (list, tuple)) or (only and field.name not in only):
@@ -160,8 +211,17 @@ class EntityForm(QWidget):
             edit = QLineEdit(text, placeholderText="unset")
             edit.textEdited.connect(lambda _: self.edited.emit())
             span = displayed_span(field, entity, unit)
+            carried = info.of_field(type(entity), entity._id, field, unit, span)
+            self.rows[field.name] = (edit, unit, text)
+            if field.name in banked and span is not None:
+                if bank is None:
+                    bank = Bank()
+                    self.layout_.addRow(bank)
+                for widget in bank.add(field.name, unit, edit, span):
+                    info.attach(widget, carried)
+                continue
             slider = control(edit, field, span, unit)
-            info.attach(edit, info.of_field(type(entity), entity._id, field, unit, span))
+            info.attach(edit, carried)
             if slider:
                 info.attach(slider, edit.property(info.PROPERTY))
                 self.layout_.addRow(QLabel(labelled(field.name, unit)))
@@ -172,7 +232,6 @@ class EntityForm(QWidget):
                 if unit:
                     row.addWidget(QLabel(unit))
                 self.layout_.addRow(field.name, row)
-            self.rows[field.name] = (edit, unit, text)
 
     def typed(self) -> dict:
         values = {}
@@ -205,9 +264,17 @@ class SettingsForm(QWidget):
         layout = QFormLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        bank = None
         for key, edit in self.edits.items():
             field = self.fields[key]
             unit = sh.utils.field_stored_unit(field)
+            span = sh.utils.field_span(field)
+            if key in BANKS.get(section, ()) and span is not None:
+                if bank is None:
+                    bank = Bank()
+                    layout.addRow(bank)
+                self.carriers[key] = bank.add(key, unit, edit, span)
+                continue
             row = control(edit, field, sh.utils.field_span(field), unit, whole=isinstance(self.defaults[key], int))
             label = QLabel(labelled(key, unit))
             if row is None:

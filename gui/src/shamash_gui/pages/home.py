@@ -21,7 +21,7 @@ class AppCard(QFrame):
 
     def show_file(self, path: Path | None, rebuilt: bool = False) -> None:
         exists = path is not None and path.is_file()
-        self.status.setText("↻ reopen" if rebuilt else "● built" if exists else "○ not built")
+        self.status.setText("▲ reopen" if rebuilt else "● built" if exists else "○ not built")
         info.attach(self.status, info.of_gui("reopen", ("rebuilt since you opened it: reopen to see the change",)) if rebuilt else None)
         set_state(self.status, "bad" if rebuilt else "ok" if exists else "missing")
 
@@ -67,12 +67,12 @@ class HomePage(QWidget):
         self.indicator.setText(
             {
                 "mapped": "● mapped: {}".format(", ".join(project.bodies)),
-                "world": "◐ world, no map yet: map a body once it has a planet",
+                "world": "□ world, no map yet: map a body once it has a planet",
                 "empty": "○ no world here yet",
             }[project.state]
         )
         set_state(self.indicator, {"mapped": "ok", "world": "ok", "empty": "missing"}[project.state])
-        self.stale_label.setText("   ".join("◐ {}".format(reason) for reason in project.stale))
+        self.stale_label.setText("   ".join("~ {}".format(reason) for reason in project.stale))
         info.attach(self.stale_label, info.of_gui("out of date", tuple("{}: {}".format(reason, STALE_REASONS[reason]) for reason in project.stale)))
         self.stale_label.setVisible(bool(project.stale))
         for card in (self.qgis, self.inkscape):

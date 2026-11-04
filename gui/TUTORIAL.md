@@ -79,7 +79,7 @@ The strip shows two ticks under the planet, one per moon.
 
 ## 8. Map the planet
 
-1. Go back to the home page (Esc). It shows *◐ world, no map yet* and the button **map a body**.
+1. Go back to the home page (Esc). It shows *□ world, no map yet* and the button **map a body**.
 2. Press **map a body**, keep *tarn* (its moons come along) and press **map this body**.
 
 The home page reads *● mapped: tarn, ira, osk*, and the rest of the keys along the bottom light up. Right after mapping, shamash exports the new templates and builds the QGIS projects and the Blender scene by itself; wait for `done`.

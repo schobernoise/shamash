@@ -162,7 +162,7 @@ class Window(QWidget):
         self.project = project
         self.watcher.watch(project)
         self.project_name.setText(project.directory.name)
-        self.changed_marker.setText("◐" if project.stale else "")
+        self.changed_marker.setText("~" if project.stale else "")
         info.attach(self.changed_marker, info.of_gui("out of date", tuple("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale)))
         self.show_job_state()
         for page in self.pages.values():
@@ -209,7 +209,7 @@ class Window(QWidget):
         if not self.busy:
             self.job_state.setText("● idle")
             return
-        self.job_state.setText("◌ {} {:.0f} s".format(self.job.description, time.monotonic() - self.started))
+        self.job_state.setText("▶ {} {:.0f} s".format(self.job.description, time.monotonic() - self.started))
 
     def log(self, level: str, message: str) -> None:
         self.log_view.add(level, message)

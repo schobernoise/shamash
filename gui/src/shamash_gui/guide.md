@@ -33,7 +33,7 @@ On **Simulate Tectonics**, **generate plate layout** creates phase-1 plates, the
 The last part keeps itself up to date: after every step you run, every edit in the Object Manager, and every time a map.svg or world.yml is saved outside the window, shamash redraws its layers, exports what changed, and rebuilds the QGIS projects and the Blender scene by itself. Only the simulations wait for their buttons.
 
 ### 6. The steps on their own
-Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. On Shape Topography, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "↻ reopen".
+Simulate Tectonics, Shape Topography, Simulate Climate Zones, Erosion, Rivers & Deserts and Draw Networks each run one part, in the order they depend on each other. On Shape Topography, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else. After every step, shamash redraws its layers in the SVGs and rebuilds the QGIS projects. A program already open shows the old state until you reopen it: the home page marks its card "▲ reopen".
 
 ### Cities, objects and lights
 Draw Networks places the cities (sizes by Zipf's rule, places by how well the land would feed them), routes roads and sea lanes between them, and places other objects from recipes in `map.yml`, under `bodies.<id>.objects`:
@@ -46,8 +46,8 @@ objects:
 A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coast, lake, arid and city (near the cities). A negative weight means "avoid". `spacing` keeps objects of one kind that many km apart. Cities also glow on the night side: their lights go into the night channel, and from there into the export and the Blender scene.
 
 ### Indicators
-- **◐ world changed**: the layers were not drawn from this `world.yml` yet. They are redrawn by themselves.
-- **◐ drawings not exported**: an SVG is newer than its PNGs. The export runs by itself.
+- **~ world changed**: the layers were not drawn from this `world.yml` yet. They are redrawn by themselves.
+- **~ drawings not exported**: an SVG is newer than its PNGs. The export runs by itself.
 - **log**: everything shamash reports. Lines with `!` are warnings, inverted lines are errors.
 
 ### Programs

@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from orogen.climate import SEA_ICE
 from orogen.grid import Grid, great_circle, read_asc, read_png16
+from orogen.plates import components
 
 # Artifexian, Worldbuilder's Log 31: wet ground reaches this far inland (km)
 # behind onshore, offshore and coast-parallel winds.
@@ -25,6 +26,69 @@ SEA_ICE_EDGE = {"summer": 80.0, "winter": 70.0}
 SEA_ICE_TOLERANCE = 5.0
 SEA_ICE_FURTHEST = 45.0
 SEASONS = {"summer": "temperature_warmest_c", "winter": "temperature_coldest_c"}
+# Ross B Geo, Manual Temperature Mapping (Google Docs, no DOI), the guide
+# behind Artifexian's Log 33, after the Conrad continentality index and
+# Rivas-Martinez, Rivas-Saenz & Penas 2015's continentality map: zones from
+# latitude, continent size and the land run to the sea, valid for a tilt of
+# 15-35 deg; a retrograde spin swaps west and east.
+GUIDE_TILT = (15.0, 35.0)
+HYPEROCEANIC_LATITUDE = 10.0
+SUBCONTINENTAL_AREA_KM2 = 4.5e6
+SUBCONTINENTAL_AREA_BAND = (35.0, 70.0)
+SUBCONTINENTAL_WEST_KM = 350.0  # 300-400
+SUBCONTINENTAL_COAST_KM = 175.0  # 100-250, poleward and equatorward
+SUBCONTINENTAL_RUN_KM = 2000.0
+CONTINENTAL_AREA_KM2 = 10e6
+CONTINENTAL_AREA_LATITUDE = 35.0
+CONTINENTAL_LATITUDE = 40.0
+CONTINENTAL_EXTENDED_LATITUDE = 35.0
+CONTINENTAL_EXTENDED_SEA_KM = 1000.0
+CONTINENTAL_WEST_KM = 1850.0  # 1700-2000
+HYPERCONTINENTAL_LATITUDE = 50.0
+HYPERCONTINENTAL_WEST_KM = 4000.0
+HYPERCONTINENTAL_EAST_KM = 140.0  # 80-200 from a cold sea
+ZONES = ("hyperoceanic", "oceanic", "subcontinental", "continental", "hypercontinental")
+# Its Table 1: the warmest-minus-coldest month swing (deg C) per zone, in the
+# latitude bands from BANDS[i] to BANDS[i + 1].
+BANDS = (0, 20, 30, 40, 50, 60, 70, 90)
+SWING = {
+    "hyperoceanic": ((0, 6), (3, 9), (6, 9), (6, 12), (6, 12), (6, 12), (6, 12)),
+    "oceanic": ((3, 12), (6, 15), (9, 21), (9, 24), (12, 27), (12, 30), (15, 30)),
+    "subcontinental": (
+        (12, 15),
+        (15, 21),
+        (21, 27),
+        (24, 33),
+        (27, 36),
+        (30, 42),
+        (33, 42),
+    ),
+    "continental": (
+        (15, 18),
+        (21, 27),
+        (27, 36),
+        (33, 42),
+        (36, 48),
+        (39, 51),
+        (42, 54),
+    ),
+    "hypercontinental": (
+        (18, 21),
+        (27, 35),
+        (35, 42),
+        (42, 51),
+        (48, 57),
+        (51, 63),
+        (54, 66),
+    ),
+}
+# The same guide's baseline: the global mean at 40 deg, 0.7 deg C colder per
+# degree poleward, 0.5 warmer per degree equatorward.
+BASELINE_LATITUDE = 40.0
+BASELINE_POLEWARD = 0.7
+BASELINE_EQUATORWARD = 0.5
+BASELINE_LATITUDES = (23.5, 40.0, 60.0, 80.0)
+BASELINE_TOLERANCE = 3.0
 
 
 def needed(path: Path) -> Path:
@@ -241,15 +305,160 @@ def sea_ice(grid: Grid, land, temperatures: dict) -> None:
             )
 
 
+def within_guide(planet: dict) -> bool:
+    if "obliquity_deg" not in planet:
+        row("continentality, baseline", "skipped", "rerun shamash map climate", "-")
+        return False
+    tilt = min(planet["obliquity_deg"], 180 - planet["obliquity_deg"])
+    if GUIDE_TILT[0] <= tilt <= GUIDE_TILT[1]:
+        return True
+    row(
+        "continentality, baseline",
+        "out of scope",
+        "tilt {:.1f} (guide: {:.0f}-{:.0f})".format(tilt, *GUIDE_TILT),
+        "-",
+    )
+    return False
+
+
+def runs(land: numpy.ndarray, wrap: bool = True) -> numpy.ndarray:
+    count = numpy.zeros(land.shape)
+    for _ in range(2 if wrap else 1):
+        for column in range(0 if wrap else 1, land.shape[1]):
+            count[:, column] = numpy.where(
+                land[:, column - 1], count[:, column - 1] + 1, 0
+            )
+    return count
+
+
+def land_runs(land, grid: Grid, radius_km: float, retrograde: bool) -> dict:
+    lat = grid.centres()[1]
+    cell_km = numpy.radians(grid.resolution) * radius_km
+    across = cell_km * numpy.cos(numpy.radians(lat))
+    west, east = runs(land) * across, runs(land[:, ::-1])[:, ::-1] * across
+    north = runs(land.T, wrap=False).T * cell_km
+    south = runs(land[::-1].T, wrap=False).T[::-1] * cell_km
+    if retrograde:
+        west, east = east, west
+    return {
+        "west": west,
+        "east": east,
+        "poleward": numpy.where(lat > 0, north, south),
+        "equatorward": numpy.where(lat > 0, south, north),
+    }
+
+
+def continent_area(land, grid: Grid, radius_km: float, band) -> numpy.ndarray:
+    lat = grid.centres()[1]
+    labels = components(land) * 2 + (lat < 0)
+    inside = land & (numpy.abs(lat) >= band[0]) & (numpy.abs(lat) <= band[1])
+    area = numpy.broadcast_to(grid.cell_areas(radius_km), land.shape)
+    return numpy.bincount(labels.ravel(), (area * inside).ravel())[labels]
+
+
+def zones(land, grid: Grid, radius_km: float, obliquity: float) -> numpy.ndarray:
+    latitude = numpy.abs(grid.centres()[1])
+    run = land_runs(land, grid, radius_km, obliquity > 90)
+    sub = (
+        land
+        & (latitude >= min(obliquity, 180 - obliquity))
+        & (
+            continent_area(land, grid, radius_km, SUBCONTINENTAL_AREA_BAND)
+            >= SUBCONTINENTAL_AREA_KM2
+        )
+        & (run["west"] >= SUBCONTINENTAL_WEST_KM)
+        & (run["poleward"] >= SUBCONTINENTAL_COAST_KM)
+        & (run["equatorward"] >= SUBCONTINENTAL_COAST_KM)
+        & (run["west"] + run["east"] >= SUBCONTINENTAL_RUN_KM)
+    )
+    continental = (
+        sub
+        & (
+            continent_area(land, grid, radius_km, (CONTINENTAL_AREA_LATITUDE, 90.0))
+            >= CONTINENTAL_AREA_KM2
+        )
+        & (
+            (latitude >= CONTINENTAL_LATITUDE)
+            | (
+                (latitude >= CONTINENTAL_EXTENDED_LATITUDE)
+                & (run["equatorward"] >= CONTINENTAL_EXTENDED_SEA_KM)
+            )
+        )
+        & (run["west"] >= CONTINENTAL_WEST_KM)
+    )
+    hyper = (
+        continental
+        & (latitude >= HYPERCONTINENTAL_LATITUDE)
+        & (run["west"] >= HYPERCONTINENTAL_WEST_KM)
+        & (run["east"] >= HYPERCONTINENTAL_EAST_KM)
+    )
+    zone = numpy.full(land.shape, -1)
+    zone[land] = ZONES.index("oceanic")
+    zone[land & (latitude < HYPEROCEANIC_LATITUDE)] = ZONES.index("hyperoceanic")
+    zone[sub] = ZONES.index("subcontinental")
+    zone[continental] = ZONES.index("continental")
+    zone[hyper] = ZONES.index("hypercontinental")
+    return zone
+
+
+def continentality(zone, grid: Grid, temperatures: dict) -> None:
+    swing = temperatures["summer"] - temperatures["winter"]
+    latitude = numpy.abs(grid.centres()[1])
+    band = numpy.digitize(latitude, BANDS[1:-1])
+    for index, name in enumerate(ZONES):
+        for column, (low, high) in enumerate(SWING[name]):
+            picked = (zone == index) & (band == column)
+            if not picked.any():
+                continue
+            ours = float(numpy.median(swing[picked]))
+            inside = float(((swing[picked] >= low) & (swing[picked] <= high)).mean())
+            row(
+                "swing, {} {}-{} deg".format(name, BANDS[column], BANDS[column + 1]),
+                "{:.1f} C".format(ours),
+                "{}-{} C ({} cells, {:.0%} in)".format(
+                    low, high, int(picked.sum()), inside
+                ),
+                verdict(ours, low, high),
+            )
+
+
+def baseline(body: Path, grid: Grid, mean_c: numpy.ndarray) -> None:
+    summary = json.loads(needed(body / "climate" / "climate.json").read_text())
+    average = summary["global_mean_temperature_c"]
+    lat = grid.centres()[1][:, 0]
+    weights = numpy.cos(numpy.radians(grid.centres()[1]))
+    for hemisphere, sign in (("north", 1), ("south", -1)):
+        for latitude in BASELINE_LATITUDES:
+            row_index = int(numpy.argmin(numpy.abs(lat - sign * latitude)))
+            ours = float(numpy.average(mean_c[row_index], weights=weights[row_index]))
+            off = latitude - BASELINE_LATITUDE
+            target = average - off * (
+                BASELINE_POLEWARD if off > 0 else BASELINE_EQUATORWARD
+            )
+            row(
+                "baseline, {} {:g} deg".format(hemisphere, latitude),
+                "{:.1f} C".format(ours),
+                "{:.1f} C".format(target),
+                verdict(ours, target - BASELINE_TOLERANCE, target + BASELINE_TOLERANCE),
+            )
+
+
 def main(body: Path) -> None:
-    radius = json.loads(needed(body / "climate" / "planet.json").read_text())["radius"]
+    planet = json.loads(needed(body / "climate" / "planet.json").read_text())
+    radius = planet["radius"]
     grid, land, arid, temperatures = climate_grids(body)
     row("check", "ours", "Artifexian", "verdict")
     rain_reach(body, grid, land, arid, radius / 1000)
     endorheic(body)
     land_share(body, radius)
     sea_ice(grid, land, temperatures)
-    row("annual swing by continentality", "pending", "Ross B Geo's table (Log 33)", "-")
+    if within_guide(planet):
+        zone = zones(land, grid, radius / 1000, planet["obliquity_deg"])
+        if len(sys.argv) > 2:
+            grid.write(Path(sys.argv[2]), numpy.where(zone < 0, numpy.nan, zone))
+        continentality(zone, grid, temperatures)
+        mean_c = read_asc(needed(body / "climate" / "temperature_mean_c.asc"))[0]
+        baseline(body, grid, mean_c)
 
 
 if __name__ == "__main__":

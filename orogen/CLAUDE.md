@@ -835,9 +835,47 @@ work.
   (the DEM-vs-continents gap noted under *Generated plates*), sea ice to
   2.5 deg from the equator. Rules tuned on Earth's tilt do not transfer to
   a high-obliquity world; read its rows as description, not verdicts.
-- **Not built**: the annual swing by continentality zone waits for Ross B
-  Geo's continentality document (Artifexian's Log 33 has no transcript);
-  upwelling is folded into the sea temperature and written nowhere.
+- **Continentality and baseline** (2026-11-05), from Ross B Geo's
+  *Manual Temperature Mapping* (the guide behind Log 33, which has no
+  transcript; Fabian's copy in `~/Dev/artifexian-transcripts`): zones from
+  latitude, continent area and the land run to the sea, Table 1's swing
+  per zone and latitude band, and the baseline profile (the global mean at
+  40 deg, -0.7 C per degree poleward, +0.5 equatorward). The guide holds for
+  a tilt of 15-35 deg, so the rows read `planet.json`'s `obliquity_deg`
+  (core writes it since 2026-11-05; an older climate prints "rerun shamash
+  map climate") and print "out of scope" outside it; a retrograde spin
+  swaps west and east.
+  - **Zones are the guide's rules at the midpoints of its ranges**,
+    measured as land runs along the grid's rows and columns (west run
+    350 km, coast 175 km, run 2000 km, continent 4.5 M km² between 35 and
+    70 deg for subcontinental; 10 M km² above 35, 40 deg or 35 with 1000 km
+    to the equatorward sea, west run 1850 km for continental; 50 deg, west
+    run 4000 km and east run 140 km for hypercontinental). Continent area is
+    counted **per hemisphere**: Africa joins Eurasia through Sinai, and
+    southern Africa took Eurasia's area as a subcontinental stripe at 33 S.
+    Left out: the warm-current extension of the hyperoceanic zone, bights,
+    shifts by warm seas and lakes, the 600-700 km warm-sea case on east
+    coasts. Row-wise runs leave one-cell streaks where a single row crosses
+    a lake or bay (Hudson Bay, Arabia). `check_rules.py BODY_DIR ZONES.asc`
+    writes the mask. On the sample Earth it follows Rivas-Martinez et al.
+    2015's map: Siberia hypercontinental, the Canadian and US interiors
+    continental, the Sahara subcontinental, western Europe, India and
+    Australia oceanic, Amazon and Congo hyperoceanic. Antarctica comes out
+    oceanic, where the map has it continental: the guide's area rule only
+    counts land between 35 and 70 deg.
+  - **Sample Earth**: every hyperoceanic and oceanic band ok. Interiors
+    overshoot at 30-50 deg (continental 30-40: 51.6 C against 27-36;
+    hypercontinental 50-60: 67.7 against 48-57; Irkutsk 31.4 / -45.5 C,
+    against roughly 18 / -18 recalled, not checked) and undershoot at
+    60-70 (hypercontinental 26.5 against 51-63), where summers freeze:
+    Oymyakon's warmest month is -6.5 C, against roughly +15, the known
+    too-cold Arctic summer. Baseline ok to 40 deg; 60 N -9.6 against -1.7,
+    80 N -27.0 against -15.7, 80 S -41.0 against -15.7 (the guide's line
+    describes the sea-level Arctic; the Antarctic plateau sits at 3 km).
+  - **lesse**: "out of scope: tilt 60.4", and before its climate was rerun
+    the "rerun shamash map climate" line.
+- **Not built**: upwelling is folded into the sea temperature and written
+  nowhere.
 
 ## Details by module
 

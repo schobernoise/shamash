@@ -156,4 +156,5 @@ def planet_parameters(body_id: str, ocean: bool) -> dict:
         "rotation_rate": 2 * math.pi / body.rotation_period,
         "year": orbit.orbital_period,
         "ocean": bool(ocean),
+        "obliquity_deg": math.degrees(tilt),
     }

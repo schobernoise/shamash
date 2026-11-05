@@ -67,6 +67,9 @@ class Parameters(unittest.TestCase):
         self.assertLess(table[0, 0], 1.0, "the south pole at equinox")
         self.assertGreater(table.max(), 500, "a pole at its solstice")
 
+    def test_the_obliquity_is_written_in_degrees(self):
+        self.assertAlmostEqual(self.planet["obliquity_deg"], 23.44, places=2)
+
     def test_a_featureless_ocean_world_keeps_the_bodys_own_temperature(self):
         grid = orogen.grid.Grid(5.0)
         with (

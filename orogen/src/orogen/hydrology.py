@@ -89,6 +89,15 @@ def build(
         water["open_water"],
         water["evaporating"],
     )
+    closed_share = endorheic_share(
+        label.ravel(),
+        balanced["terminal"],
+        receiver,
+        found,
+        land,
+        grid,
+        planet["radius"],
+    )
     lap("lakes")
     kind = balanced["kind"]
     threshold = river_discharge * rivers.SECONDS_PER_YEAR
@@ -137,6 +146,7 @@ def build(
         "salt_flats": sum(
             1 for f in lake_shapes["features"] if f["properties"]["kind"] == "salt flat"
         ),
+        "endorheic_share": closed_share,
         "seconds": timings,
     }
     (out / "hydrology.json").write_text(
@@ -144,6 +154,16 @@ def build(
     )
     print("wrote", out / "hydrology.json")
     return summary
+
+
+def endorheic_share(
+    label, terminal, receiver, found, land, grid: Grid, radius: float
+) -> float:
+    closed = (label >= 0) & terminal[label.clip(min=0)]
+    for cells in found[1:]:
+        closed[cells] |= closed[receiver[cells]]
+    area = numpy.broadcast_to(grid.cell_areas(radius), land.shape).ravel()[land.ravel()]
+    return round(float(area[closed[land.ravel()]].sum() / area.sum()), 3)
 
 
 def lake_features(kind, label, level, grid: Grid, radius: float) -> dict:

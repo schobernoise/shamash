@@ -802,6 +802,43 @@ exactly the old code path. Two meanings, decided with Fabian:
 The CLI's `--aoi` now reaches dem, hydrology and deserts too; settlements reads
 `area` from input.json, which core writes only when an area is set.
 
+## Checked against Artifexian's rules (2026-11-05, `scripts/check_rules.py`)
+
+Step 1 of the plan built from Artifexian's *Worldbuilder's Log*
+(`~/Dev/artifexian-transcripts/plan.md`): his hand rules, with numbers,
+for what this package computes, used as a measurement before later steps
+change the physics. `python scripts/check_rules.py BODY_DIR` reads what a
+project already wrote and prints ours, his target and a verdict per row;
+it exits 1 only for a missing input file. His numbers are his and not
+literature, so each constant names its log. Fixing what it finds is later
+work.
+
+- **Rain reach** walks inland along the coast normal from every coastal
+  land cell until the Köppen class turns B; coasts are onshore, offshore or
+  parallel by the nearest solstice wind arrow (cosine 0.5). A walk that
+  reaches the sea still wet counts as reaching the target if it got that
+  far, and is left out if it did not (too short to decide); dropping those
+  walks first biased the median towards dry coasts (612 km onshore on
+  Earth, against 1056 km counted properly).
+- **Sample Earth** (`map init earth`, the sample height.png as dem.png,
+  climate and hydrology at 1 deg): onshore 1056 km against his 2000,
+  offshore and parallel ok, endorheic 10.0% (≤ 20%; Earth's often quoted
+  ~18% is not checked, and the Caspian is sea here), sea ice in summer at
+  70.5 N and 61.5 S (his 80), in winter at 57.5 N and 55.5 S (his 70),
+  reaching 39.5 S. That far edge is the Patagonian shelf frozen in winter,
+  a model error; Azov, the northern Caspian and Bohai, which freeze in
+  reality too, are the 38-46 N cells. His sea-ice numbers describe the
+  Arctic: the Antarctic coast lies near 70 S, so a summer edge at 80 cannot
+  happen there.
+- **lesse** (5 deg climate, tilt 60.4 deg): onshore coasts already arid
+  (0 km), endorheic 21.0%, land 35.7% against `continental_fraction` 30%
+  (the DEM-vs-continents gap noted under *Generated plates*), sea ice to
+  2.5 deg from the equator. Rules tuned on Earth's tilt do not transfer to
+  a high-obliquity world; read its rows as description, not verdicts.
+- **Not built**: the annual swing by continentality zone waits for Ross B
+  Geo's continentality document (Artifexian's Log 33 has no transcript);
+  upwelling is folded into the sea temperature and written nowhere.
+
 ## Details by module
 
 Recovered from the comments and docstrings stripped on 2026-10-16, verbatim: what each module does, what each constant means (with its unit), what each function returns. Sources are cited as comments where they are used. Add a new note under the module it is about.
@@ -1058,6 +1095,7 @@ Functions:
 
 - `water_balance()`: per cell runoff (mm), land runoff, open-water balance and evaporative demand (m3 a year).
 - `build()`: everything written into out: rivers.geojson, lakes.geojson (kind, level m, area km2), runoff_mm.asc on the climate's grid, water.png (RGBA, lakes and rivers, at the map's width) and hydrology.json; returns the summary with timings. With an `area`, `kept_outside` merges them with the earlier run in out.
+- `endorheic_share()`: share of land area (0..1, 3 figures) whose flow ends in a terminal depression rather than the sea: the cells of terminal depressions, flagged by `label`, carry the flag up every flow path level by level; in hydrology.json since 2026-11-05, always global, also with an `area`. Computed before `build` reuses the name `found` for its outputs. The sample Earth gives 0.100 and every other output stayed byte-identical (hashed); an island cone gives 0 and the same cone with a terminal crater 0.079, its crater's 0.071 of the area plus the slopes draining in.
 - `kept_outside()`: the new rivers, lakes, water image and runoff inside the area and the earlier run's outside it (see *Areas*).
 - `lake_features()`: one polygon per lake, a union of its `Grid.cell_boxes` (only those cells are boxed: all 6.5 M at 0.1 deg would not fit).
 - `coarse_runoff()`: (the climate's grid, the area-weighted mean runoff over the land of each of its cells); it was `write_coarse_runoff`, split so an area can merge it before it is written.

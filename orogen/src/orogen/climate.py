@@ -32,8 +32,13 @@ LAND_AIR_SHARE = 0.5
 
 ICE_ALBEDO = 0.6
 LAND_ICE = (0.0, -10.0)
-SEA_ICE = (-2.0, -12.0)
 LOWEST_OPEN_ALBEDO = 0.05
+
+SEA_FREEZING = 271.35
+ICE_CONDUCTIVITY = 2.0
+ICE_LATENT_HEAT = 3.0e8
+OCEAN_UNDER_ICE_FLUX = 4.0
+ICE_THINNEST = 0.01
 
 LAPSE_SHARE = 0.65
 
@@ -100,6 +105,11 @@ def build(
     )
     out.mkdir(parents=True, exist_ok=True)
     write(out, grid, surface, rain, land, winds, model["currents"], planet, crs)
+    grid.write(
+        out / "sea_ice_months.asc",
+        numpy.where(land, numpy.nan, (model["ice"] >= 0.5).sum(axis=0)),
+        crs,
+    )
     weights = numpy.cos(numpy.radians(grid.centres()[1]))
     summary = {
         "global_mean_temperature_c": float(
@@ -116,12 +126,28 @@ def build(
         "cells_per_hemisphere": len(circulation["edges"]),
         "gyre_transport_sv": round(model["gyre_sv"], 1),
         "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
+        "sea_ice": sea_ice_extent(
+            model["ice"], model["thickest"], grid, planet["radius"]
+        ),
         "seconds": round(time.perf_counter() - started, 1),
         "settings": settings,
     }
     (out / "climate.json").write_text(json.dumps(summary, indent=2) + "\n")
     print("wrote", out / "climate.json")
     return summary
+
+
+def sea_ice_extent(ice, thickest, grid: Grid, radius) -> dict:
+    area = grid.cell_areas(radius) / 1e12
+    lat = grid.centres()[1]
+    extent = {}
+    for name, side in (("north", lat > 0), ("south", lat < 0)):
+        monthly = [float((area * month * side).sum()) for month in ice]
+        extent[name] = {
+            "most_mkm2": round(max(monthly), 2),
+            "least_mkm2": round(min(monthly), 2),
+        }
+    return dict(extent, thickest_m=round(float(thickest.max()), 2))
 
 
 def regrid(heights, grid: Grid) -> tuple:
@@ -206,32 +232,50 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> 
         slope *= WATER_VAPOUR_FEEDBACK
     baseline = emissivity * STEFAN_BOLTZMANN * t0**4
     t = numpy.full(land.shape, t0)
+    open_capacity, air_capacity = capacity, capacity.min()
+    enthalpy = numpy.where(sea, open_capacity * (t - SEA_FREEZING), 0.0)
     open_albedo, previous, change = albedo, None, float("inf")
     months = numpy.zeros((12,) + land.shape)
+    ice_months = numpy.zeros((12,) + land.shape)
     for orbit in range(1, MAX_ORBITS + 1):
-        across, along = diffusion(
-            planet,
-            grid,
-            capacity / dt,
-            t if previous is None else previous,
-            settings["humidity"],
-        )
         damping = damped(slope, wetness, weights, settings["dry_damping"])
         forcing = damping * t0 - baseline + imbalance(damping, previous, t0, weights)
-        inertia = capacity / dt + damping
+        mixing = t if previous is None else previous
         months[:] = 0
+        ice_months[:] = 0
+        thickest = numpy.zeros(land.shape)
         sums = numpy.zeros(3)
+        factored_for = None
         for step in range(steps):
-            ice = frozen(t - cooling, land)
+            covered = sea & (enthalpy < 0)
+            if factored_for is None or step * 12 // steps != (step - 1) * 12 // steps:
+                capacity = numpy.where(covered, air_capacity, open_capacity)
+                if factored_for is None or (capacity != factored_for).any():
+                    across, along = diffusion(
+                        planet, grid, capacity / dt, mixing, settings["humidity"]
+                    )
+                    inertia = capacity / dt + damping
+                    factored_for = capacity
+            ice = numpy.where(land, frozen(t - cooling), covered)
             local = open_albedo + (ICE_ALBEDO - open_albedo) * ice
             q = insolation[step]
-            t = (capacity / dt * t + q * (1 - local) + forcing) / inertia
-            t = across(capacity / dt * t)
-            t = along(capacity / dt * t)
+            before = t
+            t = (factored_for / dt * t + q * (1 - local) + forcing) / inertia
+            t = across(factored_for / dt * t)
+            t = along(factored_for / dt * t)
             if drift is not None:
-                t = drifted(t, sea, water_share, drift, capacity * weights)
-                t = upwelled(t, cooling_rate * dt, deep, capacity * weights)
+                open_sea = sea & ~covered
+                t = drifted(t, open_sea, water_share, drift, factored_for * weights)
+                t = upwelled(
+                    t, cooling_rate * dt * open_sea, deep, factored_for * weights
+                )
+            if sea.any():
+                t, enthalpy = sea_ice(
+                    before, t, enthalpy, covered, sea, factored_for, open_capacity, dt
+                )
+                thickest = numpy.maximum(thickest, -enthalpy / ICE_LATENT_HEAT)
             months[step * 12 // steps] += t / (steps / 12)
+            ice_months[step * 12 // steps] += covered / (steps / 12)
             sums += [
                 (weights * q).sum(),
                 (weights * q * ice).sum(),
@@ -292,6 +336,8 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> 
                     "winds": winds,
                     "circulation": circulation,
                     "open_albedo": open_albedo,
+                    "ice": ice_months.copy(),
+                    "thickest": thickest,
                     "orbits": orbit,
                     "converged": True,
                 }
@@ -308,6 +354,8 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> 
         "winds": winds,
         "circulation": circulation,
         "open_albedo": open_albedo,
+        "ice": ice_months.copy(),
+        "thickest": thickest,
         "orbits": MAX_ORBITS,
         "converged": False,
     }
@@ -344,12 +392,38 @@ def conserved(moved, before, weight):
     return moved - (weight * (moved - before)).sum() / weight.sum()
 
 
-def frozen(celsius_offset_k, land) -> numpy.ndarray:
+def frozen(celsius_offset_k) -> numpy.ndarray:
     c = celsius_offset_k - 273.15
-    start, end = numpy.where(land, LAND_ICE[0], SEA_ICE[0]), numpy.where(
-        land, LAND_ICE[1], SEA_ICE[1]
+    return numpy.clip((LAND_ICE[0] - c) / (LAND_ICE[0] - LAND_ICE[1]), 0.0, 1.0)
+
+
+# Wagner & Eisenman 2015, https://doi.org/10.1175/JCLI-D-14-00654.1, after
+# their sea_ice_EBM_WE15.py: sea ice is the sign of one enthalpy per cell
+# (open water above SEA_FREEZING, ice of thickness -E / ICE_LATENT_HEAT below
+# it), conducting heat up from the water at ICE_CONDUCTIVITY / thickness and
+# melted from below by OCEAN_UNDER_ICE_FLUX.
+def sea_ice(before, t, enthalpy, covered, sea, capacity, water, dt) -> tuple:
+    gained = numpy.where(sea & ~covered, enthalpy + capacity * (t - before), enthalpy)
+    open_water = sea & ~covered
+    t = numpy.where(
+        open_water & (gained >= 0) & (capacity != water),
+        SEA_FREEZING + gained / water,
+        t,
     )
-    return numpy.clip((start - c) / (start - end), 0.0, 1.0)
+    t = numpy.where(open_water & (gained < 0), SEA_FREEZING, t)
+    thickness = numpy.maximum(-enthalpy / ICE_LATENT_HEAT, ICE_THINNEST)
+    rate = ICE_CONDUCTIVITY / thickness * dt / capacity
+    warmed = (t + rate * SEA_FREEZING) / (1 + rate)
+    iced = (
+        enthalpy
+        - capacity * (warmed - t)
+        + capacity * numpy.maximum(warmed - SEA_FREEZING, 0.0)
+        + OCEAN_UNDER_ICE_FLUX * dt
+    )
+    enthalpy = numpy.where(covered, iced, gained)
+    t = numpy.where(covered, numpy.minimum(warmed, SEA_FREEZING), t)
+    thawed = covered & (enthalpy >= 0)
+    return numpy.where(thawed, SEA_FREEZING + enthalpy / water, t), enthalpy
 
 
 # Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759

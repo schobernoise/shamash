@@ -6,7 +6,7 @@ import numpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from orogen.climate import SEA_ICE
+
 from orogen.grid import Grid, great_circle, read_asc, read_png16
 from orogen.plates import components
 
@@ -276,10 +276,14 @@ def land_share(body: Path, radius: float) -> None:
     )
 
 
-def sea_ice(grid: Grid, land, temperatures: dict) -> None:
+def sea_ice(body: Path, grid: Grid) -> None:
+    path = body / "climate" / "sea_ice_months.asc"
+    if not path.is_file():
+        row("sea-ice edge", "skipped", "rerun shamash map climate", "-")
+        return
+    months = numpy.nan_to_num(read_asc(path)[0])
     lat = grid.centres()[1]
-    for season, temperature in temperatures.items():
-        frozen = ~land & (temperature < SEA_ICE[0])
+    for season, frozen in (("summer", months >= 12), ("winter", months >= 1)):
         for hemisphere, side in (("north", lat > 0), ("south", lat < 0)):
             edges = numpy.where(frozen & side, numpy.abs(lat), numpy.inf).min(axis=0)
             edges = edges[numpy.isfinite(edges)]
@@ -451,7 +455,7 @@ def main(body: Path) -> None:
     rain_reach(body, grid, land, arid, radius / 1000)
     endorheic(body)
     land_share(body, radius)
-    sea_ice(grid, land, temperatures)
+    sea_ice(body, grid)
     if within_guide(planet):
         zone = zones(land, grid, radius / 1000, planet["obliquity_deg"])
         if len(sys.argv) > 2:

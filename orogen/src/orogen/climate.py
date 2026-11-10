@@ -23,7 +23,7 @@ EARTH_DIFFUSION = 0.2
 LATENT_HEAT = 2.5e6
 ZONAL_SHARE = 0.1
 
-EARTH_GRADIENT = 0.203
+EARTH_GRADIENT = 0.166
 
 WATER_VAPOUR_FEEDBACK = 0.62
 
@@ -39,6 +39,7 @@ ICE_CONDUCTIVITY = 2.0
 ICE_LATENT_HEAT = 3.0e8
 OCEAN_UNDER_ICE_FLUX = 4.0
 ICE_THINNEST = 0.01
+ICE_CLOSING = 1.0
 
 LAPSE_SHARE = 0.65
 
@@ -249,14 +250,16 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> 
         for step in range(steps):
             covered = sea & (enthalpy < 0)
             if factored_for is None or step * 12 // steps != (step - 1) * 12 // steps:
-                capacity = numpy.where(covered, air_capacity, open_capacity)
+                capacity = open_capacity + (air_capacity - open_capacity) * ice_cover(
+                    enthalpy, sea
+                )
                 if factored_for is None or (capacity != factored_for).any():
                     across, along = diffusion(
                         planet, grid, capacity / dt, mixing, settings["humidity"]
                     )
                     inertia = capacity / dt + damping
                     factored_for = capacity
-            ice = numpy.where(land, frozen(t - cooling), covered)
+            ice = numpy.where(land, frozen(t - cooling), ice_cover(enthalpy, sea))
             local = open_albedo + (ICE_ALBEDO - open_albedo) * ice
             q = insolation[step]
             before = t
@@ -395,6 +398,15 @@ def conserved(moved, before, weight):
 def frozen(celsius_offset_k) -> numpy.ndarray:
     c = celsius_offset_k - 273.15
     return numpy.clip((LAND_ICE[0] - c) / (LAND_ICE[0] - LAND_ICE[1]), 0.0, 1.0)
+
+
+# Hibler 1979, https://doi.org/10.1175/1520-0485(1979)009%3C0815:ADTSIM%3E2.0.CO;2:
+# open water closes as ice grows towards a demarcation thickness h0 (0.5 m in
+# his Arctic runs, 1.0 m in Hibler & Walsh's Weddell Sea; both read from papers
+# citing it, the original unread). Blending heat capacity and albedo by that
+# share is ours.
+def ice_cover(enthalpy, sea) -> numpy.ndarray:
+    return sea * numpy.clip(-enthalpy / (ICE_LATENT_HEAT * ICE_CLOSING), 0.0, 1.0)
 
 
 # Wagner & Eisenman 2015, https://doi.org/10.1175/JCLI-D-14-00654.1, after

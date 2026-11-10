@@ -144,7 +144,8 @@ majority; the scratch scripts are not kept):
   the zonal means near Earth's (27 C at the equator, 23 at 20 deg) at 65%
   per cell, which is 52% by area - see 2026-10-31.
 - **Calibrated constants**: `EARTH_DIFFUSION` 0.2, `ZONAL_SHARE` 0.1,
-  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells), `rainfall`
+  `EARTH_GRADIENT` 0.203 (what gives Earth 30 deg Hadley cells; 0.166 since
+  the sea ice of 2026-11-10, see *Sea ice*), `rainfall`
   3.7 (1003 mm a year), `STORM_WIDTH` 0.4 (wider wets the subtropics,
   narrower dries the mid-latitudes: B against C).
   `ITCZ_REACH` 0.65 was one of these, recorded as "at 0.8 the ITCZ sat on
@@ -322,6 +323,32 @@ reproduces any tuned run from the CLI.
 ## High obliquity: poles warmer than the tropics (2026-11-04, `climate.py`)
 
 Above an axial tilt of about 54 deg the poles get more sunlight over a year than the equator, so the annual-mean temperature runs warmer at the poles. `circulate` scales the Hadley width with the equator-to-pole gradient (Held and Hou, see *The climate model*), which then turns negative: the width came out 0 and `90 / hadley` raised `ZeroDivisionError`, which shamash-gui showed as "simulate climate failed: division by zero" (Fabian's test world lesse, tilt 60.4 deg, at 5 deg resolution: tropics 284.3 K, poles 288.5 K over the year, gradient -0.015). Decided with Fabian: a gradient at or below zero gives one cell per hemisphere reaching the pole (width 90 deg, `cells_per_hemisphere` 1) and prints one warning naming the gradient; nothing changes for a positive gradient. `circulate` returns its `gradient` and `build` warns once from the final state (it first printed from `circulate`, once per spin-up orbit: 60 times on lesse); climate.json records `annual_gradient`, and shamash-core's ClimateService logs a WARNING from it, since orogen's prints never reach shamash-gui's log. The reading behind it, strong seasonal cells reaching high latitudes, is ours of Ferreira, Marshall, O'Gorman and Seager 2014, *Climate at high-obliquity*, Icarus 243, 236-248, https://doi.org/10.1016/j.icarus.2014.09.015 (DOI and bibliographic data checked through Crossref; the text was not reachable, so the content is unverified). A model driven by the seasonal gradient instead was the alternative, set aside because it would change every planet's climate and need a new calibration. lesse's climate then builds but reports `converged: False` within its orbit budget, which is left as it is. Test: core's `test_climate.HighObliquity` (the seed Earth tilted to 60.4 deg gives width 90, one cell, the warning printed exactly once and a negative `annual_gradient`); the old line fails it with the `ZeroDivisionError`.
+
+## Sea ice (2026-11-06, finished 2026-11-10, `climate.py`)
+
+Step 1's check (*Checked against Artifexian's rules*) found Arctic summers that never thaw: frozen sea kept its 50 m mixed layer's heat capacity, so the Arctic Ocean had no seasons. Sea ice is now an enthalpy state after Wagner & Eisenman 2015 (cited at `sea_ice()`; equations from their `sea_ice_EBM_WE15.py`, paper text unread):
+
+- **The state**: each sea cell keeps an enthalpy E relative to `SEA_FREEZING` (-1.8 C). Below 0 it is ice of thickness -E / `ICE_LATENT_HEAT`, conducting heat up at `ICE_CONDUCTIVITY` / thickness and melted from below by `OCEAN_UNDER_ICE_FLUX`, its surface held at or below freezing. Currents and upwelling move open water only. The land snow ramp `LAND_ICE` is unchanged; the old sea ramp (-2 to -12 C) is gone.
+- **Binary cover did not converge** (`250f122`, pushed unfinished on 2026-11-06): about 150 ice-edge cells flipped every orbit, a period-2 cycle of up to 0.5 K. A step trace of the worst cell (59.5 S) showed why. The step in which open water crosses freezing turns that whole step's loss into ice: open water loses ~80 MJ/m2 a step at 50 m of capacity, covered sea ~6 at the air column's. So the first ice was 1 cm in one orbit and 37 cm in the next, depending only on where in the step the crossing fell.
+- **The fix is a cover continuous in E**: `ice_cover()` = clip(-E / (`ICE_LATENT_HEAT` `ICE_CLOSING`), 0, 1), after Hibler 1979's lead-closing thickness (cited there). The cell's heat capacity (refactored at month boundaries, ~530 times a run) and its albedo share are blended by it. `sea_ice()`, the open water the currents move, and the ice months and extent keep the binary "any ice". `ICE_CLOSING` 1.0 m is Hibler & Walsh's Weddell Sea value; 0.5 m, Hibler's Arctic one, did not converge.
+- **`EARTH_GRADIENT` re-anchored, 0.203 -> 0.166.** Less ice weakens the model's own Earth gradient (0.195 -> 0.166), which narrowed the Hadley cells from 29.4 to 27.1 deg and moved the dry belts equatorward (B 44.0 -> 33.5%). The constant is defined as what gives Earth 30 deg, so it follows; 30.0 deg again. Every world's Hadley cells widen by about 11% (the hot and dry 2-deg references: 15.4 -> 17.1 and 25.0 -> 27.6 deg). With the old value the concentration changes nothing on a world without sea ice: both are md5-identical.
+- **Measured** (sample Earth at 1 deg, against Beck et al. 2018 by area):
+
+  | run | orbits | by area | A / B / C / D / E | ice NH most / least, M km2 | SH | s |
+  |---|---|---|---|---|---|---|
+  | before sea ice (`0adc2d5`) | 23 | 57.4% | 59.0 / 48.5 / 52.2 / 43.7 / 96.6 | | | ~19 (another day) |
+  | binary cover (`250f122`) | 60, not settled | 59.8% | 63.5 / 44.0 / 56.6 / 61.5 / 87.1 | 23.7 / 9.5 | 41.3 / 20.4 | 56 |
+  | `ICE_CLOSING` 1.0, gradient 0.166 | 44 | 57.8% | 59.1 / 47.4 / 57.2 / 49.5 / 89.7 | 20.7 / 4.6 | 30.4 / 7.9 | 41 |
+  | real | | | | 15.6 (NSIDC) / ~6.3 | ~19 / ~4.3 | |
+
+  Summer edge 80.5 N (his 80), winter 59.5 N (his 70). Fairbanks 6 / -16 C, Yakutsk 23 / -30, Oymyakon 7 / -26 (real roughly 17/-23, 19/-39, 15/-46, recalled). 60 N's zonal mean -3.1 C (the guide -0.0), 80 N -13.9 (-14.0).
+- **What did not work**: an albedo rising with thickness, Eisenman & Wettlaufer 2009's tanh (https://doi.org/10.1073/pnas.0806887106, Eq. 4; their h_alpha recalled, not read), left 0.53-0.79 K at h_alpha 0.25-1 m, since the albedo jump was not the cause. Refactoring the capacity every step instead of monthly made it worse (0.94 K) and cost 10x the refactors.
+- **Still wrong**:
+  - Southern ice is 1.6x too large in winter and 1.8x in summer. There is no Antarctic Circumpolar Current (*Ocean currents*), and the Southern Ocean has no other heat source.
+  - The northern winter ice reaches the North Sea and the Faroes, because there is no North Atlantic Drift beyond the gyres.
+  - Interior winters overshoot (Irkutsk -44 C, Norilsk -52), an older land error the frozen Arctic hid.
+  - `ICE_ALBEDO` 0.6 serves land snow and sea ice alike.
+- The scratch harness and its logs are in `~/Dev/artifexian-transcripts/parked-sea-ice/`.
 
 ## Ocean currents (2026-10-16, `ocean.py`)
 
@@ -956,7 +983,8 @@ Constants:
 - `EARTH_GRADIENT`: Earth's equator-to-pole difference of the model's sea-level temperature over its global mean, the Held & Hou scaling's reference: what gives Earth its 30 deg.
 - `WATER_VAPOUR_FEEDBACK`: Outgoing radiation is linearised about the body's equilibrium temperature T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share on a body with an ocean, where warmer air holds more water vapour, a greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
 - `WATER_HEAT_CAPACITY`: J/m3/K of water, times the `mixed_layer` setting's metres; and `LAND_AIR_SHARE`, the share of the air column's heat capacity that takes part in the seasonal cycle over land (heuristic; Siberia's seasons hardly depend on it).
-- `ICE_ALBEDO`: Albedo of ice and snow, and the temperatures (deg C) over which ground and sea go from open to frozen (heuristic).
+- `ICE_ALBEDO`: Albedo of ice and snow, on land by `frozen()` and at sea by `ice_cover()`; `LAND_ICE` the temperatures (deg C) over which ground goes from open to frozen (heuristic).
+- `SEA_FREEZING`: K, the sea's freezing point and the zero of its enthalpy; `ICE_CONDUCTIVITY` W/m/K, `ICE_LATENT_HEAT` J/m3, `OCEAN_UNDER_ICE_FLUX` W/m2 (Wagner & Eisenman 2015's values); `ICE_THINNEST` m, the thinnest ice conduction is computed for; `ICE_CLOSING` m, the thickness at which a cell's cover is complete (see *Sea ice*).
 - `LAPSE_SHARE`: The environmental lapse rate as a share of the dry adiabat g / c_p: Earth's 6.5 K/km of 9.8.
 - `CONVERGED`: The spin-up ends when no cell's orbit mean moves more than this (K).
 - `ITCZ_SMOOTHING`: The width (deg of longitude) the temperature is smoothed over before the ITCZ is found; how far the ITCZ may stray is the `itcz_reach` setting.
@@ -975,7 +1003,10 @@ Functions:
 - `drifted()`: t with `share` of each sea cell replaced by the sea's value at its departure point (semi-Lagrangian advection, `at_departure` an interpolator; land is left out of the interpolation, and a cell whose departure point is mostly land keeps its own), then fixed to the heat content it had (`conserved`).
 - `upwelled()`: t relaxed by `fraction` (per step) towards the deep water's temperature where water wells up, the heat it takes spread back over the globe, as the upwelled water warms again elsewhere (`conserved`).
 - `conserved()`: moved shifted uniformly so its weighted heat content is before's: neither semi-Lagrangian advection nor upwelling conserves it alone (a global fixer).
-- `frozen()`: Share of each cell under ice or snow, from its temperature in K.
+- `frozen()`: Share of each land cell under ice or snow, from its temperature in K.
+- `ice_cover()`: Share of each sea cell under ice, 0..1, from its enthalpy; it blends heat capacity and albedo.
+- `sea_ice()`: one step of the enthalpy state: (temperature, enthalpy), open water held at freezing once its enthalpy goes negative, ice conducting and melting from below, thawed ice back to open water.
+- `sea_ice_extent()`: M km2 of sea with any ice, most and least over the months, per hemisphere, and the thickest ice in m.
 - `diffusion()`: Two implicit solvers, across latitude and along longitude, for (inertia - div(D grad)) T = rhs: each a tridiagonal system per column or row, factored once per orbit (Thomas algorithm), the longitudinal one cyclic (Sherman-Morrison). D scales Earth's transport by pressure, heat capacity, molar mass and rotation as in Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759, and grows with the moisture warm air carries (`moist`), at the temperature (K) of the last orbit.
 - `moist()`: 1 + (L / c_p) RH dq_s/dT of each cell, from the saturation vapour pressure by the Magnus formula (Alduchov & Eskridge 1996, https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2); 1 on a body without an ocean.
 - `factored()`: A solver for tridiagonal systems along axis 0, one per column: the Thomas algorithm's forward sweep done once, its substitution per call.

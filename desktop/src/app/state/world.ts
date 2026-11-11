@@ -3,8 +3,11 @@ import {
   ApiError,
   computeWorld,
   computeWorldAsYaml,
+  createEntity,
+  deleteEntity,
   fetchDefaultWorld,
   yamlToEnvelope,
+  type CreateEntityParams,
 } from "@web/api/client";
 import type { Entity, EntityValue, Envelope } from "@web/api/types";
 import { fieldsOf } from "@web/api/generated/entities";
@@ -34,8 +37,9 @@ export class WorldState {
 
   private readonly compute = resource({
     params: () => this.settled() ?? undefined,
-    loader: ({ params }) => computeWorld(params, true),
+    loader: ({ params }) => computeWorld(params, true, true),
   });
+  private readonly seedWorld = resource({ loader: () => fetchDefaultWorld(false) });
 
   readonly snapshot = linkedSignal<Envelope | undefined, Envelope | undefined>({
     source: () => (this.compute.hasValue() ? this.compute.value() : undefined),
@@ -58,6 +62,18 @@ export class WorldState {
   readonly entities = computed(() => this.snapshot()?.world.entities ?? []);
   readonly byId = computed(() => new Map(this.entities().map((e) => [e.id, e])));
   readonly selected = computed(() => this.byId().get(this.selectedId() ?? ""));
+  private readonly seedEntities = computed(() =>
+    this.seedWorld.hasValue() ? toDraft(this.seedWorld.value()).world.entities : [],
+  );
+
+  seedFor(type: string, parentType: string | null): Entity | undefined {
+    const entities = this.seedEntities();
+    const typeOf = new Map(entities.map((e) => [e.id, e.type]));
+    const parentsOf = (entity: Entity) =>
+      fieldsOf(type).filter((f) => f.parents).map((f) => typeOf.get(String(entity[f.name])));
+    const candidates = entities.filter((e) => e.type === type);
+    return candidates.find((e) => parentType !== null && parentsOf(e).includes(parentType)) ?? candidates[0];
+  }
 
   loadDefault(): void {
     this.attempt(fetchDefaultWorld(true));
@@ -84,8 +100,35 @@ export class WorldState {
     this.timer = setTimeout(() => this.settled.set(this.draft()), DEBOUNCE_MS);
   }
 
+  async create(params: CreateEntityParams): Promise<void> {
+    const draft = this.draft();
+    if (!draft) throw new Error("no world loaded");
+    const before = new Set(draft.world.entities.map((e) => e.id));
+    const envelope = await createEntity(draft, params);
+    this.replace(envelope);
+    const made = envelope.world.entities.filter((e) => !before.has(e.id));
+    this.selectedId.set((made.find((e) => e.type === params.type) ?? made[0])?.id ?? null);
+  }
+
+  async remove(id: string, cascade = false): Promise<void> {
+    const draft = this.draft();
+    if (!draft) throw new Error("no world loaded");
+    const envelope = await deleteEntity(draft, id, cascade);
+    this.replace(envelope);
+    if (!envelope.world.entities.some((e) => e.id === this.selectedId())) {
+      this.selectedId.set(envelope.world.entities[0]?.id ?? null);
+    }
+  }
+
   draftEntity(id: string): Entity | undefined {
     return this.draft()?.world.entities.find((e) => e.id === id);
+  }
+
+  private replace(envelope: Envelope): void {
+    clearTimeout(this.timer);
+    this.failure.set(null);
+    this.draft.set(toDraft(envelope));
+    this.settled.set(this.draft());
   }
 
   private attempt(loading: Promise<Envelope>): void {

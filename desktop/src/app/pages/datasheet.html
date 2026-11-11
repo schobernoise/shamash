@@ -2,64 +2,116 @@
   @for (group of index(); track group[0]) {
     <h3 class="micro">{{ group[0] }}</h3>
     @for (id of group[1]; track id) {
-      <button class="entry" [class.on]="world.selectedId() === id" (click)="world.selectedId.set(id)">
+      <button class="entry" [class.on]="world.selectedId() === id" (click)="select(id)">
         @if (world.selectedId() === id) { <span class="dot"></span> } @else { <span class="dot idle"></span> }
         {{ id }}
       </button>
     }
   }
+  <button class="key-button micro add" [disabled]="!world.draft()" (click)="adding.set('root')">+ star</button>
 </nav>
 
-@if (world.selected(); as entity) {
-  <section class="sheet bracket">
-    <header>
-      <span class="micro">{{ entity.type }}</span>
-      <h2>{{ entity.id }}</h2>
-      <div class="ruler"></div>
-    </header>
+<div class="sheet">
+  @if (adding() === "root") {
+    <sh-create-form (closed)="adding.set(null)" />
+  }
 
-    <div class="columns">
-      <table>
-        <caption class="micro">input</caption>
-        @for (row of inputs(); track row.name) {
-          <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
-            <th class="micro">{{ row.label }}</th>
-            <td>
-              @switch (row.editor) {
-                @case ("quantity") {
-                  <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
-                }
-                @case ("number") {
-                  <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
-                }
-                @case ("text") {
-                  <input type="text" [value]="row.value ?? ''" (input)="edit(row, $event.target)" />
-                }
-                @case ("flag") {
-                  <input type="checkbox" [checked]="row.value" (change)="edit(row, $event.target)" />
-                }
-                @default {
-                  <span class="fixed">{{ row.shown }}</span>
-                }
-              }
-            </td>
-            <td class="micro unit">{{ row.unit }}</td>
-          </tr>
-        }
-      </table>
+  @if (world.selected(); as entity) {
+    <section class="bracket">
+      <header>
+        <span class="micro">{{ entity.type }}</span>
+        <h2>{{ entity.id }}</h2>
+        <div class="tools">
+          @if (canAddChild()) {
+            <button class="key-button micro" (click)="adding.set('child')">+ child</button>
+          }
+          <button class="key-button micro" (click)="remove(false)">delete</button>
+        </div>
+        <div class="ruler"></div>
+      </header>
 
-      <table>
-        <caption class="micro">computed</caption>
-        @for (row of outputs(); track row.name) {
-          <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
-            <th class="micro">{{ row.label }}</th>
-            <td>{{ row.shown }}</td>
-            <td class="micro unit">{{ row.unit }}</td>
-          </tr>
-        }
-      </table>
-    </div>
-  </section>
-} @else {
-  <p class="micro">no entity selected</p>
-}
+      @if (blocked(); as message) {
+        <p class="micro blocked">{{ message }}
+          <button class="key-button micro" (click)="remove(true)">delete with dependents</button>
+          <button class="key-button micro" (click)="blocked.set(null)">keep</button>
+        </p>
+      }
+
+      @if (adding() === "child") {
+        <sh-create-form [parent]="entity.id" [parentType]="entity.type" (closed)="adding.set(null)" />
+      }
+
+      <div class="columns">
+        <table>
+          <caption class="micro">input</caption>
+          @for (row of inputs(); track row.name) {
+            <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
+              <th class="micro">{{ row.label }}</th>
+              <td>
+                @switch (row.editor) {
+                  @case ("quantity") {
+                    <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
+                  }
+                  @case ("number") {
+                    <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
+                  }
+                  @case ("text") {
+                    <input type="text" [value]="row.value ?? ''" (input)="edit(row, $event.target)" />
+                  }
+                  @case ("choice") {
+                    <select (change)="edit(row, $event.target)">
+                      @for (choice of row.choices; track choice[0]) {
+                        <option [value]="choice[0]" [selected]="row.value === choice[0]">{{ choice[1] }}</option>
+                      }
+                    </select>
+                  }
+                  @case ("flag") {
+                    <input type="checkbox" [checked]="row.value" (change)="edit(row, $event.target)" />
+                  }
+                  @case ("record") {
+                    <div class="record">
+                      @for (entry of entriesOf(row); track entry[0]) {
+                        <label class="micro">{{ entry[0] }}</label>
+                        <input type="number" step="any" [value]="entry[1]" (input)="editEntry(row, entry[0], $event.target)" />
+                        <button class="remove micro" title="remove" (click)="removeEntry(row, entry[0])">×</button>
+                      }
+                      <input class="species" type="text" placeholder="species" [value]="newSpecies()"
+                             (input)="newSpecies.set($any($event.target).value)" (keydown.enter)="addEntry(row)" />
+                      <button class="key-button micro" (click)="addEntry(row)">+</button>
+                    </div>
+                  }
+                  @default {
+                    <span class="fixed">{{ row.shown }}</span>
+                  }
+                }
+                @if (row.span && row.numbers.length) {
+                  <sh-gauge [span]="row.span" [values]="row.numbers" [title]="(row.span.plausible ? 'plausible ' : 'domain ') + row.span.low + ' to ' + row.span.high + ' ' + row.unit" />
+                }
+              </td>
+              <td class="micro unit">{{ row.unit }}</td>
+            </tr>
+          }
+        </table>
+
+        <table>
+          <caption class="micro">computed</caption>
+          @for (row of outputs(); track row.name) {
+            <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
+              <th class="micro">{{ row.label }}</th>
+              <td>
+                {{ row.shown }}
+                @if (row.span && row.numbers.length) {
+                  <sh-gauge [span]="row.span" [values]="row.numbers" [between]="row.band"
+                            [title]="(row.band ? 'band: ' : 'plausible ') + row.span.low + ' to ' + row.span.high + ' ' + row.unit" />
+                }
+              </td>
+              <td class="micro unit">{{ row.unit }}</td>
+            </tr>
+          }
+        </table>
+      </div>
+    </section>
+  } @else if (adding() !== "root") {
+    <p class="micro">no entity selected</p>
+  }
+</div>

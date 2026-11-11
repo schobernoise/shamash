@@ -119,3 +119,56 @@ input[type="checkbox"] {
 .fixed {
   color: var(--ink-dim);
 }
+
+.add {
+  margin-top: 16px;
+}
+
+.tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.blocked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--bad);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+select {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: var(--hairline) dashed var(--hair-strong);
+  font-size: var(--value-size);
+}
+
+select option {
+  background: var(--ground);
+}
+
+.record {
+  display: grid;
+  grid-template-columns: max-content minmax(5em, 1fr) max-content;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.record .species {
+  grid-column: 1 / 3;
+}
+
+.remove {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--bad);
+}

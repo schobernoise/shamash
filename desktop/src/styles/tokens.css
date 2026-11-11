@@ -30,6 +30,7 @@
   --accent: #f2c318;
   --on-accent: #000000;
   --bad: #d0503c;
+  --warn: #e0841c;
 
   --hairline: 1px;
   --gutter: 24px;
@@ -47,4 +48,5 @@
   --accent: #c99a0c;
   --on-accent: #1d1f22;
   --bad: #b0301e;
+  --warn: #b0640a;
 }

@@ -37,7 +37,7 @@ docker compose up --build    # app, API and db on :8000; needs SHAMASH_DB_PASSWO
 
 ## Architecture
 
-`src/shamash_server/`: `app.py` (`create_app`, error handlers, docs mount, the web app, `serve`), `routes.py`, `schemas.py` (pydantic envelope models only), `errors.py`, `payload.py`, `config.py`, `storage.py` (all SQL). `__init__.py` is a lazy PEP 562 `__getattr__` map, the same convention as core's packages.
+`src/shamash_server/`: `app.py` (`create_app`, error handlers, docs mount, the web app, `serve`), `routes.py`, `schemas.py` (pydantic envelope models only), `errors.py`, `payload.py`, `config.py`, `storage.py` (all SQL), `projects.py` (all map-project filesystem work). `__init__.py` is a lazy PEP 562 `__getattr__` map, the same convention as core's packages.
 
 **Imports**: core is `import shamash as sh`, this package is `import shamash_server as srv`, and modules reach through those two names (`srv.payload.render`, `sh.services.Worldloader`). Read core's CLAUDE.md for what `sh.` offers — the `god` registry and `god.scope()`, `Worldloader`, the `AppError` hierarchy.
 
@@ -102,6 +102,17 @@ The design was decided with Fabian on 2026-10-22: a **single owner and no auth**
 - `/healthz` reports `"storage": "on"/"off"` from configuration alone and never queries, keeping its no-work rule.
 - Deleting a world cascades to its revisions. It's the one destructive route.
 - `config.yml` (`PUT /v1/settings`) still lives on disk; moving it into the database is a separate decision.
+
+## Map projects
+
+Since 2026-11-08, for shamash-desktop's map editor (`../desktop`). `SHAMASH_PROJECT_ROOT` names a folder whose subfolders holding a `map.yml` are projects; unset, `/v1/projects*` answers 503 (`PROJECTS_DISABLED`), the storage pattern. All filesystem work is in `projects.py`, the routes in `routes.py`.
+
+- **Routes**: `GET /v1/projects`; `GET /v1/projects/{p}` (bodies with `radius_m` and their layers: name, kind, editable, geometry, columns, `file` relative to the project, and an `etag` for an editable layer); `GET …/bodies/{b}/raster/{name}` (the PNG as exported); `GET …/vector/{name}` (a generated layer is its GeoJSON file as is; a drawing is a FeatureCollection with the fid as feature id and an `ETag` header); `POST …/vector/{name}/features`, `PUT` and `DELETE …/features/{fid}`, answering `{fid, etag}`.
+- **Which layers exist is core's answer**, `sh.services.cartography.map_layers`. Nothing here names a file, so a new layer in core needs no change here. Only its editable layers accept writes; anything else is a 404 `LAYER_NOT_FOUND`.
+- **Every write needs `If-Match`** (428 `PRECONDITION_REQUIRED` without) and is refused with 412 `LAYER_CHANGED` when the file changed since it was read, carrying the current ETag in `details.etag`. This is optimistic concurrency against QGIS and the pipeline writing the same GeoPackage. The ETag is the file's `st_mtime_ns` and size, plus the `-wal` file's when there is one, since a QGIS edit in WAL mode leaves the main file untouched until a checkpoint. A missing drawing has the ETag `"none"`, and a `POST` with it creates the GeoPackage in the body's geographic CRS (loaded from the project's world inside `god.scope()`). `plates` and `plate-continents` share a file and therefore an ETag: the client updates every layer with the same `file`. The check and the write run under one process-wide lock, so two requests of ours cannot interleave between them.
+- **Paths never leave the root**: a project must resolve to a direct child of the root (`..` percent-encoded is the case tested, since httpx normalises a literal one away), and a layer must resolve inside its project. Core's `MapProjectError` from a write (wrong geometry type, unknown column, missing fid) becomes 422 `FEATURE_REJECTED`, with the root stripped from the message: the caller is owed the project-relative path, not the server's layout.
+- **The core pin is not bumped.** The routes need core's unreleased `gpkg` writer and `map_layers`; locally `make install` runs `../core` editable, but the Docker image cannot be built from this until core is released and the pin moves.
+- Tests: `tests/test_projects.py`, on a project made with core's `init_project` from a copy of the seed world in a temporary root. Mutation-probed: no ETag comparison, no `If-Match` requirement, no root containment, a read-only layer writable, the root left in messages and a missing file not created, each failing a named test.
 
 ## Docker
 

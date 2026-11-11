@@ -1,0 +1,103 @@
+import type { FeatureLike } from "ol/Feature";
+import { LineString, MultiPolygon, Point, Polygon } from "ol/geom";
+import { Circle, Fill, Stroke, Style, Text } from "ol/style";
+
+export interface Tokens {
+  ink: string;
+  inkDim: string;
+  hair: string;
+  hairStrong: string;
+  accent: string;
+  ground: string;
+}
+
+const LEADER_PX = 14;
+const SHELF_PX = 70;
+const MICRO_FONT = '300 10px "IBM Plex Mono", monospace';
+
+export function readTokens(): Tokens {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => css.getPropertyValue(name).trim();
+  return {
+    ink: token("--ink"),
+    inkDim: token("--ink-dim"),
+    hair: token("--hair"),
+    hairStrong: token("--hair-strong"),
+    accent: token("--accent"),
+    ground: token("--ground"),
+  };
+}
+
+function anchorOf(feature: FeatureLike): number[] | null {
+  const geometry = feature.getGeometry();
+  if (geometry instanceof Point) return geometry.getCoordinates();
+  if (geometry instanceof Polygon) return geometry.getInteriorPoint().getCoordinates();
+  if (geometry instanceof MultiPolygon) {
+    const points = geometry.getInteriorPoints().getCoordinates();
+    return points.length ? points[0] : null;
+  }
+  return null;
+}
+
+function leaderLabel(anchor: number[], text: string, colour: string, resolution: number): Style[] {
+  const [x, y] = anchor;
+  const bend = [x + LEADER_PX * resolution, y + LEADER_PX * resolution];
+  const end = [bend[0] + SHELF_PX * resolution, bend[1]];
+  return [
+    new Style({ geometry: new LineString([anchor, bend, end]), stroke: new Stroke({ color: colour, width: 1 }) }),
+    new Style({
+      geometry: new Point(bend),
+      text: new Text({
+        text: text.toUpperCase(),
+        font: MICRO_FONT,
+        fill: new Fill({ color: colour }),
+        textAlign: "left",
+        textBaseline: "bottom",
+        offsetX: 2,
+        offsetY: -3,
+      }),
+    }),
+  ];
+}
+
+export function labelOf(layer: string, feature: FeatureLike): string {
+  const properties = feature.getProperties();
+  const name = properties["name"] ?? "";
+  if (layer === "plates") return `${properties["plate_id"] ?? ""} ${name}`.trim();
+  if (layer === "areas") return `${feature.getId() ?? ""} ${name}`.trim();
+  return String(name);
+}
+
+export function editableStyle(tokens: () => Tokens, layer: string, isSelected: (f: FeatureLike) => boolean) {
+  return (feature: FeatureLike, resolution: number): Style[] => {
+    const t = tokens();
+    const colour = isSelected(feature) ? t.accent : t.ink;
+    const shape = new Style({
+      stroke: new Stroke({ color: colour, width: 1, lineDash: layer === "areas" ? [4, 4] : undefined }),
+      fill: new Fill({ color: "rgba(0,0,0,0)" }),
+      image: new Circle({ radius: 3, fill: new Fill({ color: colour }), stroke: new Stroke({ color: t.ground, width: 1 }) }),
+    });
+    const anchor = anchorOf(feature);
+    const label = labelOf(layer, feature);
+    return anchor && label ? [shape, ...leaderLabel(anchor, label, colour, resolution)] : [shape];
+  };
+}
+
+export function generatedStyle(tokens: () => Tokens) {
+  return (): Style => {
+    const t = tokens();
+    return new Style({
+      stroke: new Stroke({ color: t.hairStrong, width: 1 }),
+      fill: new Fill({ color: "rgba(0,0,0,0)" }),
+      image: new Circle({ radius: 1.5, fill: new Fill({ color: t.inkDim }) }),
+    });
+  };
+}
+
+export function graticuleStroke(tokens: Tokens): Stroke {
+  return new Stroke({ color: tokens.hair, width: 1, lineDash: [2, 4] });
+}
+
+export function graticuleLabel(tokens: Tokens): Text {
+  return new Text({ font: MICRO_FONT, fill: new Fill({ color: tokens.inkDim }), textBaseline: "bottom" });
+}

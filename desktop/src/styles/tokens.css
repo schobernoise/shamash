@@ -1,0 +1,50 @@
+@font-face {
+  font-family: "IBM 3270";
+  src: url("/fonts/3270-Regular.woff") format("woff");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/plex-mono-300.woff2") format("woff2");
+  font-weight: 300;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
+:root {
+  --font-display: "IBM 3270", ui-monospace, monospace;
+  --font-micro: "IBM Plex Mono", ui-monospace, monospace;
+
+  --ground: #000000;
+  --ink: #f2c318;
+  --ink-dim: #b39020;
+  --hair: #5c5220;
+  --hair-strong: #8a7414;
+  --accent: #f2c318;
+  --on-accent: #000000;
+  --bad: #d0503c;
+
+  --hairline: 1px;
+  --gutter: 24px;
+  --micro-size: 10px;
+  --micro-tracking: 0.14em;
+  --value-size: 15px;
+}
+
+:root[data-theme="light"] {
+  --ground: #efede6;
+  --ink: #1d1f22;
+  --ink-dim: #55585c;
+  --hair: #b9b6ad;
+  --hair-strong: #6d6a62;
+  --accent: #c99a0c;
+  --on-accent: #1d1f22;
+  --bad: #b0301e;
+}

@@ -1,12 +1,67 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 import struct
+from contextlib import contextmanager
 from pathlib import Path
 
 import shamash as sh
 
 ENVELOPE_BYTES = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}
+
+GPKG_APPLICATION_ID = 0x47504B47
+GPKG_VERSION = 10400
+BODY_SRS_ID = 100000
+WGS84_WKT = (
+    'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,'
+    'AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,'
+    'AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,'
+    'AUTHORITY["EPSG","9122"]],AXIS["Latitude",NORTH],AXIS["Longitude",EAST],'
+    'AUTHORITY["EPSG","4326"]]'
+)
+REQUIRED_SRS = (
+    (
+        "Undefined Cartesian SRS",
+        -1,
+        "NONE",
+        -1,
+        "undefined",
+        "undefined Cartesian coordinate reference system",
+    ),
+    (
+        "Undefined geographic SRS",
+        0,
+        "NONE",
+        0,
+        "undefined",
+        "undefined geographic coordinate reference system",
+    ),
+    (
+        "WGS 84 geodetic",
+        4326,
+        "EPSG",
+        4326,
+        WGS84_WKT,
+        "longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid",
+    ),
+)
+SCHEMA = (
+    "CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT NOT NULL, srs_id INTEGER NOT NULL "
+    "PRIMARY KEY, organization TEXT NOT NULL, organization_coordsys_id INTEGER NOT NULL, "
+    "definition TEXT NOT NULL, description TEXT)",
+    "CREATE TABLE gpkg_contents (table_name TEXT NOT NULL PRIMARY KEY, data_type TEXT "
+    "NOT NULL, identifier TEXT UNIQUE, description TEXT DEFAULT '', last_change DATETIME "
+    "NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), min_x DOUBLE, min_y DOUBLE, "
+    "max_x DOUBLE, max_y DOUBLE, srs_id INTEGER, CONSTRAINT fk_gc_r_srs_id FOREIGN KEY "
+    "(srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id))",
+    "CREATE TABLE gpkg_geometry_columns (table_name TEXT NOT NULL, column_name TEXT NOT "
+    "NULL, geometry_type_name TEXT NOT NULL, srs_id INTEGER NOT NULL, z TINYINT NOT NULL, "
+    "m TINYINT NOT NULL, CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name), "
+    "CONSTRAINT uk_gc_table_name UNIQUE (table_name), CONSTRAINT fk_gc_tn FOREIGN KEY "
+    "(table_name) REFERENCES gpkg_contents(table_name), CONSTRAINT fk_gc_srs FOREIGN KEY "
+    "(srs_id) REFERENCES gpkg_spatial_ref_sys (srs_id))",
+)
 
 RTREE_FUNCTIONS = ("ST_IsEmpty", "ST_MinX", "ST_MaxX", "ST_MinY", "ST_MaxY")
 
@@ -18,6 +73,7 @@ WKB_TYPES = {
     5: "MultiLineString",
     6: "MultiPolygon",
 }
+WKB_CODES = {kind: code for code, kind in WKB_TYPES.items()}
 
 
 def read_layer(path: Path, layer: str) -> list:
@@ -110,6 +166,205 @@ def write_values(path: Path, layer: str, values: dict) -> None:
         layer,
         path,
     )
+
+
+def create(path: Path, layers: tuple, crs_wkt: str) -> None:
+    if path.exists():
+        raise sh.core.exceptions.MapProjectError(str(path), "exists already")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    srs_name = re.match(r'\w+\["([^"]+)"', crs_wkt).group(1)
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(f"PRAGMA application_id = {GPKG_APPLICATION_ID}")
+        connection.execute(f"PRAGMA user_version = {GPKG_VERSION}")
+        with connection:
+            for statement in SCHEMA:
+                connection.execute(statement)
+            connection.executemany(
+                "INSERT INTO gpkg_spatial_ref_sys VALUES (?, ?, ?, ?, ?, ?)",
+                REQUIRED_SRS
+                + ((srs_name, BODY_SRS_ID, "NONE", BODY_SRS_ID, crs_wkt, ""),),
+            )
+            for layer, geometry_type, columns in layers:
+                connection.execute(
+                    f'CREATE TABLE "{layer}" ("fid" INTEGER PRIMARY KEY AUTOINCREMENT '
+                    f'NOT NULL, "geom" {geometry_type}'
+                    + "".join(f', "{name}" {kind}' for name, kind in columns)
+                    + ")"
+                )
+                connection.execute(
+                    "INSERT INTO gpkg_contents (table_name, data_type, identifier, srs_id) "
+                    "VALUES (?, 'features', ?, ?)",
+                    (layer, layer, BODY_SRS_ID),
+                )
+                connection.execute(
+                    "INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', ?, ?, 0, 0)",
+                    (layer, geometry_type, BODY_SRS_ID),
+                )
+    except sqlite3.DatabaseError as error:
+        connection.close()
+        path.unlink()
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "cannot create ({})".format(error)
+        ) from error
+    connection.close()
+    sh.logger.info("Created %s with %s", path, ", ".join(layer[0] for layer in layers))
+
+
+def insert(path: Path, layer: str, geometry: dict, properties: dict) -> int:
+    with _writing(path, layer) as (connection, table):
+        names = [table["geometry_column"], *_checked_columns(path, table, properties)]
+        cursor = connection.execute(
+            'INSERT INTO "{}" ({}) VALUES ({})'.format(
+                layer, ", ".join(f'"{n}"' for n in names), ", ".join("?" * len(names))
+            ),
+            (_blob(path, table, geometry), *properties.values()),
+        )
+        return cursor.lastrowid
+
+
+def update(path: Path, layer: str, fid: int, geometry: dict, properties: dict) -> None:
+    with _writing(path, layer) as (connection, table):
+        names = [table["geometry_column"], *_checked_columns(path, table, properties)]
+        cursor = connection.execute(
+            'UPDATE "{}" SET {} WHERE "{}" = ?'.format(
+                layer, ", ".join(f'"{n}" = ?' for n in names), table["key"]
+            ),
+            (_blob(path, table, geometry), *properties.values(), fid),
+        )
+        _require_row(path, layer, fid, cursor)
+
+
+def delete(path: Path, layer: str, fid: int) -> None:
+    with _writing(path, layer) as (connection, table):
+        cursor = connection.execute(
+            'DELETE FROM "{}" WHERE "{}" = ?'.format(layer, table["key"]), (fid,)
+        )
+        _require_row(path, layer, fid, cursor)
+
+
+@contextmanager
+def _writing(path: Path, layer: str):
+    if not path.is_file():
+        raise sh.core.exceptions.MapProjectError(str(path), "missing")
+    connection = sqlite3.connect(path, timeout=10)
+    connection.create_function("ST_IsEmpty", 1, _is_empty, deterministic=True)
+    for index, name in enumerate(("ST_MinX", "ST_MaxX", "ST_MinY", "ST_MaxY")):
+        connection.create_function(
+            name, 1, lambda blob, i=index: _envelope(blob)[i], deterministic=True
+        )
+    try:
+        with connection:
+            yield connection, _table(connection, path, layer)
+            connection.execute(
+                "UPDATE gpkg_contents SET last_change = "
+                "strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE table_name = ?",
+                (layer,),
+            )
+    except sqlite3.DatabaseError as error:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "cannot write {} ({})".format(layer, error)
+        ) from error
+    finally:
+        connection.close()
+
+
+def _table(connection, path: Path, layer: str) -> dict:
+    row = connection.execute(
+        "SELECT column_name, geometry_type_name, srs_id FROM gpkg_geometry_columns "
+        "WHERE table_name = ?",
+        (layer,),
+    ).fetchone()
+    if row is None:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "no layer {!r}".format(layer)
+        )
+    info = connection.execute(f'PRAGMA table_info("{layer}")').fetchall()
+    return {
+        "geometry_column": row[0],
+        "geometry_type": row[1].upper(),
+        "srs_id": row[2],
+        "key": next((c[1] for c in info if c[5]), info[0][1]),
+        "columns": {c[1] for c in info} - {row[0]},
+    }
+
+
+def _checked_columns(path: Path, table: dict, properties: dict) -> list:
+    unknown = sorted(
+        set(properties) - table["columns"] | set(properties) & {table["key"]}
+    )
+    if unknown:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "no writable column {}".format(", ".join(map(repr, unknown)))
+        )
+    return list(properties)
+
+
+def _require_row(path: Path, layer: str, fid: int, cursor) -> None:
+    if cursor.rowcount == 0:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "{} has no fid {}".format(layer, fid)
+        )
+
+
+def _blob(path: Path, table: dict, geometry: dict) -> bytes:
+    kind = geometry["type"]
+    if kind.upper() != table["geometry_type"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "the layer holds {}, not {}".format(table["geometry_type"], kind)
+        )
+    xs, ys = zip(*_flattened(geometry["coordinates"]))
+    return (
+        b"GP\x00\x03"
+        + struct.pack("<i4d", table["srs_id"], min(xs), max(xs), min(ys), max(ys))
+        + _encoded(kind, geometry["coordinates"])
+    )
+
+
+def _encoded(kind: str, coordinates: list) -> bytes:
+    head = struct.pack("<BI", 1, WKB_CODES[kind])
+    if kind == "Point":
+        return head + struct.pack("<2d", *coordinates[:2])
+    if kind == "LineString":
+        return head + _point_run(coordinates)
+    if kind == "Polygon":
+        return (
+            head
+            + struct.pack("<I", len(coordinates))
+            + b"".join(map(_point_run, coordinates))
+        )
+    part = kind[len("Multi") :]
+    return (
+        head
+        + struct.pack("<I", len(coordinates))
+        + b"".join(_encoded(part, c) for c in coordinates)
+    )
+
+
+def _point_run(points: list) -> bytes:
+    return struct.pack("<I", len(points)) + b"".join(
+        struct.pack("<2d", *p[:2]) for p in points
+    )
+
+
+def _flattened(coordinates: list):
+    if isinstance(coordinates[0], (int, float)):
+        yield coordinates[0], coordinates[1]
+        return
+    for part in coordinates:
+        yield from _flattened(part)
+
+
+def _is_empty(blob) -> bool:
+    return blob is None or bool(blob[3] & 0b10000)
+
+
+def _envelope(blob: bytes) -> tuple:
+    if (blob[3] >> 1) & 0b111:
+        order = "<" if blob[3] & 1 else ">"
+        return struct.unpack_from(order + "4d", blob, 8)
+    xs, ys = zip(*_flattened(geometry(blob)["coordinates"]))
+    return min(xs), max(xs), min(ys), max(ys)
 
 
 def _geometry_untouched(blob):

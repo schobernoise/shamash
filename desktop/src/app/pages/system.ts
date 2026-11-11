@@ -1,0 +1,187 @@
+import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
+import type { Entity } from "@web/api/types";
+import { isQuantity } from "@web/api/types";
+import { bodyColor, habitableZone } from "@web/lib/colors";
+import { formatNumber, formatValue, labelOf, unitOf } from "@web/lib/format";
+import { SpecTable, type SpecRow } from "../micro/spec-table";
+import { WorldState } from "../state/world";
+
+const W = 1000;
+const H = 620;
+const CX = W / 2;
+const CY = H / 2;
+const MARGIN = 70;
+const OUTER_REVOLUTION_S = 20;
+const MOON_RADIUS_PX = 26;
+const LEADER_PX = 22;
+const SPEEDS = [0, 0.25, 1, 4];
+
+const DETAIL_KEYS: Record<string, string[]> = {
+  Star: ["star_class", "temperature", "radius", "mass", "luminosity", "habitable_zone"],
+  Planet: ["radius", "mass", "surface_gravity", "surface_temperature", "habitability"],
+  Moon: ["radius", "mass", "escape_velocity", "stable", "habitability"],
+};
+
+interface Body {
+  entity: Entity;
+  rx: number;
+  ry: number;
+  cx: number;
+  cycle: number;
+  color: string;
+  size: number;
+  parentId: string | null;
+}
+
+interface Tick {
+  x: number;
+  major: boolean;
+  label: string;
+}
+
+function scalar(entity: Entity | undefined, key: string): number | null {
+  const value = entity?.[key];
+  if (isQuantity(value) && typeof value.value === "number") return value.value;
+  return typeof value === "number" ? value : null;
+}
+
+function ticksFor(widest: number, px: number, unit: string): Tick[] {
+  const major = 10 ** Math.floor(Math.log10(widest));
+  const minor = major / 10;
+  const count = Math.floor(widest / minor);
+  return Array.from({ length: count + 1 }, (_, i) => ({
+    x: CX + i * minor * px,
+    major: i % 10 === 0,
+    label: i % 10 === 0 ? `${formatNumber(i * minor)} ${unit}` : "",
+  }));
+}
+
+@Component({
+  selector: "sh-system",
+  imports: [SpecTable],
+  templateUrl: "./system.html",
+  styleUrl: "./system.css",
+})
+export class SystemPage {
+  protected readonly world = inject(WorldState);
+  protected readonly W = W;
+  protected readonly H = H;
+  protected readonly CX = CX;
+  protected readonly CY = CY;
+  protected readonly LEADER_PX = LEADER_PX;
+  protected readonly SPEEDS = SPEEDS;
+  protected readonly speed = signal(1);
+  private readonly clock = signal(0);
+
+  protected readonly star = computed(() => this.world.entities().find((e) => e.type === "Star"));
+  protected readonly zone = computed(() => habitableZone(this.star()));
+  protected readonly starClass = computed(() => formatValue(this.star()?.["star_class"]));
+
+  private readonly layout = computed(() => {
+    const entities = this.world.entities();
+    const byId = this.world.byId();
+    const orbitOf = (body: Entity) =>
+      typeof body.parent_orbit === "string" ? byId.get(body.parent_orbit) : undefined;
+    const planets = entities.filter((e) => e.type === "Planet");
+    const moons = entities.filter((e) => e.type === "Moon");
+
+    let widest = this.zone()?.[1] ?? 0;
+    for (const planet of planets) {
+      const orbit = orbitOf(planet);
+      widest = Math.max(widest, scalar(orbit, "aphelion_distance") ?? scalar(orbit, "semi_major_axis") ?? 0);
+    }
+    widest ||= 1;
+    const px = (Math.min(W, H) / 2 - MARGIN) / widest;
+
+    const periods = planets.map((p) => scalar(orbitOf(p), "orbital_period") ?? 0).filter((v) => v > 0);
+    const secondsPerPeriod = OUTER_REVOLUTION_S / (periods.length ? Math.max(...periods) : 1);
+
+    const place = (body: Entity, isMoon: boolean): Body => {
+      const orbit = orbitOf(body);
+      const e = scalar(orbit, "eccentricity") ?? 0;
+      const rx = isMoon ? MOON_RADIUS_PX : (scalar(orbit, "semi_major_axis") ?? 0) * px;
+      return {
+        entity: body,
+        rx,
+        ry: rx * Math.sqrt(Math.max(1e-6, 1 - e * e)),
+        cx: rx * e,
+        cycle: Math.max(0.4, (scalar(orbit, "orbital_period") ?? 0) * secondsPerPeriod),
+        color: bodyColor(body, entities),
+        size: isMoon ? 3 : 6,
+        parentId: isMoon && typeof body.parent_planet === "string" ? body.parent_planet : null,
+      };
+    };
+
+    const innermost = planets[0] && orbitOf(planets[0]);
+    const unit = unitOf(innermost?.semi_major_axis);
+    return {
+      planets: planets.map((p) => place(p, false)),
+      moons: moons.map((m) => place(m, true)),
+      px,
+      ticks: ticksFor(widest, px, unit),
+    };
+  });
+
+  protected readonly planets = computed(() => this.layout().planets);
+  protected readonly moons = computed(() => this.layout().moons);
+  protected readonly bodies = computed(() => [...this.planets(), ...this.moons()]);
+  protected readonly px = computed(() => this.layout().px);
+  protected readonly ticks = computed(() => this.layout().ticks);
+
+  protected readonly positions = computed(() => {
+    const clock = this.clock();
+    const at = new Map<string, [number, number]>();
+    for (const body of this.planets()) {
+      const phase = (clock / body.cycle) * Math.PI * 2;
+      at.set(body.entity.id, [CX + body.cx + body.rx * Math.cos(phase), CY + body.ry * Math.sin(phase)]);
+    }
+    for (const body of this.moons()) {
+      const [ax, ay] = at.get(body.parentId ?? "") ?? [CX, CY];
+      const phase = (clock / body.cycle) * Math.PI * 2;
+      at.set(`${body.entity.id}:anchor`, [ax, ay]);
+      at.set(body.entity.id, [ax + body.rx * Math.cos(phase), ay + body.ry * Math.sin(phase)]);
+    }
+    return at;
+  });
+
+  protected readonly details = computed<SpecRow[]>(() => {
+    const entity = this.world.selected();
+    if (!entity) return [];
+    const unavailable = entity._unavailable ?? {};
+    return [
+      [entity.type, entity.id],
+      ...(DETAIL_KEYS[entity.type] ?? []).map((key): SpecRow => [
+        labelOf(key),
+        unavailable[key] ? "unavailable" : `${formatValue(entity[key])} ${unitOf(entity[key])}`.trim(),
+      ]),
+    ];
+  });
+
+  constructor() {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      if (!reduced) this.clock.update((clock) => clock + ((now - last) / 1000) * this.speed());
+      last = now;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    inject(DestroyRef).onDestroy(() => cancelAnimationFrame(frame));
+  }
+
+  protected place(id: string): string {
+    const [x, y] = this.positions().get(id) ?? [CX, CY];
+    return `translate(${x} ${y})`;
+  }
+
+  protected distanceOf(body: Body): string {
+    const orbit = this.world.byId().get(String(body.entity.parent_orbit));
+    const value = orbit?.semi_major_axis;
+    return value === undefined ? "" : `${formatValue(value)} ${unitOf(value)}`;
+  }
+
+  protected zoneLabel(zone: [number, number]): string {
+    return `${formatNumber(zone[0])}–${formatNumber(zone[1])} ${unitOf(this.star()?.habitable_zone)}`;
+  }
+}

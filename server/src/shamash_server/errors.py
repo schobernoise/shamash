@@ -7,6 +7,7 @@ import shamash as sh
 
 DEFAULT_STATUS = 500
 STORAGE = sh.utils.enums.ErrorCategory.APPLICATION + 20
+PROJECTS = sh.utils.enums.ErrorCategory.APPLICATION + 30
 
 
 class UnsupportedMediaTypeError(sh.core.exceptions.AppError):
@@ -66,6 +67,79 @@ class StorageUnavailableError(sh.core.exceptions.AppError):
         )
 
 
+class ProjectsDisabledError(sh.core.exceptions.AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            message="This server opens no map projects: SHAMASH_PROJECT_ROOT is not set.",
+            error_code="PROJECTS_DISABLED",
+            status_code=PROJECTS,
+            log_level=logging.WARNING,
+        )
+
+
+class ProjectNotFoundError(sh.core.exceptions.AppError):
+    def __init__(self, name: str) -> None:
+        super().__init__(
+            message="No map project {!r} in the project root.".format(name),
+            error_code="PROJECT_NOT_FOUND",
+            status_code=PROJECTS + 1,
+            details={"project": name},
+            log_level=logging.DEBUG,
+        )
+
+
+class LayerNotFoundError(sh.core.exceptions.AppError):
+    def __init__(self, project: str, body: str, layer: str, missing: str) -> None:
+        kind = "layer" if missing == "layer" else "{} layer".format(missing)
+        message = "Project {!r} has no {} {!r} on {!r}.".format(
+            project, kind, layer, body
+        )
+        if missing == "body":
+            message = "Project {!r} maps no body {!r}.".format(project, body)
+        super().__init__(
+            message=message,
+            error_code="LAYER_NOT_FOUND",
+            status_code=PROJECTS + 2,
+            details={"project": project, "body": body, "layer": layer},
+            log_level=logging.DEBUG,
+        )
+
+
+class PreconditionRequiredError(sh.core.exceptions.AppError):
+    def __init__(self, layer: str) -> None:
+        super().__init__(
+            message="Writing {} needs an If-Match header holding the ETag it was "
+            "read with.".format(layer),
+            error_code="PRECONDITION_REQUIRED",
+            status_code=PROJECTS + 3,
+            details={"layer": layer},
+            log_level=logging.DEBUG,
+        )
+
+
+class LayerChangedError(sh.core.exceptions.AppError):
+    def __init__(self, layer: str, current: str) -> None:
+        super().__init__(
+            message="{} changed since it was read (QGIS or a job wrote it). Reload "
+            "the layer and edit again.".format(layer),
+            error_code="LAYER_CHANGED",
+            status_code=PROJECTS + 4,
+            details={"layer": layer, "etag": current},
+            log_level=logging.WARNING,
+        )
+
+
+class FeatureRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, layer: str, reason: str) -> None:
+        super().__init__(
+            message=reason,
+            error_code="FEATURE_REJECTED",
+            status_code=PROJECTS + 5,
+            details={"layer": layer},
+            log_level=logging.DEBUG,
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -86,6 +160,12 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     RevisionConflictError: 409,
     StorageDisabledError: 503,
     StorageUnavailableError: 503,
+    ProjectsDisabledError: 503,
+    ProjectNotFoundError: 404,
+    LayerNotFoundError: 404,
+    PreconditionRequiredError: 428,
+    LayerChangedError: 412,
+    FeatureRejectedError: 422,
     sh.core.exceptions.FileError: 500,
     sh.core.exceptions.ConfigurationError: 500,
     sh.core.exceptions.AppError: DEFAULT_STATUS,

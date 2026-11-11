@@ -20,6 +20,7 @@ _EXPORTS = {
     "plate_motions": _SERVICE,
     "plate_source": _SERVICE,
     "reconstruction": _SERVICE,
+    "seed_layer": _SERVICE,
     "tectonics_directory": _SERVICE,
     "unwrapped": _SERVICE,
     "gpkg": None,
@@ -58,6 +59,7 @@ if TYPE_CHECKING:
         plate_motions,
         plate_source,
         reconstruction,
+        seed_layer,
         tectonics_directory,
         unwrapped,
     )

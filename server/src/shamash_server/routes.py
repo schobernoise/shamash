@@ -9,7 +9,7 @@ import shamash as sh
 import shamash_server as srv
 from fastapi import APIRouter, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 
 router = APIRouter()
 v1 = APIRouter(prefix="/v1", tags=["world"])
@@ -656,6 +656,178 @@ async def put_settings(request: Request) -> Response:
     return Response(
         content=srv.payload.render({"config": _config_dict()}, media_out),
         media_type=media_out,
+    )
+
+
+_PROJECT_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    404: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "No such project, body or layer (PROJECT_NOT_FOUND, "
+        "LAYER_NOT_FOUND).",
+    },
+    503: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED).",
+    },
+    500: _ERRORS[500],
+}
+
+_EDIT_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    **_PROJECT_ERRORS,
+    412: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "The layer's file changed since it was read (LAYER_CHANGED); "
+        "`details.etag` is the current one.",
+    },
+    422: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "Wrong geometry type, an unknown column or fid "
+        "(FEATURE_REJECTED).",
+    },
+    428: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "No If-Match header (PRECONDITION_REQUIRED).",
+    },
+}
+
+_GEOJSON = "application/geo+json"
+_FID = Path(ge=1, le=2**63 - 1, description="The feature's GeoPackage fid.")
+
+
+def _geojson(content: Dict[str, Any], etag: str) -> Response:
+    return Response(
+        content=srv.payload.render(content, srv.payload.JSON),
+        media_type=_GEOJSON,
+        headers={"ETag": etag},
+    )
+
+
+async def _feature(request: Request) -> Dict[str, Any]:
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    return srv.projects.checked_feature(
+        srv.payload.parse(await request.body(), media_in)
+    )
+
+
+@v1.get(
+    "/projects",
+    tags=["projects"],
+    summary="List map projects",
+    responses={503: _PROJECT_ERRORS[503]},
+)
+async def list_projects() -> dict:
+    """The folders under SHAMASH_PROJECT_ROOT that hold a map.yml."""
+    return {"projects": await run_in_threadpool(srv.projects.list_projects)}
+
+
+@v1.get(
+    "/projects/{project}",
+    tags=["projects"],
+    summary="Describe a map project",
+    responses=_PROJECT_ERRORS,
+)
+async def describe_project(project: str) -> dict:
+    """Its bodies with their radius and layers, each layer's ETag if it is editable."""
+    return await run_in_threadpool(srv.projects.describe, project)
+
+
+@v1.get(
+    "/projects/{project}/bodies/{body}/raster/{layer}",
+    tags=["projects"],
+    summary="A raster layer",
+    response_class=FileResponse,
+    responses=_PROJECT_ERRORS,
+)
+async def project_raster(project: str, body: str, layer: str) -> FileResponse:
+    """The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°."""
+    return FileResponse(
+        await run_in_threadpool(srv.projects.raster, project, body, layer)
+    )
+
+
+@v1.get(
+    "/projects/{project}/bodies/{body}/vector/{layer}",
+    tags=["projects"],
+    summary="A vector layer as GeoJSON",
+    response_class=Response,
+    responses=_PROJECT_ERRORS,
+)
+async def project_vector(project: str, body: str, layer: str) -> Response:
+    """A FeatureCollection in lon/lat; an editable layer's fids are the feature ids."""
+    path, collection, etag = await run_in_threadpool(
+        srv.projects.vector, project, body, layer
+    )
+    if path is not None:
+        return FileResponse(path, media_type=_GEOJSON)
+    return _geojson(collection, etag)
+
+
+@v1.post(
+    "/projects/{project}/bodies/{body}/vector/{layer}/features",
+    tags=["projects"],
+    summary="Add a feature",
+    status_code=201,
+    responses=_EDIT_ERRORS,
+)
+async def add_feature(
+    request: Request, project: str, body: str, layer: str
+) -> Response:
+    """Insert one GeoJSON feature; a missing GeoPackage is created first."""
+    written = await run_in_threadpool(
+        srv.projects.insert,
+        project,
+        body,
+        layer,
+        request.headers.get("if-match"),
+        await _feature(request),
+    )
+    return _written(written, 201)
+
+
+@v1.put(
+    "/projects/{project}/bodies/{body}/vector/{layer}/features/{fid}",
+    tags=["projects"],
+    summary="Replace a feature",
+    responses=_EDIT_ERRORS,
+)
+async def replace_feature(
+    request: Request, project: str, body: str, layer: str, fid: int = _FID
+) -> Response:
+    """Replace the geometry and the given columns of one feature."""
+    written = await run_in_threadpool(
+        srv.projects.update,
+        project,
+        body,
+        layer,
+        request.headers.get("if-match"),
+        fid,
+        await _feature(request),
+    )
+    return _written(written, 200)
+
+
+@v1.delete(
+    "/projects/{project}/bodies/{body}/vector/{layer}/features/{fid}",
+    tags=["projects"],
+    summary="Delete a feature",
+    responses=_EDIT_ERRORS,
+)
+async def delete_feature(
+    request: Request, project: str, body: str, layer: str, fid: int = _FID
+) -> Response:
+    """Delete one feature; the other fids stay as they are."""
+    written = await run_in_threadpool(
+        srv.projects.delete, project, body, layer, request.headers.get("if-match"), fid
+    )
+    return _written(written, 200)
+
+
+def _written(written: Dict[str, Any], status: int) -> Response:
+    return Response(
+        content=srv.payload.render(written, srv.payload.JSON),
+        media_type=srv.payload.JSON,
+        status_code=status,
+        headers={"ETag": written["etag"]},
     )
 
 

@@ -1,0 +1,82 @@
+<div class="canvas bracket">
+  <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <pattern id="crosshairs" width="100" height="100" patternUnits="userSpaceOnUse">
+        <path d="M45 50h10M50 45v10" class="hair" />
+      </pattern>
+    </defs>
+    <rect [attr.width]="W" [attr.height]="H" fill="url(#crosshairs)" />
+    <line x1="0" [attr.y1]="CY" [attr.x2]="W" [attr.y2]="CY" class="construction" />
+    <line [attr.x1]="CX" y1="0" [attr.x2]="CX" [attr.y2]="H" class="construction" />
+
+    @if (zone(); as zone) {
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="zone[0] * px()" class="zone" />
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="zone[1] * px()" class="zone" />
+      <g [attr.transform]="'translate(' + (CX - zone[1] * px() * 0.7071) + ' ' + (CY - zone[1] * px() * 0.7071) + ')'">
+        <polyline points="0,0 -30,-30 -250,-30" class="leader" />
+        <text x="-250" y="-36" class="micro-text">habitable zone</text>
+        <text x="-250" y="-14" class="micro-text dim">{{ zoneLabel(zone) }}</text>
+      </g>
+    }
+
+    @for (body of planets(); track body.entity.id) {
+      <ellipse [attr.cx]="CX + body.cx" [attr.cy]="CY" [attr.rx]="body.rx" [attr.ry]="body.ry" class="orbit" />
+    }
+    @for (body of moons(); track body.entity.id) {
+      <ellipse [attr.transform]="place(body.entity.id + ':anchor')" [attr.cx]="body.cx" cy="0"
+               [attr.rx]="body.rx" [attr.ry]="body.ry" class="construction" />
+    }
+
+    @if (star(); as star) {
+      <g [attr.transform]="'translate(' + CX + ' ' + CY + ')'" (click)="world.selectedId.set(star.id)" class="body">
+        <circle r="16" class="ring" [class.selected]="world.selectedId() === star.id" />
+        <circle r="6" [attr.fill]="'var(--ink)'" />
+        <polyline points="0,0 24,24 110,24" class="leader" />
+        <text x="26" y="19" class="micro-text">{{ star.id }}</text>
+        <text x="26" y="37" class="micro-text dim">{{ starClass() }}</text>
+      </g>
+    }
+
+    @for (body of bodies(); track body.entity.id) {
+      <g [attr.transform]="place(body.entity.id)" (click)="world.selectedId.set(body.entity.id)" class="body">
+        <circle [attr.r]="body.size + 8" fill="transparent" />
+        @if (world.selectedId() === body.entity.id) {
+          <circle [attr.r]="body.size + 6" class="ring selected" />
+        }
+        <circle [attr.r]="body.size" [attr.fill]="body.color" class="disc" />
+        @if (!body.parentId || world.selectedId() === body.entity.id) {
+          <polyline [attr.points]="'0,0 ' + LEADER_PX + ',' + -LEADER_PX + ' ' + (LEADER_PX + 80) + ',' + -LEADER_PX" class="leader" />
+          <text [attr.x]="LEADER_PX + 2" [attr.y]="-LEADER_PX - 5" class="micro-text">{{ body.entity.id }}</text>
+          <text [attr.x]="LEADER_PX + 2" [attr.y]="-LEADER_PX + 12" class="micro-text dim">{{ distanceOf(body) }}</text>
+        }
+      </g>
+    }
+
+    <g class="scale">
+      <line [attr.x1]="CX" [attr.y1]="H - 30" [attr.x2]="W - 20" [attr.y2]="H - 30" class="hair-strong" />
+      @for (tick of ticks(); track tick.x) {
+        @if (tick.x <= W - 20) {
+          <line [attr.x1]="tick.x" [attr.y1]="H - 30" [attr.x2]="tick.x" [attr.y2]="H - 30 - (tick.major ? 10 : 4)"
+                [class.hair-strong]="tick.major" [class.hair]="!tick.major" />
+          @if (tick.label) {
+            <text [attr.x]="tick.x + 3" [attr.y]="H - 16" class="micro-text dim">{{ tick.label }}</text>
+          }
+        }
+      }
+    </g>
+  </svg>
+</div>
+
+<aside>
+  <sh-spec-table [rows]="details()" />
+  <div class="speeds">
+    @for (value of SPEEDS; track value) {
+      <button class="key-button micro" [class.on]="speed() === value" (click)="speed.set(value)">
+        {{ value === 0 ? "pause" : value + "×" }}
+      </button>
+    }
+  </div>
+  <p class="micro">
+    orbits, zone and scale bar to scale · body sizes, moon orbits and time are not · sweep schematic
+  </p>
+</aside>

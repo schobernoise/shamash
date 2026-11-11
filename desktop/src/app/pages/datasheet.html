@@ -1,0 +1,65 @@
+<nav class="bracket">
+  @for (group of index(); track group[0]) {
+    <h3 class="micro">{{ group[0] }}</h3>
+    @for (id of group[1]; track id) {
+      <button class="entry" [class.on]="world.selectedId() === id" (click)="world.selectedId.set(id)">
+        @if (world.selectedId() === id) { <span class="dot"></span> } @else { <span class="dot idle"></span> }
+        {{ id }}
+      </button>
+    }
+  }
+</nav>
+
+@if (world.selected(); as entity) {
+  <section class="sheet bracket">
+    <header>
+      <span class="micro">{{ entity.type }}</span>
+      <h2>{{ entity.id }}</h2>
+      <div class="ruler"></div>
+    </header>
+
+    <div class="columns">
+      <table>
+        <caption class="micro">input</caption>
+        @for (row of inputs(); track row.name) {
+          <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
+            <th class="micro">{{ row.label }}</th>
+            <td>
+              @switch (row.editor) {
+                @case ("quantity") {
+                  <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
+                }
+                @case ("number") {
+                  <input type="number" step="any" [value]="numberOf(row)" (input)="edit(row, $event.target)" />
+                }
+                @case ("text") {
+                  <input type="text" [value]="row.value ?? ''" (input)="edit(row, $event.target)" />
+                }
+                @case ("flag") {
+                  <input type="checkbox" [checked]="row.value" (change)="edit(row, $event.target)" />
+                }
+                @default {
+                  <span class="fixed">{{ row.shown }}</span>
+                }
+              }
+            </td>
+            <td class="micro unit">{{ row.unit }}</td>
+          </tr>
+        }
+      </table>
+
+      <table>
+        <caption class="micro">computed</caption>
+        @for (row of outputs(); track row.name) {
+          <tr [class.invalid]="row.invalid" [title]="row.description ?? ''">
+            <th class="micro">{{ row.label }}</th>
+            <td>{{ row.shown }}</td>
+            <td class="micro unit">{{ row.unit }}</td>
+          </tr>
+        }
+      </table>
+    </div>
+  </section>
+} @else {
+  <p class="micro">no entity selected</p>
+}

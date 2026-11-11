@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import shamash as sh
+
+RASTERS = (
+    ("map", "map.png"),
+    ("height", "height.png"),
+    ("water", "water.png"),
+    ("night", "night.png"),
+    ("clouds", "clouds.png"),
+    ("suitability", "networks/suitability.png"),
+)
+GENERATED = (
+    ("rivers", "hydrology/rivers.geojson"),
+    ("lakes", "hydrology/lakes.geojson"),
+    ("ergs", "deserts/ergs.geojson"),
+    ("crests", "deserts/crests.geojson"),
+    ("roads", "networks/roads.geojson"),
+    ("cities", "networks/cities.geojson"),
+    ("currents", "climate/currents.geojson"),
+    ("winds-summer", "climate/winds_northern_summer.geojson"),
+    ("winds-winter", "climate/winds_northern_winter.geojson"),
+    ("flow", "tectonics/convection/flow.geojson"),
+)
+NAMED = (("name", "TEXT"),)
+PLATE_COLUMNS = (
+    ("plate_id", "INTEGER"),
+    ("name", "TEXT"),
+    ("direction", "REAL"),
+    ("speed", "REAL"),
+    ("spin", "REAL"),
+)
+PLATE_LAYERS = (
+    ("plates", "MULTIPOLYGON", PLATE_COLUMNS),
+    ("continents", "MULTIPOLYGON", NAMED),
+)
+
+
+@dataclass(frozen=True)
+class Layer:
+    name: str
+    path: Path
+    kind: str
+    table: str | None = None
+    geometry: str | None = None
+    columns: tuple = ()
+    file_layers: tuple = ()
+
+    @property
+    def editable(self) -> bool:
+        return self.table is not None
+
+
+def map_layers(directory: Path, body_id: str, entry: dict) -> list:
+    phase = sh.services.tectonics.phases(directory, body_id)[-1]
+    dem = sh.services.terrain.current_dem(directory, body_id, entry)
+    body = directory / body_id
+    drawn = [
+        _drawn(
+            "areas",
+            sh.services.areas.areas_path(directory, body_id),
+            "areas",
+            "MULTIPOLYGON",
+            NAMED,
+        ),
+        _drawn(
+            "continents",
+            sh.services.terrain.continents_path(directory, body_id),
+            "continents",
+            "MULTIPOLYGON",
+            NAMED,
+        ),
+        Layer(
+            "plates", phase / "plates.gpkg", "vector", *PLATE_LAYERS[0], PLATE_LAYERS
+        ),
+        Layer(
+            "plate-continents",
+            phase / "plates.gpkg",
+            "vector",
+            *PLATE_LAYERS[1],
+            PLATE_LAYERS,
+        ),
+        _drawn(
+            "fixed-cities",
+            sh.services.networks.fixed_cities_path(directory, body_id),
+            "cities",
+            "POINT",
+            (("name", "TEXT"), ("population", "REAL")),
+        ),
+    ]
+    found = [Layer(name, body / path, "raster") for name, path in RASTERS]
+    found.append(Layer("dem", dem.with_name("dem_8bit.png"), "raster"))
+    found += [Layer(name, body / path, "vector") for name, path in GENERATED]
+    return [layer for layer in found if layer.path.is_file()] + drawn
+
+
+def read_features(layer: Layer) -> list:
+    if layer.path.is_file():
+        return sh.services.tectonics.gpkg.read_layer(layer.path, layer.table)
+    seed = layer.path.parent / "seed"
+    if layer.file_layers is PLATE_LAYERS and (seed / "plates.geojson").is_file():
+        return sh.services.tectonics.seed_layer(seed, layer.table)
+    return []
+
+
+def create_file(layer: Layer, crs_wkt: str) -> None:
+    sh.services.tectonics.gpkg.create(layer.path, layer.file_layers, crs_wkt)
+    seed = layer.path.parent / "seed"
+    if layer.file_layers is not PLATE_LAYERS or not (seed / "plates.geojson").is_file():
+        return
+    try:
+        for table, _, columns in PLATE_LAYERS:
+            names = {name for name, _ in columns}
+            for feature in sh.services.tectonics.seed_layer(seed, table):
+                sh.services.tectonics.gpkg.insert(
+                    layer.path,
+                    table,
+                    _as_multi(feature["geometry"]),
+                    {k: v for k, v in feature["properties"].items() if k in names},
+                )
+    except Exception:
+        layer.path.unlink()
+        raise
+
+
+def _drawn(name: str, path: Path, table: str, geometry: str, columns: tuple) -> Layer:
+    return Layer(
+        name, path, "vector", table, geometry, columns, ((table, geometry, columns),)
+    )
+
+
+def _as_multi(geometry: dict) -> dict:
+    if geometry["type"] == "Polygon":
+        return {"type": "MultiPolygon", "coordinates": [geometry["coordinates"]]}
+    return geometry

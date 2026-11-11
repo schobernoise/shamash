@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 _SERVICE = "shamash.services.cartography.service"
 _PLACEMENTS = "shamash.services.cartography.placements"
+_LAYERS = "shamash.services.cartography.layers"
 
 _EXPORTS = {
     "APPS": _SERVICE,
@@ -15,6 +16,7 @@ _EXPORTS = {
     "EROSION": _SERVICE,
     "NETWORKS": _SERVICE,
     "HYDROLOGY": _SERVICE,
+    "Layer": _LAYERS,
     "MANIFEST": _SERVICE,
     "OBSERVER": _SERVICE,
     "PROJECTIONS": _SERVICE,
@@ -36,6 +38,9 @@ _EXPORTS = {
     "set_body_settings": _SERVICE,
     "unmap_bodies": _SERVICE,
     "checked_manifest": _SERVICE,
+    "create_file": _LAYERS,
+    "map_layers": _LAYERS,
+    "read_features": _LAYERS,
     "snapped_elevation": _SERVICE,
     "surface_types": _SERVICE,
     "world_digest": _SERVICE,
@@ -88,6 +93,12 @@ if TYPE_CHECKING:
         surface_types,
         world_digest,
         world_file,
+    )
+    from shamash.services.cartography.layers import (
+        Layer,
+        create_file,
+        map_layers,
+        read_features,
     )
     from shamash.services.cartography.placements import SECTIONS, setting_field
 

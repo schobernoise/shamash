@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Dict, List
+
+import shamash as sh
+import shamash_server as srv
+
+NO_FILE_ETAG = '"none"'
+_writes = threading.Lock()
+
+
+def root() -> Path:
+    if not srv.settings.project_root:
+        raise srv.errors.ProjectsDisabledError()
+    return Path(srv.settings.project_root).resolve()
+
+
+def list_projects() -> List[Dict[str, Any]]:
+    return [
+        {"name": path.name, "body": sh.services.cartography.read_manifest(path)["body"]}
+        for path in sorted(root().iterdir())
+        if (path / sh.services.cartography.MANIFEST).is_file()
+    ]
+
+
+def describe(name: str) -> Dict[str, Any]:
+    directory, manifest = _project(name)
+    with _project_world(directory):
+        bodies = [
+            {
+                "id": body_id,
+                "name": sh.god.summons(body_id).name or body_id,
+                "radius_m": sh.god.summons(body_id).radius,
+                "layers": [
+                    _layer_summary(directory, layer)
+                    for layer in sh.services.cartography.map_layers(
+                        directory, body_id, entry
+                    )
+                ],
+            }
+            for body_id, entry in manifest["bodies"].items()
+        ]
+    return {
+        "name": name,
+        "body": manifest["body"],
+        "grid": manifest["grid"],
+        "bodies": bodies,
+    }
+
+
+def raster(name: str, body_id: str, layer_name: str) -> Path:
+    layer = _layer(name, body_id, layer_name)
+    if layer.kind != "raster":
+        raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "raster")
+    return layer.path
+
+
+def vector(name: str, body_id: str, layer_name: str) -> tuple:
+    layer = _layer(name, body_id, layer_name)
+    if layer.kind != "vector":
+        raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "vector")
+    if not layer.editable:
+        return layer.path, None, None
+    features = sh.services.cartography.read_features(layer)
+    return None, _collection(features), etag(layer.path)
+
+
+def insert(
+    name: str, body_id: str, layer_name: str, if_match: str | None, feature: dict
+) -> dict:
+    with _editing(name, body_id, layer_name, if_match) as layer:
+        fid = sh.services.tectonics.gpkg.insert(
+            layer.path,
+            layer.table,
+            feature["geometry"],
+            feature.get("properties") or {},
+        )
+    return {"fid": fid, "etag": etag(layer.path)}
+
+
+def update(
+    name: str,
+    body_id: str,
+    layer_name: str,
+    if_match: str | None,
+    fid: int,
+    feature: dict,
+) -> dict:
+    with _editing(name, body_id, layer_name, if_match) as layer:
+        sh.services.tectonics.gpkg.update(
+            layer.path,
+            layer.table,
+            fid,
+            feature["geometry"],
+            feature.get("properties") or {},
+        )
+    return {"fid": fid, "etag": etag(layer.path)}
+
+
+def delete(
+    name: str, body_id: str, layer_name: str, if_match: str | None, fid: int
+) -> dict:
+    with _editing(name, body_id, layer_name, if_match) as layer:
+        sh.services.tectonics.gpkg.delete(layer.path, layer.table, fid)
+    return {"fid": fid, "etag": etag(layer.path)}
+
+
+def checked_feature(data: Any) -> dict:
+    geometry = data.get("geometry") if isinstance(data, dict) else None
+    properties = data.get("properties") if isinstance(data, dict) else None
+    if (
+        not isinstance(geometry, dict)
+        or not isinstance(geometry.get("type"), str)
+        or not isinstance(geometry.get("coordinates"), list)
+        or not isinstance(properties or {}, dict)
+    ):
+        raise srv.errors.FeatureRejectedError(
+            "feature",
+            "Send a GeoJSON Feature: a geometry with a type and coordinates, and "
+            "properties as an object.",
+        )
+    return {"geometry": geometry, "properties": properties or {}}
+
+
+def etag(path: Path) -> str:
+    if not path.is_file():
+        return NO_FILE_ETAG
+    stamps = [path.stat()]
+    wal = path.with_name(path.name + "-wal")
+    if wal.is_file():
+        stamps.append(wal.stat())
+    return '"{}"'.format(
+        "-".join("{}.{}".format(s.st_mtime_ns, s.st_size) for s in stamps)
+    )
+
+
+@contextmanager
+def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
+    layer = _layer(name, body_id, layer_name)
+    if not layer.editable:
+        raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "editable")
+    if if_match is None:
+        raise srv.errors.PreconditionRequiredError(layer_name)
+    with _writes:
+        current = etag(layer.path)
+        if if_match != current:
+            raise srv.errors.LayerChangedError(layer_name, current)
+        if not layer.path.is_file():
+            directory, _ = _project(name)
+            with _project_world(directory):
+                wkt = sh.services.CartographyService().crs(body_id, "geographic")
+            sh.services.cartography.create_file(layer, wkt)
+        try:
+            yield layer
+        except sh.core.exceptions.MapProjectError as error:
+            reason = error.message.replace(str(root()) + "/", "")
+            raise srv.errors.FeatureRejectedError(layer_name, reason) from error
+
+
+def _project(name: str) -> tuple:
+    base = root()
+    directory = (base / name).resolve()
+    if (
+        directory.parent != base
+        or not (directory / sh.services.cartography.MANIFEST).is_file()
+    ):
+        raise srv.errors.ProjectNotFoundError(name)
+    return directory, sh.services.cartography.read_manifest(directory)
+
+
+def _layer(name: str, body_id: str, layer_name: str):
+    directory, manifest = _project(name)
+    if body_id not in manifest["bodies"]:
+        raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "body")
+    for layer in sh.services.cartography.map_layers(
+        directory, body_id, manifest["bodies"][body_id]
+    ):
+        if layer.name == layer_name and layer.path.resolve().is_relative_to(directory):
+            return layer
+    raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "layer")
+
+
+@contextmanager
+def _project_world(directory: Path):
+    with sh.god.scope():
+        sh.services.Worldloader().load(
+            sh.services.cartography.project_world(directory)
+            or sh.services.BaseService.default_world_path()
+        )
+        yield
+
+
+def _layer_summary(directory: Path, layer) -> Dict[str, Any]:
+    return {
+        "name": layer.name,
+        "kind": layer.kind,
+        "editable": layer.editable,
+        "geometry": layer.geometry,
+        "columns": [{"name": n, "type": t} for n, t in layer.columns],
+        "file": layer.path.relative_to(directory).as_posix(),
+        "etag": etag(layer.path) if layer.editable else None,
+    }
+
+
+def _collection(features: list) -> Dict[str, Any]:
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "id": f["fid"],
+                "geometry": f["geometry"],
+                "properties": f["properties"],
+            }
+            for f in features
+        ],
+    }

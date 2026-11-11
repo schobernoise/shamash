@@ -152,6 +152,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidAnswerError: 422,
     sh.core.exceptions.UnknownFieldError: 422,
     sh.core.exceptions.EntityAlreadyExistsError: 422,
+    sh.core.exceptions.EntityHasDependentsError: 422,
     sh.core.exceptions.InvalidConfigError: 422,
     sh.core.exceptions.NoSurfaceError: 422,
     sh.core.exceptions.InvalidProjectionError: 422,

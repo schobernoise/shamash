@@ -21,9 +21,9 @@ async function main() {
 
   console.log(`openapi-typescript  <- ${API}/openapi.json`);
   execFileSync(
-    "npx",
+    process.platform === "win32" ? "npx.cmd" : "npx",
     ["openapi-typescript", `${API}/openapi.json`, "-o", `${OUT}/openapi.ts`],
-    { stdio: "inherit" },
+    { stdio: "inherit", shell: process.platform === "win32" },
   );
 
   console.log(`entity schema       <- ${API}/v1/schema/entities`);
@@ -104,12 +104,25 @@ export interface UnitSpec {
   export_unit_is_context_dependent?: boolean;
   description: string | null;
 }
+/** A plausible range (\`plausible\`) or the whole meaningful domain, in the export unit. */
+export interface SpanSpec {
+  low: number;
+  high: number;
+  scale: "linear" | "log";
+  plausible: boolean;
+}
 export interface FieldSpec extends UnitSpec {
   name: string;
   required: boolean;
+  span: SpanSpec | null;
+  choices: [string, string][] | null;
+  presets: number[] | null;
+  parents: string[] | null;
 }
 export interface ComputedSpec extends UnitSpec {
   name: string;
+  span: SpanSpec | null;
+  band: { low: number; high: number; label: string } | null;
 }
 `;
 

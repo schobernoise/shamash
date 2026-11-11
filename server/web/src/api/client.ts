@@ -54,8 +54,9 @@ async function toError(res: Response): Promise<ApiError> {
   });
 }
 
-function query(diagnostics: boolean): string {
-  return diagnostics ? "?diagnostics=true" : "";
+function query(diagnostics: boolean, spans = false): string {
+  const q = [diagnostics && "diagnostics=true", spans && "spans=true"].filter(Boolean);
+  return q.length ? `?${q.join("&")}` : "";
 }
 
 export async function fetchDefaultWorld(diagnostics = true): Promise<Envelope> {
@@ -69,8 +70,9 @@ export async function fetchDefaultWorld(diagnostics = true): Promise<Envelope> {
 export async function computeWorld(
   envelope: Envelope,
   diagnostics = true,
+  spans = false,
 ): Promise<Envelope> {
-  const res = await fetch(`/v1/world:compute${query(diagnostics)}`, {
+  const res = await fetch(`/v1/world:compute${query(diagnostics, spans)}`, {
     method: "POST",
     headers: { "Content-Type": JSON_TYPE, Accept: JSON_TYPE },
     body: JSON.stringify(envelope),
@@ -141,6 +143,71 @@ export async function createOrbit(
   });
   if (!res.ok) throw await toError(res);
   return (await res.json()) as Envelope;
+}
+
+export interface CreateEntityParams {
+  type: string;
+  parent?: string;
+  id?: string;
+  values: Record<string, string>;
+  answers?: Record<string, string>;
+}
+
+function pairs(q: URLSearchParams, key: string, values: Record<string, string>): void {
+  for (const [name, value] of Object.entries(values)) q.append(key, `${name}=${value}`);
+}
+
+async function postWorld(route: string, q: URLSearchParams, envelope: Envelope): Promise<Envelope> {
+  const res = await fetch(`${route}?${q.toString()}`, {
+    method: "POST",
+    headers: { "Content-Type": JSON_TYPE, Accept: JSON_TYPE },
+    body: JSON.stringify(envelope),
+  });
+  if (!res.ok) throw await toError(res);
+  return (await res.json()) as Envelope;
+}
+
+export function createEntity(envelope: Envelope, params: CreateEntityParams): Promise<Envelope> {
+  const q = new URLSearchParams({ type: params.type });
+  if (params.parent) q.set("parent", params.parent);
+  if (params.id) q.set("id", params.id);
+  pairs(q, "set", params.values);
+  pairs(q, "answer", params.answers ?? {});
+  return postWorld("/v1/world:create", q, envelope);
+}
+
+export function deleteEntity(envelope: Envelope, id: string, cascade = false): Promise<Envelope> {
+  return postWorld("/v1/world:delete", new URLSearchParams({ id, cascade: String(cascade) }), envelope);
+}
+
+export interface MainSequenceSample {
+  mass: number;
+  temperature: number;
+  luminosity: number;
+  star_class: string | null;
+  color: string;
+  supports_life: boolean;
+}
+
+export interface ReferenceStar {
+  name: string;
+  mass: number;
+  temperature: number;
+  luminosity: number;
+  main_sequence: boolean;
+}
+
+export interface MainSequence {
+  units: { mass: string; temperature: string; luminosity: string };
+  age: number;
+  samples: MainSequenceSample[];
+  references: ReferenceStar[];
+}
+
+export async function fetchMainSequence(): Promise<MainSequence> {
+  const res = await fetch("/v1/schema/main-sequence", { headers: { Accept: JSON_TYPE } });
+  if (!res.ok) throw await toError(res);
+  return (await res.json()) as MainSequence;
 }
 
 export interface ConfigFieldSpec {

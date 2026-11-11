@@ -84,6 +84,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world:create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one entity in a world
+         * @description Send a world, get it back with one entity created, as `shamash create` does.
+         */
+        post: operations["create_entity_v1_world_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world:delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one entity from a world
+         * @description Send a world, get it back without one entity, as `shamash delete` does.
+         */
+        post: operations["delete_entity_v1_world_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/world:crs": {
         parameters: {
             query?: never;
@@ -116,6 +156,26 @@ export interface paths {
          * @description The per-type schema, derived from the models themselves.
          */
         get: operations["entity_schema_v1_schema_entities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schema/main-sequence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The main sequence, for an HR diagram
+         * @description Temperature, luminosity, class and colour of a star of each mass.
+         */
+        get: operations["main_sequence_v1_schema_main_sequence_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -252,6 +312,130 @@ export interface paths {
         put: operations["put_settings_v1_settings_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List map projects
+         * @description The folders under SHAMASH_PROJECT_ROOT that hold a map.yml.
+         */
+        get: operations["list_projects_v1_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe a map project
+         * @description Its bodies with their radius and layers, each layer's ETag if it is editable.
+         */
+        get: operations["describe_project_v1_projects__project__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/raster/{layer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A raster layer
+         * @description The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°.
+         */
+        get: operations["project_raster_v1_projects__project__bodies__body__raster__layer__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/vector/{layer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A vector layer as GeoJSON
+         * @description A FeatureCollection in lon/lat; an editable layer's fids are the feature ids.
+         */
+        get: operations["project_vector_v1_projects__project__bodies__body__vector__layer__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/vector/{layer}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a feature
+         * @description Insert one GeoJSON feature; a missing GeoPackage is created first.
+         */
+        post: operations["add_feature_v1_projects__project__bodies__body__vector__layer__features_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/vector/{layer}/features/{fid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a feature
+         * @description Replace the geometry and the given columns of one feature.
+         */
+        put: operations["replace_feature_v1_projects__project__bodies__body__vector__layer__features__fid__put"];
+        post?: never;
+        /**
+         * Delete a feature
+         * @description Delete one feature; the other fids stay as they are.
+         */
+        delete: operations["delete_feature_v1_projects__project__bodies__body__vector__layer__features__fid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -538,6 +722,8 @@ export interface operations {
             query?: {
                 /** @description Report the properties that could not be computed. A property that raises is normally omitted, so a world that is parseable but wrong comes back 200 with fields quietly missing. With this on, each entity also carries `_unavailable`, mapping the property name to the error it raised. */
                 diagnostics?: boolean;
+                /** @description Also give each entity `_spans`: every field's plausible range or domain resolved for that entity, in its export unit. The entity schema has the same spans except those that depend on the entity (an orbit's around a star or a planet), which only this has. */
+                spans?: boolean;
             };
             header?: never;
             path?: never;
@@ -711,6 +897,127 @@ export interface operations {
             };
         };
     };
+    create_entity_v1_world_create_post: {
+        parameters: {
+            query: {
+                /** @description Star, Planet, Moon, ... */
+                type: string;
+                /** @description Id of the parent entity. */
+                parent?: string | null;
+                /** @description Id for the new entity; the next free one if omitted. */
+                id?: string | null;
+                /** @description KEY=VALUE, as the CLI's --set: SI unless given a unit, as in mass=1.0:MSol. Repeatable. */
+                set?: string[];
+                /** @description NAME=ANSWER for a question a 422 ADDITIONAL_INPUT_REQUIRED asked, such as orbit=*new*. Repeatable. */
+                answer?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description The submitted world with the new entity (and any orbit it needed), computed with diagnostics and spans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_entity_v1_world_delete_post: {
+        parameters: {
+            query: {
+                id: string;
+                /** @description Also delete what depends on it. Without, an entity with dependents is a 422 ENTITY_HAS_DEPENDENTS naming them. */
+                cascade?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description The submitted world without the entity (and, with cascade, everything that depended on it), computed with diagnostics and spans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldEnvelope"];
+                    "application/yaml": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     world_crs_v1_world_crs_post: {
         parameters: {
             query: {
@@ -782,6 +1089,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Per-type fields and computed properties, with units and which fields are required. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/yaml": unknown;
+                };
+            };
+        };
+    };
+    main_sequence_v1_schema_main_sequence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stars over Star's mass span as the model computes them at the seed world's age, and cited reference stars. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1339,6 +1667,451 @@ export interface operations {
             };
             /** @description Our fault. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_projects_v1_projects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    describe_project_v1_projects__project__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    project_raster_v1_projects__project__bodies__body__raster__layer__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                layer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    project_vector_v1_projects__project__bodies__body__vector__layer__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                layer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_feature_v1_projects__project__bodies__body__vector__layer__features_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                layer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The layer's file changed since it was read (LAYER_CHANGED); `details.etag` is the current one. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong geometry type, an unknown column or fid (FEATURE_REJECTED). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No If-Match header (PRECONDITION_REQUIRED). */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_feature_v1_projects__project__bodies__body__vector__layer__features__fid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                layer: string;
+                /** @description The feature's GeoPackage fid. */
+                fid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The layer's file changed since it was read (LAYER_CHANGED); `details.etag` is the current one. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong geometry type, an unknown column or fid (FEATURE_REJECTED). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No If-Match header (PRECONDITION_REQUIRED). */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_feature_v1_projects__project__bodies__body__vector__layer__features__fid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                layer: string;
+                /** @description The feature's GeoPackage fid. */
+                fid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The layer's file changed since it was read (LAYER_CHANGED); `details.etag` is the current one. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong geometry type, an unknown column or fid (FEATURE_REJECTED). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No If-Match header (PRECONDITION_REQUIRED). */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

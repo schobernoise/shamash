@@ -55,14 +55,18 @@ def field_form(field) -> Dict[str, Any]:
     choices = sh.utils.decorators.field_choices(field)
     presets = sh.utils.decorators.field_presets(field)
     return {
-        "span": None
-        if _is_contextual(field)
-        else _span_entry(sh.utils.decorators.field_span(field), units),
+        "span": (
+            None
+            if _is_contextual(field)
+            else _span_entry(sh.utils.decorators.field_span(field), units)
+        ),
         "choices": None if choices is None else [list(c) for c in choices],
         "presets": None if presets is None else list(presets),
-        "parents": sh.services.legal_parent_types(field)
-        if sh.utils.field_parent_needs(field)
-        else None,
+        "parents": (
+            sh.services.legal_parent_types(field)
+            if sh.utils.field_parent_needs(field)
+            else None
+        ),
     }
 
 
@@ -110,13 +114,15 @@ def describe_entities() -> Dict[str, Any]:
                             "span": _span_entry(
                                 sh.utils.decorators.property_span(cls, name), units
                             ),
-                            "band": None
-                            if band is None
-                            else {
-                                "low": _in_export_unit(band[0], units),
-                                "high": _in_export_unit(band[1], units),
-                                "label": band[2],
-                            },
+                            "band": (
+                                None
+                                if band is None
+                                else {
+                                    "low": _in_export_unit(band[0], units),
+                                    "high": _in_export_unit(band[1], units),
+                                    "label": band[2],
+                                }
+                            ),
                         }
                     )
 
@@ -139,3 +145,52 @@ def describe_config() -> Dict[str, Any]:
             }
         )
     return {"fields": fields}
+
+
+MAIN_SEQUENCE_SAMPLES = 200
+
+
+def main_sequence() -> Dict[str, Any]:
+    from naturedynamics import constants
+
+    star_type = sh.models.Star
+    mass_field = next(f for f in dataclasses.fields(star_type) if f.name == "mass")
+    low, high, _, _ = sh.utils.field_span(mass_field)
+    with sh.god.scope():
+        sh.services.Worldloader().load(sh.services.BaseService.default_world_path())
+        age = sh.god.summons_all_of_type(star_type)[0].current_age
+    samples = []
+    for k in range(MAIN_SEQUENCE_SAMPLES):
+        star = star_type(
+            _id="main-sequence",
+            mass=low * (high / low) ** (k / (MAIN_SEQUENCE_SAMPLES - 1)),
+            current_age=age,
+        )
+        try:
+            letter, subclass = star.star_class
+            spectral = "{}{}".format(getattr(letter, "value", letter), subclass)
+        except ValueError:
+            spectral = None
+        samples.append(
+            {
+                "mass": star.mass / constants.SOLAR_MASS,
+                "temperature": star.temperature,
+                "luminosity": star.luminosity / constants.SOLAR_LUMINOSITY,
+                "star_class": spectral,
+                "color": star.star_color[1],
+                "supports_life": star.star_supports_earthlike_life,
+            }
+        )
+    return {
+        "units": {"mass": "MSol", "temperature": "K", "luminosity": "LSol"},
+        "age": age / constants.EARTH_ORBITAL_PERIOD / 1e9,
+        "samples": samples,
+        "references": [
+            dict(
+                zip(
+                    ("name", "mass", "temperature", "luminosity", "main_sequence"), star
+                )
+            )
+            for star in sh.utils.references.STARS
+        ],
+    }

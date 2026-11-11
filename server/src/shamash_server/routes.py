@@ -40,15 +40,30 @@ _DIAGNOSTICS = Query(
 )
 
 
-def _serialize(loader, media_type: str) -> str:
-    return srv.payload.render(loader.to_dict(), media_type)
+_SPANS = Query(
+    default=False,
+    description="Also give each entity `_spans`: every field's plausible "
+    "range or domain resolved for that entity, in its export unit. The "
+    "entity schema has the same spans except those that depend on the "
+    "entity (an orbit's around a star or a planet), which only this has.",
+)
 
 
-def _compute(data: Dict[str, Any], media_type: str, diagnostics: bool) -> str:
+def _serialize(loader, media_type: str, spans: bool = False) -> str:
+    data = loader.to_dict()
+    if spans:
+        for entry in data["world"]["entities"]:
+            entry["_spans"] = sh.utils.schema.entity_spans(sh.god.summons(entry["id"]))
+    return srv.payload.render(data, media_type)
+
+
+def _compute(
+    data: Dict[str, Any], media_type: str, diagnostics: bool, spans: bool = False
+) -> str:
     with sh.god.scope():
         loader = sh.services.Worldloader(diagnostics=diagnostics)
         loader.load_data(data)
-        return _serialize(loader, media_type)
+        return _serialize(loader, media_type, spans)
 
 
 def _compute_default(media_type: str, diagnostics: bool) -> str:
@@ -86,12 +101,14 @@ def _compute_default(media_type: str, diagnostics: bool) -> str:
         }
     },
 )
-async def compute_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> Response:
+async def compute_world(
+    request: Request, diagnostics: bool = _DIAGNOSTICS, spans: bool = _SPANS
+) -> Response:
     """Send a world, get it back computed."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
-    text = await run_in_threadpool(_compute, data, media_out, diagnostics)
+    text = await run_in_threadpool(_compute, data, media_out, diagnostics, spans)
     return Response(content=text, media_type=media_out)
 
 
@@ -215,6 +232,158 @@ async def create_orbit(
     return Response(content=text, media_type=media_out)
 
 
+def _pairs(pairs: list[str], what: str) -> Dict[str, str]:
+    values = {}
+    for pair in pairs:
+        key, sep, value = pair.partition("=")
+        if not sep:
+            raise sh.core.exceptions.MalformedWorldError(
+                "{} expects KEY=VALUE, got {!r}".format(what, pair), where=what
+            )
+        values[key.strip()] = value
+    return values
+
+
+def _answering(answers: Dict[str, str]):
+    def ask(questions: list) -> dict:
+        unanswered = [q for q in questions if q["name"] not in answers]
+        if unanswered:
+            sh.services.refuse_to_ask(unanswered)
+        return {q["name"]: answers[q["name"]] for q in questions}
+
+    return ask
+
+
+def _create_entity(
+    data: Dict[str, Any],
+    media_type: str,
+    entity_type: str,
+    parent_id: str | None,
+    entity_id: str | None,
+    values: Dict[str, str],
+    answers: Dict[str, str],
+) -> str:
+    with sh.god.scope():
+        loader = sh.services.Worldloader(diagnostics=True)
+        loader.load_data(data)
+        sh.services.CreateService(ask=_answering(answers)).create(
+            entity_type, parent_id, values=values, entity_id=entity_id
+        )
+        return _serialize(loader, media_type, spans=True)
+
+
+def _delete_entity(
+    data: Dict[str, Any], media_type: str, entity_id: str, cascade: bool
+) -> str:
+    with sh.god.scope():
+        loader = sh.services.Worldloader(diagnostics=True)
+        loader.load_data(data)
+        sh.services.EditService().delete(entity_id, cascade=cascade)
+        return _serialize(loader, media_type, spans=True)
+
+
+_WORLD_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+            },
+            "application/yaml": {
+                "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+            },
+        },
+    }
+}
+
+
+@v1.post(
+    "/world:create",
+    summary="Create one entity in a world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The submitted world with the new entity (and any "
+            "orbit it needed), computed with diagnostics and spans.",
+        },
+        **_ERRORS,
+    },
+    openapi_extra=_WORLD_BODY,
+)
+async def create_entity(
+    request: Request,
+    entity_type: str = Query(..., alias="type", description="Star, Planet, Moon, ..."),
+    parent: str | None = Query(None, description="Id of the parent entity."),
+    entity_id: str | None = Query(
+        None,
+        alias="id",
+        description="Id for the new entity; the next free one if omitted.",
+    ),
+    values: list[str] = Query(
+        [],
+        alias="set",
+        description="KEY=VALUE, as the CLI's --set: SI unless given a unit, "
+        "as in mass=1.0:MSol. Repeatable.",
+    ),
+    answers: list[str] = Query(
+        [],
+        alias="answer",
+        description="NAME=ANSWER for a question a 422 ADDITIONAL_INPUT_REQUIRED "
+        "asked, such as orbit=*new*. Repeatable.",
+    ),
+) -> Response:
+    """Send a world, get it back with one entity created, as `shamash create` does."""
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    text = await run_in_threadpool(
+        _create_entity,
+        data,
+        media_out,
+        entity_type,
+        parent,
+        entity_id,
+        _pairs(values, "set"),
+        _pairs(answers, "answer"),
+    )
+    return Response(content=text, media_type=media_out)
+
+
+@v1.post(
+    "/world:delete",
+    summary="Delete one entity from a world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The submitted world without the entity (and, with "
+            "cascade, everything that depended on it), computed with "
+            "diagnostics and spans.",
+        },
+        **_ERRORS,
+    },
+    openapi_extra=_WORLD_BODY,
+)
+async def delete_entity(
+    request: Request,
+    entity_id: str = Query(..., alias="id"),
+    cascade: bool = Query(
+        False,
+        description="Also delete what depends on it. Without, an entity with "
+        "dependents is a 422 ENTITY_HAS_DEPENDENTS naming them.",
+    ),
+) -> Response:
+    """Send a world, get it back without one entity, as `shamash delete` does."""
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    text = await run_in_threadpool(_delete_entity, data, media_out, entity_id, cascade)
+    return Response(content=text, media_type=media_out)
+
+
 def _crs(
     data: Dict[str, Any], entity_id: str, projection: str, central_meridian: float
 ) -> str:
@@ -304,6 +473,28 @@ def entity_schema(request: Request) -> Response:
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     return Response(
         content=srv.payload.render(sh.utils.describe_entities(), media_out),
+        media_type=media_out,
+    )
+
+
+@v1.get(
+    "/schema/main-sequence",
+    tags=["meta"],
+    summary="The main sequence, for an HR diagram",
+    response_class=Response,
+    responses={
+        200: {
+            "content": _WORLD_CONTENT,
+            "description": "Stars over Star's mass span as the model computes "
+            "them at the seed world's age, and cited reference stars.",
+        }
+    },
+)
+def main_sequence(request: Request) -> Response:
+    """Temperature, luminosity, class and colour of a star of each mass."""
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    return Response(
+        content=srv.payload.render(sh.utils.schema.main_sequence(), media_out),
         media_type=media_out,
     )
 

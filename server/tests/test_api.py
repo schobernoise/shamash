@@ -272,3 +272,101 @@ class Crs(unittest.TestCase):
         self.assertEqual(
             projection["schema"]["enum"], list(sh.services.cartography.PROJECTIONS)
         )
+
+
+class CreateAndDelete(unittest.TestCase):
+    MARS = [
+        "mass=0.107:MEarth",
+        "density=3934",
+        "albedo_bond=0.25",
+        "greenhouse_effect=0.9",
+        "height_observer=1.8",
+        "rotation_period=24.6:h",
+        "subsolar_longitude=0",
+    ]
+
+    def setUp(self):
+        quiet_logging(self)
+        self.client = TestClient(srv.create_app())
+
+    def post(self, route, **params):
+        return self.client.post(
+            route,
+            content=SEED_YAML,
+            headers={"Content-Type": "application/yaml"},
+            params=params,
+        )
+
+    def entities(self, response):
+        self.assertEqual(response.status_code, 200, response.text)
+        return {e["id"]: e for e in response.json()["world"]["entities"]}
+
+    def test_a_planet_is_created_as_the_cli_would(self):
+        created = self.entities(
+            self.post(
+                "/v1/world:create",
+                type="Planet",
+                parent="sol",
+                id="mars",
+                set=self.MARS,
+                answer=["semi_major_axis=1.52:ASol", "strategy=add"],
+            )
+        )
+        mars = created["mars"]
+        orbit = created[mars["parent_orbit"]]
+        self.assertEqual(orbit["semi_major_axis"], {"value": 1.52, "unit": "ASol"})
+        self.assertIn("surface_temperature", mars)
+        self.assertEqual(orbit["_spans"]["semi_major_axis"]["high"], 7500.0)
+
+    def test_each_unanswered_question_is_a_422_naming_it(self):
+        for answers, question in (
+            ([], "semi_major_axis"),
+            (["semi_major_axis=1.52:ASol"], "strategy"),
+        ):
+            with self.subTest(question=question):
+                response = self.post(
+                    "/v1/world:create",
+                    type="Planet",
+                    parent="sol",
+                    set=self.MARS,
+                    answer=answers,
+                )
+                self.assertEqual(response.status_code, 422)
+                error = response.json()["error"]
+                self.assertEqual(error["code"], "ADDITIONAL_INPUT_REQUIRED")
+                self.assertEqual(error["details"]["questions"][0]["name"], question)
+
+    def test_a_pair_without_an_equals_sign_is_422(self):
+        response = self.post(
+            "/v1/world:create", type="Planet", parent="sol", set=["bad"]
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_deleting_what_has_dependents_needs_cascade(self):
+        refused = self.post("/v1/world:delete", id="earth")
+        self.assertEqual(refused.status_code, 422)
+        self.assertEqual(refused.json()["error"]["code"], "ENTITY_HAS_DEPENDENTS")
+        self.assertEqual(
+            sorted(
+                self.entities(self.post("/v1/world:delete", id="earth", cascade=True))
+            ),
+            ["sol", "solar_stable_habitable_orbit"],
+        )
+        self.assertNotIn(
+            "earth_moon_1",
+            self.entities(self.post("/v1/world:delete", id="earth_moon_1")),
+        )
+
+
+class MainSequence(unittest.TestCase):
+    def test_the_main_sequence_runs_through_sol(self):
+        quiet_logging(self)
+        data = TestClient(srv.create_app()).get("/v1/schema/main-sequence").json()
+        samples = data["samples"]
+        self.assertEqual(len(samples), 200)
+        self.assertAlmostEqual(samples[0]["mass"], 0.075)
+        self.assertAlmostEqual(samples[-1]["mass"], 150.0)
+        nearest = min(samples, key=lambda s: abs(s["mass"] - 1))
+        self.assertAlmostEqual(nearest["temperature"], 5771, delta=50)
+        self.assertTrue(nearest["supports_life"])
+        self.assertEqual(data["references"][0]["name"], "Sun")

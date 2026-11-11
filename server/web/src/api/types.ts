@@ -12,10 +12,13 @@ export type EntityValue =
   | unknown[]
   | Record<string, unknown>;
 
+import type { SpanSpec } from "./generated/entities";
+
 export interface Entity {
   type: string;
   id: string;
   _unavailable?: Record<string, string>;
+  _spans?: Record<string, SpanSpec>;
   [key: string]: EntityValue | undefined;
 }
 

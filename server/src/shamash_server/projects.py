@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 from contextlib import contextmanager
 from pathlib import Path
@@ -156,7 +157,7 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
         try:
             yield layer
         except sh.core.exceptions.MapProjectError as error:
-            reason = error.message.replace(str(root()) + "/", "")
+            reason = re.sub(re.escape(str(root())) + r"[\\/]", "", error.message)
             raise srv.errors.FeatureRejectedError(layer_name, reason) from error
 
 

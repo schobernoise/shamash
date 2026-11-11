@@ -189,3 +189,97 @@ class Projects(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpenProject(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        make_project(self.root)
+        (self.root / "sibling").mkdir()
+        make_project(self.root / "sibling")
+        self.open(self.root / "earth")
+        self.client = TestClient(srv.create_app())
+
+    def open(self, directory: Path) -> None:
+        patch = mock.patch.object(srv.settings, "project", str(directory))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_open_project_describes_itself_and_is_the_only_one_listed(self):
+        self.assertEqual(
+            self.client.get("/v1/project").json(),
+            {
+                "name": "earth",
+                "path": str((self.root / "earth").resolve()),
+                "has_world": True,
+                "has_map": True,
+            },
+        )
+        self.assertEqual(
+            self.client.get("/v1/projects").json(),
+            {"projects": [{"name": "earth", "body": "earth"}]},
+        )
+        self.assertEqual(self.client.get("/v1/projects/sibling").status_code, 404)
+
+    def test_the_world_round_trips_through_world_yml(self):
+        opened = self.client.get("/v1/project/world")
+        self.assertEqual(opened.status_code, 200)
+        world = opened.json()
+        world["world"]["name"] = "renamed"
+        saved = self.client.put(
+            "/v1/project/world", json=world, headers={"If-Match": opened.headers["etag"]}
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.headers["etag"], self.client.get("/v1/project/world").headers["etag"])
+        written = (self.root / "earth" / "world.yml").read_text(encoding="utf-8")
+        with sh.god.scope():
+            loader = sh.services.Worldloader()
+            loader.loads(written)
+            self.assertEqual(written, loader.dumps())
+        self.assertIn("name: renamed", written)
+
+    def test_a_save_needs_the_etag_and_refuses_an_outside_edit(self):
+        opened = self.client.get("/v1/project/world")
+        world, etag = opened.json(), opened.headers["etag"]
+        self.assertEqual(self.client.put("/v1/project/world", json=world).status_code, 428)
+        path = self.root / "earth" / "world.yml"
+        path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        refused = self.client.put("/v1/project/world", json=world, headers={"If-Match": etag})
+        self.assertEqual(refused.status_code, 412)
+        self.assertEqual(refused.json()["error"]["code"], "WORLD_CHANGED")
+        self.assertEqual(refused.json()["error"]["details"]["etag"], self.client.get("/v1/project/world").headers["etag"])
+
+    def test_an_unreadable_world_writes_nothing(self):
+        opened = self.client.get("/v1/project/world")
+        before = (self.root / "earth" / "world.yml").read_bytes()
+        world = opened.json()
+        world["world"]["entities"][0]["type"] = "Nebula"
+        refused = self.client.put(
+            "/v1/project/world", json=world, headers={"If-Match": opened.headers["etag"]}
+        )
+        self.assertEqual(refused.status_code, 422)
+        self.assertEqual((self.root / "earth" / "world.yml").read_bytes(), before)
+
+    def test_create_writes_the_seed_world_into_an_empty_folder_only(self):
+        self.open(self.root / "new")
+        self.assertEqual(self.client.get("/v1/project").json()["has_world"], False)
+        self.assertEqual(self.client.get("/v1/project/world").json()["error"]["code"], "PROJECT_HAS_NO_WORLD")
+        self.assertEqual(self.client.post("/v1/project:create").status_code, 201)
+        self.assertEqual(
+            (self.root / "new" / "world.yml").read_bytes(),
+            sh.services.BaseService.default_world_path().read_bytes(),
+        )
+        refused = self.client.post("/v1/project:create")
+        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (409, "PROJECT_NOT_EMPTY"))
+
+    def test_without_an_open_project_the_routes_are_503(self):
+        with mock.patch.object(srv.settings, "project", None):
+            for response in (
+                self.client.get("/v1/project"),
+                self.client.get("/v1/project/world"),
+                self.client.post("/v1/project:create"),
+            ):
+                self.assertEqual((response.status_code, response.json()["error"]["code"]), (503, "PROJECT_NOT_OPEN"))

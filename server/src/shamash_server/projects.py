@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import threading
 from contextlib import contextmanager
@@ -14,17 +15,72 @@ _writes = threading.Lock()
 
 
 def root() -> Path:
+    if srv.settings.project:
+        return open_project().parent
     if not srv.settings.project_root:
         raise srv.errors.ProjectsDisabledError()
     return Path(srv.settings.project_root).resolve()
 
 
+def open_project() -> Path:
+    if not srv.settings.project:
+        raise srv.errors.ProjectNotOpenError()
+    return Path(srv.settings.project).resolve()
+
+
 def list_projects() -> List[Dict[str, Any]]:
+    shown = [open_project()] if srv.settings.project else sorted(root().iterdir())
     return [
         {"name": path.name, "body": sh.services.cartography.read_manifest(path)["body"]}
-        for path in sorted(root().iterdir())
+        for path in shown
         if (path / sh.services.cartography.MANIFEST).is_file()
     ]
+
+
+def describe_open() -> Dict[str, Any]:
+    directory = open_project()
+    return {
+        "name": directory.name,
+        "path": str(directory),
+        "has_world": _world_file(directory).is_file(),
+        "has_map": (directory / sh.services.cartography.MANIFEST).is_file(),
+    }
+
+
+def open_world() -> tuple:
+    directory = open_project()
+    world = _world_file(directory)
+    if not world.is_file():
+        raise srv.errors.ProjectHasNoWorldError(directory.name)
+    return world, etag(world)
+
+
+def save_world(if_match: str | None, text: str) -> str:
+    world = _world_file(open_project())
+    if if_match is None:
+        raise srv.errors.PreconditionRequiredError(sh.services.cartography.WORLD_FILE)
+    with _writes:
+        current = etag(world)
+        if if_match != current:
+            raise srv.errors.WorldChangedError(current)
+        partial = world.with_name(world.name + ".tmp")
+        partial.write_text(text, encoding="utf-8")
+        os.replace(partial, world)
+        return etag(world)
+
+
+def create_world() -> str:
+    directory = open_project()
+    with _writes:
+        if directory.exists() and any(directory.iterdir()):
+            raise srv.errors.ProjectNotEmptyError(directory.name)
+        directory.mkdir(parents=True, exist_ok=True)
+        sh.services.BaseService.new_world(_world_file(directory))
+        return etag(_world_file(directory))
+
+
+def _world_file(directory: Path) -> Path:
+    return directory / sh.services.cartography.WORLD_FILE
 
 
 def describe(name: str) -> Dict[str, Any]:

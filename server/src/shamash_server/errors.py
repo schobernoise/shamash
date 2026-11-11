@@ -77,6 +77,51 @@ class ProjectsDisabledError(sh.core.exceptions.AppError):
         )
 
 
+class ProjectNotOpenError(sh.core.exceptions.AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            message="This server has no project open: SHAMASH_PROJECT is not set.",
+            error_code="PROJECT_NOT_OPEN",
+            status_code=PROJECTS + 6,
+            log_level=logging.WARNING,
+        )
+
+
+class ProjectNotEmptyError(sh.core.exceptions.AppError):
+    def __init__(self, name: str) -> None:
+        super().__init__(
+            message="Project {!r} is not empty: a new world goes only into an "
+            "empty folder.".format(name),
+            error_code="PROJECT_NOT_EMPTY",
+            status_code=PROJECTS + 7,
+            details={"project": name},
+            log_level=logging.DEBUG,
+        )
+
+
+class ProjectHasNoWorldError(sh.core.exceptions.AppError):
+    def __init__(self, name: str) -> None:
+        super().__init__(
+            message="Project {!r} has no world.yml yet.".format(name),
+            error_code="PROJECT_HAS_NO_WORLD",
+            status_code=PROJECTS + 9,
+            details={"project": name},
+            log_level=logging.DEBUG,
+        )
+
+
+class WorldChangedError(sh.core.exceptions.AppError):
+    def __init__(self, current: str) -> None:
+        super().__init__(
+            message="world.yml changed on disk since it was opened. Reload it, or "
+            "save again with the current ETag to overwrite it.",
+            error_code="WORLD_CHANGED",
+            status_code=PROJECTS + 8,
+            details={"etag": current},
+            log_level=logging.WARNING,
+        )
+
+
 class ProjectNotFoundError(sh.core.exceptions.AppError):
     def __init__(self, name: str) -> None:
         super().__init__(
@@ -163,6 +208,10 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     StorageUnavailableError: 503,
     ProjectsDisabledError: 503,
     ProjectNotFoundError: 404,
+    ProjectNotOpenError: 503,
+    ProjectNotEmptyError: 409,
+    ProjectHasNoWorldError: 404,
+    WorldChangedError: 412,
     LayerNotFoundError: 404,
     PreconditionRequiredError: 428,
     LayerChangedError: 412,

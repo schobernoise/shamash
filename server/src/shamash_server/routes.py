@@ -66,10 +66,10 @@ def _compute(
         return _serialize(loader, media_type, spans)
 
 
-def _compute_default(media_type: str, diagnostics: bool) -> str:
+def _compute_file(path, media_type: str, diagnostics: bool) -> str:
     with sh.god.scope():
         loader = sh.services.Worldloader(diagnostics=diagnostics)
-        loader.load(sh.services.BaseService.default_world_path())
+        loader.load(path)
         return _serialize(loader, media_type)
 
 
@@ -128,7 +128,9 @@ async def compute_world(
 async def default_world(request: Request, diagnostics: bool = _DIAGNOSTICS) -> Response:
     """The example world that ships with the package, computed."""
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
-    text = await run_in_threadpool(_compute_default, media_out, diagnostics)
+    text = await run_in_threadpool(
+        _compute_file, sh.services.BaseService.default_world_path(), media_out, diagnostics
+    )
     return Response(content=text, media_type=media_out)
 
 
@@ -1011,6 +1013,110 @@ async def delete_feature(
         srv.projects.delete, project, body, layer, request.headers.get("if-match"), fid
     )
     return _written(written, 200)
+
+
+_OPEN_PROJECT_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    503: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "SHAMASH_PROJECT is not set (PROJECT_NOT_OPEN).",
+    },
+    500: _ERRORS[500],
+}
+
+
+@v1.get(
+    "/project",
+    tags=["project"],
+    summary="The open project",
+    responses=_OPEN_PROJECT_ERRORS,
+)
+async def open_project() -> dict:
+    """The folder SHAMASH_PROJECT names, and whether it holds a world.yml and a map.yml yet."""
+    return await run_in_threadpool(srv.projects.describe_open)
+
+
+def _open_world(media_type: str, diagnostics: bool) -> tuple[str, str]:
+    world, etag = srv.projects.open_world()
+    return _compute_file(world, media_type, diagnostics), etag
+
+
+@v1.get(
+    "/project/world",
+    tags=["project"],
+    summary="Open the project's world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "world.yml computed, with its ETag.",
+        },
+        404: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "The folder holds no world.yml yet (PROJECT_HAS_NO_WORLD).",
+        },
+        **_ERRORS,
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def open_project_world(
+    request: Request, diagnostics: bool = _DIAGNOSTICS
+) -> Response:
+    """The project's world.yml, computed like world:compute; the ETag guards a save."""
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    text, etag = await run_in_threadpool(_open_world, media_out, diagnostics)
+    return Response(content=text, media_type=media_out, headers={"ETag": etag})
+
+
+def _save_world(if_match: str | None, data: Dict[str, Any]) -> Dict[str, Any]:
+    text = _compute(data, srv.payload.YAML, False)
+    return {"etag": srv.projects.save_world(if_match, text)}
+
+
+@v1.put(
+    "/project/world",
+    tags=["project"],
+    summary="Save the project's world",
+    responses={
+        412: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "world.yml changed since it was read (WORLD_CHANGED); "
+            "`details.etag` is the current one.",
+        },
+        428: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "No If-Match header (PRECONDITION_REQUIRED).",
+        },
+        **_ERRORS,
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def save_project_world(request: Request) -> Response:
+    """Write the world to world.yml as shamash -p would print it; an unreadable world writes nothing."""
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    data = srv.payload.parse(await request.body(), media_in)
+    saved = await run_in_threadpool(
+        _save_world, request.headers.get("if-match"), data
+    )
+    return _written(saved, 200)
+
+
+@v1.post(
+    "/project:create",
+    tags=["project"],
+    summary="Start a world in the open project",
+    status_code=201,
+    responses={
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "The folder is not empty (PROJECT_NOT_EMPTY).",
+        },
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def create_project_world() -> Response:
+    """Write a copy of the seed world as world.yml into the empty project folder."""
+    return _written({"etag": await run_in_threadpool(srv.projects.create_world)}, 201)
 
 
 def _written(written: Dict[str, Any], status: int) -> Response:

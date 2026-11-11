@@ -1,6 +1,6 @@
 # shamash-desktop
 
-Experimental fullscreen desktop app for shamash: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is a web frontend when the server serves it.
+Experimental desktop app for shamash: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is a web frontend when the server serves it.
 
 ## Building an executable
 
@@ -19,7 +19,7 @@ Needs `../server/venv` (`make -C ../server venv install`).
 ```bash
 make install                          # npm install
 node node_modules/electron/install.js # once: npm 12 skips Electron's binary download
-make start                            # build, then launch fullscreen
+make start                            # build, then launch maximized
 ```
 
 On Windows, without make or uv: `npm install`, `npm run build`, `npm start` do the same. Create the server's venv with pip, installing core and its siblings editable first and the server without its dependencies, since its pin on a released `shamash-core` would replace the editable one:
@@ -36,4 +36,4 @@ venv/Scripts/python -m pip install fastapi "uvicorn[standard]" "psycopg[binary]"
 
 The map (F5) opens the map projects under `SHAMASH_PROJECT_ROOT`, e.g. `export SHAMASH_PROJECT_ROOT=~/Dev/shamashtest` in `~/.local_bashrc`. Without it the page says so.
 
-Keys: F2 system · F3 datasheet · F4 files · F5 map · F9 dark/paper · F11 fullscreen · Ctrl+Q quit. In the map: Delete removes the selected feature, Esc restarts a drawing.
+Keys: F2 system · F3 datasheet · F4 project · F5 map · F9 dark/paper · F11 fullscreen · Ctrl+S save world.yml · Ctrl+Q quit. A project is a folder holding `world.yml`; open or start one on F4. In the map: Delete removes the selected feature, Esc restarts a drawing.

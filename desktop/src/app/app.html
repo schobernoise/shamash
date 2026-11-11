@@ -1,7 +1,13 @@
 <header>
   <div class="brand">SHAMASH</div>
   <div class="title">
-    <span class="micro">world builder · desktop · experimental</span>
+    <span class="micro">
+      @if (project.info(); as info) {
+        {{ info.path }}@if (project.dirty()) { <span class="unsaved">· unsaved · ctrl+s</span> }
+      } @else {
+        world builder · desktop · experimental
+      }
+    </span>
     <h1>{{ world.draft()?.world?.name || "no world" }}</h1>
   </div>
   <sh-spec-table [rows]="spec()" />

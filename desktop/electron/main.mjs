@@ -1,6 +1,6 @@
-import { app, BrowserWindow, Menu, dialog } from "electron";
+import { app, BrowserWindow, Menu, dialog, ipcMain } from "electron";
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,9 +13,14 @@ const BUNDLED_BIN = app.isPackaged
   : path.resolve(HERE, "../../server/venv", process.platform === "win32" ? "Scripts" : "bin", `shamash-server${EXE}`);
 const SERVER_BIN = process.env.SHAMASH_SERVER_BIN ?? BUNDLED_BIN;
 const STARTUP_TIMEOUT_MS = 15_000;
+const WORLD_FILE = "world.yml";
+const RECENT_LIMIT = 10;
+const TITLE_BAR_HEIGHT = 32;
 
 let server = null;
 let quitting = false;
+let window = null;
+let url = null;
 
 function fail(message) {
   quitting = true;
@@ -35,17 +40,29 @@ function freePort() {
   });
 }
 
-function startServer(port) {
+function startServer(port, project) {
   const workspace = app.getPath("userData");
   mkdirSync(workspace, { recursive: true });
+  const env = { ...process.env, SHAMASH_WEB_ROOT: WEB_ROOT };
+  if (project) env.SHAMASH_PROJECT = project;
   server = spawn(SERVER_BIN, ["--host", "127.0.0.1", "--port", String(port)], {
     cwd: workspace,
-    env: { ...process.env, SHAMASH_WEB_ROOT: WEB_ROOT },
+    env,
     stdio: "inherit",
   });
   server.once("error", (error) => fail(`cannot start ${SERVER_BIN}: ${error.message}`));
   server.once("exit", (code, signal) => {
     if (!quitting) fail(`shamash-server exited (code ${code}, signal ${signal})`);
+  });
+}
+
+function stopServer() {
+  const stopping = server;
+  server = null;
+  stopping.removeAllListeners("exit");
+  return new Promise((resolve) => {
+    stopping.once("exit", resolve);
+    stopping.kill();
   });
 }
 
@@ -75,22 +92,107 @@ function useKeyMenu() {
   );
 }
 
+function recentPath() {
+  return path.join(app.getPath("userData"), "recent.json");
+}
+
+function readRecent() {
+  const file = recentPath();
+  if (!existsSync(file)) return [];
+  return JSON.parse(readFileSync(file, "utf-8")).filter((folder) => existsSync(path.join(folder, WORLD_FILE)));
+}
+
+function remember(folder) {
+  const recent = [folder, ...readRecent().filter((known) => known !== folder)].slice(0, RECENT_LIMIT);
+  writeFileSync(recentPath(), JSON.stringify(recent, null, 2), "utf-8");
+}
+
+function refuse(message, detail) {
+  dialog.showMessageBoxSync(window, { type: "warning", message, detail });
+  return false;
+}
+
+async function switchTo(folder) {
+  await stopServer();
+  startServer(new URL(url).port, folder);
+  await waitForHealth(url);
+  remember(folder);
+  window.webContents.reload();
+  return true;
+}
+
+async function openProject() {
+  const chosen = await dialog.showOpenDialog(window, { title: "open project", properties: ["openDirectory"] });
+  if (chosen.canceled) return false;
+  return openFolder(chosen.filePaths[0]);
+}
+
+function openFolder(folder) {
+  if (!existsSync(path.join(folder, WORLD_FILE))) {
+    return refuse(`${folder} is not a project`, `A project folder holds its world as ${WORLD_FILE}.`);
+  }
+  return switchTo(folder);
+}
+
+async function newProject() {
+  const chosen = await dialog.showSaveDialog(window, {
+    title: "new project",
+    buttonLabel: "create",
+    defaultPath: path.join(app.getPath("documents"), "world"),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  });
+  if (chosen.canceled) return false;
+  const folder = chosen.filePath;
+  if (existsSync(folder) && readdirSync(folder).length) {
+    return refuse(`${folder} is not empty`, "A new project starts in an empty folder.");
+  }
+  mkdirSync(folder, { recursive: true });
+  return switchTo(folder);
+}
+
+function useBridge() {
+  ipcMain.handle("project:open", openProject);
+  ipcMain.handle("project:new", newProject);
+  ipcMain.handle("project:recent", readRecent);
+  ipcMain.handle("project:open-recent", (_event, folder) => openFolder(folder));
+  ipcMain.on("title-bar", (_event, color, symbolColor) =>
+    window.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT }),
+  );
+}
+
+function askBeforeDiscarding(event) {
+  const choice = dialog.showMessageBoxSync(window, {
+    type: "question",
+    buttons: ["keep editing", "discard"],
+    defaultId: 0,
+    cancelId: 0,
+    message: `${WORLD_FILE} has unsaved changes`,
+    detail: "Discard them?",
+  });
+  if (choice === 1) event.preventDefault();
+}
+
 async function open() {
   useKeyMenu();
+  useBridge();
   const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  startServer(port);
+  url = `http://127.0.0.1:${port}`;
+  startServer(port, null);
   await waitForHealth(url);
-  const window = new BrowserWindow({
-    fullscreen: true,
-    frame: false,
+  window = new BrowserWindow({
+    show: false,
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#000000", symbolColor: "#f2c318", height: TITLE_BAR_HEIGHT },
     backgroundColor: "#000000",
-    webPreferences: { sandbox: true },
+    webPreferences: { sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
+  window.webContents.on("will-prevent-unload", askBeforeDiscarding);
+  window.maximize();
+  window.show();
   await window.loadURL(url);
 }
 
-app.on("before-quit", () => {
+app.on("will-quit", () => {
   quitting = true;
   server?.kill();
 });

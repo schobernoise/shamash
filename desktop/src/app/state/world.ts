@@ -75,12 +75,12 @@ export class WorldState {
     return candidates.find((e) => parentType !== null && parentsOf(e).includes(parentType)) ?? candidates[0];
   }
 
-  loadDefault(): void {
-    this.attempt(fetchDefaultWorld(true));
+  loadDefault(): Promise<void> {
+    return this.load(fetchDefaultWorld(true));
   }
 
-  loadYaml(text: string): void {
-    this.attempt(yamlToEnvelope(text));
+  loadYaml(text: string): Promise<void> {
+    return this.load(yamlToEnvelope(text));
   }
 
   saveAsYaml(): Promise<string> {
@@ -131,8 +131,8 @@ export class WorldState {
     this.settled.set(this.draft());
   }
 
-  private attempt(loading: Promise<Envelope>): void {
-    loading.then(
+  load(loading: Promise<Envelope>): Promise<void> {
+    return loading.then(
       (envelope) => {
         this.failure.set(null);
         this.draft.set(toDraft(envelope));

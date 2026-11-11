@@ -39,7 +39,7 @@ export interface Written {
 
 const BASE = "/v1/projects";
 
-async function request<T>(url: string, init?: RequestInit): Promise<{ body: T; etag: string | null }> {
+export async function request<T>(url: string, init?: RequestInit): Promise<{ body: T; etag: string | null }> {
   const response = await fetch(url, init);
   const text = await response.text();
   if (!response.ok) {

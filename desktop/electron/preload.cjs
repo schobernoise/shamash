@@ -1,0 +1,9 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("shamashDesktop", {
+  openProject: () => ipcRenderer.invoke("project:open"),
+  newProject: () => ipcRenderer.invoke("project:new"),
+  recentProjects: () => ipcRenderer.invoke("project:recent"),
+  openRecent: (folder) => ipcRenderer.invoke("project:open-recent", folder),
+  setTitleBar: (color, symbolColor) => ipcRenderer.send("title-bar", color, symbolColor),
+});

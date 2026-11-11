@@ -7,6 +7,8 @@
 }
 
 header {
+  app-region: drag;
+  padding-right: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) - var(--gutter)));
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: end;
@@ -21,6 +23,10 @@ header {
   font-size: 22px;
   padding: 4px 12px;
   align-self: start;
+}
+
+.unsaved {
+  color: var(--warn);
 }
 
 h1 {

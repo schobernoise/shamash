@@ -2,6 +2,7 @@ import { Component, computed, inject, resource, signal } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { PAGES } from "./app.routes";
 import { SpecTable, type SpecRow } from "./micro/spec-table";
+import { ProjectState, desktop } from "./state/project";
 import { WorldState } from "./state/world";
 
 interface Health {
@@ -26,6 +27,7 @@ async function fetchHealth(): Promise<Health> {
 })
 export class App {
   protected readonly world = inject(WorldState);
+  protected readonly project = inject(ProjectState);
   private readonly router = inject(Router);
   protected readonly PAGES = PAGES;
   protected readonly theme = signal(localStorage.getItem(THEME_KEY) ?? "dark");
@@ -44,13 +46,19 @@ export class App {
   protected readonly status = computed(() => {
     const error = this.world.error() ?? this.health.error();
     if (error) return { tone: "bad", text: error.message };
+    if (this.project.conflict()) return { tone: "bad", text: "world.yml changed on disk: F4 to reload or overwrite" };
     if (this.world.computing()) return { tone: "", text: "computing" };
     return { tone: this.world.snapshot() ? "" : "idle", text: this.world.snapshot() ? "ready" : "no world" };
   });
 
   constructor() {
     this.applyTheme(this.theme());
-    this.world.loadDefault();
+    this.project.start().then(
+      () => {
+        if (desktop && !this.project.info()) this.router.navigate(["/", "files"]);
+      },
+      (error: Error) => this.world.failure.set(error),
+    );
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -60,6 +68,10 @@ export class App {
       this.router.navigate(["/", page.path]);
     }
     if (event.key === "F9") this.toggleTheme();
+    if (event.key === "s" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      this.project.save().catch((error: Error) => this.world.failure.set(error));
+    }
   }
 
   protected toggleTheme(): void {
@@ -70,5 +82,7 @@ export class App {
 
   private applyTheme(theme: string): void {
     document.documentElement.dataset["theme"] = theme;
+    const style = getComputedStyle(document.documentElement);
+    desktop?.setTitleBar(style.getPropertyValue("--ground").trim(), style.getPropertyValue("--ink").trim());
   }
 }

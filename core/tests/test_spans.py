@@ -156,3 +156,12 @@ class FormSchema(unittest.TestCase):
                 (sol.luminosity / 3.828e26, luminosity),
             ):
                 self.assertAlmostEqual(got / wanted, 1, delta=0.005)
+
+    def test_reference_bodies_and_hr_axes_come_in_display_units(self):
+        described = sh.utils.describe_entities()["entities"]
+        earth = next(r for r in described["Planet"]["references"] if r["name"] == "Earth")
+        self.assertAlmostEqual(earth["mass"], 1.0, delta=0.005)
+        self.assertEqual(described["Star"]["references"], [])
+        axes = sh.utils.schema.main_sequence()["axes"]
+        self.assertEqual(axes["temperature"]["low"], 2500)
+        self.assertAlmostEqual(axes["luminosity"]["low"], 5.5e-4, delta=1e-5)

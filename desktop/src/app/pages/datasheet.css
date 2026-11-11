@@ -172,3 +172,7 @@ select option {
 .remove:hover {
   color: var(--bad);
 }
+
+.pad {
+  margin-top: 14px;
+}

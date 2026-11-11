@@ -129,8 +129,25 @@ def describe_entities() -> Dict[str, Any]:
         entities[type_name] = {
             "fields": fields,
             "computed": sorted(computed, key=lambda entry: entry["name"]),
+            "references": _references(cls, type_name),
         }
     return {"entities": entities}
+
+
+def _references(cls, type_name: str) -> list:
+    units = {
+        f.name: sh.utils.field_units(f)
+        for f in dataclasses.fields(cls)
+        if f.name in ("mass", "density")
+    }
+    return [
+        {
+            "name": name,
+            "mass": _in_export_unit(mass, units["mass"]),
+            "density": _in_export_unit(density, units["density"]),
+        }
+        for name, mass, density in sh.utils.reference_bodies(type_name)
+    ]
 
 
 def describe_config() -> Dict[str, Any]:
@@ -181,8 +198,21 @@ def main_sequence() -> Dict[str, Any]:
                 "supports_life": star.star_supports_earthlike_life,
             }
         )
+    temperature = sh.utils.decorators.property_span(star_type, "temperature")
+    luminosity = sh.utils.decorators.property_span(star_type, "luminosity")
     return {
         "units": {"mass": "MSol", "temperature": "K", "luminosity": "LSol"},
+        "axes": {
+            "temperature": _span_entry(temperature, None),
+            "luminosity": _span_entry(
+                (
+                    luminosity[0] / constants.SOLAR_LUMINOSITY,
+                    luminosity[1] / constants.SOLAR_LUMINOSITY,
+                    *luminosity[2:],
+                ),
+                None,
+            ),
+        },
         "age": age / constants.EARTH_ORBITAL_PERIOD / 1e9,
         "samples": samples,
         "references": [

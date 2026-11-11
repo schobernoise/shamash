@@ -59,7 +59,7 @@ export type AnyComputedName = ComputedName<EntityType>;
  *  every call site, so it is done once, here. */
 const VIEW = ENTITY_SCHEMA as unknown as Record<
   string,
-  { fields: FieldSpec[]; computed: ComputedSpec[] }
+  { fields: FieldSpec[]; computed: ComputedSpec[]; references: ReferenceBody[] }
 >;
 
 /** Field specs by name, for the type a given entity declares. */
@@ -93,6 +93,11 @@ export function computedOf(type: string): ComputedSpec[] {
   return VIEW[type]?.computed ?? [];
 }
 
+/** Real bodies of this type, in its mass and density export units. */
+export function referencesOf(type: string): ReferenceBody[] {
+  return VIEW[type]?.references ?? [];
+}
+
 export function requiredFields(type: string): string[] {
   return fieldsOf(type).filter((f) => f.required).map((f) => f.name);
 }
@@ -118,6 +123,11 @@ export interface FieldSpec extends UnitSpec {
   choices: [string, string][] | null;
   presets: number[] | null;
   parents: string[] | null;
+}
+export interface ReferenceBody {
+  name: string;
+  mass: number;
+  density: number;
 }
 export interface ComputedSpec extends UnitSpec {
   name: string;

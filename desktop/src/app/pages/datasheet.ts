@@ -7,6 +7,7 @@ import { formatValue, labelOf, unitOf } from "@web/lib/format";
 import { Gauge } from "../micro/gauge";
 import { WorldState } from "../state/world";
 import { CreateForm, childTypes } from "./create-form";
+import { BodyPad, HrDiagram } from "./pads";
 
 type Editor = "quantity" | "number" | "text" | "flag" | "choice" | "record" | "fixed";
 
@@ -44,7 +45,7 @@ function numbersOf(value: EntityValue | undefined): number[] {
 
 @Component({
   selector: "sh-datasheet",
-  imports: [CreateForm, Gauge],
+  imports: [BodyPad, CreateForm, Gauge, HrDiagram],
   templateUrl: "./datasheet.html",
   styleUrl: "./datasheet.css",
 })
@@ -110,6 +111,28 @@ export class DatasheetPage {
       choices: [],
     }));
   });
+
+  protected readonly pad = computed(() => {
+    const entity = this.world.selected();
+    if (!entity) return null;
+    const draft = this.world.draftEntity(entity.id);
+    const number = (name: string) => {
+      const [edited, shown] = [draft?.[name], entity[name]];
+      const sameUnit = isQuantity(edited) && isQuantity(shown) && edited.unit === shown.unit;
+      return numbersOf(sameUnit ? edited : shown)[0] ?? null;
+    };
+    return { type: entity.type, mass: number("mass"), density: number("density") };
+  });
+
+  protected setQuantities(values: Record<string, number>): void {
+    const entity = this.world.selected();
+    if (!entity) return;
+    for (const [name, value] of Object.entries(values)) {
+      const current = entity[name];
+      const unit = isQuantity(current) ? current.unit : (fieldsOf(entity.type).find((f) => f.name === name)?.export_unit ?? "");
+      this.world.edit(entity.id, name, { value, unit });
+    }
+  }
 
   protected select(id: string): void {
     this.world.selectedId.set(id);

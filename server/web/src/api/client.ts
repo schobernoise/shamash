@@ -1,3 +1,4 @@
+import type { SpanSpec } from "./generated/entities";
 import type { Envelope, ErrorBody, ErrorDetail } from "./types";
 
 const JSON_TYPE = "application/json";
@@ -199,6 +200,7 @@ export interface ReferenceStar {
 
 export interface MainSequence {
   units: { mass: string; temperature: string; luminosity: string };
+  axes: { temperature: SpanSpec; luminosity: SpanSpec };
   age: number;
   samples: MainSequenceSample[];
   references: ReferenceStar[];

@@ -41,6 +41,15 @@
         <sh-create-form [parent]="entity.id" [parentType]="entity.type" (closed)="adding.set(null)" />
       }
 
+      @if (pad(); as p) {
+        @if (p.type === "Star") {
+          <sh-hr-diagram class="pad" [mass]="p.mass" (massChange)="setQuantities({ mass: $event })" />
+        } @else if (p.type === "Planet" || p.type === "Moon") {
+          <sh-body-pad class="pad" [type]="p.type" [mass]="p.mass" [density]="p.density"
+                       (picked)="setQuantities({ mass: $event.mass, density: $event.density })" />
+        }
+      }
+
       <div class="columns">
         <table>
           <caption class="micro">input</caption>

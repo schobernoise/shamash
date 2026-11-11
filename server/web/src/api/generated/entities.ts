@@ -160,7 +160,8 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
-    ]
+    ],
+    "references": []
   },
   "Biosphere": {
     "fields": [
@@ -270,7 +271,8 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
-    ]
+    ],
+    "references": []
   },
   "Magnetosphere": {
     "fields": [
@@ -438,7 +440,8 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
-    ]
+    ],
+    "references": []
   },
   "Moon": {
     "fields": [
@@ -747,6 +750,38 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
+    ],
+    "references": [
+      {
+        "name": "Moon",
+        "mass": 0.9942794878779624,
+        "density": 3340
+      },
+      {
+        "name": "Io",
+        "mass": 1.2165622446199946,
+        "density": 3530
+      },
+      {
+        "name": "Europa",
+        "mass": 0.6537728139471534,
+        "density": 3010
+      },
+      {
+        "name": "Ganymede",
+        "mass": 2.0183873603922637,
+        "density": 1940
+      },
+      {
+        "name": "Callisto",
+        "mass": 1.4654045219286298,
+        "density": 1830
+      },
+      {
+        "name": "Titan",
+        "mass": 1.8326069190956145,
+        "density": 1880
+      }
     ]
   },
   "Orbit": {
@@ -939,7 +974,8 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
-    ]
+    ],
+    "references": []
   },
   "Planet": {
     "fields": [
@@ -1442,6 +1478,48 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
+    ],
+    "references": [
+      {
+        "name": "Mercury",
+        "mass": 0.05525601955728208,
+        "density": 5429
+      },
+      {
+        "name": "Venus",
+        "mass": 0.8154448946786778,
+        "density": 5243
+      },
+      {
+        "name": "Earth",
+        "mass": 0.9996316265362848,
+        "density": 5514
+      },
+      {
+        "name": "Mars",
+        "mass": 0.10749807441143967,
+        "density": 3934
+      },
+      {
+        "name": "Jupiter",
+        "mass": 317.8058336961254,
+        "density": 1326
+      },
+      {
+        "name": "Saturn",
+        "mass": 95.10733063192794,
+        "density": 687
+      },
+      {
+        "name": "Uranus",
+        "mass": 14.534007568400254,
+        "density": 1270
+      },
+      {
+        "name": "Neptune",
+        "mass": 17.07913331770537,
+        "density": 1638
+      }
     ]
   },
   "Star": {
@@ -1717,7 +1795,8 @@ export const ENTITY_SCHEMA = {
         },
         "band": null
       }
-    ]
+    ],
+    "references": []
   },
   "Tectonics": {
     "fields": [
@@ -1901,7 +1980,8 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "band": null
       }
-    ]
+    ],
+    "references": []
   }
 } as const;
 
@@ -1927,7 +2007,7 @@ export type AnyComputedName = ComputedName<EntityType>;
  *  every call site, so it is done once, here. */
 const VIEW = ENTITY_SCHEMA as unknown as Record<
   string,
-  { fields: FieldSpec[]; computed: ComputedSpec[] }
+  { fields: FieldSpec[]; computed: ComputedSpec[]; references: ReferenceBody[] }
 >;
 
 /** Field specs by name, for the type a given entity declares. */
@@ -1961,6 +2041,11 @@ export function computedOf(type: string): ComputedSpec[] {
   return VIEW[type]?.computed ?? [];
 }
 
+/** Real bodies of this type, in its mass and density export units. */
+export function referencesOf(type: string): ReferenceBody[] {
+  return VIEW[type]?.references ?? [];
+}
+
 export function requiredFields(type: string): string[] {
   return fieldsOf(type).filter((f) => f.required).map((f) => f.name);
 }
@@ -1986,6 +2071,11 @@ export interface FieldSpec extends UnitSpec {
   choices: [string, string][] | null;
   presets: number[] | null;
   parents: string[] | null;
+}
+export interface ReferenceBody {
+  name: string;
+  mass: number;
+  density: number;
 }
 export interface ComputedSpec extends UnitSpec {
   name: string;

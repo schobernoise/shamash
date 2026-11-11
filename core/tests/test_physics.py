@@ -244,3 +244,77 @@ class ColourChainResponds(unittest.TestCase):
                     self.assertEqual(
                         sh.god.summons("earth_atmosphere").sky_color[1], expected
                     )
+
+
+def with_planets(*planets) -> dict:
+    data = seed_world()
+    for name, semi_major_axis_au, eccentricity, mass_earths in planets:
+        planet, orbit = seed_entry("Planet"), seed_entry("Orbit")
+        for key in ("moons", "orbits"):
+            planet.pop(key)
+        planet.update(
+            id=name,
+            mass={"value": mass_earths, "unit": "MEarth"},
+            parent_orbit=name + "_orbit",
+        )
+        orbit.update(
+            id=name + "_orbit",
+            semi_major_axis={"value": semi_major_axis_au, "unit": "ASol"},
+            eccentricity=eccentricity,
+        )
+        data["world"]["entities"] += [planet, orbit]
+    return data
+
+
+def in_au(pair) -> tuple:
+    return tuple(u.from_si(d, u.LengthUnit.ASOL) for d in pair)
+
+
+class AstronomyPorts(unittest.TestCase):
+    def test_sol_frost_line_and_months(self):
+        with computed():
+            self.assertAlmostEqual(
+                u.from_si(sh.god.summons("sol").frost_line, u.LengthUnit.ASOL),
+                2.7,
+                places=3,
+            )
+            self.assertAlmostEqual(
+                sh.god.summons("earth_moon_1").months_per_year, 12.305, places=3
+            )
+            self.assertEqual(sh.god.summons("earth").habitable_zone_orbit, (True, True))
+            self.assertEqual(
+                sh.god.summons("earth_moon_1").habitable_zone_orbit, (True, True)
+            )
+
+    def test_sol_belts_from_jupiter_and_neptune(self):
+        jupiter, neptune = ("jupiter", 5.2026, 0.0489, 317.8), (
+            "neptune",
+            30.07,
+            0.0086,
+            17.15,
+        )
+        with computed(with_planets(neptune, jupiter)):
+            sol = sh.god.summons("sol")
+            for got, expected in zip(in_au(sol.asteroid_belt), (2.065, 3.277)):
+                self.assertAlmostEqual(got, expected, places=3)
+            for got, expected in zip(in_au(sol.kuiper_belt), (39.403, 47.733)):
+                self.assertAlmostEqual(got, expected, places=3)
+
+    def test_ten_earth_masses_make_a_gas_giant(self):
+        with computed(with_planets(("super_earth", 5.2, 0.0, 9.99))):
+            for name in ("asteroid_belt", "kuiper_belt"):
+                with (
+                    self.subTest(belt=name),
+                    self.assertRaises(sh.core.exceptions.MissingModelDataError),
+                ):
+                    getattr(sh.god.summons("sol"), name)
+        with computed(with_planets(("giant", 5.2, 0.0, 10.0))):
+            self.assertAlmostEqual(
+                in_au(sh.god.summons("sol").asteroid_belt)[0], 2.064, places=3
+            )
+
+    def test_an_eccentric_orbit_leaves_the_zone_at_one_end(self):
+        with computed(with_planets(("eccentric", 1.0, 0.35, 1.0))):
+            self.assertEqual(
+                sh.god.summons("eccentric").habitable_zone_orbit, (False, True)
+            )

@@ -182,6 +182,22 @@ class Habitable:
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
+        description="Whether the star's habitable_zone holds this body's "
+        "orbit around it at (periapsis, apoapsis). An eccentric orbit can "
+        "leave the zone at one end. A moon is judged by its planet's orbit.",
+    )
+    def habitable_zone_orbit(self) -> tuple[bool, bool]:
+        inner, outer = self.habitability_star().habitable_zone
+        orbit = self.habitability_stellar_orbit()
+        return (
+            inner <= orbit.perihelion_distance <= outer,
+            inner <= orbit.aphelion_distance <= outer,
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
         description="The name of the single worst-scoring habitability "
         "factor -- what to fix first. Blank when every factor scores "
         "full marks.",

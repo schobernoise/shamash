@@ -4,10 +4,19 @@ from dataclasses import dataclass, field
 import shamash as sh
 from naturedynamics import constants as nd_constants
 from naturedynamics.astrophysics import (
+    orbital,
     photometry,
     planetary,
     stellar,
 )
+
+# Mizuno 1980, https://doi.org/10.1143/PTP.64.544: past a critical core mass the
+# envelope collapses onto the core and a giant forms; ~2-12 Earth masses with the
+# envelope's opacity (read from papers citing it). 10 is the usual shorthand, and
+# lets Uranus and Neptune count.
+GAS_GIANT_MASS = 10 * nd_constants.EARTH_MASS
+ASTEROID_BELT_RESONANCES = (1 / 4, 1 / 2)
+KUIPER_BELT_RESONANCES = (3 / 2, 2)
 
 
 @dataclass(kw_only=True, repr=False)
@@ -217,6 +226,64 @@ class Star(sh.models.Object):
         return (
             inner_au * nd_constants.ASTRONOMICAL_UNIT,
             outer_au * nd_constants.ASTRONOMICAL_UNIT,
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.ASOL,
+        description="Where water ice condensed in the star's protoplanetary "
+        "disk, from its luminosity (Hayashi 1981). Rocky worlds form inside "
+        "it, gas giants beyond it. Sol ≈ 2.7 AU.",
+    )
+    def frost_line(self) -> float:
+        return stellar.snow_line(self.luminosity)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.ASOL,
+        description="The (inner, outer) edges of the asteroid belt: the "
+        "innermost gas giant's 4:1 and 2:1 mean-motion resonances. Sol: "
+        "2.06-3.28 AU from Jupiter. Needs a planet of at least 10 Earth "
+        "masses.",
+    )
+    def asteroid_belt(self) -> tuple[float, float]:
+        return self._belt(self._gas_giant_orbits()[0], ASTEROID_BELT_RESONANCES)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.ASOL,
+        description="The (inner, outer) edges of the Kuiper belt: the "
+        "outermost gas giant's 2:3 and 1:2 mean-motion resonances. Sol: "
+        "39.4-47.7 AU from Neptune. Needs a planet of at least 10 Earth "
+        "masses.",
+    )
+    def kuiper_belt(self) -> tuple[float, float]:
+        return self._belt(self._gas_giant_orbits()[-1], KUIPER_BELT_RESONANCES)
+
+    def _gas_giant_orbits(self) -> list:
+        orbits = sorted(
+            (
+                sh.god.summons(planet.parent_orbit)
+                for planet in sh.god.summons_all_of_type(sh.models.Planet)
+                if planet.parent_star == self._id and planet.mass >= GAS_GIANT_MASS
+            ),
+            key=lambda orbit: orbit.semi_major_axis,
+        )
+        if not orbits:
+            raise sh.core.exceptions.MissingModelDataError(
+                self._id, ["a planet of at least 10 Earth masses"], kind="a gas giant"
+            )
+        return orbits
+
+    @staticmethod
+    def _belt(orbit, resonances) -> tuple[float, float]:
+        inner, outer = resonances
+        return (
+            orbital.resonance_semi_major_axis(orbit.semi_major_axis, inner),
+            orbital.resonance_semi_major_axis(orbit.semi_major_axis, outer),
         )
 
     @property

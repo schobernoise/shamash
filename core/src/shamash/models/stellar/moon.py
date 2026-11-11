@@ -276,6 +276,19 @@ class Moon(sh.models.Object, sh.models.Habitable):
         _orbit = sh.god.summons(self.parent_orbit)
         return tidal.tidal_period(_planet.rotation_period, _orbit.orbital_period)
 
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="How many months (new moon to new moon, the synodic "
+        "month) fit in the planet's year. Earth's Moon: 12.31 here, 12.37 "
+        "in reality (Orbit.orbital_period leaves out the moon's own mass).",
+    )
+    def months_per_year(self) -> float:
+        year = self.habitability_stellar_orbit().orbital_period
+        month = sh.god.summons(self.parent_orbit).orbital_period
+        return year / planetary.synodic_period(month, year)
+
     def eclipses_possible(
         self, observer: str | None = None
     ) -> sh.utils.enums.EclipsesPossible:

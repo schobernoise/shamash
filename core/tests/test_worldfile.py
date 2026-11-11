@@ -64,7 +64,9 @@ class RoundTrips(unittest.TestCase):
                 for entry in loader.to_dict()["world"]["entities"]
                 for name in entry.get("_unavailable", {})
             }
-        self.assertEqual(unavailable, {"true_anomaly", "brightness"})
+        self.assertEqual(
+            unavailable, {"true_anomaly", "brightness", "asteroid_belt", "kuiper_belt"}
+        )
 
 
 class NonFiniteFloats(unittest.TestCase):

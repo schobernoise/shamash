@@ -12,7 +12,10 @@ INTERIOR_HEIGHT = 450.0
 INTERIOR_SCALE = 400.0
 
 SHELF_DEPTH = 130.0
-SHELF_WIDTH = 100.0
+PASSIVE_SHELF_WIDTH = 88.0
+ACTIVE_SHELF_WIDTH = 31.0
+ACTIVE_KINDS = ("subduction", "arc", "collision")
+ACTIVE_REACH = 300.0
 SLOPE_WIDTH = 200.0
 
 COAST_REACH = 2500.0
@@ -27,16 +30,17 @@ def compose(directory, grid, gravity, elevation_range, seed, initial_age, land):
     floor = -seafloor.depth(ages)
     on_land = grid.rasterise(land)
 
+    samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
     coast = coast_distance(land, grid, radius_km)
     rise = INTERIOR_HEIGHT - (INTERIOR_HEIGHT - COAST_HEIGHT) * numpy.exp(
         -coast / INTERIOR_SCALE
     )
-    shelf = -SHELF_DEPTH * numpy.minimum(coast / SHELF_WIDTH, 1)
-    slope = numpy.clip((coast - SHELF_WIDTH) / SLOPE_WIDTH, 0, 1)
+    width = shelf_width(samples, grid, radius_km)
+    shelf = -SHELF_DEPTH * numpy.minimum(coast / width, 1)
+    slope = numpy.clip((coast - width) / SLOPE_WIDTH, 0, 1)
     sea = shelf + slope * (floor - shelf)
     base = numpy.where(on_land, rise, sea)
 
-    samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
     relief = orogeny.relief(samples, grid, radius_km)
     plain = noise.on_sphere(grid, seed)
     ridged = noise.on_sphere(grid, seed + 1000, ridged=True)
@@ -59,6 +63,26 @@ def coast_distance(land, grid, radius_km) -> numpy.ndarray:
     distance = numpy.full(grid.width * grid.height, numpy.inf)
     distance[cells] = km
     return distance.reshape(grid.height, grid.width)
+
+
+# Harris, Macmillan-Lawler, Rupp & Baker 2014, https://doi.org/10.1016/j.margeo.2014.01.011:
+# shelves average 88 km on passive margins and 31 km on active ones (abstract;
+# full text unread). ACTIVE_REACH and the ramp to twice it are ours.
+def shelf_width(samples, grid, radius_km) -> numpy.ndarray:
+    active = [s for s in samples if s.kind in ACTIVE_KINDS]
+    distance = numpy.full(grid.width * grid.height, numpy.inf)
+    if active:
+        cells, _, km = grid.nearest(
+            numpy.array([s.lon for s in active]),
+            numpy.array([s.lat for s in active]),
+            radius_km,
+            reach_km=2 * ACTIVE_REACH,
+        )
+        distance[cells] = km
+    passive = numpy.clip(
+        distance.reshape(grid.height, grid.width) / ACTIVE_REACH - 1, 0, 1
+    )
+    return ACTIVE_SHELF_WIDTH + (PASSIVE_SHELF_WIDTH - ACTIVE_SHELF_WIDTH) * passive
 
 
 def rings(geometry):

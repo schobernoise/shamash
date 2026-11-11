@@ -76,6 +76,7 @@ gaps shared along ridges). Plates are keyed by `PLATEID1`.
     `QgsMapSettings` holds them weakly, and layers built inline came out
     blank whenever the garbage collector ran first. Pseudocolour shaders
     also need explicit classification min/max.
+- **Shelf width by margin type** (2026-11-10, `dem.shelf_width`): one 100 km shelf became 31 km within `ACTIVE_REACH` (300 km) of a subduction, arc or collision sample and 88 km beyond twice it (Harris et al. 2014's means). On lesse's phase 1 at 0.1 deg: continents and all sea beyond 300 km from the coast are byte-identical (the old slope ended at 300, the new passive one at 288). Of the coastal sea within 88 km, 16.5% is active, 15.1% ramped and 68.3% passive, and sea shallower than 130 m falls from 17.0 to 15.1% of the sea. **The coastline moves on active margins**: where boundary relief had lifted the old, wider shelf above sea level (up to +1800 m, 100 km offshore), the steeper base drops it back to sea. DEM land falls from 35.7 to 34.4% of the area against a `continental_fraction` of 30%, so the gap under *Generated plates* narrows. Harris's slope widths (46 / 36 km, against our `SLOPE_WIDTH` 200) are not adopted.
 - **ESRI ASCII is for the spike**: 50 MB at 0.1°. The DEM goes out as a 16-bit
   PNG with georeferencing, shamash-core's height-channel format.
 
@@ -1042,13 +1043,14 @@ Constants:
 
 - `COAST_HEIGHT`: m: continental lowland at the coast, and the interior it rises to.
 - `INTERIOR_SCALE`: km over which the land rises (e-folding).
-- `SHELF_DEPTH`: m and km: the shelf break, and the slope from it down to the ocean floor.
-- `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end at 300 km.
+- `SHELF_DEPTH`: m, the shelf break; `PASSIVE_SHELF_WIDTH` and `ACTIVE_SHELF_WIDTH` km to it on passive and active margins (Harris et al. 2014's means, since 2026-11-10; one `SHELF_WIDTH` of 100 km before); `ACTIVE_KINDS` the boundary kinds that make a margin active; `ACTIVE_REACH` km from an active boundary sample within which the shelf is active, ramping to passive at twice it (heuristic); `SLOPE_WIDTH` km of slope from the break down to the ocean floor.
+- `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end by 288 km.
 - `ROUGHNESS`: Standard deviation of the detail: m everywhere, and as a share of the relief the boundaries raised, in ridged noise.
 
 Functions:
 
 - `coast_distance()`: km from each cell to the nearest coast, points every 0.1 deg along it; infinite beyond COAST_REACH.
+- `shelf_width()`: km of shelf per cell, `ACTIVE_SHELF_WIDTH` within `ACTIVE_REACH` of a subduction, arc or collision sample, `PASSIVE_SHELF_WIDTH` beyond twice it, linear between. `compose` classifies the boundaries before the base for it.
 - `rings()`: Every exterior and interior ring of a (multi)polygon.
 - `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
 - `previous()`: the heights and 8-bit greys of the DEM in out, refused when there is none or it has another resolution or elevation range.

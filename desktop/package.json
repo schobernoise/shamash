@@ -2,30 +2,58 @@
   "name": "shamash-desktop",
   "version": "0.0.0",
   "private": true,
+  "description": "shamash's world builder: Electron around the Angular UI and shamash-server",
+  "author": "Fabian Schober",
   "main": "electron/main.mjs",
   "scripts": {
     "predev": "node scripts/shared.mjs",
     "dev": "ng serve",
     "prebuild": "node scripts/shared.mjs",
     "build": "ng build",
-    "start": "electron ."
-  },
-  "dependencies": {
-    "@angular/common": "22.2.5",
-    "@angular/compiler": "22.2.5",
-    "@angular/core": "22.2.5",
-    "@angular/platform-browser": "22.2.5",
-    "@angular/router": "22.2.5",
-    "ol": "10.11.0",
-    "proj4": "2.22.0",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.8.0"
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage --publish never"
   },
   "devDependencies": {
     "@angular/build": "22.2.5",
     "@angular/cli": "22.2.5",
+    "@angular/common": "22.2.5",
+    "@angular/compiler": "22.2.5",
     "@angular/compiler-cli": "22.2.5",
+    "@angular/core": "22.2.5",
+    "@angular/platform-browser": "22.2.5",
+    "@angular/router": "22.2.5",
     "electron": "45.2.3",
+    "electron-builder": "26.18.1",
+    "ol": "10.11.0",
+    "proj4": "2.22.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.0",
     "typescript": "~6.0.0"
+  },
+  "build": {
+    "appId": "at.fabianschober.shamash-desktop",
+    "productName": "shamash",
+    "files": [
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/browser",
+        "to": "web"
+      },
+      {
+        "from": "packaging/server",
+        "to": "server"
+      }
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Science",
+      "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
+    }
   }
 }

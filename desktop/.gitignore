@@ -2,3 +2,5 @@ node_modules/
 dist/
 .angular/
 shared/
+release/
+packaging/server/

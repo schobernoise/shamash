@@ -2,6 +2,16 @@
 
 Experimental fullscreen desktop app for shamash: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is a web frontend when the server serves it.
 
+## Building an executable
+
+On Linux with Docker:
+
+```bash
+packaging/build-linux.sh   # release/shamash-desktop-<version>-x86_64.AppImage
+```
+
+It builds in `ubuntu:22.04` (the AppImage runs on glibc 2.34+), freezes shamash-server with PyInstaller and packs it with the UI through electron-builder. Needs `../../naturedynamics` beside the monorepo, or `NATUREDYNAMICS=/path`. The app keeps its files (`config.yml`, Electron's cache) in `~/.config/shamash-desktop`.
+
 ## Running it
 
 Needs `../server/venv` (`make -C ../server venv install`).

@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(HERE, "../dist/browser");
-const SERVER_BIN =
-  process.env.SHAMASH_SERVER_BIN ?? path.resolve(HERE, "../../server/venv/bin/shamash-server");
+const VENV_BIN = process.platform === "win32" ? "Scripts/shamash-server.exe" : "bin/shamash-server";
+const SERVER_BIN = process.env.SHAMASH_SERVER_BIN ?? path.resolve(HERE, "../../server/venv", VENV_BIN);
 const STARTUP_TIMEOUT_MS = 15_000;
 
 let server = null;

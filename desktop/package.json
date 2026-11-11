@@ -4,7 +4,9 @@
   "private": true,
   "main": "electron/main.mjs",
   "scripts": {
+    "predev": "node scripts/shared.mjs",
     "dev": "ng serve",
+    "prebuild": "node scripts/shared.mjs",
     "build": "ng build",
     "start": "electron ."
   },

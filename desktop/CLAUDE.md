@@ -12,7 +12,7 @@ shamash-desktop: an **experiment** (started 2026-11-07). One fullscreen Electron
 
 **Code is shared from `server/web`, not copied.** The tsconfig alias `@web/*` → `../server/web/src/*` imports the framework-free modules: `api/client.ts` (fetch + `ApiError`), `api/types.ts`, `api/generated/entities.ts` (so server's `make gen` updates both frontends) and `lib/{format,colors}.ts`. Never import a React module through it. `toDraft` and the 422 field highlighting were ported into `state/world.ts` because their originals live in zustand/React files.
 
-**Assets outside the workspace go through `make shared`.** Angular refuses asset inputs outside the workspace root, so the Makefile copies the 3270 font, favicon and the docsify shell (`/docs/`, which `_serve_web` requires) from `../server/web/public` into `shared/` (gitignored) before every build and dev run.
+**Assets outside the workspace go through `scripts/shared.mjs`.** Angular refuses asset inputs outside the workspace root, so npm's `prebuild` and `predev` copy the 3270 font, favicon and the docsify shell (`/docs/`, which `_serve_web` requires) from `../server/web/public` into `shared/` (gitignored) before every build and dev run. It was a Makefile target until 2026-11-11; Node's `fs.cpSync` runs on Windows without make, rm or cp, and a missing source exits 1.
 
 **State** (`src/app/state/world.ts`) is the web app's model in signals: the draft is what the user edits and posts; the snapshot is what came back. Edits debounce 120 ms into `settled`, a `resource()` computes it, and a `linkedSignal` keeps the last good snapshot through loading and errors, the job `keepPreviousData` plus the ref do in React. Zoneless change detection.
 
@@ -39,5 +39,5 @@ Tokens in `src/styles/tokens.css` (dark = gui's black/`#f2c318`; `data-theme="li
 
 - List and map fields (`atm_composition`, `moons`) are read-only in the datasheet; there is no YAML tab yet.
 - No entity creation, settings, stored worlds, or the gui's map pipeline. The pipeline needs server job routes with a streamed log first.
-- No packaging; Linux dev runs only.
+- No packaging. Dev runs on Linux and, since 2026-11-11, Windows: `main.mjs` picks `venv/Scripts/shamash-server.exe` there, and the README has the pip venv (no uv). Checked on Windows 11: `npm start` builds, Electron's server answers `/healthz`, and closing the window leaves no Python process.
 - npm 12 blocks install scripts: after `npm install`, Electron's binary needs `node node_modules/electron/install.js` once.

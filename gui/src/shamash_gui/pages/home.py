@@ -83,7 +83,7 @@ class HomePage(QWidget):
         for widget in (self.qgis, self.inkscape, self.blender):
             widget.setEnabled(mapped)
         self.edit_button.setEnabled(idle and project.world is not None)
-        info.attach(self.edit_button, None if project.world else info.of_gui("edit world file", ("this project uses the built-in seed world",)))
+        info.attach(self.edit_button, None if project.world else info.of_gui("edit world file", ("there is no world.yml in this folder yet",)))
         self.init_button.setVisible(project.state == "empty")
         self.map_button.setVisible(project.state == "world")
         for widget in (self.init_button, self.map_button, self.choose_button, self.path_field):

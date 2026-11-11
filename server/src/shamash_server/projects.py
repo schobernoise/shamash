@@ -187,10 +187,7 @@ def _layer(name: str, body_id: str, layer_name: str):
 @contextmanager
 def _project_world(directory: Path):
     with sh.god.scope():
-        sh.services.Worldloader().load(
-            sh.services.cartography.project_world(directory)
-            or sh.services.BaseService.default_world_path()
-        )
+        sh.services.Worldloader().load(sh.services.cartography.project_world(directory))
         yield
 
 

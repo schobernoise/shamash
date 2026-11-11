@@ -342,9 +342,10 @@ class Verb(unittest.TestCase):
         self.assertEqual(
             run("map", "init", "earth", str(project), "-w", str(world)), (0, "")
         )
+        self.assertNotIn("world", sh.services.cartography.read_manifest(project))
         self.assertEqual(
-            sh.services.cartography.read_manifest(project)["world"],
-            str(world.resolve()),
+            (project / sh.services.cartography.WORLD_FILE).read_bytes(),
+            world.read_bytes(),
         )
         svg = project / "earth" / "map.svg"
         written = svg.stat().st_mtime_ns
@@ -352,18 +353,38 @@ class Verb(unittest.TestCase):
         self.assertEqual(svg.stat().st_mtime_ns, written, "an unchanged map is not rewritten")
         self.assertFalse((project / "earth" / "map.svg.bak").exists())
 
-    def test_a_relative_world_is_read_against_the_project(self):
+    def test_a_moved_project_keeps_its_world(self):
         world = self.tmp / "world.yml"
         world.write_text(yaml.safe_dump(seed_world()))
         project = self.tmp / "earth-map"
         run("map", "init", "earth", str(project), "-w", str(world))
-        manifest = project / sh.services.cartography.MANIFEST
-        data = yaml.safe_load(manifest.read_text())
-        manifest.write_text(yaml.safe_dump({**data, "world": "world.yml"}))
-        world.rename(project / "world.yml")
+        world.unlink()
         moved = self.tmp / "moved"
         project.rename(moved)
         self.assertEqual(run("map", "refresh", str(moved)), (0, ""))
+
+    def test_a_world_entry_must_name_the_projects_own_world(self):
+        project = self.tmp / "earth-map"
+        run("map", "init", "earth", str(project))
+        manifest = project / sh.services.cartography.MANIFEST
+        data = yaml.safe_load(manifest.read_text())
+        own = project / sh.services.cartography.WORLD_FILE
+        for named in (str(own.resolve()), "world.yml"):
+            with self.subTest(world=named):
+                manifest.write_text(yaml.safe_dump({**data, "world": named}))
+                self.assertEqual(sh.services.cartography.project_world(project), own)
+        for named, fix in ((str(self.tmp / "elsewhere.yml"), "move"), (None, "shamash new")):
+            with self.subTest(world=named):
+                manifest.write_text(yaml.safe_dump({**data, "world": named}))
+                with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, fix):
+                    sh.services.cartography.read_manifest(project)
+
+    def test_a_project_without_its_world_is_refused(self):
+        project = self.tmp / "earth-map"
+        run("map", "init", "earth", str(project))
+        (project / sh.services.cartography.WORLD_FILE).unlink()
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no world.yml"):
+            sh.services.cartography.project_world(project)
 
     def test_map_refuses_flags_it_has_no_use_for(self):
         project = self.tmp / "earth-map"
@@ -437,7 +458,11 @@ class MapProject(unittest.TestCase):
             {body_id: body["width"] for body_id, body in manifest["bodies"].items()},
             {"earth": 10000, "earth_moon_1": 4096},
         )
-        self.assertIsNone(manifest["world"])
+        self.assertNotIn("world", manifest)
+        self.assertEqual(
+            (project / sh.services.cartography.WORLD_FILE).read_bytes(),
+            sh.services.BaseService.default_world_path().read_bytes(),
+        )
         for body_id, body in manifest["bodies"].items():
             width = body["width"]
             with self.subTest(body=body_id):

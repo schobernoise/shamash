@@ -6,7 +6,7 @@ from PySide6.QtCore import QFileSystemWatcher, QObject, QTimer, Signal
 
 import shamash as sh
 
-WORLD_FILE = "world.yml"
+WORLD_FILE = sh.services.cartography.WORLD_FILE
 STALE_REASONS = {
     "world changed": "the layers were not drawn from this world.yml yet: they are redrawn by themselves",
     "drawings not exported": "an SVG is newer than its PNGs: the export runs by itself",
@@ -96,9 +96,10 @@ def unchecked(directory: Path) -> Project:
         return Project(directory, error="no world yet")
     try:
         manifest = sh.services.cartography.read_manifest(directory)
+        world = sh.services.cartography.project_world(directory)
     except sh.core.exceptions.MapProjectError as error:
         return Project(directory, error=str(error))
-    return Project(directory, manifest, sh.services.cartography.project_world(directory))
+    return Project(directory, manifest, world)
 
 
 class ProjectWatcher(QObject):

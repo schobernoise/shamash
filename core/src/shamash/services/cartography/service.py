@@ -27,6 +27,7 @@ PROJECTIONS = (
 )
 
 MANIFEST = "map.yml"
+WORLD_FILE = "world.yml"
 MANIFEST_WIDTH = 4096
 EXPORT_SCRIPT = "export.sh"
 BUILD_SCRIPT = "build.sh"
@@ -263,14 +264,19 @@ class CartographyService:
         major: float = 30.0,
         minor: float = 10.0,
     ) -> None:
-        own_world = [Path(world_path).resolve()] if world_path else []
+        world = directory / WORLD_FILE
+        own_world = (
+            [world.resolve()]
+            if world_path and Path(world_path).resolve() == world.resolve()
+            else []
+        )
         if directory.exists() and [
             entry.resolve() for entry in directory.iterdir()
         ] not in ([], own_world):
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
                 "not empty; map init only starts a new project (a folder may hold "
-                "nothing but the world file it maps)",
+                "nothing but its {})".format(WORLD_FILE),
             )
         body = self._surface(entity_id)
         widths = {entity_id: width}
@@ -309,16 +315,16 @@ class CartographyService:
             for body_id, body_width in widths.items()
         }
 
+        directory.mkdir(parents=True, exist_ok=True)
+        if world_path is None:
+            sh.services.BaseService.new_world(world)
+        elif not own_world:
+            shutil.copyfile(world_path, world)
         manifest = {
             "shamash_core": sh.__version__,
-            "world": None if world_path is None else str(Path(world_path).resolve()),
             "body": entity_id,
             "grid": {"major": major, "minor": minor},
-            "refreshed": (
-                None
-                if world_path is None
-                else {"world": world_digest(Path(world_path))}
-            ),
+            "refreshed": {"world": world_digest(world)},
             "bodies": bodies,
         }
         for body_id, body_width in widths.items():
@@ -986,9 +992,15 @@ def _qgis_phase(directory: Path, phase: Path) -> dict:
     }
 
 
-def project_world(directory: Path) -> Path | None:
-    world = read_manifest(directory)["world"]
-    return None if world is None else directory / world
+def project_world(directory: Path) -> Path:
+    read_manifest(directory)
+    world = directory / WORLD_FILE
+    if not world.is_file():
+        raise sh.core.exceptions.MapProjectError(
+            str(directory),
+            "no {}: a project's world lives beside its {}".format(WORLD_FILE, MANIFEST),
+        )
+    return world
 
 
 def read_manifest(directory: Path) -> dict:
@@ -1006,12 +1018,13 @@ def read_manifest(directory: Path) -> dict:
 
 def checked_manifest(path: Path, manifest: dict) -> dict:
     missing = [
-        key for key in ("world", "body", "grid", "bodies") if key not in manifest
+        key for key in ("body", "grid", "bodies") if key not in manifest
     ]
     if missing:
         raise sh.core.exceptions.MapProjectError(
             str(path), "missing {}".format(", ".join(missing))
         )
+    _check_world_entry(path, manifest)
     for body_id, body in manifest["bodies"].items():
         if not isinstance(body, dict) or not {"width", "elevation"} <= set(body):
             raise sh.core.exceptions.MapProjectError(
@@ -1197,14 +1210,31 @@ def unmap_bodies(directory: Path, body_ids: list) -> None:
     sh.logger.info("Unmapped %s in %s; their folders stay", ", ".join(mapped), path)
 
 
+def _check_world_entry(path: Path, manifest: dict) -> None:
+    if "world" not in manifest:
+        return
+    own = path.parent / WORLD_FILE
+    named = manifest["world"]
+    if named is not None and (path.parent / named).resolve() == own.resolve():
+        return
+    fix = (
+        "write the seed world there with `shamash new {}`".format(own)
+        if named is None
+        else "move {} to {}".format(named, own)
+    )
+    raise sh.core.exceptions.MapProjectError(
+        str(path),
+        "world: {!r} is outside the project; a project's world is always its {}: "
+        "{}, then delete the world: line".format(named, WORLD_FILE, fix),
+    )
+
+
 def world_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def record_refresh(directory: Path) -> None:
     world = project_world(directory)
-    if world is None or not world.is_file():
-        return
     path = directory / MANIFEST
     round_trip = _round_trip()
     document = round_trip.load(path.read_text(encoding="utf-8"))

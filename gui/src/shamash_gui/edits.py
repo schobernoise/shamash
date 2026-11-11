@@ -9,16 +9,9 @@ from shamash_gui import info
 PAD_SAMPLES = 24
 PAD_RADII = {"Planet": (0.5, 1, 2, 4, 10), "Moon": (0.25, 0.5, 1, 1.5)}
 EDIT_ERRORS = (sh.core.exceptions.AppError, ValueError, OSError)
-SEED_WORLD_NOTICE = (
-    "This project uses the built-in seed world, which lives inside shamash and "
-    "can't be edited. Start a new world (sample Earth gives you an editable "
-    "copy of it) to get a world file of your own."
-)
 
 
 def notice(project) -> str:
-    if project.world is None:
-        return SEED_WORLD_NOTICE
     if project.world_error:
         return "The world file does not load, fix it with edit world file: {}".format(project.world_error)
     return ""

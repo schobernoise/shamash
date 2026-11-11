@@ -18,6 +18,7 @@ _EXPORTS = {
     "HYDROLOGY": _SERVICE,
     "Layer": _LAYERS,
     "MANIFEST": _SERVICE,
+    "WORLD_FILE": _SERVICE,
     "OBSERVER": _SERVICE,
     "PROJECTIONS": _SERVICE,
     "PLACEMENTS": _SERVICE,
@@ -64,6 +65,7 @@ if TYPE_CHECKING:
     from shamash.services.cartography.service import (
         APPS,
         MANIFEST,
+        WORLD_FILE,
         OBSERVER,
         PLACEMENTS,
         PROJECTIONS,

@@ -228,8 +228,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "init",
         help="Start a map project for a body and its moons.",
         description="Write DIRECTORY/<id>/map.svg for ENTITY_ID and each of "
-        "its moons, plus DIRECTORY/map.yml naming the world they came from "
-        "(-w, or the seed world). DIRECTORY must be empty or not exist.",
+        "its moons, DIRECTORY/map.yml, and DIRECTORY/world.yml: a copy of -w, "
+        "or of the seed world. A project's world is always its world.yml. "
+        "DIRECTORY must be empty, not exist, or hold only its world.yml.",
     )
     init.add_argument("entity_id", metavar="ENTITY_ID", help="Usually a Planet.")
     init.add_argument("directory", metavar="DIRECTORY", type=Path)
@@ -813,15 +814,13 @@ def in_project_world(action):
     def run_action(args: argparse.Namespace) -> None:
         if args.worldfile:
             raise ValueError(
-                "map {} takes no -w: the project's map.yml names its world".format(
+                "map {} takes no -w: a project's world is its world.yml".format(
                     args.map_action
                 )
             )
         world = sh.services.cartography.project_world(args.directory)
         with sh.god.scope():
-            sh.services.Worldloader().load(
-                world or sh.services.BaseService.default_world_path()
-            )
+            sh.services.Worldloader().load(world)
             action(args.directory)
 
     return run_action

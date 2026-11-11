@@ -31,7 +31,7 @@ def in_project(directory: Path, action):
     def run():
         world = sh.services.cartography.project_world(directory)
         with sh.god.scope():
-            sh.services.Worldloader().load(world or sh.services.BaseService.default_world_path())
+            sh.services.Worldloader().load(world)
             action(directory)
 
     return run

@@ -530,7 +530,15 @@ class MapProject(unittest.TestCase):
         self.assertEqual(
             sorted(found),
             sorted(
-                ["surface", "land", *channels, *grid, "shamash-grid-tropics", *orbits]
+                [
+                    "surface",
+                    "land",
+                    *channels,
+                    *grid,
+                    "shamash-grid-tropics",
+                    "shamash-grid-aurora",
+                    *orbits,
+                ]
             ),
         )
         for layer_id, layer in found.items():
@@ -648,6 +656,37 @@ class MapProject(unittest.TestCase):
             (90 - lat) / 180 * height for lat in (tropic, -tropic, polar, -polar)
         )
         self.assertOffsets(line_offsets(found["shamash-grid-tropics"], "H"), expected)
+
+    def test_auroral_ovals_ring_the_magnetic_poles(self):
+        width, height = 10000, 5000
+        project = self.init()
+        found = layers(project / "earth" / "map.svg")
+        d = found["shamash-grid-aurora"].find(SVG + "path").get("d")
+        points = [
+            (
+                math.radians(90 - float(y) / height * 180),
+                math.radians(float(x) / width * 360 - 180),
+            )
+            for x, y in re.findall(r"[ML]([\d.]+),([\d.]+)", d)
+        ]
+        north = (math.radians(80.59), math.radians(-72.68))
+        south = (-north[0], math.radians(107.32))
+        rings = [points[k * 361 : (k + 1) * 361] for k in range(4)]
+        self.assertEqual(len(points), 4 * 361)
+        for ring, pole, radius in zip(
+            rings, (north, north, south, south), (23.91, 18.91, 23.91, 18.91)
+        ):
+            for lat, lon in ring:
+                angle = math.degrees(
+                    math.acos(
+                        math.sin(lat) * math.sin(pole[0])
+                        + math.cos(lat) * math.cos(pole[0]) * math.cos(lon - pole[1])
+                    )
+                )
+                self.assertAlmostEqual(angle, radius, delta=0.02)
+        self.assertNotIn(
+            "shamash-grid-aurora", layers(project / "earth_moon_1" / "map.svg")
+        )
 
     def assertOffsets(self, actual, expected):
         self.assertEqual(len(actual), len(expected))

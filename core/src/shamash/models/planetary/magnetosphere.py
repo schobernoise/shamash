@@ -1,7 +1,12 @@
+import math
 from dataclasses import dataclass, field
 
 import shamash as sh
 from naturedynamics.astrophysics import magnetism
+
+
+# Heuristic: Artifexian's ovals are 3-6 deg wide; no primary source for a width found.
+AURORAL_OVAL_WIDTH = math.radians(5.0)
 
 
 @dataclass(kw_only=True, repr=False)
@@ -15,6 +20,29 @@ class Magnetosphere(sh.models.Metaphysical):
             "parent_star's mass_loss_rate/wind_velocity -- a star with "
             "no wind data raises MissingModelDataError.",
         }
+    )
+
+    magnetic_pole_offset: float = field(
+        default=0.0,
+        metadata={
+            "domain": sh.utils.span(0, 180, sh.utils.units.AngleUnit.DEG),
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "Angle between the magnetic dipole's north pole "
+            "and the spin axis, 0-180°. Earth ≈ 9.4° (IGRF-13, 2020). 0 puts "
+            "the magnetic poles on the geographic ones.",
+        },
+    )
+    magnetic_pole_longitude: float = field(
+        default=0.0,
+        metadata={
+            "domain": sh.utils.span(-180, 180, sh.utils.units.AngleUnit.DEG),
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "Longitude the north magnetic pole leans towards, "
+            "-180-180°. Earth ≈ -72.7° (IGRF-13, 2020), north of Canada. Only "
+            "matters once magnetic_pole_offset is above 0°.",
+        },
     )
 
     def _body_and_star(self):
@@ -131,3 +159,46 @@ class Magnetosphere(sh.models.Metaphysical):
     def shielded(self) -> bool:
         body, _ = self._body_and_star()
         return self.magnetopause_standoff > body.radius
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="(lat, lon) where the magnetic dipole's northern axis "
+        "meets the surface, from magnetic_pole_offset and "
+        "magnetic_pole_longitude. Earth: 80.6°N 72.7°W.",
+    )
+    def north_magnetic_pole(self) -> tuple[float, float]:
+        return (math.pi / 2 - self.magnetic_pole_offset, self.magnetic_pole_longitude)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="(lat, lon) of the southern magnetic pole: antipodal to "
+        "north_magnetic_pole, since the field is a dipole. Earth: 80.6°S "
+        "107.3°E.",
+    )
+    def south_magnetic_pole(self) -> tuple[float, float]:
+        lat, lon = self.north_magnetic_pole
+        return (-lat, lon + math.pi if lon <= 0 else lon - math.pi)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AngleUnit.RAD,
+        export_unit=sh.utils.units.AngleUnit.DEG,
+        description="The auroral oval's (equatorward, poleward) edges in "
+        "magnetic latitude, around both magnetic poles. The poleward edge is "
+        "the last closed dipole field line, which crosses the equator at the "
+        "magnetopause; the oval is a fixed 5° wide (Artifexian's 3-6°). "
+        "Earth: 66.1-71.1° against an observed ~67° at midnight to ~76° at "
+        "noon. Null for an unshielded body.",
+    )
+    def auroral_oval(self) -> tuple[float, float] | None:
+        if not self.shielded:
+            return None
+        body, _ = self._body_and_star()
+        poleward = math.pi / 2 - magnetism.polar_cap_colatitude(
+            body.radius, self.magnetopause_standoff
+        )
+        return (poleward - AURORAL_OVAL_WIDTH, poleward)

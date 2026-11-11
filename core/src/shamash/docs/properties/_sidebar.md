@@ -141,13 +141,18 @@
 
 - Magnetosphere
   - [description](/properties/Magnetosphere/description.md)
+  - [magnetic_pole_longitude](/properties/Magnetosphere/magnetic_pole_longitude.md)
+  - [magnetic_pole_offset](/properties/Magnetosphere/magnetic_pole_offset.md)
   - [name](/properties/Magnetosphere/name.md)
   - [parent_moon_or_planet](/properties/Magnetosphere/parent_moon_or_planet.md)
+  - [auroral_oval](/properties/Magnetosphere/auroral_oval.md)
   - [bow_shock_distance](/properties/Magnetosphere/bow_shock_distance.md)
   - [magnetopause_standoff](/properties/Magnetosphere/magnetopause_standoff.md)
   - [magnetosheath_thickness](/properties/Magnetosphere/magnetosheath_thickness.md)
   - [magnetotail_length](/properties/Magnetosphere/magnetotail_length.md)
+  - [north_magnetic_pole](/properties/Magnetosphere/north_magnetic_pole.md)
   - [shielded](/properties/Magnetosphere/shielded.md)
+  - [south_magnetic_pole](/properties/Magnetosphere/south_magnetic_pole.md)
   - [stellar_wind_density](/properties/Magnetosphere/stellar_wind_density.md)
   - [stellar_wind_pressure](/properties/Magnetosphere/stellar_wind_pressure.md)
 

@@ -120,6 +120,12 @@ world:
       name: Terran Magnetosphere
       description: The magnetic cavity shielding our home planet.
       parent_moon_or_planet: earth
+      magnetic_pole_offset:
+        value: 9.41
+        unit: deg
+      magnetic_pole_longitude:
+        value: -72.68
+        unit: deg
     - type: Tectonics
       id: earth_tectonics
       name: Terran Tectonics

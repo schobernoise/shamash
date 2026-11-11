@@ -318,3 +318,37 @@ class AstronomyPorts(unittest.TestCase):
             self.assertEqual(
                 sh.god.summons("eccentric").habitable_zone_orbit, (False, True)
             )
+
+
+class AuroralOvals(unittest.TestCase):
+    def test_earth(self):
+        with computed():
+            magnetosphere = sh.god.summons("earth_magnetosphere")
+            equatorward, poleward = (
+                u.from_si(edge, u.AngleUnit.DEG) for edge in magnetosphere.auroral_oval
+            )
+            self.assertAlmostEqual(poleward, 71.09, places=2)
+            self.assertAlmostEqual(poleward - equatorward, 5.0, places=9)
+            for pole, expected in (
+                (magnetosphere.north_magnetic_pole, (80.59, -72.68)),
+                (magnetosphere.south_magnetic_pole, (-80.59, 107.32)),
+            ):
+                for got, wanted in zip(pole, expected):
+                    self.assertAlmostEqual(u.from_si(got, u.AngleUnit.DEG), wanted)
+
+    def test_no_offset_puts_the_poles_on_the_spin_axis(self):
+        world = seed_world(Magnetosphere={"magnetic_pole_offset": 0.0})
+        with computed(world):
+            magnetosphere = sh.god.summons("earth_magnetosphere")
+            self.assertAlmostEqual(
+                u.from_si(magnetosphere.north_magnetic_pole[0], u.AngleUnit.DEG), 90
+            )
+            self.assertAlmostEqual(
+                u.from_si(magnetosphere.south_magnetic_pole[0], u.AngleUnit.DEG), -90
+            )
+
+    def test_an_unshielded_body_has_no_oval(self):
+        with computed(seed_world(Planet={"core_liquid_fraction": 0.0})):
+            magnetosphere = sh.god.summons("earth_magnetosphere")
+            self.assertFalse(magnetosphere.shielded)
+            self.assertIsNone(magnetosphere.auroral_oval)

@@ -752,7 +752,42 @@ class CartographyService:
                 dash=(24 * scale, 12 * scale),
             )
             grid.append(sublayer)
+
+        rings = self._auroral_rings(body_id)
+        if rings:
+            sublayer = sh.services.svg.owned_layer(
+                "shamash-grid-aurora", "auroral ovals"
+            )
+            sh.services.svg.lines(
+                sublayer,
+                " ".join(sh.services.svg.track(ring, width) for ring in rings),
+                "#30a050",
+                3.0 * scale,
+            )
+            grid.append(sublayer)
         return grid
+
+    def _auroral_rings(self, body_id: str) -> list:
+        magnetosphere = sh.god.summons_companion(body_id, sh.models.Magnetosphere)
+        if magnetosphere is None:
+            return []
+        try:
+            oval = magnetosphere.auroral_oval
+        except sh.core.exceptions.MissingModelDataError as error:
+            sh.logger.warning(
+                "%s's map is drawn without auroral ovals: %s", body_id, error.message
+            )
+            return []
+        if oval is None:
+            return []
+        return [
+            _small_circle(*pole, math.pi / 2 - edge)
+            for pole in (
+                magnetosphere.north_magnetic_pole,
+                magnetosphere.south_magnetic_pole,
+            )
+            for edge in oval
+        ]
 
     def _circles_of_latitude(self, body_id: str) -> tuple:
         body = sh.god.summons(body_id)
@@ -769,6 +804,27 @@ class CartographyService:
             return ()
         polar = 90.0 - tropic
         return (tropic, -tropic, polar, -polar)
+
+
+def _small_circle(lat, lon, radius, step=math.radians(1.0)) -> list:
+    points = []
+    for k in range(round(2 * math.pi / step) + 1):
+        bearing = k * step
+        point_lat = math.asin(
+            math.sin(lat) * math.cos(radius)
+            + math.cos(lat) * math.sin(radius) * math.cos(bearing)
+        )
+        point_lon = lon + math.atan2(
+            math.sin(bearing) * math.sin(radius) * math.cos(lat),
+            math.cos(radius) - math.sin(lat) * math.sin(point_lat),
+        )
+        points.append(
+            (
+                math.degrees(point_lat),
+                (math.degrees(point_lon) + 180) % 360 - 180,
+            )
+        )
+    return points
 
 
 def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> None:

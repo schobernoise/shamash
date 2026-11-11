@@ -118,3 +118,41 @@ class Spans(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FormSchema(unittest.TestCase):
+    def test_the_schema_carries_every_static_span_and_choice_in_export_units(self):
+        described = sh.utils.describe_entities()["entities"]
+        for type_name, cls in sh.models.ENTITY_TYPES.items():
+            entries = {entry["name"]: entry for entry in described[type_name]["fields"]}
+            for field in dataclasses.fields(cls):
+                if field.name == "_id":
+                    continue
+                with self.subTest(type=type_name, field=field.name):
+                    entry = entries[field.name]
+                    choices = sh.utils.decorators.field_choices(field)
+                    self.assertEqual(
+                        entry["choices"], None if choices is None else [list(c) for c in choices]
+                    )
+                    if sh.utils.schema._is_contextual(field):
+                        self.assertIsNone(entry["span"])
+                        continue
+                    declared = sh.utils.field_span(field)
+                    self.assertEqual(entry["span"] is None, declared is None)
+        mass = next(e for e in described["Star"]["fields"] if e["name"] == "mass")
+        self.assertAlmostEqual(mass["span"]["low"], 0.075)
+        self.assertEqual(mass["span"]["scale"], "log")
+        parent = next(e for e in described["Moon"]["fields"] if e["name"] == "parent_planet")
+        self.assertEqual(parent["parents"], ["Planet"])
+
+    def test_the_sun_among_the_reference_stars_is_the_seed_worlds_star(self):
+        name, mass, temperature, luminosity, main_sequence = sh.utils.references.STARS[0]
+        self.assertEqual((name, main_sequence), ("Sun", True))
+        with computed():
+            sol = sh.god.summons("sol")
+            for got, wanted in (
+                (sol.mass / sh.utils.units.to_si(1, sh.utils.units.MassUnit.MSOL), mass),
+                (sol.temperature, temperature),
+                (sol.luminosity / 3.828e26, luminosity),
+            ):
+                self.assertAlmostEqual(got / wanted, 1, delta=0.005)

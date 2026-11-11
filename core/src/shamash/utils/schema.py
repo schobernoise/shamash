@@ -23,6 +23,58 @@ def _unit_names(units) -> Dict[str, Any]:
     return entry
 
 
+def _in_export_unit(value, units, entity=None):
+    if units is None:
+        return value
+    si_unit, export_unit = units
+    export_unit = sh.utils.decorators.resolve_export_unit(export_unit, entity)
+    return sh.utils.units.convert(value, si_unit, export_unit or si_unit)
+
+
+def _span_entry(declared, units, entity=None) -> Dict[str, Any] | None:
+    if declared is None or (units and callable(units[1]) and entity is None):
+        return None
+    low, high, scale, plausible = declared
+    return {
+        "low": _in_export_unit(low, units, entity),
+        "high": _in_export_unit(high, units, entity),
+        "scale": scale,
+        "plausible": plausible,
+    }
+
+
+def _is_contextual(field) -> bool:
+    return any(
+        callable(field.metadata.get(key))
+        for key in (sh.utils.decorators.PLAUSIBLE_KEY, sh.utils.decorators.DOMAIN_KEY)
+    ) or callable(field.metadata.get(sh.utils.decorators.EXPORT_UNIT_KEY))
+
+
+def field_form(field) -> Dict[str, Any]:
+    units = sh.utils.field_units(field)
+    choices = sh.utils.decorators.field_choices(field)
+    presets = sh.utils.decorators.field_presets(field)
+    return {
+        "span": None
+        if _is_contextual(field)
+        else _span_entry(sh.utils.decorators.field_span(field), units),
+        "choices": None if choices is None else [list(c) for c in choices],
+        "presets": None if presets is None else list(presets),
+        "parents": sh.services.legal_parent_types(field)
+        if sh.utils.field_parent_needs(field)
+        else None,
+    }
+
+
+def entity_spans(entity) -> Dict[str, Any]:
+    spans = {}
+    for f in dataclasses.fields(entity):
+        declared = sh.utils.decorators.field_span(f, entity)
+        if declared is not None:
+            spans[f.name] = _span_entry(declared, sh.utils.field_units(f), entity)
+    return spans
+
+
 def describe_entities() -> Dict[str, Any]:
     entities: Dict[str, Any] = {}
     for type_name, cls in sorted(sh.models.ENTITY_TYPES.items()):
@@ -37,6 +89,7 @@ def describe_entities() -> Dict[str, Any]:
                     "required": f.name in required,
                     "description": sh.utils.field_description(f),
                     **_unit_names(sh.utils.field_units(f)),
+                    **field_form(f),
                 }
             )
 
@@ -47,11 +100,23 @@ def describe_entities() -> Dict[str, Any]:
                     continue
                 if isinstance(attr, (property, cached_property)):
                     seen.add(name)
+                    units = sh.utils.property_units(cls, name)
+                    band = sh.utils.decorators.property_band(cls, name)
                     computed.append(
                         {
                             "name": name,
                             "description": sh.utils.property_description(cls, name),
-                            **_unit_names(sh.utils.property_units(cls, name)),
+                            **_unit_names(units),
+                            "span": _span_entry(
+                                sh.utils.decorators.property_span(cls, name), units
+                            ),
+                            "band": None
+                            if band is None
+                            else {
+                                "low": _in_export_unit(band[0], units),
+                                "high": _in_export_unit(band[1], units),
+                                "label": band[2],
+                            },
                         }
                     )
 

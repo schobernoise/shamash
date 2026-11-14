@@ -1,0 +1,712 @@
+\documentclass[10pt,journal,twocolumn,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{csquotes}
+\usepackage{amsmath,amssymb}
+\usepackage[locale=DE,per-mode=symbol,group-minimum-digits=5]{siunitx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{microtype}
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=4,doi=true,url=true]{biblatex}
+\addbibresource{references.bib}
+\usepackage[hidelinks]{hyperref}
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\Msun}{M_\odot}
+\newcommand{\Lsun}{L_\odot}
+\newcommand{\Rsun}{R_\odot}
+\newcommand{\E}{\oplus}
+\graphicspath{{figures/}}
+\sisetup{exponent-product=\cdot}
+\DeclareSIUnit\year{a}
+\DeclareSIUnit\Myr{Myr}
+\DeclareSIUnit\au{AE}
+
+\begin{document}
+
+\title{shamash: Rechenkette und Karten-Workflow\\{\large Von der Sternmasse bis zur Köppen-Karte: alle Schritte, Parameter und Formeln}}
+\author{Fabian~Schober\thanks{Stand: 14.~November~2026, shamash-core~2026.9.0, shamash-orogen~0.5.0. Aus dem Quelltext erzeugt; maßgeblich ist der Code, nicht dieses Dokument.}}
+\maketitle
+
+\begin{abstract}
+shamash berechnet aus wenigen Eingaben einer Weltdatei (\code{world.yml}) die physikalischen Eigenschaften eines Sternsystems und erzeugt daraus Karten eines Planeten: Plattentektonik, Topographie, Klima, Gewässer, Wüsten und Siedlungen. Dieses Dokument schlüsselt beide Teile auf. Teil~1 folgt der Ableitungskette Stern, Orbit, Planet, Mond, Atmosphäre, Magnetosphäre, Biosphäre, Tektonik und nennt zu jeder berechneten Eigenschaft die Formel, ihre Parameter und die Quelle. Teil~2 folgt dem Karten-Workflow von den erzeugten Platten bis zur Köppen-Geiger-Klassifikation. Alle Formeln sind so wiedergegeben, wie sie der Code rechnet; die Beispielwerte stammen aus der mitgelieferten Welt (Sol, Erde, Mond), die Abbildungen aus einem dokumentierten Lauf mit erzeugten Platten. Abweichungen zwischen Code und bestehender Dokumentation sind in Abschnitt~\ref{sec:grenzen} gesammelt.
+\end{abstract}
+
+\section{Überblick}
+
+shamash besteht aus drei Python-Paketen. \emph{naturedynamics} ist eine Formelsammlung in SI-Einheiten. \emph{shamash-core} hält das Weltmodell: Entitäten als Dataclasses, deren Felder die Eingaben und deren Properties die berechneten Größen sind. \emph{shamash-orogen} enthält die Algorithmen auf dem Längen-Breiten-Gitter (Platten, Relief, Klima, Wasser). Abb.~\ref{fig:pipeline} zeigt den Datenfluss.
+
+Jede berechnete Eigenschaft ist eine reine Funktion der Eingaben; es gibt keinen gespeicherten Zwischenzustand. Intern wird ausschließlich in SI gerechnet, die Einheiten der Weltdatei (\si{\Msun}, AE, Gyr \dots) werden beim Laden umgerechnet. Größen, die entlang der Bahn schwanken, erscheinen als Paar (Perihel, Aphel).
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 5mm, font=\footnotesize,
+  box/.style={draw, rounded corners=1.5pt, inner sep=3pt, align=center, minimum height=8mm},
+  arr/.style={-{Stealth[length=1.6mm]}, line width=0.4pt}]
+\node[box] (world) {\texttt{world.yml}\\Eingaben};
+\node[box, right=of world] (chain) {Ableitungskette\\(core, Abschn.~\ref{sec:kette})};
+\node[box, right=of chain] (plates) {\texttt{map plates}\\Platten, Kontinente};
+\node[box, right=of plates] (tect) {\texttt{map tectonics}\\Rekonstruktion};
+\node[box, right=of tect] (terr) {\texttt{map terrain}\\DEM};
+\node[box, below=7mm of terr] (clim) {\texttt{map climate}\\EBM, Köppen};
+\node[box, left=of clim] (ero) {\texttt{map erosion}\\Flüsse, Gletscher};
+\node[box, left=of ero] (hyd) {\texttt{map hydrology}\\Flüsse, Seen};
+\node[box, left=of hyd] (des) {\texttt{map deserts}\\Sandmeere};
+\node[box, left=of des] (net) {\texttt{map networks}\\Städte, Straßen};
+\draw[arr] (world) -- (chain);
+\draw[arr] (chain) -- (plates);
+\draw[arr] (plates) -- (tect);
+\draw[arr] (tect) -- (terr);
+\draw[arr] (terr) -- (clim);
+\draw[arr] (clim) -- (ero);
+\draw[arr] (ero) -- (hyd);
+\draw[arr] (hyd) -- (des);
+\draw[arr] (des) -- (net);
+\draw[arr] (chain.south) |- ++(0,-2.5mm) -| ([xshift=3mm]clim.north);
+\end{tikzpicture}
+\caption{Datenfluss. Die Ableitungskette liefert \texttt{map plates} die Tektonik-Kennzahlen und \texttt{map climate} die Planetenparameter; alle weiteren Schritte lesen die Raster des jeweils vorigen. Die Reihenfolge ist die von \texttt{map build}.}
+\label{fig:pipeline}
+\end{figure*}
+
+\section{Die Ableitungskette}
+\label{sec:kette}
+
+Abb.~\ref{fig:abh} zeigt, welche Entität welche liest. Die Beispielspalten der Tabellen sind die Ausgabe von \code{shamash -p} für die mitgelieferte Welt.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 7mm, font=\footnotesize,
+  box/.style={draw, rounded corners=1.5pt, inner sep=3pt, minimum width=19mm, minimum height=5.5mm},
+  arr/.style={-{Stealth[length=1.6mm]}, line width=0.4pt}]
+\node[box] (star) {Star};
+\node[box, below=of star] (orbit) {Orbit};
+\node[box, below=of orbit] (planet) {Planet};
+\node[box, left=of planet] (moon) {Moon};
+\node[box, right=of planet] (atm) {Atmosphere};
+\node[box, below=of planet] (mag) {Magnetosphere};
+\node[box, below=of atm] (bio) {Biosphere};
+\node[box, below=of moon] (tec) {Tectonics};
+\draw[arr] (star) -- (orbit);
+\draw[arr] (orbit) -- (planet);
+\draw[arr] (star.west) -| (moon.north);
+\draw[arr] (planet) -- (moon);
+\draw[arr] (planet) -- (atm);
+\draw[arr] (planet) -- (mag);
+\draw[arr] (atm) -- (bio);
+\draw[arr] (planet) -- (tec.north east);
+\draw[arr] (star.east) -| (atm.north);
+\end{tikzpicture}
+\caption{Abhängigkeiten der Entitäten. Ein Pfeil $A \to B$ heißt: $B$ liest Eigenschaften von $A$. Star wird außerdem von Magnetosphere (Wind), Biosphere (Spektrum) und Tectonics (Alter) gelesen.}
+\label{fig:abh}
+\end{figure}
+
+\subsection{Stern}
+
+Eingaben sind Masse $M$ und Alter $t$, optional Massenverlustrate $\dot M$ und Windgeschwindigkeit $v_w$ (nur für die Magnetosphäre). Sol: $M=\SI{1}{\Msun}$, $t=\SI{4.6}{Gyr}$, $\dot M=\SI{1.26e9}{\kilogram\per\second}$, $v_w=\SI{400}{\kilo\metre\per\second}$.
+
+\paragraph{Radius} Vereinfachte Hauptreihenbeziehung nach Artifexian~\cite{artifexian}:
+\begin{equation}
+\frac{R}{\Rsun}=\left(\frac{M}{\Msun}\right)^{k},\qquad
+k=\begin{cases}0{,}8 & M<\Msun\\ 0{,}57 & M\ge \Msun\end{cases}
+\end{equation}
+
+\paragraph{Leuchtkraft} Masse-Leuchtkraft-Beziehung mit Altersterm,
+\begin{equation}
+L=\Lsun\left(\frac{M}{\Msun}\right)^{3{,}5}\left(1+0{,}3\,\min\!\left(\frac{t}{t_\mathrm{MS}},1\right)\right),
+\label{eq:lum}
+\end{equation}
+wobei der Altersterm im aktuellen Code wirkungslos ist (Abschnitt~\ref{sec:grenzen}); effektiv gilt $L=\Lsun (M/\Msun)^{3{,}5}$.
+
+\paragraph{Lebensdauer} $t_\mathrm{MS}=\SI{e10}{\year}\cdot(M/\Msun)^{-2{,}5}$ für $M>\SI{0.43}{\Msun}$, sonst $\SI{e10}{\year}\cdot(M/\Msun)^{-1}$.
+
+\paragraph{Temperatur} Stefan-Boltzmann, nach $T$ aufgelöst:
+\begin{equation}
+T_\mathrm{eff}=\left(\frac{L}{4\pi R^{2}\sigma}\right)^{1/4}
+\end{equation}
+Die Spektralklasse folgt aus $T_\mathrm{eff}$ über feste Temperaturbänder (O~\num{50000}--\num{30000}, B bis \num{10000}, A bis \num{7500}, F bis \num{6000}, G bis \num{5200}, K bis \num{3700}, M bis \SI{2400}{\kelvin}); die Unterklasse ist $10\,(T_\mathrm{hoch}-T)/(T_\mathrm{hoch}-T_\mathrm{tief})$.
+
+\paragraph{Kerntemperatur} Virialsatz, $T_c = G M m_p/(2 k_B R)$.
+
+\paragraph{Farbe} Planck-Spektrum bei $T_\mathrm{eff}$, mit den CIE-1931-Normspektralwertfunktionen von \SIrange{380}{780}{\nano\metre} zu XYZ integriert, auf Farbart normiert, mit der sRGB-Matrix (D65) und der sRGB-Gammakurve zu RGB.
+
+\paragraph{Helligkeit} $M_\mathrm{bol}=4{,}83-2{,}5\log_{10}(L/\Lsun)$.
+
+\paragraph{Habitable Zone} Flussgrenzen \num{1.1} und \num{0.53} in Einheiten der Solarkonstante, nach Kasting et~al.~\cite{kasting1993}:
+\begin{equation}
+d_\mathrm{innen}=\sqrt{\frac{L/\Lsun}{1{,}1}}\ \si{\au},\qquad
+d_\text{außen}=\sqrt{\frac{L/\Lsun}{0{,}53}}\ \si{\au}
+\end{equation}
+
+\paragraph{Frostgrenze} $r=\SI{2.7}{\au}\,(L/\Lsun)^{1/2}$ nach Hayashi~\cite{hayashi1981}, gelesen über Lecar et~al.~\cite{lecar2006}.
+
+\paragraph{Gürtel} Asteroidengürtel zwischen den 4:1- und 2:1-Resonanzen des innersten, Kuipergürtel zwischen den 2:3- und 1:2-Resonanzen des äußersten Planeten mit $M\ge 10\,M_\E$: $a'=a\,(P'/P)^{2/3}$.
+
+\begin{table}[t]
+\caption{Stern: berechnete Größen für Sol}
+\label{tab:star}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lL@{}}
+\toprule
+Eigenschaft & Wert \\
+\midrule
+\code{radius} & \SI{1.000}{\Rsun} \\
+\code{luminosity} & \SI{3.828e26}{\watt} \\
+\code{temperature} & \SI{5770.8}{\kelvin}, Klasse G2.9 \\
+\code{core_temperature} & \SI{1.155e7}{\kelvin} \\
+\code{max_age} & \SI{10.0}{Gyr} \\
+\code{density} & \SI{1408}{\kilogram\per\cubic\metre} \\
+\code{magnitude} & \num{4.83} \\
+\code{habitable_zone} & \SIrange{0.953}{1.374}{\au} \\
+\code{frost_line} & \SI{2.7}{\au} \\
+\code{star_color} & \texttt{\#FFF1EA} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Orbit}
+
+Eingaben: große Halbachse $a$, Exzentrizität $e$, Inklination, Länge der Periapsis $\varpi$, optional Knotenlänge; dazu der Zentralkörper mit Masse $M$.
+\begin{align}
+r_p &= a(1-e), & r_a &= a(1+e)\\
+P &= 2\pi\sqrt{\frac{a^{3}}{GM}}, & v(r) &= \sqrt{GM\left(\frac{2}{r}-\frac{1}{a}\right)}
+\end{align}
+(Kepler III, Vis-viva). Für die Erdbahn: $P=\SI{3.1558e7}{\second}$, $v_p=\SI{30.29}{\kilo\metre\per\second}$, $v_a=\SI{29.29}{\kilo\metre\per\second}$. Die wahre Anomalie zu einem Zeitpunkt wird nicht berechnet; shamash kennt keine Epoche. Positionen entlang der Bahn (Klima, Blender-Szene) lösen die Kepler-Gleichung $M=E-e\sin E$ per Newton-Verfahren und nutzen $\tan\frac f2=\sqrt{\frac{1+e}{1-e}}\tan\frac E2$ sowie $r=a(1-e^{2})/(1+e\cos f)$ in der Notation von Murray \& Dermott~\cite{murray1999}.
+
+\subsection{Planet}
+
+Eingaben: Masse $M$, mittlere Dichte $\rho$, Bond-Albedo $A$, \code{greenhouse_effect} $\varepsilon$, Rotationsperiode $T_\mathrm{rot}$, Achsneigung $\epsilon$, Beobachterhöhe $h$; optional das Innere: Kernmassenanteil $x_c$ (\%), Kerndichte $\rho_c$, flüssiger Kernanteil $f_l$ (\%).
+
+\paragraph{Körper} homogene Kugel:
+\begin{align}
+R&=\left(\frac{3M}{4\pi\rho}\right)^{1/3}, & g&=\frac{GM}{R^{2}}, & v_\mathrm{esc}&=\sqrt{\frac{2GM}{R}}
+\end{align}
+\code{gravity} wertet $g$ bei $R+h$ aus. Wendekreise liegen bei $\min(\epsilon,\pi-\epsilon)$, Polarkreise bei $\pi/2$ minus diesem Wert.
+
+\paragraph{Stern am Himmel} Winkeldurchmesser $2R_\star/d$, Fluss $S=L/(4\pi d^{2})$, scheinbare Helligkeit $m=M_\mathrm{bol}+5\log_{10}(d/\SI{10}{pc})$, jeweils bei $d=r_p$ und $d=r_a$.
+
+\paragraph{Oberflächentemperatur} Strahlungsgleichgewicht mit effektiver Emissivität:
+\begin{equation}
+T_s=\left(\frac{S\,(1-A)}{4\,\varepsilon\,\sigma}\right)^{1/4}
+\label{eq:ts}
+\end{equation}
+$\varepsilon=1$ ist der schwarze Körper ohne Treibhauseffekt, kleinere Werte sind wärmer; Erde $\varepsilon=\num{0.615}$.
+
+\paragraph{Gezeiten} Gradient der Gezeitenbeschleunigung eines Körpers der Masse $M_1$ im Abstand $d$ über den Radius $R$:
+\begin{equation}
+\frac{\partial a}{\partial r}\,R=\frac{2GM_1R}{d^{3}}
+\end{equation}
+\code{max_total_tidal_forces} addiert den Stern am Perihel und alle Monde an ihrer Periapsis.
+
+\paragraph{Inneres} $M_c=x_cM/100$, $R_c=(3M_c/4\pi\rho_c)^{1/3}$, Manteldichte $\rho_m=(M-M_c)/\bigl(\tfrac43\pi(R^{3}-R_c^{3})\bigr)$.
+
+\paragraph{Dynamo} Skalierung vom Busse-Typ, relativ zur Erde:
+\begin{equation}
+m=m_\E\,\frac{f_l}{100}\sqrt{\frac{\rho_c}{\rho_{c,\E}}}\;\frac{\omega}{\omega_\E}\left(\frac{R_c}{R_{c,\E}}\right)^{4},\quad \omega=\frac{2\pi}{T_\mathrm{rot}}
+\end{equation}
+mit $m_\E=\SI{7.75e22}{\ampere\square\metre}$, $\rho_{c,\E}=\SI{10900}{\kilogram\per\cubic\metre}$, $R_{c,\E}=\SI{3485}{\kilo\metre}$. Dipolfeld an der Oberfläche: $B_\mathrm{eq}=\mu_0 m/(4\pi R^{3})$, $B_\mathrm{pol}=2B_\mathrm{eq}$.
+
+\begin{table}[t]
+\caption{Planet: berechnete Größen für die Erde}
+\label{tab:planet}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lL@{}}
+\toprule
+Eigenschaft & Wert (Perihel, Aphel) \\
+\midrule
+\code{radius} & \SI{0.99997}{R_\E} \\
+\code{surface_gravity} & \SI{9.821}{\metre\per\square\second} \\
+\code{escape_velocity} & \SI{11186}{\metre\per\second} \\
+\code{main_star_apparent_brightness} & \SI{1407.8}{}, \SI{1316.8}{\watt\per\square\metre} \\
+\code{surface_temperature} & \SI{289.3}{}, \SI{284.5}{\kelvin} \\
+\code{main_star_apparent_size} & \ang{0.542}, \ang{0.524} \\
+\code{core_radius} & \SI{3490}{\kilo\metre} \\
+\code{mantle_density} & \SI{4454}{\kilogram\per\cubic\metre} \\
+\code{magnetic_moment} & \SI{7.48e22}{\ampere\square\metre} \\
+\code{surface_magnetic_field_equatorial} & \SI{28.9}{\micro\tesla} \\
+\code{habitability} & \num{1.000} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Habitabilität}
+
+Elf Faktoren $s_i\in[0,1]$ mit Gewichten $w_i$ (Tabelle~\ref{tab:hab}) werden als gewichtetes geometrisches Mittel verrechnet:
+\begin{equation}
+H=\exp\!\left(\frac{\sum_i w_i\ln s_i}{\sum_i w_i}\right),\qquad H=0\ \text{falls ein}\ s_i=0
+\end{equation}
+Zwei Formen kommen vor. Ein \emph{Band} ist 1 innerhalb $[l,h]$ und fällt außerhalb als $\max(0{,}01;\,e^{-(\Delta/s)^{2}})$ mit Abstand $\Delta$ zur nächsten Grenze. Eine \emph{Rampe} steigt linear von 0 bei $z$ auf 1 bei $o$ und ist nach unten bei \num{0.01} begrenzt. Die Gewichte und Toleranzen sind eine Setzung, keine Herleitung.
+
+\begin{table}[t]
+\caption{Habitabilitätsfaktoren}
+\label{tab:hab}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lcL@{}}
+\toprule
+Faktor & $w$ & Form \\
+\midrule
+\code{habitable_zone} & 3 & Band $[d_\mathrm{innen},d_\text{außen}]$ auf $a$, $s=0{,}3$ der Breite \\
+\code{stellar_mass} & 1 & Band \SIrange{0.5}{1.4}{\Msun}, $s=0{,}3$ \\
+\code{stellar_age} & 1 & Rampe \SIrange{0.5}{3.5}{Gyr} \\
+\code{atmosphere_present} & 3 & 1 oder 0 (Veto) \\
+\code{atmospheric_oxygen} & 2 & Band 15--25\,\% O$_2$, $s=8$ \\
+\code{atmospheric_carbon_dioxide} & 2 & Band 0--0{,}5\,\% CO$_2$, $s=1{,}5$ \\
+\code{atmospheric_pressure} & 2 & Band \SIrange{0.5}{2}{atm}, $s=0{,}6$ \\
+\code{surface_temperature} & 3 & Band \SIrange{273}{323}{\kelvin} auf dem Mittel, $s=25$ \\
+\code{atmosphere_retention} & 2 & Rampe $v_\mathrm{esc}$ \SIrange{3}{7}{\kilo\metre\per\second} \\
+\code{magnetic_shielding} & 1 & Rampe $R_\mathrm{mp}/R$ 1--3, Boden \num{0.25} \\
+\code{orbital_stability} & 3 & 1 oder 0 (nur Monde) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Mond}
+
+Eingaben: Masse, Dichte, Bond- und geometrische Albedo, Bahn um den Planeten. Radius, Fluchtgeschwindigkeit und Gezeitengradient wie beim Planeten.
+
+\paragraph{Stabile Zone} Innen die Roche-Grenze, außen der halbe Hill-Radius am Perihel des Planeten:
+\begin{align}
+d_\mathrm{Roche}&=2{,}44\,R_p\left(\frac{\rho_p}{\rho_m}\right)^{1/3}\\
+r_\text{außen}&=0{,}5\;r_{p}\left(\frac{M_p}{3M_\star}\right)^{1/3}
+\end{align}
+\code{stable} ist wahr, wenn die Apoapsis des Mondes unter $r_\text{außen}$ liegt. Erdmond: \SI{18365}{\kilo\metre} bis \SI{735777}{\kilo\metre}.
+
+\paragraph{Gezeiten} nach Worldbuilding Pasta~\cite{wbpasta}: Gleichgewichtshub, den der Planet (Masse $m$) auf dem Mond (Masse $M$, Radius $r$) im Abstand $d$ erzeugt, und Gezeitenperiode aus Tageslänge und Monat:
+\begin{equation}
+h=\frac{m}{M}\left(\frac{r}{d}\right)^{3}r,\qquad
+T_\mathrm{tide}=\frac{T_\mathrm{Tag}\,T_\mathrm{Monat}}{2\,(T_\mathrm{Monat}-T_\mathrm{Tag})}
+\end{equation}
+Erdmond: $h=\SI{11.1}{}$ bis \SI{15.4}{\metre}, $T_\mathrm{tide}=\SI{44706}{\second}$ (\SI{12.42}{\hour}).
+
+\paragraph{Kalender und Helligkeit} Monate pro Jahr $=P_\mathrm{Jahr}/P_\mathrm{syn}$ mit $P_\mathrm{syn}=|1/P_\mathrm{Monat}-1/P_\mathrm{Jahr}|^{-1}$ (Erde: \num{12.31}). Reflektierte Leistung $L_r=A\,S\,\pi r^{2}$, daraus Fluss und Helligkeiten wie beim Stern. Finsternisse gelten als möglich, wenn das Verhältnis der Winkeldurchmesser Mond/Stern in $[0{,}9;1{,}1]$ liegt, als teilweise in $[0{,}5;2]$.
+
+\subsection{Atmosphäre}
+
+Eingaben: Druck $p$ und Zusammensetzung in Volumenprozent; Stickstoff ist der Rest zu 100\,\%.
+\begin{align}
+\bar M&=\sum_i \frac{x_i}{100}M_i, & R_s&=\frac{R}{\bar M}\\
+\rho&=\frac{p}{R_sT}, & H&=\frac{RT}{\bar Mg}, & c&=\sqrt{\gamma R_sT}
+\end{align}
+mit $\gamma=1{,}4$ und $T$ aus Gl.~\eqref{eq:ts}. Erde: $\bar M=\SI{28.93}{\gram\per\mole}$, $\rho=\SI{1.22}{\kilogram\per\cubic\metre}$, $H=\SI{8.47}{\kilo\metre}$, $c=\SI{341}{\metre\per\second}$.
+
+\paragraph{Himmelsfarbe} Rayleigh-Einfachstreuung. Säulendichte $N=p\,N_A/(g\bar M)$, Streuquerschnitt
+\begin{equation}
+\sigma_R(\lambda)=\frac{24\pi^{3}}{\lambda^{4}N_L^{2}}\left(\frac{n^{2}-1}{n^{2}+2}\right)^{2}F_K,
+\end{equation}
+optische Tiefe $\tau=\sigma_RN$, gestreuter Anteil $1-e^{-\tau}$ (Zenit). $n-1$ und der King-Faktor $F_K$ sind molenbruchgewichtete Mittel der Spezieswerte, $N_L=\SI{2.547e25}{\per\cubic\metre}$. Das auf sein Maximum normierte Streuspektrum wird wie eine Reflektanz unter dem Schwarzkörperspektrum des Sterns in sRGB umgerechnet (von-Kries-Adaption auf den Stern). Erde: \texttt{\#788CC4}.
+
+\subsection{Magnetosphäre}
+
+Winddichte aus der Massenerhaltung, Staudruck, und der Abstand der Magnetopause aus dem Gleichgewicht von Dipol- und Staudruck:
+\begin{align}
+\rho_w&=\frac{\dot M}{4\pi d^{2}v_w}, \qquad P_\mathrm{ram}=\rho_wv_w^{2}\\
+R_\mathrm{mp}&=R\left(\frac{(k\,B_\mathrm{eq})^{2}/(2\mu_0)}{P_\mathrm{ram}}\right)^{1/6}
+\end{align}
+mit dem Chapman-Ferraro-Faktor $k=2$ und $d=(r_p+r_a)/2$. Bugstoßwelle bei $1{,}3\,R_\mathrm{mp}$, Schweiflänge $20\,R_\mathrm{mp}$ (empirische Vielfache). Der polwärtige Rand des Polarlichtovals folgt aus der letzten geschlossenen Dipolfeldlinie, $\sin^{2}\theta=R/R_\mathrm{mp}$; das Oval ist \ang{5} breit (Setzung). Erde: $R_\mathrm{mp}=\SI{9.52}{R_\E}$, Oval \ang{66.1}--\ang{71.1} magnetischer Breite.
+
+\subsection{Biosphäre}
+
+Ablauf nach Kiang et~al.~\cite{kiang2007}: Schwarzkörperspektrum des Sterns beim mittleren Fluss, durch die Rayleigh-Säule abgeschwächt ($e^{-\tau}$), in Photonenfluss umgerechnet ($\Phi=E\lambda/hc$). Das Maximum unterhalb der roten Grenze (\SI{700}{\nano\metre} oxygen, \SI{1100}{\nano\metre} anoxygen) ist die Lage der Q$_y$-Bande. Die Photonenverfügbarkeit $a$ ist die Summe unter der roten Grenze relativ zu \SI{1.2e21}{}\,Photonen\,m$^{-2}$\,s$^{-1}$. Die Bandbreite wächst bei Mangel, $w=\SI{55}{\nano\metre}\cdot\min(\max(1/a,1),3)^{0{,}9}$. Die Blattreflektanz ist
+\begin{equation}
+\begin{aligned}
+\varrho(\lambda)=\max\Bigl(&0{,}04;\ 1-0{,}92\,e^{-\frac12\left(\frac{\lambda-\lambda_Q}{w}\right)^{2}}\\
+&-0{,}78\,e^{-\frac12\left(\frac{\lambda-430}{0{,}7w}\right)^{2}}\Bigr),
+\end{aligned}
+\end{equation}
+oberhalb der roten Kante $\lambda_Q+2w$ mindestens \num{0.45}. Erde: $\lambda_Q=\SI{671}{\nano\metre}$, $a=\num{1.045}$, rote Kante \SI{781}{\nano\metre}, Farbe \texttt{\#B3F49A}.
+
+\subsection{Tektonik}
+\label{sec:tektonik-kette}
+
+Eingaben (Vorgaben in Klammern): Mantelviskosität $\eta$ (\SI{e21}{\pascal\second}), radiogene Häufigkeit $x_r$ (1), Fließspannung $\sigma_y$ (\SI{100}{\mega\pascal}), Kontinentanteil (\num{0.3}). Formeln nach Turcotte \& Schubert~\cite{turcotte2014}, Isotopenkonzentrationen nach McDonough \& Sun~\cite{mcdonough1995}.
+
+\paragraph{Wärmeproduktion} vier Isotope, vom heutigen Erdwert auf das Alter $t$ des Sterns zurückgerechnet:
+\begin{equation}
+H(t)=x_r\sum_i h_ic_i\exp\!\left(\frac{\ln 2}{\tau_i}\,(t_\E-t)\right),\quad t_\E=\SI{4.5e9}{\year}
+\end{equation}
+(Tabelle~\ref{tab:iso}).
+
+\begin{table}[t]
+\caption{Isotope der radiogenen Wärmeproduktion}
+\label{tab:iso}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lccL@{}}
+\toprule
+Isotop & $h$ (\si{\watt\per\kilogram}) & $\tau$ (\si{\year}) & $c$ (\si{\kilogram\per\kilogram}) \\
+\midrule
+U-238 & \num{9.46e-5} & \num{4.47e9} & \num{20.3e-9}$\,\cdot\,$\num{0.9927} \\
+U-235 & \num{5.69e-4} & \num{7.04e8} & \num{20.3e-9}$\,\cdot\,$\num{0.0072} \\
+Th-232 & \num{2.64e-5} & \num{1.40e10} & \num{79.5e-9} \\
+K-40 & \num{2.92e-5} & \num{1.25e9} & \num{240e-6}$\,\cdot\,$\num{1.28e-4} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Temperaturkontrast} Wärmefluss $q=H(M-M_c)/(4\pi R^{2})$; aus $Nu\propto Ra^{1/3}$ folgt $q\propto\Delta T^{4/3}(\rho g/\eta)^{1/3}$ und damit
+\begin{equation}
+\Delta T=\Delta T_\E\left(\frac{q}{q_\E}\right)^{3/4}\left(\frac{\eta\,\rho_\E g_\E}{\eta_\E\,\rho_m g}\right)^{1/4}
+\end{equation}
+mit $\Delta T_\E=\SI{1300}{\kelvin}$, $\rho_\E=\SI{4500}{\kilogram\per\cubic\metre}$, $g_\E=\SI{9.81}{\metre\per\square\second}$, Erdmantelmasse \SI{4.0e24}{\kilogram}.
+
+\paragraph{Konvektion} Manteltiefe $d=R-R_c$,
+\begin{align}
+Ra&=\frac{\rho_m g\,\alpha\,\Delta T\,d^{3}}{\kappa\,\eta}, & Nu&=\max\!\left(1,\left(\frac{Ra}{1100}\right)^{1/3}\right)\\
+q_s&=Nu\,\frac{k\,\Delta T}{d}, & u&=\SI{50}{\milli\metre\per\year}\;\frac{d_\E}{d}\left(\frac{Ra}{Ra_\E}\right)^{2/3}
+\end{align}
+mit $\alpha=\SI{3e-5}{\per\kelvin}$, $\kappa=\SI{e-6}{\square\metre\per\second}$, $k=\SI{4}{\watt\per\metre\per\kelvin}$. Der Konvektionsgrad ist die Zahl der Zellenpaare um einen Großkreis bei Zellbreite $1{,}5\,d$: $l=\max(1,\operatorname{round}(2\pi R/(3d)))$.
+
+\paragraph{Regime} nach Moresi \& Solomatov~\cite{moresi1998} als Vergleich von konvektiver Spannung $\eta u/d$ und Fließspannung, beide relativ zur Erde: \emph{mobile lid}, wenn
+\begin{equation}
+\frac{\eta u/d}{(\eta u/d)_\E}\ \ge\ 0{,}6\,\frac{\sigma_y}{\sigma_{y,\E}},
+\end{equation}
+sonst \emph{stagnant lid}. Der Faktor \num{0.6} ist eine Heuristik.
+
+Erde: $d=\SI{2881}{\kilo\metre}$, $H=\SI{4.89e-12}{\watt\per\kilogram}$, $\Delta T=\SI{1292}{\kelvin}$, $Ra=\num{4.05e7}$, $q_s=\SI{0.060}{\watt\per\square\metre}$, $u=\SI{49.3}{\milli\metre\per\year}$, $l=5$, mobile lid.
+
+\section{Tektonik auf der Karte}
+\label{sec:platten}
+
+Der Beispiellauf nutzt die mitgelieferte Erde mit den Vorgaben aus \code{map.yml} (Tabelle~\ref{tab:param}), abweichend \code{terrain.resolution}~$=\ang{0.25}$ und \code{erosion.duration}~$=\SI{5}{\Myr}$.
+
+\subsection{Erzeugte Platten}
+
+\code{map plates} übergibt Radius, $l$, $u$, Regime, Kontinentanteil und die Phasendauer $T$ an \code{orogen.plates.generate}. Gerechnet wird auf einem Längen-Breiten-Gitter (Vorgabe \ang{1}), flächengewichtet mit $\cos\varphi$.
+
+\begin{enumerate}
+\item \textbf{Strömungsfeld.} Zwei standardisierte Rauschfelder auf der Kugel (Abschnitt~\ref{sec:rauschen}), ein Potential $\phi$ und eine Stromfunktion $\psi$, beide mit Frequenz $0{,}3\,l$ und einer Oktave. Die Mantelströmung ist $\mathbf v=-\nabla\phi+0{,}3\,(-\partial_n\psi,\ \partial_e\psi)$.
+\item \textbf{Zerlegung.} Jede Zelle wird der Quelle (steilster Anstieg von $\phi$) und der Senke (steilster Abstieg) zugeordnet, in die sie läuft; zusammenhängende Zellen mit gleichem Paar bilden ein Gebiet (Morse-Smale-Komplex). Gebiete unter 2\,\% der Oberfläche gehen an den Nachbarn mit der längsten gemeinsamen Grenze.
+\item \textbf{Starre Platten.} Jedem Gebiet wird eine Winkelgeschwindigkeit $\boldsymbol\omega$ angepasst, die $\sum w\,|\boldsymbol\omega\times\mathbf r-\mathbf v|^{2}$ minimiert:
+\begin{equation}
+\Bigl(\sum_k w_k(\mathbf I-\mathbf r_k\mathbf r_k^{\mathsf T})+3\!\sum_k w_k\,\mathbf c\mathbf c^{\mathsf T}\Bigr)\boldsymbol\omega=\sum_k w_k\,\mathbf r_k\times\mathbf v_k
+\end{equation}
+($\mathbf c$ Plattenmitte; der zweite Term bestraft Drehung um die eigene Mitte). Benachbarte Gebiete mit der ähnlichsten $\boldsymbol\omega$ werden verschmolzen, bis $\operatorname{round}(0{,}56\,l^{2})$ Platten bleiben.
+\item \textbf{Teilen.} Platten über 25\,\% der Oberfläche werden mit feinerem Rauschen geteilt.
+\item \textbf{Mikroplatten.} $\operatorname{round}(2{,}5\,n_\text{groß})$ Stück, nach der Größenverteilung von Bird~\cite{bird2003}: Flächenanteil $s=(s_0^{-1/3}-U(s_0^{-1/3}-s_1^{-1/3}))^{-3}$ mit $s_0=\num{5e-4}$, $s_1=\num{8e-3}$, $U$ gleichverteilt; Keime an Plattengrenzen, bevorzugt bei Konvergenz und an Tripelpunkten (Gewicht 3). Die Kappe hat den Winkelradius $\arccos(1-2s)$, um $\pm35\,\%$ aufgeraut.
+\item \textbf{Geschwindigkeit.} Alle $\boldsymbol\omega$ werden so skaliert, dass das flächengewichtete Mittel von $|\boldsymbol\omega\times\mathbf r|$ gleich $u/R$ ist. Keine Platte dreht schneller als $\min(\ang{1},\ \ang{160}/T)$ pro Myr.
+\item \textbf{Kontinente.} Rangfolge nach $n_5-0{,}8\,\phi$ ($n_5$: Rauschen mit Frequenz $0{,}6\,l$, fünf Oktaven); Land sind die höchsten Zellen, bis der Kontinentanteil erreicht ist. Kontinente sammeln sich so über Abstromgebieten (Gurnis~\cite{gurnis1988}). Stücke unter \num{5e-4} der Oberfläche entfallen.
+\end{enumerate}
+
+Bei \emph{stagnant lid} entsteht eine einzige, unbewegte Platte. Jede Platte trägt ihre Bewegung als Richtung, Geschwindigkeit und Eigendrehung an ihrer Mitte $\hat{\mathbf r}$: $\mathbf v=R\,\boldsymbol\omega\times\hat{\mathbf r}$ (Cox \& Hart~\cite{cox1986}), Richtung $\operatorname{atan2}(\mathbf v\cdot\hat{\mathbf e},\mathbf v\cdot\hat{\mathbf n})$, Eigendrehung $\boldsymbol\omega\cdot\hat{\mathbf r}$. Der Beispiellauf (Seed 0) ergibt 53 Platten, davon 16 große, die größte mit 19\,\% der Oberfläche, und 16 Kontinente auf 29\,\% (Abb.~\ref{fig:plates}a).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{plates.pdf}
+\caption{Platten (Linien) und Kontinente (Flächen) des Beispiellaufs. (a) Wie erzeugt, als Zustand vor \SI{200}{\Myr}; Pfeile zeigen Richtung und Geschwindigkeit jeder Platte an ihrer Mitte. (b) Starr zu \SI{0}{\Myr} gedreht.}
+\label{fig:plates}
+\end{figure*}
+
+\subsection{Rekonstruktion}
+
+\code{map tectonics} leitet aus jeder Bewegung einen Euler-Pol $\hat{\mathbf k}$ und einen Gesamtwinkel $\theta$ über die Phasendauer ab. Zum Zeitpunkt $t$ vor heute ist eine Platte um $\theta\,(T-t)/T$ gedreht, mit der Rodrigues-Matrix
+\begin{equation}
+\mathbf R(\theta)=\mathbf I+\sin\theta\,\mathbf K+(1-\cos\theta)\,\mathbf K^{2},
+\end{equation}
+$\mathbf K$ die Kreuzproduktmatrix von $\hat{\mathbf k}$. Die Raten sind konstant. Polygone werden vor dem Drehen in \ang{30}-Kacheln geschnitten und auf \ang{1} verdichtet, danach am Antimeridian gefaltet und über einen überdeckten Pol geschlossen. Kontinente werden entlang der Plattengrenzen geteilt und mitgeführt. Überlappungen und Lücken unter 10\,\% der kleineren beteiligten Platte gelten als Zeichenfehler und werden vorab aufgelöst.
+
+Zu \SI{0}{\Myr} überlappen die Platten des Beispiellaufs auf 32{,}8\,\% der Oberfläche und lassen 32{,}8\,\% frei (Abb.~\ref{fig:plates}b): Überlappung ist Konvergenz, Lücke ist neuer Meeresboden. Für die nächste Phase geht jede Überlappung an die Platte mit mehr Kontinent; jede Lücke wird entlang eines mittelozeanischen Rückens geteilt (Voronoi-Zellen von Stützpunkten alle \ang{0.5} auf den angrenzenden Plattenrändern).
+
+\subsection{Plattengrenzen}
+
+Die Grenzen werden alle \ang{0.5} abgetastet. An jedem Punkt ist die Relativgeschwindigkeit $\Delta\mathbf v=R(\boldsymbol\omega_a-\boldsymbol\omega_b)\times\hat{\mathbf r}$; ihr Anteil entlang der Grenznormalen ist die Schließrate $c$, entlang der Tangente die Gleitrate $s$ (\si{\kilo\metre\per\Myr}). Tabelle~\ref{tab:grenzen} gibt die Regeln. Der Typ wird als Mehrheit über $\pm3$ Nachbarproben geglättet, die Verkürzung $c\,T$ über $\pm5$ gemittelt. Abb.~\ref{fig:boundaries} zeigt das Ergebnis.
+
+\begin{table}[t]
+\caption{Klassifikation der Plattengrenzen und Proben im Beispiellauf}
+\label{tab:grenzen}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lLr@{}}
+\toprule
+Typ & Bedingung & Proben \\
+\midrule
+still & $|c|<1$ und $|s|<1$ & 0 \\
+collision & $c\ge0{,}5|s|$, Land beidseits & 283 \\
+subduction & $c\ge0{,}5|s|$, Land auf einer Seite & 380 \\
+arc & $c\ge0{,}5|s|$, kein Land; der ältere Ozeanboden taucht ab & 1623 \\
+rift & $-c\ge0{,}5|s|$, Land auf einer Seite & 738 \\
+ridge & $-c\ge0{,}5|s|$, kein Land & 1397 \\
+transform & sonst & 2110 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{boundaries.pdf}
+\caption{Plattengrenzen des Beispiellaufs bei \SI{0}{\Myr}, klassifiziert nach Tabelle~\ref{tab:grenzen}.}
+\label{fig:boundaries}
+\end{figure*}
+
+\section{Topographie}
+
+\subsection{Meeresboden}
+
+In jeder Hälfte eines geöffneten Ozeans läuft das Alter linear vom Rücken zum alten Plattenrand, $\tau=T\,d_R/(d_R+d_P)$ mit den Abständen $d_R$ zum Rücken und $d_P$ zum Rand; älterer Boden erhält $T+\SI{60}{\Myr}$. Die Tiefe folgt aus dem Alter nach GDH1 (Stein \& Stein~\cite{stein1992}), $\tau$ in Myr, $z$ in m:
+\begin{equation}
+z(\tau)=\begin{cases}
+2600+365\sqrt{\tau} & \tau<20\\
+5651-2473\,e^{-0{,}0278\,\tau} & \tau\ge20
+\end{cases}
+\end{equation}
+
+\subsection{Relief der Plattengrenzen}
+
+Jeder Grenztyp hat ein Querprofil $p(x,s)$ in Metern über dem vorzeichenbehafteten Abstand $x$ (km, positiv auf der Oberplatte) und der Verkürzung $s$ (km). Die Profile sind erdähnliche Heuristiken ohne Quelle:
+\begin{align}
+p_\mathrm{coll}&=6000\,(1-e^{-s/1500})\,e^{-\left(|x|/(150+0{,}15s)\right)^{4}}\\
+p_\mathrm{sub}&=-3500\,e^{-\left(\frac{x+60}{40}\right)^{2}}\notag\\
+&\quad+4500\,(1-e^{-s/800})\,e^{-\left(\frac{x-200}{100+0{,}05s}\right)^{2}}\\
+p_\mathrm{arc}&=-3500\,e^{-\left(\frac{x+60}{40}\right)^{2}}\notag\\
+&\quad+4000\,(1-e^{-s/500})\,e^{-\left(\frac{x-150}{60}\right)^{2}}\\
+p_\mathrm{rift}&=-1500\,e^{-(x/50)^{2}}+800\,e^{-\left(\frac{|x|-90}{40}\right)^{2}}\\
+p_\mathrm{trans}&=-300\,e^{-(x/20)^{2}}
+\end{align}
+Jede Zelle nimmt das Profil der nächsten Probe ihres Typs (Reichweite \SI{1500}{\kilo\metre}); über die Typen hinweg wird die größte Hebung und die größte Senkung addiert und das Ergebnis mit einem doppelten Mittelwertfilter von \SI{50}{\kilo\metre} geglättet.
+
+\subsection{Rauschen}
+\label{sec:rauschen}
+
+Gradientenrauschen nach Perlin~\cite{perlin2002} mit der Überblendung $6f^{5}-15f^{4}+10f^{3}$ und zwölf Gradienten, ausgewertet an den Punkten der Einheitskugel, damit es keine Naht und keine Polverzerrung gibt. Fraktal summiert über $O$ Oktaven:
+\begin{equation}
+n(\mathbf x)=\frac{\sum_{o=0}^{O-1}2^{-o}\,N(2^{o}f_0\,\mathbf x)}{\sum_{o}2^{-o}}
+\end{equation}
+mit $O=7$, $f_0=3$ für das Gelände; die gratige Variante ersetzt $N$ durch $(1-|N|)^{2}$. Jedes Feld wird auf Mittel 0 und Standardabweichung 1 gebracht.
+
+\subsection{Komposition des DEM}
+
+Mit dem Küstenabstand $c$ (km), dem Relief $r$, dem Rauschen $n$ und seiner gratigen Variante $n_g$:
+\begin{align}
+z_\mathrm{Land}&=450-400\,e^{-c/400}\\
+z_\mathrm{Meer}&=z_\mathrm{Schelf}+\operatorname{clip}\!\left(\frac{c-w}{200},0,1\right)(-z(\tau)-z_\mathrm{Schelf})\\
+z_\mathrm{Schelf}&=-130\,\min(c/w,\,1)\\
+z&=\operatorname{clip}\!\left(z_\mathrm{Basis}+\frac{g_\E}{g}\bigl(r+150\,n+0{,}25\max(r,0)\,n_g\bigr)\right)
+\end{align}
+Die Schelfbreite $w$ ist \SI{31}{\kilo\metre} an aktiven Rändern (bis \SI{300}{\kilo\metre} von Subduktion, Inselbogen oder Kollision) und steigt bis \SI{600}{\kilo\metre} linear auf \SI{88}{\kilo\metre} an passiven; die beiden Breiten sind die Mittelwerte von Harris et~al.~\cite{harris2014}. Relief und Rauschen skalieren mit $g_\E/g$: geringere Schwere trägt höhere Berge. Begrenzt wird auf den Höhenbereich der Karte (Vorgabe \SI{-11200}{} bis \SI{9200}{\metre}). Der Beispiellauf ergibt \SI{-8333}{} bis \SI{9200}{\metre} und 41{,}3\,\% der Zellen über dem Meer (Abb.~\ref{fig:terrain}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{terrain.pdf}
+\caption{(a) Alter des Meeresbodens: jung an den Rücken, \SI{260}{\Myr} wo der Boden älter ist als die Phase. (b) Das komponierte DEM bei \ang{0.25}.}
+\label{fig:terrain}
+\end{figure*}
+
+\section{Klima}
+
+\subsection{Planetenparameter und Einstrahlung}
+
+\code{map climate} schreibt \code{planet.json}: $\varepsilon$, $A$, $p$, $\bar M$, $c_p=\frac{\gamma}{\gamma-1}R_s$, $g$, $R$, $\Omega=2\pi/T_\mathrm{rot}$, Jahreslänge und eine Einstrahlungstabelle mit 96 Zeitschritten über das Jahr und 181 Breiten. Für jeden Schritt wird die Kepler-Gleichung gelöst und der Fluss $S=S_p\,(r_p/r)^{2}$ bestimmt; dann nach Berger~\cite{berger1978}:
+\begin{align}
+L_s&=f+\varpi-\pi, \qquad \sin\delta=\sin\epsilon\,\sin L_s\\
+Q&=\frac{S}{\pi}\left(h_0\sin\varphi\sin\delta+\cos\varphi\cos\delta\sin h_0\right)\\
+\cos h_0&=-\tan\varphi\tan\delta
+\end{align}
+($h_0=\pi$ im Polartag, 0 in der Polarnacht).
+
+\subsection{Energiebilanzmodell}
+
+Ein saisonales, zweidimensionales Energiebilanzmodell in der Tradition von Budyko und Sellers~\cite{budyko1969,sellers1969}, wie bei North et~al.~\cite{north1981}:
+\begin{equation}
+C\,\frac{\partial T}{\partial t}=Q\,(1-\alpha)-\bigl[\varepsilon\sigma T_0^{4}+B\,(T-T_0)\bigr]+\nabla\!\cdot\!(D\,\nabla T)
+\end{equation}
+Die Ausstrahlung ist um die Gleichgewichtstemperatur des Körpers linearisiert:
+\begin{equation}
+T_0=\left(\frac{\bar Q\,(1-A)}{\varepsilon\sigma}\right)^{1/4},\qquad B=4\,\varepsilon\sigma T_0^{3}\cdot f_w
+\end{equation}
+mit $f_w=0{,}62$ (Wasserdampfrückkopplung) bei vorhandenem Ozean, sonst 1. Über trockenem Land wird schwächer gedämpft: $B$ wird mit $d+(1-d)\,w$ multipliziert ($d$ = \code{dry_damping}, $w$ die Feuchte aus Abschnitt~\ref{sec:regen}) und so normiert, dass das globale Mittel $B$ bleibt. Damit bleibt die mittlere Temperatur die des Körpers aus Gl.~\eqref{eq:ts}.
+
+\paragraph{Wärmekapazität} Land: $0{,}5\,c_p\,p/g$; Meer: $h_\mathrm{ml}\cdot\SI{4.18e6}{\joule\per\cubic\metre\per\kelvin}$ mit der Mischungsschichttiefe $h_\mathrm{ml}$ (\code{mixed_layer}, \SI{50}{\metre}).
+
+\paragraph{Wärmetransport} Diffusion, in der Breite voll und in der Länge mit 10\,\%. Der Koeffizient skaliert nach Williams \& Kasting~\cite{williams1997} und wird nach Hwang \& Frierson~\cite{hwang2010} um den latenten Anteil verstärkt:
+\begin{align}
+D&=D_\E\,m\;\frac{p}{p_\E}\,\frac{c_p}{c_{p,\E}}\left(\frac{\bar M_\E}{\bar M}\right)^{2}\left(\frac{\Omega_\E}{\Omega}\right)^{2}\\
+m&=1+\frac{L_v}{c_p}\,h\,\frac{\partial q_s}{\partial T}\\
+q_s&=\frac{0{,}622\cdot610{,}94}{p}\exp\!\left(\frac{17{,}625\,T_c}{T_c+243{,}04}\right)
+\end{align}
+mit $D_\E=0{,}2$, $L_v=\SI{2.5e6}{\joule\per\kilogram}$, relativer Feuchte $h$ (\code{humidity}, \num{0.8}) und der Magnus-Formel nach Alduchov \& Eskridge~\cite{alduchov1996} ($T_c$ in \si{\celsius}).
+
+\paragraph{Höhe} Das Modell rechnet auf Meereshöhe; die Oberflächentemperatur ist $T-\Gamma z$ mit $\Gamma=0{,}65\,g/c_p$.
+
+\paragraph{Eis und Albedo} Landeis bedeckt eine Zelle linear von 0 bei \SI{0}{\celsius} bis 1 bei \SI{-10}{\celsius}. Meereis folgt Wagner \& Eisenman~\cite{wagner2015}: eine Enthalpie $E$ je Zelle, offenes Wasser für $E\ge0$, Eis der Dicke $-E/L_i$ darunter ($L_i=\SI{3.0e8}{\joule\per\cubic\metre}$), Wärmeleitung $k_i/h_i$ mit $k_i=\SI{2}{\watt\per\metre\per\kelvin}$, Wärmefluss von unten \SI{4}{\watt\per\square\metre}, Gefrierpunkt \SI{271.35}{\kelvin}. Die Eisbedeckung wächst linear bis \SI{1}{\metre} Dicke (Schließdicke nach Hibler~\cite{hibler1979}). Die Albedo ist $\alpha=\alpha_o+(0{,}6-\alpha_o)\,i$ mit dem Eisanteil $i$. $\alpha_o$ wird nach jedem Umlauf so nachgeführt, dass das einstrahlungsgewichtete Mittel die Bond-Albedo bleibt:
+\begin{equation}
+\alpha_o=\frac{A\sum Q-0{,}6\sum Q\,i}{\sum Q\,(1-i)}\ \ge 0{,}05
+\end{equation}
+
+\paragraph{Lösung} Implizit je Zeitschritt, erst lokal, dann Diffusion in der Breite (tridiagonal) und in der Länge (zyklisch tridiagonal). Die Umläufe wiederholen sich, bis sich das Jahresmittel um weniger als \SI{0.05}{\kelvin} ändert, höchstens 60-mal.
+
+\subsection{Zirkulation}
+
+Die Breite der Hadley-Zelle skaliert nach Held \& Hou~\cite{held1980} mit dem relativen Temperaturgefälle $\Delta=(T_\mathrm{Tropen}-T_\mathrm{Pole})/\bar T$:
+\begin{equation}
+\varphi_H=\ang{30}\sqrt{\frac{\Delta}{\bar M\,(\Omega R)^{2}}\bigg/\frac{\Delta_\E}{\bar M_\E\,(\Omega_\E R_\E)^{2}}},\qquad\Delta_\E=0{,}166
+\end{equation}
+höchstens \ang{90}; bei $\Delta\le0$ (Pole wärmer als Tropen, hohe Achsneigung, vgl.~\cite{ferreira2014}) reicht die Zelle bis zum Pol. Polwärts folgen $\operatorname{round}((90/\varphi_H-1)/2)$ Zellenpaare gleicher Breite. Die innertropische Konvergenzzone liegt je Monat und Länge beim temperaturgewichteten Breitenmittel ($e^{(T-T_\mathrm{max})/2}$) innerhalb $|\varphi|\le$ \code{itcz_reach}$\,\cdot\varphi_H$, über \ang{30} Länge geglättet. Der Bodenwind hat in jeder Zelle ein Sinusprofil mit \SI{6}{\metre\per\second} Spitze und ist um \ang{30} gegen die Isobaren gedreht.
+
+\subsection{Ozean}
+
+Windgetriebene Wirbel nach Stommel~\cite{stommel1948}: für die Stromfunktion $\Psi$ gilt
+\begin{equation}
+r\,\nabla^{2}\Psi+\beta\,\frac{\partial\Psi}{\partial x}=\frac{1}{\rho_w}\,(\nabla\times\boldsymbol\tau)_z,\qquad\beta=\frac{2\Omega\cos\varphi}{R}
+\end{equation}
+mit Windschub $\boldsymbol\tau=\rho_a C_D|\mathbf u|\mathbf u$, $C_D=\num{1.3e-3}$, $\rho_a=p\bar M/(R\cdot\SI{288}{\kelvin})$ und Reibung $r=2\beta\,\Delta x$ (westliche Randströme zwei Zellen breit). Gelöst wird per Überrelaxation (Faktor \num{1.6}) zwischen \ang{72}\,S und \ang{72}\,N. Die Strömung, über \SI{150}{\metre} Tiefe verteilt, trägt die Meerestemperatur semi-lagrangesch mit. An Küsten kühlt Auftrieb: der ablandige Anteil des Ekman-Transports $\boldsymbol\tau\times\hat{\mathbf z}/(\rho_w f)$ mischt Tiefenwasser ein (Rate \num{0.1}), dessen Temperatur das Mittel der Meere polwärts von \ang{60} ist.
+
+\subsection{Niederschlag}
+\label{sec:regen}
+
+Je Monat, in \si{\milli\metre\per\day}:
+\begin{align}
+P&=r\cdot b\cdot m_T\cdot q\cdot(1+30\,s_w)\\
+b&=0{,}12+1{,}6\,e^{-\left(\frac{\varphi-\varphi_I}{7}\right)^{2}}+\sum_k1{,}2\,e^{-\left(\frac{\varphi-\varphi_k}{0{,}4\,w_k}\right)^{2}}\\
+m_T&=\operatorname{clip}\bigl(e^{0{,}07\,(T-\SI{15}{\celsius})},\,0{,}05,\,4\bigr)
+\end{align}
+$r$ ist \code{rainfall} (\num{3.7}), $b$ der Gürtel aus Konvergenzzone $\varphi_I$ und den Sturmbahnen $\varphi_k$ in der Mitte jeder indirekten Zelle der Breite $w_k$, $m_T$ die Clausius-Clapeyron-Skalierung von 7\,\%/K. Die Feuchte $q$ ist 1 über dem Meer und wird über Land gegen den Wind verfolgt (semi-lagrangesch, bis \SI{5000}{\kilo\metre}):
+\begin{equation}
+q\leftarrow q_\mathrm{luv}\,\exp\!\left(-\frac{\Delta x}{L}-0{,}4\,\Delta z_\mathrm{km}\right)
+\end{equation}
+mit $L$ = \code{inland_scale} (\SI{3000}{\kilo\metre}) und dem Anstieg $\Delta z$ gegenüber der Luvzelle. $s_w=\min(\Delta z/\Delta x,\,0{,}05)$ verstärkt Regen am Luvhang.
+
+\subsection{Köppen-Geiger}
+
+Klassifiziert wird nach Kottek et~al.~\cite{kottek2006} aus zwölf Monatsmitteln von Temperatur (\si{\celsius}) und Niederschlag (mm), mit den Farben von Beck et~al.~\cite{beck2018}. \enquote{Sommer} sind die sechs wärmsten Monate der Zelle. Reihenfolge und Schwellen:
+\begin{itemize}
+\item \textbf{E}: $T_\mathrm{max}<10$; EF bei $T_\mathrm{max}<0$, sonst ET.
+\item \textbf{B}: $P_\mathrm{ann}<10\,P_\mathrm{th}$ mit $P_\mathrm{th}=2\,T_\mathrm{ann}+\{28;14;0\}$ bei Sommeranteil $\ge\tfrac23$; dazwischen; $\le\tfrac13$. BW bei $P_\mathrm{ann}<5\,P_\mathrm{th}$, sonst BS; h bei $T_\mathrm{ann}\ge18$, sonst k.
+\item \textbf{A}: $T_\mathrm{min}\ge18$; Af bei $P_\mathrm{min}\ge60$, Am bei $P_\mathrm{ann}\ge25\,(100-P_\mathrm{min})$, As bei trockenem Sommer, sonst Aw.
+\item \textbf{C/D}: C bei $T_\mathrm{min}>-3$, sonst D. s: $P_{s,\mathrm{min}}<P_{w,\mathrm{min}}$, $P_{w,\mathrm{max}}>3P_{s,\mathrm{min}}$, $P_{s,\mathrm{min}}<40$; w: $P_{w,\mathrm{min}}<P_{s,\mathrm{min}}$, $P_{s,\mathrm{max}}>10P_{w,\mathrm{min}}$; sonst f. a: $T_\mathrm{max}\ge22$; b: mindestens vier Monate $\ge10$; d: D und $T_\mathrm{min}\le-38$; sonst c.
+\end{itemize}
+
+Der Beispiellauf (Abb.~\ref{fig:climate}) ergibt nach der Erosion ein globales Mittel von \SI{11.6}{\celsius} (Körper: \SI{13.7}{\celsius}), \SI{1055}{\milli\metre} Jahresniederschlag, $\varphi_H=\ang{29.6}$ mit drei Zellen je Halbkugel und einen Wirbeltransport von \SI{11.8}{Sv}. Dieser Lauf erreichte die Konvergenzschwelle in 60 Umläufen nicht (letzte Änderung \SI{0.35}{\kelvin}); der Lauf vor der Erosion konvergierte nach 37.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{climate.pdf}
+\caption{Klima des Beispiellaufs bei \ang{1}. (a) Jahresmittel der Oberflächentemperatur mit den Bodenwinden des Nordsommers. (b) Jahresniederschlag. (c) Zahl der Monate mit Meereis. (d) Köppen-Geiger-Klassen; die Legende nennt nur vorkommende.}
+\label{fig:climate}
+\end{figure*}
+
+\section{Erosion, Gewässer, Wüsten}
+
+\subsection{Abfluss}
+
+Das Klima wird auf das DEM-Gitter übertragen und die Temperatur mit $\Gamma$ auf die feine Höhe korrigiert. Die potentielle Verdunstung folgt Thornthwaite~\cite{thornthwaite1948} aus zwölf Monatstemperaturen $T_k$ (als Kosinus zwischen kältestem und wärmstem Monat):
+\begin{align}
+I&=\sum_k\left(\frac{\max(T_k,0)}{5}\right)^{1{,}514}, \qquad E_{p,k}=16\left(\frac{10\,T_k}{I}\right)^{a}\\
+a&=\num{6.75e-7}I^{3}-\num{7.71e-5}I^{2}\notag\\
+&\quad+\num{1.792e-2}I+\num{0.49239}
+\end{align}
+(mm je 30-Tage-Monat; ab \SI{26.5}{\celsius} konstant \SI{135}{\milli\metre}). Die tatsächliche Verdunstung folgt Fus Form der Budyko-Kurve mit $\omega=2{,}6$~\cite{zhang2004}:
+\begin{equation}
+\frac{E}{P}=1+\frac{E_p}{P}-\left(1+\left(\frac{E_p}{P}\right)^{\omega}\right)^{1/\omega}
+\end{equation}
+Der Abfluss ist $P-E$.
+
+\subsection{Entwässerung}
+
+Senken werden mit Priority-Flood+$\varepsilon$ gefüllt ($\varepsilon=\SI{e-3}{\metre}$, Barnes et~al.~\cite{barnes2014}). Jede Zelle entwässert zum steilsten ihrer acht Nachbarn (D8~\cite{ocallaghan1984}); in der Erosion mit Rho8~\cite{fairfield1991}, das Diagonalschritte zufällig um $(2-U)/\sqrt2$ streckt, damit sich Flüsse nicht am Gitter ausrichten. Seen folgen Fill-Spill-Merge auf einer Ebene~\cite{barnes2021}: eine Senke füllt sich, bis sie überläuft oder die Verdunstung ihrer Wasserfläche ($E_p-P$) den Zufluss aufzehrt (Endsee, bei zu wenig Wasser Salzpfanne). Flüsse sind Zellen ab \code{river_discharge} (\SI{50}{\cubic\metre\per\second}), geordnet nach Strahler~\cite{strahler1957}.
+
+\subsection{Erosion}
+
+Wahlweise (\code{erosion.duration}~$>0$). Flusserosion mit Ablagerung nach Yuan et~al.~\cite{yuan2019}, aufbauend auf Davy \& Lague~\cite{davy2009}:
+\begin{equation}
+\frac{\partial h}{\partial t}=-K\,(\tilde pA)^{m}\,S+G\,\frac{Q_s}{\tilde pA}
+\end{equation}
+mit Einzugsgebiet $A$, relativem Abfluss $\tilde p$, Gefälle $S$ zum Empfänger, Sedimentfluss $Q_s$ von oberstrom, $m=0{,}5$, $K=\num{e-7}\cdot$\code{erodibility} und $G$ = \code{deposition}. Gelöst wird implizit vom Empfänger aufwärts nach Braun \& Willett~\cite{braun2013} mit drei Gauß-Seidel-Durchgängen. Gletscher nach Hergarten~\cite{hergarten2021}: dasselbe Gesetz auf dem Eisfluss mit $K_g=K\cdot$\code{glacial}; Eis entsteht aus dem Niederschlag mit dem Anteil $\min(-T_w/(\Gamma\cdot\SI{500}{\metre}),1)$, $T_w$ die Temperatur des wärmsten Monats. Hänge glätten linear, $\partial z/\partial t=D\nabla^{2}z$ mit $D=\SI{25}{\square\metre\per\year}$. Danach wird das Klima auf dem erodierten DEM neu gerechnet.
+
+Beispiellauf, \SI{5}{\Myr} in zehn Schritten: \SI{2.26e7}{\cubic\kilo\metre} abgetragen, \SI{1.22e6}{\cubic\kilo\metre} abgelagert, \SI{2.04e7}{\cubic\kilo\metre} ins Meer; tiefster Einschnitt \SI{5748}{\metre}; 30\,\% des Landes vergletschert. Die Hydrologie findet 8490 Flussabschnitte bis Strahler-Ordnung 5, den größten mit \SI{38870}{\cubic\metre\per\second}, 51 Seen, 21 Endseen und 11 Salzpfannen (Abb.~\ref{fig:water}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{water.pdf}
+\caption{(a) Höhenänderung durch \SI{5}{\Myr} Erosion (Abtrag orange, Ablagerung violett). (b) Flüsse ab Strahler-Ordnung 3, Seen und Sandmeere auf dem erodierten Relief.}
+\label{fig:water}
+\end{figure*}
+
+\subsection{Sandmeere und Dünen}
+
+Sand liegt in ariden Zellen (BWh, BWk), deren mittleres Gefälle über \SI{55}{\kilo\metre} unter \SI{1.5}{\metre\per\kilo\metre} bleibt und die in einem Becken liegen (Mittel über \SI{55}{\kilo\metre} tiefer als über \SI{220}{\kilo\metre}); ein Mehrheitsfilter über \SI{30}{\kilo\metre} und eine Mindestfläche von \SI{10000}{\square\kilo\metre} bereinigen. Der Dünentyp folgt aus dem Windregime nach Fryberger \& Dean~\cite{fryberger1979} mit Driftpotential $DP\propto U^{3}$ ohne Schwellengeschwindigkeit, aus den Winden beider Sonnenwenden: transversal bei $RDP/DP>0{,}8$, linear ab \num{0.3}, sonst Sterndünen. Die Kammrichtung maximiert den kammnormalen Bruttotransport $\sum DP_i\,|\sin(\theta_i-\theta)|$ (Rubin \& Hunter~\cite{rubin1987}). Beispiellauf: 31 Sandmeere auf 20\,\% der ariden Fläche, alle transversal.
+
+\section{Städte und Verkehr}
+
+Dieser Schritt wurde für die Abbildungen nicht gerechnet. Die Eignung einer Zelle kombiniert Anbaubarkeit (Wachstumsgradtage über \SI{5}{\celsius} und Feuchteindex $E/E_p$, in der Form von Ramankutty et~al.~\cite{ramankutty2002} mit eigenen Schwellen), Küsten-, Fluss- und Seenähe ($e^{-d/\ell}$) und Ebenheit. Stadtgrößen folgen dem Rang-Größen-Gesetz $P(r)=P_1/r^{a}$~\cite{gabaix1999} mit $P_1$ = \code{largest}, $a$ = \code{zipf}; jede Stadt hält den Abstand \code{spacing}$\,\cdot(P/P_1)^{0{,}5}$ frei. Wegkosten nutzen Toblers Wanderfunktion $v=6\,e^{-3{,}5\,|S+0{,}05|}$\,\si{\kilo\metre\per\hour}~\cite{tobler1993}, über beide Richtungen gemittelt. Ein Dijkstra von allen Städten zugleich~\cite{dijkstra1959} teilt das Land in Einzugsgebiete, deren Nachbarschaften die möglichen Straßen sind; die Belastung folgt einem Gravitationsmodell $T_{ij}\propto P_iP_j/c_{ij}^{2}$~\cite{zipf1946}.
+
+\section{Grenzen und Abweichungen}
+\label{sec:grenzen}
+
+\paragraph{Abweichungen zwischen Code und Dokumentation} Beim Abgleich für dieses Dokument gefunden; überall gilt der Code.
+\begin{itemize}
+\item \textbf{Altersterm der Leuchtkraft.} Gl.~\eqref{eq:lum} ist wirkungslos. Die Property-Doku nennt als Grund das Alter in Sekunden statt Jahren. Schwerer wiegt: \code{stellar_luminosity_by_age} übergibt die Masse bereits in Sonnenmassen an \code{main_sequence_lifetime}, die erneut durch $\Msun$ teilt. Für Sol ergibt das $t_\mathrm{MS}=\SI{1.99e40}{\year}$ statt \SI{e10}{\year}, der Altersanteil ist damit null. \code{Star.max_age} ruft dieselbe Funktion korrekt mit Kilogramm auf.
+\item \textbf{Konstanten.} Die Doku nennt $\Lsun=\SI{3.846e26}{\watt}$ und $\Rsun=\SI{695700}{\kilo\metre}$; der Code rechnet mit \SI{3.828e26}{\watt} und \SI{696000}{\kilo\metre}.
+\item \textbf{Oberflächentemperatur.} Die Doku nennt für die Erde etwa (293, 285)\,K; die Ausgabe ist (289{,}3; 284{,}5)\,K.
+\item \textbf{Erdwerte der Tektonik.} \code{tectonics.py} führt eigene Erdkonstanten ($R_{c,\E}=\SI{3480}{\kilo\metre}$, $g_\E=\SI{9.81}{\metre\per\square\second}$) neben denen von naturedynamics (\SI{3485}{\kilo\metre}, \SI{9.80665}{\metre\per\square\second}).
+\item \textbf{Gezeitengradient.} \code{tidal_force} nimmt die Masse des betroffenen Körpers entgegen, verwendet sie aber nicht.
+\end{itemize}
+
+\paragraph{Grenzen des Modells}
+Sterne sind Hauptreihensterne mit Schwarzkörperspektrum. Die Oberflächentemperatur ist ein globales Strahlungsgleichgewicht; erst das Klimamodell verteilt sie. Die Tektonik skaliert alles von der Erde, deren Urey-Verhältnis von etwa \num{0.5} damit auf jeden Körper übertragen wird. Platten drehen starr mit konstanter Rate; erzeugte Platten sind auf \ang{160} je Phase begrenzt, was im Beispiellauf bei einem Teil der Platten greift. Die Reliefprofile, die Regengürtel und die Habitabilitätsgewichte sind Setzungen. Die Köppen-Jahreszeiten sind die wärmsten und kältesten sechs Monate der Zelle, nicht die Kalenderhalbjahre.
+
+\paragraph{Zu den Quellen}
+Die Formeln stehen hier, wie der Code sie rechnet, mit der Quelle, die Code oder Doku nennen. Keine der Originalarbeiten wurde für dieses Dokument im Volltext gelesen. Das Literaturverzeichnis vermerkt je Eintrag: \emph{S}, wenn Formel und Zahlenwerte bei der Erstellung über eine Sekundärquelle bestätigt wurden; \emph{N}, wenn nicht geprüft. Für \emph{S} gilt im Einzelnen: GDH1 vollständig; Fus Gleichung und $\omega=2{,}6$ vollständig; bei Kasting et~al. die Zonenränder \num{0.95} und \SI{1.37}{\au}, die den Flussgrenzen \num{1.1} und \num{0.53} entsprechen; bei Thornthwaite die Struktur und der Faktor 16, nicht die Koeffizienten von $a$; bei Tobler die Lage des Maximums und der Wert auf ebenem Gelände.
+
+\section*{Reproduktion}
+
+\begin{footnotesize}
+\begin{verbatim}
+shamash new world.yml
+shamash map init earth run -w world.yml
+shamash map set run \
+  --set terrain.resolution=0.25 \
+  --set erosion.duration=5
+for s in plates tectonics terrain climate \
+         erosion hydrology deserts; do
+  shamash map $s run
+done
+for v in seafloor boundaries; do
+  python -m orogen $v \
+    run/earth/tectonics/phase-1 \
+    run/earth/orogen --resolution 0.5
+done
+make figures RUN=run/earth
+\end{verbatim}
+\end{footnotesize}
+
+\appendix
+\begin{table}[h]
+\caption{Einstellungen in \texttt{map.yml} je Körper (Vorgaben)}
+\label{tab:param}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}lrL@{}}
+\toprule
+Schlüssel & Vorgabe & Bedeutung \\
+\midrule
+\code{elevation} & $-11200$, $9200$ & Höhenbereich (m) \\
+\code{tectonics.duration} & 200 & Phasendauer (Myr) \\
+\code{tectonics.step} & 10 & Abstand der Zustände (Myr) \\
+\code{tectonics.seed} & 0 & Plattenlayout \\
+\code{tectonics.resolution} & 1{,}0 & Gitter der Platten (\si{\degree}) \\
+\code{terrain.resolution} & 0{,}1 & Gitter des DEM (\si{\degree}) \\
+\code{terrain.seed} & 0 & Geländerauschen \\
+\code{climate.resolution} & 1{,}0 & Gitter des Klimas (\si{\degree}) \\
+\code{climate.itcz_reach} & 1{,}0 & Reichweite der ITCZ ($\varphi_H$) \\
+\code{climate.dry_damping} & 0{,}5 & Dämpfung über trockenem Land \\
+\code{climate.rainfall} & 3{,}7 & Regenskala (mm/Tag) \\
+\code{climate.humidity} & 0{,}8 & relative Feuchte \\
+\code{climate.inland_scale} & 3000 & Feuchteverlust landeinwärts (km) \\
+\code{climate.mixed_layer} & 50 & Mischungsschicht (m) \\
+\code{erosion.duration} & 0 & Dauer (Myr), 0 = aus \\
+\code{erosion.erodibility} & 1{,}0 & Faktor auf $K$ \\
+\code{erosion.deposition} & 1{,}0 & $G$ \\
+\code{erosion.glacial} & 2{,}0 & $K_g/K$ \\
+\code{erosion.steps} & 10 & Zeitschritte \\
+\code{hydrology.river_discharge} & 50 & Flussschwelle (\si{\cubic\metre\per\second}) \\
+\code{networks.cities} & 100 & Zahl der Städte \\
+\code{networks.largest} & \num{e6} & $P_1$ \\
+\code{networks.zipf} & 1{,}0 & $a$ \\
+\code{networks.spacing} & 300 & Abstand (km) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\printbibliography
+
+\end{document}

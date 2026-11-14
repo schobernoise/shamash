@@ -28,5 +28,5 @@ temperature of 0.35 K, and a `star_class` that raised outright).
 ## Accuracy
 
 Sol lands almost exactly on target: 1.000 R☉. The relation loosens toward
-the ends of the main sequence — a 0.5 M☉ star gives 4152 K against a real
+the ends of the main sequence — a 0.5 M☉ star at 4.6 Gyr gives 4044 K against a real
 ~3800 K — because it's a deliberately simplified model, not a bug.

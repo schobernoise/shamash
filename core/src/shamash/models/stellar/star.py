@@ -116,7 +116,9 @@ class Star(sh.models.Object):
         "and age. Sol = 1 L☉ = 3.846e26 W.",
     )
     def luminosity(self) -> float:
-        return stellar.stellar_luminosity_by_age(self.mass, self.current_age)
+        return stellar.stellar_luminosity_by_age(
+            self.mass, self.current_age / nd_constants.EARTH_ORBITAL_PERIOD
+        )
 
     @property
     @sh.utils.PropertyMeta(

@@ -115,12 +115,12 @@ Eingaben sind Masse $M$ und Alter $t$, optional Massenverlustrate $\dot M$ und W
 k=\begin{cases}0{,}8 & M<\Msun\\ 0{,}57 & M\ge \Msun\end{cases}
 \end{equation}
 
-\paragraph{Leuchtkraft} Masse-Leuchtkraft-Beziehung mit Altersterm,
+\paragraph{Leuchtkraft} Masse-Leuchtkraft-Beziehung mit Altersterm, auf die heutige Sonne normiert:
 \begin{equation}
-L=\Lsun\left(\frac{M}{\Msun}\right)^{3{,}5}\left(1+0{,}3\,\min\!\left(\frac{t}{t_\mathrm{MS}},1\right)\right),
+L=\Lsun\left(\frac{M}{\Msun}\right)^{3{,}5}\frac{1+0{,}3\,f}{1+0{,}3\,f_\odot},\quad f=\min\!\left(\frac{t}{t_\mathrm{MS}},1\right)
 \label{eq:lum}
 \end{equation}
-wobei der Altersterm im aktuellen Code wirkungslos ist (Abschnitt~\ref{sec:grenzen}); effektiv gilt $L=\Lsun (M/\Msun)^{3{,}5}$.
+mit $f_\odot=0{,}46$ (\SI{4.6}{} von \SI{10}{Gyr}). $M^{3{,}5}$ ist auf die Sonne von heute kalibriert; die Division hält Sol bei \SI{1}{\Lsun}. Ein Stern von \SI{1}{\Msun} hat \SI{0.879}{\Lsun} bei der Geburt und \SI{1.142}{\Lsun} am Ende der Hauptreihe.
 
 \paragraph{Lebensdauer} $t_\mathrm{MS}=\SI{e10}{\year}\cdot(M/\Msun)^{-2{,}5}$ für $M>\SI{0.43}{\Msun}$, sonst $\SI{e10}{\year}\cdot(M/\Msun)^{-1}$.
 
@@ -635,7 +635,7 @@ Dieser Schritt wurde für die Abbildungen nicht gerechnet. Die Eignung einer Zel
 
 \paragraph{Abweichungen zwischen Code und Dokumentation} Beim Abgleich für dieses Dokument gefunden; überall gilt der Code.
 \begin{itemize}
-\item \textbf{Altersterm der Leuchtkraft.} Gl.~\eqref{eq:lum} ist wirkungslos. Die Property-Doku nennt als Grund das Alter in Sekunden statt Jahren. Schwerer wiegt: \code{stellar_luminosity_by_age} übergibt die Masse bereits in Sonnenmassen an \code{main_sequence_lifetime}, die erneut durch $\Msun$ teilt. Für Sol ergibt das $t_\mathrm{MS}=\SI{1.99e40}{\year}$ statt \SI{e10}{\year}, der Altersanteil ist damit null. \code{Star.max_age} ruft dieselbe Funktion korrekt mit Kilogramm auf.
+\item \textbf{Altersterm der Leuchtkraft} (am 14.~November~2026 behoben). Der Altersterm in Gl.~\eqref{eq:lum} war wirkungslos: \code{stellar_luminosity_by_age} übergab die Masse bereits in Sonnenmassen an \code{main_sequence_lifetime}, die erneut durch $\Msun$ teilt ($t_\mathrm{MS}=\SI{1.99e40}{\year}$ für Sol), und das Alter kam in Sekunden statt Jahren an. Seit dem Fix ist der Term zusätzlich auf die heutige Sonne normiert. Die Werte der mitgelieferten Welt und alle Abbildungen sind davon unberührt, weil Sol bei \SI{4.6}{Gyr} genau auf der Normierung liegt.
 \item \textbf{Konstanten.} Die Doku nennt $\Lsun=\SI{3.846e26}{\watt}$ und $\Rsun=\SI{695700}{\kilo\metre}$; der Code rechnet mit \SI{3.828e26}{\watt} und \SI{696000}{\kilo\metre}.
 \item \textbf{Oberflächentemperatur.} Die Doku nennt für die Erde etwa (293, 285)\,K; die Ausgabe ist (289{,}3; 284{,}5)\,K.
 \item \textbf{Erdwerte der Tektonik.} \code{tectonics.py} führt eigene Erdkonstanten ($R_{c,\E}=\SI{3480}{\kilo\metre}$, $g_\E=\SI{9.81}{\metre\per\square\second}$) neben denen von naturedynamics (\SI{3485}{\kilo\metre}, \SI{9.80665}{\metre\per\square\second}).

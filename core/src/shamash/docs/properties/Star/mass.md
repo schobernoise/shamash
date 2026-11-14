@@ -38,5 +38,5 @@ k = \begin{cases} 0.8 & M < M_\odot \\\\ 0.57 & M \ge M_\odot \end{cases}
 $$
 
 a **ratio in, ratio out** relation, so accuracy degrades toward the ends of
-the main sequence (0.5 M☉ gives 4152 K against a real ~3800 K). Sol itself
+the main sequence (0.5 M☉ at 4.6 Gyr gives 4044 K against a real ~3800 K). Sol itself
 lands almost exactly on target: 1.000 R☉ / 5771 K / class G2.9.

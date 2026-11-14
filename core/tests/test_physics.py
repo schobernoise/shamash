@@ -25,7 +25,7 @@ class StarReferenceValues(unittest.TestCase):
             self.assertAlmostEqual(sol.star_class[1], 2.9, places=1)
 
     def test_relation_loosens_at_the_ends_of_the_main_sequence(self):
-        for mass, expected in ((0.5, 4152), (2.0, 8686)):
+        for mass, expected in ((0.5, 4044), (2.0, 8980)):
             with self.subTest(mass=mass):
                 world = seed_world(Star={"mass": {"value": mass, "unit": "MSol"}})
                 with computed(world):
@@ -225,8 +225,8 @@ class Habitability(unittest.TestCase):
 class ColourChainResponds(unittest.TestCase):
     def test_sky_responds_to_star_and_pressure(self):
         cases = (
-            ("0.3 MSol", {"Star": {"mass": {"value": 0.3, "unit": "MSol"}}}, "#4D8FC0"),
-            ("2.5 MSol", {"Star": {"mass": {"value": 2.5, "unit": "MSol"}}}, "#9388C5"),
+            ("0.3 MSol", {"Star": {"mass": {"value": 0.3, "unit": "MSol"}}}, "#4B8FC0"),
+            ("2.5 MSol", {"Star": {"mass": {"value": 2.5, "unit": "MSol"}}}, "#9488C6"),
             (
                 "10 atm",
                 {"Atmosphere": {"atmospheric_pressure": {"value": 10, "unit": "atm"}}},

@@ -1,0 +1,72 @@
+import { fieldsOf, type SpanSpec } from "@web/api/generated/entities";
+import type { Entity } from "@web/api/types";
+import { isQuantity } from "@web/api/types";
+import { shareOf } from "../micro/gauge";
+
+export interface Tick {
+  d: string;
+  long: boolean;
+}
+
+const DEG = Math.PI / 180;
+
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export function pt(cx: number, cy: number, r: number, a: number): [number, number] {
+  return [cx + r * Math.cos(a * DEG), cy + r * Math.sin(a * DEG)];
+}
+
+export function arcPath(cx: number, cy: number, r: number, a0: number, a1: number): string {
+  const [x0, y0] = pt(cx, cy, r, a0);
+  const [x1, y1] = pt(cx, cy, r, a1);
+  return `M${x0} ${y0}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1} ${y1}`;
+}
+
+export function sector(cx: number, cy: number, r: number, a0: number, a1: number): string {
+  return `M${cx} ${cy}L${pt(cx, cy, r, a0).join(" ")}A${r} ${r} 0 0 1 ${pt(cx, cy, r, a1).join(" ")}Z`;
+}
+
+export function arcTicks(cx: number, cy: number, r: number, a0: number, a1: number, count: number, major: number): Tick[] {
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const a = lerp(a0, a1, i / count);
+    const long = i % major === 0;
+    const [x0, y0] = pt(cx, cy, r, a);
+    const [x1, y1] = pt(cx, cy, r + (long ? 9 : 5), a);
+    return { d: `M${x0} ${y0}L${x1} ${y1}`, long };
+  });
+}
+
+export function lineTicks(x0: number, y0: number, x1: number, y1: number, count: number, major: number): Tick[] {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const [nx, ny] = [-(y1 - y0) / length, (x1 - x0) / length];
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const [x, y] = [lerp(x0, x1, i / count), lerp(y0, y1, i / count)];
+    const long = i % major === 0;
+    const l = long ? 9 : 5;
+    return { d: `M${x} ${y}L${x + nx * l} ${y + ny * l}`, long };
+  });
+}
+
+export function share(value: number, span: SpanSpec): number {
+  return clamp(shareOf(value, span), 0, 1);
+}
+
+export function valueAt(t: number, span: SpanSpec): number {
+  return span.scale === "log" ? span.low * (span.high / span.low) ** t : lerp(span.low, span.high, t);
+}
+
+export function along(x0: number, y0: number, x1: number, y1: number, [x, y]: [number, number]): number {
+  const [dx, dy] = [x1 - x0, y1 - y0];
+  return clamp(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1);
+}
+
+export function numberOf(entity: Entity, name: string): number | null {
+  const value = entity[name];
+  const raw = isQuantity(value) ? value.value : value;
+  return typeof raw === "number" ? raw : null;
+}
+
+export function spanOf(entity: Entity, name: string): SpanSpec | null {
+  return entity._spans?.[name] ?? fieldsOf(entity.type).find((f) => f.name === name)?.span ?? null;
+}

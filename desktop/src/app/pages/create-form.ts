@@ -141,9 +141,10 @@ export class CreateForm {
   private readonly world = inject(WorldState);
   readonly parent = input<string | null>(null);
   readonly parentType = input<string | null>(null);
+  readonly only = input<string[] | null>(null);
   readonly closed = output<void>();
 
-  protected readonly types = computed(() => childTypes(this.parentType()));
+  protected readonly types = computed(() => this.only() ?? childTypes(this.parentType()));
   protected readonly type = signal("");
   protected readonly id = signal("");
   protected readonly values = signal<Record<string, string>>({});

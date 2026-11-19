@@ -130,15 +130,6 @@ export class FilesPage {
   }
 
   protected exportYaml(): void {
-    this.world.saveAsYaml().then(
-      (yaml) => {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([yaml], { type: "application/yaml" }));
-        link.download = `${this.world.draft()?.world.name || "world"}.yml`;
-        link.click();
-        URL.revokeObjectURL(link.href);
-      },
-      (error: Error) => this.world.failure.set(error),
-    );
+    this.run(this.project.exportYaml());
   }
 }

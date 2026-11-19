@@ -57,12 +57,12 @@ function ticksFor(widest: number, px: number, unit: string): Tick[] {
 }
 
 @Component({
-  selector: "sh-system",
+  selector: "sh-solar-system",
   imports: [SpecTable],
-  templateUrl: "./system.html",
-  styleUrl: "./system.css",
+  templateUrl: "./solar-system.html",
+  styleUrl: "./solar-system.css",
 })
-export class SystemPage {
+export class SolarSystemLens {
   protected readonly world = inject(WorldState);
   protected readonly W = W;
   protected readonly H = H;

@@ -30,7 +30,10 @@
             ],
             "styles": [
               "node_modules/ol/ol.css",
+              "src/styles/generated/tokens.css",
               "src/styles/tokens.css",
+              "src/styles/system.css",
+              "src/styles/stage.css",
               "src/styles/micro.css"
             ]
           },

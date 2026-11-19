@@ -1,0 +1,176 @@
+import { Component, computed, effect, inject, input, signal } from "@angular/core";
+import { DomSanitizer } from "@angular/platform-browser";
+import { Router } from "@angular/router";
+import { ApiError } from "@web/api/client";
+import { CreateForm } from "../pages/create-form";
+import { TILE } from "../shell/glyphs";
+import { WorldState } from "../state/world";
+import { FoundationFigure } from "./foundation-figure";
+import { Field } from "./field";
+import { MassStrip } from "./mass-strip";
+import { MORPH_TYPES, addableTypes, stellarObjects } from "./model";
+import { Readout } from "./readout";
+import { inputRows, outputRows } from "./rows";
+
+const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
+
+@Component({
+  selector: "sh-sigma",
+  imports: [CreateForm, Field, FoundationFigure, MassStrip, Readout],
+  template: `
+    @if (object(); as o) {
+      <div class="params">
+        <div class="rail-wrap">
+          <div class="rail-switch" role="group" aria-label="Objects or lenses">
+            <button aria-pressed="true" title="Morphological objects"></button>
+            <button aria-pressed="false" disabled title="Object lenses come later"></button>
+          </div>
+          <span class="sh-micro rail-kind">Objects</span>
+          <div class="sh-rail" role="group" aria-label="Morphological objects">
+            @for (m of o.morphs; track m.key) {
+              <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
+                      [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
+                      (click)="router.navigate(['/sigma', o.entity.id, m.key])">
+                <span [innerHTML]="tiles[m.key]"></span><span class="name sh-micro">{{ m.name }}</span>
+              </button>
+            }
+            <button class="sh-tile add" aria-label="Add a morphological object" [disabled]="!addable().length"
+                    [title]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
+          </div>
+        </div>
+
+        <div class="figure">
+          @if (morph()?.key === "foundation") {
+            <sh-foundation-figure [entity]="o.entity" (go)="router.navigate(['/sigma', $event, 'foundation'])" />
+          } @else if (morph(); as m) {
+            <div class="placeholder">
+              <span class="tile" [innerHTML]="tiles[m.key]"></span>
+              <p class="hint">No drawing for {{ m.name }} yet.</p>
+            </div>
+          }
+          @if (adding()) {
+            <div class="sheet">
+              <h2>Add to {{ o.name }}</h2>
+              <sh-create-form [parent]="o.entity.id" [parentType]="o.entity.type" [only]="addable()" (closed)="added()" />
+            </div>
+          }
+        </div>
+
+        <section class="panel">
+          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ morph()?.name }}</div>
+          <h1 class="obj-name" [class.star]="o.kind === 'star'">{{ o.name }}</h1>
+          @if (morph()?.key === "foundation") {
+            <sh-mass-strip [entity]="o.entity" />
+          } @else {
+            <div style="height: 22px"></div>
+          }
+          @if (blocked(); as message) {
+            <p class="hint blocked">{{ message }}</p>
+            <div class="tools">
+              <button class="sh-button" (click)="remove(true)">Remove with dependents</button>
+              <button class="sh-button" (click)="blocked.set(null)">Keep</button>
+            </div>
+          }
+          <div class="cols">
+            <div class="col">
+              <h2>Descriptive</h2>
+              @for (group of inputs(); track group.id) {
+                @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
+                @for (row of group.rows; track row.name) { <sh-field [row]="row" /> }
+              }
+            </div>
+            <div class="col dep">
+              <h2>Dependent</h2>
+              @for (row of outputs(); track row.entityId + row.name) { <sh-readout [row]="row" [lead]="row === lead()" /> }
+              @if (!outputs().length) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
+            </div>
+          </div>
+          <p class="remove"><button class="sh-button" (click)="remove(false)">Remove {{ morph()?.key === "foundation" ? o.name : morph()?.name }}</button></p>
+        </section>
+      </div>
+    } @else if (body()) {
+      <p class="hint missing">No stellar object {{ body() }} in this world.</p>
+    }
+  `,
+  styles: `
+    .placeholder { display: grid; justify-items: center; gap: 14px; }
+    .placeholder .tile { display: grid; place-items: center; width: 156px; height: 186px; background: var(--ink); color: var(--on-ink); border-radius: var(--radius-capsule); --tile-color: var(--accent); }
+    .placeholder .tile ::ng-deep svg { width: 102px; height: 138px; }
+    .placeholder .tile ::ng-deep .ink { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
+    .placeholder .tile ::ng-deep .sun { fill: var(--tile-color); }
+    .sh-tile > span:first-child { display: contents; }
+    .group { margin-top: 6px; }
+    .blocked { color: var(--warn); margin-bottom: 10px; }
+    .tools { display: flex; gap: 8px; margin-bottom: 22px; }
+    .remove { margin-top: 36px; }
+    .missing { padding: 40px; }
+    .figure { position: relative; }
+  `,
+})
+export class SigmaPage {
+  protected readonly world = inject(WorldState);
+  protected readonly router = inject(Router);
+  readonly body = input<string>("");
+  readonly morphKey = input<string>("foundation", { alias: "morph" });
+  protected readonly adding = signal(false);
+  protected readonly blocked = signal<string | null>(null);
+  protected readonly tiles: Record<string, unknown> = Object.fromEntries(
+    Object.entries(TILE).map(([key, svg]) => [key, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
+  );
+
+  protected readonly object = computed(() => stellarObjects(this.world.entities()).find((o) => o.entity.id === this.body()));
+  protected readonly morph = computed(() => {
+    const morphs = this.object()?.morphs ?? [];
+    return morphs.find((m) => m.key === this.morphKey()) ?? morphs.at(0);
+  });
+  protected readonly addable = computed(() => {
+    const o = this.object();
+    return o ? addableTypes(this.world.entities(), o.entity) : [];
+  });
+  protected readonly inputs = computed(() =>
+    (this.morph()?.entities ?? []).map((entity) => ({
+      id: entity.id,
+      type: entity.type,
+      rows: inputRows(entity, this.world.draftEntity(entity.id), this.world.errorKeys()),
+    })),
+  );
+  protected readonly outputs = computed(() => (this.morph()?.entities ?? []).flatMap(outputRows));
+  protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
+
+  constructor() {
+    effect(() => {
+      const first = stellarObjects(this.world.entities())[0];
+      if (!this.body() && first) this.router.navigate(["/sigma", first.entity.id, "foundation"], { replaceUrl: true });
+    });
+  }
+
+  protected word(kind: keyof typeof WORDS): string {
+    return WORDS[kind];
+  }
+
+  protected added(): void {
+    this.adding.set(false);
+    const made = this.world.draftEntity(this.world.selectedId() ?? "");
+    const key = MORPH_TYPES.find(([type]) => type === made?.type)?.[1];
+    if (key) this.router.navigate(["/sigma", this.body(), key]);
+  }
+
+  protected async remove(cascade: boolean): Promise<void> {
+    const target = this.morph()?.entities[0];
+    const o = this.object();
+    if (!target || !o) return;
+    try {
+      await this.world.remove(target.id, cascade);
+      this.blocked.set(null);
+      if (target.id === o.entity.id) {
+        const first = stellarObjects(this.world.entities())[0];
+        this.router.navigate(first ? ["/sigma", first.entity.id, "foundation"] : ["/sigma"]);
+      } else {
+        this.router.navigate(["/sigma", o.entity.id, "foundation"]);
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "ENTITY_HAS_DEPENDENTS") this.blocked.set(error.message);
+      else this.world.failure.set(error as Error);
+    }
+  }
+}

@@ -89,6 +89,15 @@ export class ProjectState {
     }
   }
 
+  async exportYaml(): Promise<void> {
+    const yaml = await this.world.saveAsYaml();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([yaml], { type: "application/yaml" }));
+    link.download = `${this.world.draft()?.world.name || "world"}.yml`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   open(): Promise<boolean> {
     return this.leave(() => desktop!.openProject());
   }

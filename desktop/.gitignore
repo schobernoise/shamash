@@ -4,3 +4,4 @@ dist/
 shared/
 release/
 packaging/server/
+src/styles/generated/

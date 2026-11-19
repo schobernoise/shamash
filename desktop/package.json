@@ -6,9 +6,9 @@
   "author": "Fabian Schober",
   "main": "electron/main.mjs",
   "scripts": {
-    "predev": "node scripts/shared.mjs",
+    "predev": "node scripts/shared.mjs && node scripts/tokens.mjs",
     "dev": "ng serve",
-    "prebuild": "node scripts/shared.mjs",
+    "prebuild": "node scripts/shared.mjs && node scripts/tokens.mjs",
     "build": "ng build",
     "start": "electron .",
     "dist": "electron-builder --linux AppImage --publish never"

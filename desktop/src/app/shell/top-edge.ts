@@ -1,0 +1,266 @@
+import { Component, DestroyRef, ElementRef, computed, inject, resource, signal } from "@angular/core";
+import { DomSanitizer } from "@angular/platform-browser";
+import { NavigationEnd, Router } from "@angular/router";
+import { CreateForm } from "../pages/create-form";
+import { stellarObjects, type StellarObject } from "../sigma/model";
+import { ProjectState, desktop } from "../state/project";
+import { WorldState } from "../state/world";
+import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
+
+interface Health {
+  version: string;
+  core: string;
+}
+
+interface Placement {
+  label: string;
+  type: string;
+  parent: string | null;
+  parentType: string | null;
+}
+
+const SIZES = { star: 16, planet: 11, moon: 6 };
+const SYSTEM_LENSES = [
+  { id: "neighborhood", name: "Stellar neighbourhood", ready: false },
+  { id: "galaxy", name: "Galaxy", ready: false },
+  { id: "system", name: "Solar system", ready: true },
+];
+
+async function fetchHealth(): Promise<Health> {
+  const response = await fetch("/healthz");
+  if (!response.ok) throw new Error(`/healthz answered ${response.status}`);
+  return response.json();
+}
+
+@Component({
+  selector: "sh-top-edge",
+  imports: [CreateForm],
+  host: { "(document:pointermove)": "near($event)", "(document:click)": "closeMenus($event)" },
+  template: `
+    <div class="top">
+      <div class="menu-anchor">
+        <button class="sh-logo" aria-label="Menu" [attr.aria-expanded]="menu() === 'main'" [innerHTML]="glyph.logo" (click)="toggle('main')"></button>
+        @if (menu() === "main") {
+          <div class="sh-menu" role="menu">
+            @if (bridge) {
+              <button role="menuitem" (click)="act(project.open())">Open world…</button>
+              <button role="menuitem" (click)="act(project.create())">New world…</button>
+              @for (folder of project.recent(); track folder) {
+                <button role="menuitem" class="recent" (click)="act(project.openRecent(folder))">{{ folder }}</button>
+              }
+            }
+            <button role="menuitem" [disabled]="!project.info()" (click)="act(project.save())">Save <span class="sub">ctrl+s</span></button>
+            <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
+            <hr />
+            <button role="menuitem" (click)="go(['/files'])">Files <span class="sub">F4</span></button>
+            <button role="menuitem" (click)="go(['/build'])">Build <span class="sub">F6</span></button>
+            <hr />
+            <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>
+            <button role="menuitem" (click)="about.set(!about())">About</button>
+            @if (about()) {
+              <p class="about sh-micro">shamash-server {{ health()?.version ?? "—" }} · core {{ health()?.core ?? "—" }}</p>
+            }
+            <div class="sh-theme-dots" role="group" aria-label="Theme">
+              <button class="sh-theme-dot" data-theme-choice="light" aria-label="Day" [attr.aria-pressed]="theme() === 'light'" (click)="setTheme('light')"></button>
+              <button class="sh-theme-dot" data-theme-choice="dark" aria-label="Night" [attr.aria-pressed]="theme() === 'dark'" (click)="setTheme('dark')"></button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="chooser-anchor">
+        <span class="sh-chooser" aria-label="Solar system">{{ world.draft()?.world?.name || "no world" }}</span>
+        @if (project.dirty()) { <span class="unsaved sh-micro">unsaved</span> }
+      </div>
+
+      <nav class="sh-bodies" aria-label="Stellar objects">
+        @for (group of groups(); track group[0].entity.id) {
+          <span class="group">
+            @for (o of group; track o.entity.id) {
+              <button class="sh-body" [class.star]="o.kind === 'star'" data-near [attr.aria-pressed]="o.entity.id === bodyId()"
+                      [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
+                <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
+                <span class="morphs">
+                  @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'" [title]="m.name"></i> }
+                </span>
+                <span class="label sh-micro">{{ o.name }}</span>
+              </button>
+            }
+          </span>
+        }
+        <button class="add-body" title="Add a star, planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
+      </nav>
+
+      <div class="spacer"></div>
+
+      <div class="sh-capsule lenses" [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
+        @for (lens of lenses; track lens.id) {
+          <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready"
+                  [title]="lens.ready ? lens.name : lens.name + ': not in the model yet'" (click)="go(['/sigma', 'lens', lens.id])">
+            <span class="picto" [innerHTML]="glyph.picto[lens.id]"></span><span class="tip sh-micro">{{ lens.name }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="sh-mode" role="group" aria-label="Mode">
+        <button [attr.aria-pressed]="mode() === 'sigma'" title="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
+        <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="go(['/phi'])"></button>
+      </div>
+    </div>
+
+    @if (placing(); as p) {
+      <div class="sheet body-sheet">
+        <h2>New stellar object</h2>
+        <div class="choices">
+          @for (option of placements(); track option.label) {
+            <button class="sh-chip" [attr.aria-pressed]="option.label === p.label" (click)="placing.set(option)">{{ option.label }}</button>
+          }
+        </div>
+        @for (option of [p]; track option.label) {
+          <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" (closed)="placed()" />
+        }
+      </div>
+    }
+  `,
+  styles: `
+    :host { display: block; position: relative; z-index: 20; }
+    .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
+    .top button, .top .sh-menu, .top a { app-region: no-drag; }
+    .group { display: flex; gap: 9px; align-items: flex-start; }
+    .sh-bodies { align-items: center; }
+    .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: max(0.35, var(--near, 0)); }
+    .add-body:hover { color: var(--accent-ink); border-color: var(--accent); }
+    .picto { display: contents; }
+    .unsaved { color: var(--warn); margin-left: 8px; }
+    .sh-chooser { cursor: default; }
+    .sh-chooser::after { display: none; }
+    .about { margin: 4px 10px; }
+    .sh-menu button:disabled { opacity: 0.4; cursor: default; }
+    .body-sheet { top: 76px; left: 120px; right: auto; position: absolute; }
+    .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  `,
+})
+export class TopEdge {
+  protected readonly world = inject(WorldState);
+  protected readonly project = inject(ProjectState);
+  private readonly router = inject(Router);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly bridge = desktop;
+  protected readonly lenses = SYSTEM_LENSES;
+  protected readonly menu = signal<"main" | null>(null);
+  protected readonly about = signal(false);
+  protected readonly placing = signal<Placement | null>(null);
+  protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
+  private readonly url = signal(this.router.url);
+  private lastSigma = "";
+  private readonly healthResource = resource({ loader: fetchHealth });
+  protected readonly health = computed(() => (this.healthResource.hasValue() ? this.healthResource.value() : undefined));
+
+  protected readonly glyph = (() => {
+    const trust = inject(DomSanitizer);
+    return {
+      logo: trust.bypassSecurityTrustHtml(LOGO),
+      sigma: trust.bypassSecurityTrustHtml(MODE_GLYPH.sigma),
+      phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
+      picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
+    };
+  })();
+
+  protected readonly mode = computed(() => (this.url().startsWith("/phi") ? "phi" : "sigma"));
+  protected readonly bodyId = computed(() => /^\/sigma\/(?!lens\/)([^/]+)/.exec(this.url())?.[1] ?? null);
+  protected readonly lensId = computed(() => /^\/sigma\/lens\/([^/]+)/.exec(this.url())?.[1] ?? null);
+  protected readonly objects = computed(() => stellarObjects(this.world.entities()));
+  protected readonly groups = computed(() => {
+    const groups: StellarObject[][] = [];
+    for (const o of this.objects()) {
+      if (o.kind === "moon") groups[groups.length - 1].push(o);
+      else groups.push([o]);
+    }
+    return groups;
+  });
+  protected readonly placements = computed<Placement[]>(() => {
+    const selected = this.objects().find((o) => o.entity.id === this.bodyId());
+    const star = this.objects().find((o) => o.kind === "star" && (selected?.kind !== "star" || o === selected));
+    const options: Placement[] = [];
+    const host = selected?.kind === "star" ? selected : star;
+    if (host) options.push({ label: `Planet of ${host.name}`, type: "Planet", parent: host.entity.id, parentType: "Star" });
+    if (selected?.kind === "planet") options.push({ label: `Moon of ${selected.name}`, type: "Moon", parent: selected.entity.id, parentType: "Planet" });
+    options.push({ label: "Star", type: "Star", parent: null, parentType: null });
+    return options;
+  });
+
+  constructor() {
+    const subscription = this.router.events.subscribe((event) => {
+      if (!(event instanceof NavigationEnd)) return;
+      this.url.set(event.urlAfterRedirects);
+      if (event.urlAfterRedirects.startsWith("/sigma")) this.lastSigma = event.urlAfterRedirects;
+      this.menu.set(null);
+    });
+    inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+  }
+
+  protected size(o: StellarObject): number {
+    return SIZES[o.kind];
+  }
+
+  protected toggle(menu: "main"): void {
+    this.menu.update((open) => (open === menu ? null : menu));
+  }
+
+  protected closeMenus(event: MouseEvent): void {
+    if (!(event.target as Element).closest(".menu-anchor")) this.menu.set(null);
+  }
+
+  protected act(action: Promise<unknown>): void {
+    this.menu.set(null);
+    action.catch((error: Error) => this.world.failure.set(error));
+  }
+
+  protected go(commands: string[]): void {
+    this.router.navigate(commands);
+  }
+
+  protected openDocs(): void {
+    window.open("/docs/", "_blank");
+  }
+
+  protected setTheme(theme: string): void {
+    this.theme.set(theme);
+    applyTheme(theme);
+  }
+
+  protected pick(o: StellarObject): void {
+    if (this.mode() === "phi") return;
+    const morph = /^\/sigma\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "foundation";
+    this.router.navigate(["/sigma", o.entity.id, o.morphs.some((m) => m.key === morph) ? morph : "foundation"]);
+  }
+
+  protected toSigma(): void {
+    const first = this.objects()[0];
+    this.router.navigateByUrl(this.lastSigma || (first ? `/sigma/${first.entity.id}/foundation` : "/sigma"));
+  }
+
+  protected placed(): void {
+    this.placing.set(null);
+    const made = this.world.draftEntity(this.world.selectedId() ?? "");
+    if (made && ["Star", "Planet", "Moon"].includes(made.type)) this.router.navigate(["/sigma", made.id, "foundation"]);
+  }
+
+  protected near(event: PointerEvent): void {
+    for (const element of this.host.nativeElement.querySelectorAll("[data-near]") as NodeListOf<HTMLElement>) {
+      const r = element.getBoundingClientRect();
+      const dx = Math.max(r.left - event.clientX, 0, event.clientX - r.right);
+      const dy = Math.max(r.top - event.clientY, 0, event.clientY - r.bottom);
+      element.style.setProperty("--near", Math.min(1, Math.max(0, 1 - (Math.hypot(dx, dy) - 20) / 120)).toFixed(2));
+    }
+  }
+}
+
+export const THEME_KEY = "shamash-desktop.theme";
+
+export function applyTheme(theme: string): void {
+  document.documentElement.dataset["theme"] = theme;
+  localStorage.setItem(THEME_KEY, theme);
+  const style = getComputedStyle(document.documentElement);
+  desktop?.setTitleBar(style.getPropertyValue("--ground").trim(), style.getPropertyValue("--ink").trim());
+}

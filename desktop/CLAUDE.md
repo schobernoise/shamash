@@ -46,6 +46,14 @@ Fabian's brief: an unbuilt layer shows "a preview of what the current parameters
 - **Shown** at 60 % opacity (`PREVIEW_OPACITY` in `MapEditor`, from the layer summary's `preview`), with the badge "preview · coarse" and a hint that Generate (or, for tectonics, Regenerate plates) builds it at the settings' resolution. The tectonics timeline plays the preview reconstruction's frames.
 - **Verified 2026-11-19 on Linux**, Electron under Xvfb over CDP, on a fresh `map init` project: φ opened on Tectonics and previewed it by itself (plates and continents over the timeline within ~7 s), Terrain previewed its DEM, faded (~9 s with its tectonics from nothing), Climate drew over the preview DEM; every file outside `preview/` byte-identical afterwards; on the ea-test copy, with terrain and tectonics built, no preview was requested. **Not verified here**: Generate on a fresh project's Terrain replacing its preview, since the real terrain needs real plates first (Regenerate plates, then Generate).
 
+## Make a moment the present (milestone D3, 2026-11-19)
+
+The brief's TropoPlate idea, "animating in a low resolution first, and then rendering a configuration the user likes in higher resolution"; decided with Fabian that rendering a moment makes it the present.
+
+- **On the timeline**, at a moment 0 < t < `tectonics.duration`, "Make t Ma the present" asks in the page ("the last t Myr of the history are dropped"), then patches `tectonics.duration` to duration − t and runs `tectonics`, `terrain` and `climate` as one job for the chosen variants; on an unbuilt layer it reruns the tectonics preview instead.
+- **Why that is exact**: the reconstruction runs forward from the phase's drawing, so a shorter phase ends where the longer one stood at that moment. Checked in core first: plates generated and reconstructed over 200 Myr, then over 100 Myr in a copy, gave the same 29 plates at old 100/150/200 Ma and new 0/50/100 Ma with 0.000 % symmetric difference.
+- **Verified 2026-11-19**, Electron over CDP on that project (terrain at 1°, climate at 5°, so the job is short): scrubbed to 100 Ma, made it the present; map.yml read `duration: 100`, the timeline 11 frames, the job succeeded with a new DEM and Köppen grid, and the new present equalled the old 100 Ma frame, every plate with 0.0000 % symmetric difference.
+
 ## Convection in the preview (milestone D2, 2026-11-19)
 
 The brief's one editable layer lens: "the preview can be edited until the user is happy. Then the geopkg gets generated."

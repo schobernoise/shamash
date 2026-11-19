@@ -118,7 +118,17 @@ const COLOUR_TOKEN: Record<string, string> = {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
             <button class="sh-button go" [disabled]="busy()" (click)="reconstruct()">Reconstruct</button>
+            @if (moment() > 0 && moment() < duration()) {
+              <button class="sh-button" [disabled]="busy()" (click)="presentAsking.set(true)">Make {{ moment() }} Ma the present</button>
+            }
           </div>
+          @if (presentAsking()) {
+            <div class="timeline">
+              <span class="hint">The last {{ moment() }} Myr of the history are dropped: the phase ends at this moment, and {{ built() ? "tectonics, terrain and climate rebuild" : "the preview reruns" }}.</span>
+              <button class="sh-button go" (click)="makePresent()">Make it the present</button>
+              <button class="sh-button" (click)="presentAsking.set(false)">Keep</button>
+            </div>
+          }
         }
         <div class="lensbar">
           <div class="sh-capsule" role="group" aria-label="Layer lenses">
@@ -326,6 +336,8 @@ export class PhiPage {
   protected readonly wellsDirty = signal(false);
   protected readonly showWells = signal(true);
   protected readonly confirming = signal(false);
+  protected readonly presentAsking = signal(false);
+  protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
   protected readonly moment = computed(() => this.frames().times[this.frameSlot()] ?? 0);
   private player?: ReturnType<typeof setInterval>;
   private lastJob: "plates" | "other" = "other";
@@ -541,6 +553,24 @@ export class PhiPage {
 
   protected scrub(target: EventTarget | null): void {
     this.frameSlot.set((target as HTMLInputElement).valueAsNumber);
+  }
+
+  protected makePresent(): void {
+    const [project, body, moment, built] = [this.project(), this.body(), this.moment(), this.built()];
+    this.presentAsking.set(false);
+    if (!project || !body) return;
+    const refusal = built ? this.jobs.refusal() : null;
+    if (refusal) return this.message.set(refusal);
+    this.playing.set(false);
+    this.run(
+      changeSettings(project.name, body.id, "tectonics", { duration: this.duration() - moment }).then((settings) => {
+        this.settings.set(settings);
+        this.frameSlot.set(0);
+        if (!built) return this.requestPreview(body.id, "tectonics");
+        this.lastJob = "other";
+        void this.jobs.start(["tectonics", "terrain", "climate"]);
+      }),
+    );
   }
 
   protected reconstruct(): void {

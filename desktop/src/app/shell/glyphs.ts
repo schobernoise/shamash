@@ -31,6 +31,9 @@ export const TILE: Record<string, string> = {
   ),
   atmosphere: tile('<path class="ink" d="M3 22c4-3 8 3 12 0s8 3 16 0M3 29c4-3 8 3 12 0s8 3 16 0M3 36c4-3 8 3 12 0s8 3 16 0"/>'),
   tectonics: tile('<path class="ink" d="M2 24l7 3 4-4 5 6 5-2 4 3 5-1M13 23l-2 19M23 27l2 15M2 36l9-2"/>'),
+  seasons: tile('<circle class="ink" cx="17" cy="28" r="10"/><path class="ink" d="M11 17l12 22M7 28h20"/>'),
+  "plant-colour": tile('<path class="ink" d="M17 40c-9-5-10-17 0-24 10 7 9 19 0 24zM17 40V19"/><path class="ink" d="M4 14l3 3M4 20h4"/>'),
+  tides: tile('<ellipse class="ink" cx="14" cy="28" rx="10" ry="7"/><circle class="ink" cx="14" cy="28" r="5"/><circle class="ink" cx="30" cy="28" r="2"/>'),
   spectrum: tile('<path class="ink" d="M3 40c5 0 7-26 12-26s9 22 16 24M3 42h28"/>'),
   biosphere: tile('<path class="ink" d="M17 40c-9-5-10-17 0-24 10 7 9 19 0 24zM17 40V19M17 27l-4-3M17 32l5-4"/>'),
 };

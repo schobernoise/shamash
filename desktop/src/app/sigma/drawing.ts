@@ -67,6 +67,13 @@ export function numberOf(entity: Entity, name: string): number | null {
   return typeof raw === "number" ? raw : null;
 }
 
+export function meanOf(entity: Entity, name: string): number | null {
+  const value = entity[name];
+  const raw = isQuantity(value) ? value.value : value;
+  const values = Array.isArray(raw) ? raw.filter((v): v is number => typeof v === "number") : typeof raw === "number" ? [raw] : [];
+  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+}
+
 export function spanOf(entity: Entity, name: string): SpanSpec | null {
   return entity._spans?.[name] ?? fieldsOf(entity.type).find((f) => f.name === name)?.span ?? null;
 }

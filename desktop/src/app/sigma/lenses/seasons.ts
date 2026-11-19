@@ -1,0 +1,102 @@
+import { Component, computed, input } from "@angular/core";
+import type { Entity } from "@web/api/types";
+import { formatNumber } from "@web/lib/format";
+import { FIGURE_HOST, FigureDefs } from "../figures/frame";
+import { lensData, type Seasons } from "./lens-data";
+
+const [X0, X1, Y0, Y1] = [90, 600, 70, 430];
+const MARKS: [number, string][] = [
+  [0, "Mar equinox"],
+  [90, "Jun solstice"],
+  [180, "Sep equinox"],
+  [270, "Dec solstice"],
+];
+
+const yOf = (lat: number) => Y0 + ((90 - lat) / 180) * (Y1 - Y0);
+
+function ramp(seasons: Seasons, star: string): { url: string; max: number } {
+  const { insolation, steps, latitudes } = seasons;
+  const max = Math.max(...insolation.flat());
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [steps, latitudes.length];
+  const context = canvas.getContext("2d")!;
+  const image = context.createImageData(steps, latitudes.length);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(star.slice(i, i + 2), 16));
+  for (let step = 0; step < steps; step++) {
+    for (let row = 0; row < latitudes.length; row++) {
+      const share = max > 0 ? insolation[step][latitudes.length - 1 - row] / max : 0;
+      const at = (row * steps + step) * 4;
+      image.data.set([r * share, g * share, b * share, 255], at);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return { url: canvas.toDataURL(), max };
+}
+
+@Component({
+  selector: "sh-seasons-figure",
+  imports: [FigureDefs],
+  styles: FIGURE_HOST,
+  template: `
+    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Seasons drawing">
+      <defs shFigureDefs></defs>
+      @if (view(); as v) {
+        <image [attr.href]="v.url" [attr.x]="X0" [attr.y]="Y0" [attr.width]="X1 - X0" [attr.height]="Y1 - Y0" preserveAspectRatio="none" style="image-rendering: pixelated" />
+        <rect [attr.x]="X0" [attr.y]="Y0" [attr.width]="X1 - X0" [attr.height]="Y1 - Y0" class="ln" />
+        @for (line of v.latitudes; track line.label) {
+          <path [class]="line.dash ? 'dim dash' : 'dim'" [attr.d]="'M' + X0 + ' ' + line.y + 'H' + X1" />
+          <text [attr.x]="X0 - 8" [attr.y]="line.y + 3" text-anchor="end">{{ line.label }}</text>
+        }
+        @for (mark of v.marks; track mark.label) {
+          <path class="dim" [attr.d]="'M' + mark.x + ' ' + Y0 + 'V' + (Y1 + 8)" />
+          <text [attr.x]="mark.x" [attr.y]="Y1 + 22" text-anchor="middle">{{ mark.label }}</text>
+        }
+        <circle class="accfill" [attr.cx]="v.peak.x" [attr.cy]="v.peak.y" r="4" />
+        <path class="dim" [attr.d]="'M' + v.peak.x + ' ' + v.peak.y + 'L' + v.peak.x + ' ' + (Y0 - 18)" />
+        <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'">most light · {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
+        <text class="note" [attr.x]="X0" y="500">top of the atmosphere, daily mean · {{ v.tilt === null ? "no axial tilt in the world, drawn with 0°" : "tilt " + fmt(v.tilt, 3) + "°" }}</text>
+        <text class="note" [attr.x]="X0" y="528">{{ v.polarNight ? "black: polar night, the sun never rises" : "no polar night" }}</text>
+        <text class="from" [attr.x]="X0" y="560">Berger (1978) daily insolation, through naturedynamics</text>
+      } @else {
+        <text class="note" x="320" y="320" text-anchor="middle">computing the year…</text>
+      }
+    </svg>
+  `,
+})
+export class SeasonsFigure {
+  readonly planet = input.required<Entity>();
+  protected readonly X0 = X0;
+  protected readonly X1 = X1;
+  protected readonly Y0 = Y0;
+  protected readonly Y1 = Y1;
+  protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);
+  private readonly data = lensData<Seasons>("seasons", computed(() => this.planet().id));
+
+  protected readonly view = computed(() => {
+    const seasons = this.data();
+    if (!seasons) return null;
+    const star = getComputedStyle(document.documentElement).getPropertyValue("--star").trim() || "#f5c232";
+    const { url, max } = ramp(seasons, star);
+    const xOf = (step: number) => X0 + ((step + 0.5) / seasons.steps) * (X1 - X0);
+    let peak = { step: 0, row: 0 };
+    seasons.insolation.forEach((row, step) => row.forEach((v, i) => v > seasons.insolation[peak.step][peak.row] && (peak = { step, row: i })));
+    const nearest = (target: number) =>
+      seasons.solar_longitude.reduce((best, lon, i) => (Math.abs(((lon - target + 540) % 360) - 180) < Math.abs(((seasons.solar_longitude[best] - target + 540) % 360) - 180) ? i : best), 0);
+    const tilt = seasons.tilt;
+    const latitudes = [{ y: yOf(0), label: "0°", dash: false }];
+    if (tilt) {
+      latitudes.push({ y: yOf(tilt), label: `${formatNumber(tilt, 3)}°`, dash: true }, { y: yOf(-tilt), label: `−${formatNumber(tilt, 3)}°`, dash: true });
+      latitudes.push({ y: yOf(90 - tilt), label: `${formatNumber(90 - tilt, 3)}°`, dash: true }, { y: yOf(tilt - 90), label: `−${formatNumber(90 - tilt, 3)}°`, dash: true });
+    }
+    latitudes.push({ y: yOf(90), label: "90° N", dash: false }, { y: yOf(-90), label: "90° S", dash: false });
+    return {
+      url,
+      max,
+      tilt,
+      latitudes,
+      marks: MARKS.map(([lon, label]) => ({ x: xOf(nearest(lon)), label })),
+      peak: { x: xOf(peak.step), y: yOf(seasons.latitudes[peak.row]), lat: seasons.latitudes[peak.row] },
+      polarNight: seasons.insolation.some((row) => row.some((v) => v <= 0)),
+    };
+  });
+}

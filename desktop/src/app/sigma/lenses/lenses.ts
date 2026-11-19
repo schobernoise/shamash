@@ -1,0 +1,58 @@
+import type { Entity } from "@web/api/types";
+import type { StellarObject } from "../model";
+
+export interface Lens {
+  key: string;
+  name: string;
+  glyph: string;
+  entities: Entity[];
+  fields: { inputs: string[][]; outputs: string[][] } | null;
+}
+
+export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
+  const body = o.entity;
+  const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
+  const companion = (type: string) => entities.find((e) => e.type === type && e["parent_moon_or_planet"] === body.id);
+  if (o.kind === "star") return [{ key: "main-sequence", name: "Main sequence", glyph: "spectrum", entities: [body], fields: null }];
+  if (o.kind === "moon") {
+    return [
+      {
+        key: "tides",
+        name: "Tides",
+        glyph: "tides",
+        entities: orbit ? [body, orbit] : [body],
+        fields: {
+          inputs: [["mass"], ["semi_major_axis", "eccentricity"]],
+          outputs: [["main_planet_tidal_range", "main_planet_tidal_period", "main_planet_tidal_forces", "tidal_force", "months_per_year"], []],
+        },
+      },
+    ];
+  }
+  const lenses: Lens[] = [
+    {
+      key: "seasons",
+      name: "Seasons",
+      glyph: "seasons",
+      entities: orbit ? [body, orbit] : [body],
+      fields: {
+        inputs: [["axial_tilt"], ["eccentricity", "longitude_of_periapsis"]],
+        outputs: [["tropic_latitude", "polar_circle_latitude", "main_star_apparent_brightness"], []],
+      },
+    },
+  ];
+  const biosphere = companion("Biosphere");
+  if (biosphere) {
+    const atmosphere = companion("Atmosphere");
+    lenses.push({
+      key: "plant-colour",
+      name: "Plant colour",
+      glyph: "plant-colour",
+      entities: atmosphere ? [biosphere, atmosphere] : [biosphere],
+      fields: {
+        inputs: [["photosynthesis_type"], ["atmospheric_pressure", "atm_composition"]],
+        outputs: [["plant_color", "photon_flux_peak", "pigment_absorption_peak", "red_edge_wavelength", "photon_availability"], ["sky_color"]],
+      },
+    });
+  }
+  return lenses;
+}

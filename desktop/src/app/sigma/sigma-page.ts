@@ -13,6 +13,10 @@ import { MagnetosphereFigure } from "./figures/magnetosphere";
 import { TectonicsFigure } from "./figures/tectonics";
 import { FoundationFigure } from "./foundation-figure";
 import { HrDiagram } from "./hr-diagram";
+import { lensesOf } from "./lenses/lenses";
+import { PlantColourFigure } from "./lenses/plant-colour";
+import { SeasonsFigure } from "./lenses/seasons";
+import { TidesFigure } from "./lenses/tides";
 import { Field } from "./field";
 import { MassStrip } from "./mass-strip";
 import { MORPH_TYPES, addableTypes, stellarObjects } from "./model";
@@ -23,22 +27,26 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, Readout, TectonicsFigure],
+  imports: [AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, Readout, SeasonsFigure, TectonicsFigure, TidesFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
         <div class="rail-wrap">
           <div class="rail-switch" role="group" aria-label="Objects or lenses">
             <button [attr.aria-pressed]="!lens()" title="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
-            <button [attr.aria-pressed]="lens()" [disabled]="o.kind !== 'star'" [title]="o.kind === 'star' ? 'Lenses' : 'Object lenses of planets and moons come later'"
-                    (click)="router.navigate(['/sigma', o.entity.id, 'main-sequence'])"></button>
+            <button [attr.aria-pressed]="!!lens()" [disabled]="!lenses().length" [title]="lenses().length ? 'Lenses' : 'No lens for this object'"
+                    (click)="router.navigate(['/sigma', o.entity.id, lenses()[0].key])"></button>
           </div>
           <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           @if (lens()) {
             <div class="sh-rail" role="group" aria-label="Object lenses">
-              <button class="sh-tile" aria-pressed="true" aria-label="Main sequence" style="--tile-color: var(--accent)">
-                <span [innerHTML]="tiles['spectrum']"></span><span class="name sh-micro">Main sequence</span>
-              </button>
+              @for (l of lenses(); track l.key) {
+                <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
+                        [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
+                        (click)="router.navigate(['/sigma', o.entity.id, l.key])">
+                  <span [innerHTML]="tiles[l.glyph]"></span><span class="name sh-micro">{{ l.name }}</span>
+                </button>
+              }
               <span></span>
             </div>
           } @else {
@@ -57,8 +65,14 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
         </div>
 
         <div class="figure">
-          @if (lens()) {
+          @if (lens()?.key === "main-sequence") {
             <sh-hr-diagram class="hr" [mass]="starMass()" (massChange)="setStarMass($event)" />
+          } @else if (lens()?.key === "seasons") {
+            <sh-seasons-figure [planet]="o.entity" />
+          } @else if (lens()?.key === "plant-colour") {
+            <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
+          } @else if (lens()?.key === "tides") {
+            <sh-tides-figure [moon]="o.entity" />
           } @else if (morph()?.key === "foundation") {
             <sh-foundation-figure [entity]="o.entity" (go)="router.navigate(['/sigma', $event, 'foundation'])" />
           } @else if (morph()?.key === "magnetosphere") {
@@ -84,9 +98,9 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
         </div>
 
         <section class="panel">
-          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ lens() ? "Lens · Main sequence" : morph()?.name }}</div>
+          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ lens() ? "Lens · " + lens()!.name : morph()?.name }}</div>
           <h1 class="obj-name" [class.star]="o.kind === 'star'">{{ o.name }}</h1>
-          @if (morph()?.key === "foundation") {
+          @if (morph()?.key === "foundation" && (!lens() || lens()!.key === "main-sequence")) {
             <sh-mass-strip [entity]="o.entity" />
           } @else {
             <div style="height: 22px"></div>
@@ -147,7 +161,11 @@ export class SigmaPage {
   );
 
   protected readonly object = computed(() => stellarObjects(this.world.entities()).find((o) => o.entity.id === this.body()));
-  protected readonly lens = computed(() => this.morphKey() === "main-sequence" && this.object()?.kind === "star");
+  protected readonly lenses = computed(() => {
+    const o = this.object();
+    return o ? lensesOf(o, this.world.entities()) : [];
+  });
+  protected readonly lens = computed(() => this.lenses().find((l) => l.key === this.morphKey()) ?? null);
   protected readonly morph = computed(() => {
     const morphs = this.object()?.morphs ?? [];
     return morphs.find((m) => m.key === this.morphKey()) ?? morphs.at(0);
@@ -160,14 +178,22 @@ export class SigmaPage {
     const o = this.object();
     return o ? addableTypes(this.world.entities(), o.entity) : [];
   });
-  protected readonly inputs = computed(() =>
-    (this.morph()?.entities ?? []).map((entity) => ({
+  protected readonly inputs = computed(() => {
+    const l = this.lens();
+    const entities = l?.fields ? l.entities : (l ? this.object()!.morphs[0].entities : this.morph()?.entities ?? []);
+    return entities.map((entity, i) => ({
       id: entity.id,
       type: entity.type,
-      rows: inputRows(entity, this.world.draftEntity(entity.id), this.world.errorKeys()),
-    })),
-  );
-  protected readonly outputs = computed(() => (this.morph()?.entities ?? []).flatMap(outputRows));
+      rows: inputRows(entity, this.world.draftEntity(entity.id), this.world.errorKeys()).filter(
+        (row) => !l?.fields || l.fields.inputs[i].includes(row.name),
+      ),
+    }));
+  });
+  protected readonly outputs = computed(() => {
+    const l = this.lens();
+    if (l?.fields) return l.entities.flatMap((entity, i) => outputRows(entity).filter((row) => l.fields!.outputs[i].includes(row.name)));
+    return (l ? this.object()!.morphs[0].entities : this.morph()?.entities ?? []).flatMap(outputRows);
+  });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 
   constructor() {

@@ -14,7 +14,7 @@ import { fieldsOf } from "@web/api/generated/entities";
 
 const DEBOUNCE_MS = 120;
 
-function toDraft(envelope: Envelope): Envelope {
+export function toDraft(envelope: Envelope): Envelope {
   const entities = envelope.world.entities.map((entity) => {
     const names = new Set(fieldsOf(entity.type).map((f) => f.name));
     const draft: Entity = { type: entity.type, id: entity.id };

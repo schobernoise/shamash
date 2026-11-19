@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
-import { ApiError } from "@web/api/client";
+import { ApiError } from "@src/api/client";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 import { WorldState } from "../state/world";

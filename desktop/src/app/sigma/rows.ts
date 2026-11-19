@@ -1,7 +1,7 @@
-import { computedOf, fieldsOf, type SpanSpec } from "@web/api/generated/entities";
-import type { Entity, EntityValue } from "@web/api/types";
-import { isPlainRecord, isQuantity } from "@web/api/types";
-import { formatValue, labelOf, unitOf } from "@web/lib/format";
+import { computedOf, fieldsOf, type SpanSpec } from "@src/api/generated/entities";
+import type { Entity, EntityValue } from "@src/api/types";
+import { isPlainRecord, isQuantity } from "@src/api/types";
+import { formatValue, labelOf, unitOf } from "@src/lib/format";
 
 export type Editor = "quantity" | "number" | "text" | "flag" | "choice" | "record" | "fixed";
 

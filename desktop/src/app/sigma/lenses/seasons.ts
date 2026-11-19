@@ -1,6 +1,6 @@
 import { Component, computed, input } from "@angular/core";
-import type { Entity } from "@web/api/types";
-import { formatNumber } from "@web/lib/format";
+import type { Entity } from "@src/api/types";
+import { formatNumber } from "@src/lib/format";
 import { FIGURE_HOST, FigureDefs } from "../figures/frame";
 import { lensData, type Seasons } from "./lens-data";
 

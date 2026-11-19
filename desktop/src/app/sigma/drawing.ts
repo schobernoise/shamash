@@ -1,6 +1,6 @@
-import { fieldsOf, type SpanSpec } from "@web/api/generated/entities";
-import type { Entity } from "@web/api/types";
-import { isQuantity } from "@web/api/types";
+import { fieldsOf, type SpanSpec } from "@src/api/generated/entities";
+import type { Entity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
 import { shareOf } from "../micro/gauge";
 
 export interface Tick {

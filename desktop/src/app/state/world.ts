@@ -8,9 +8,9 @@ import {
   fetchDefaultWorld,
   yamlToEnvelope,
   type CreateEntityParams,
-} from "@web/api/client";
-import type { Entity, EntityValue, Envelope } from "@web/api/types";
-import { fieldsOf } from "@web/api/generated/entities";
+} from "@src/api/client";
+import type { Entity, EntityValue, Envelope } from "@src/api/types";
+import { fieldsOf } from "@src/api/generated/entities";
 
 const DEBOUNCE_MS = 120;
 

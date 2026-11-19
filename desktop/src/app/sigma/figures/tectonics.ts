@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from "@angular/core";
-import type { Entity } from "@web/api/types";
-import { formatNumber } from "@web/lib/format";
+import type { Entity } from "@src/api/types";
+import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { arcPath, clamp, numberOf, pt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";

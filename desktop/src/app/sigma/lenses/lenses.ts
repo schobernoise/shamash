@@ -1,4 +1,4 @@
-import type { Entity } from "@web/api/types";
+import type { Entity } from "@src/api/types";
 import type { StellarObject } from "../model";
 
 export interface Lens {

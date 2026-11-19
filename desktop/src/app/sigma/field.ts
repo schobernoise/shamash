@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, signal } from "@angular/core";
-import type { EntityValue } from "@web/api/types";
-import { isPlainRecord, isQuantity } from "@web/api/types";
+import type { EntityValue } from "@src/api/types";
+import { isPlainRecord, isQuantity } from "@src/api/types";
 import { Gauge, toneOf } from "../micro/gauge";
 import { WorldState } from "../state/world";
 import { share, valueAt } from "./drawing";

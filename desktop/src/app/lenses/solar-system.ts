@@ -1,8 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
-import type { Entity } from "@web/api/types";
-import { isQuantity } from "@web/api/types";
-import { bodyColor, habitableZone } from "@web/lib/colors";
-import { formatNumber, formatValue, labelOf, unitOf } from "@web/lib/format";
+import type { Entity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
+import { bodyColor, habitableZone } from "@src/lib/colors";
+import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { SpecTable, type SpecRow } from "../micro/spec-table";
 import { WorldState } from "../state/world";
 

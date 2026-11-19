@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
-import { ApiError } from "@web/api/client";
-import type { Envelope } from "@web/api/types";
+import { ApiError } from "@src/api/client";
+import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
 import { WorldState } from "./world";
 

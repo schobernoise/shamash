@@ -1,4 +1,4 @@
-import type { Entity } from "@web/api/types";
+import type { Entity } from "@src/api/types";
 import { childTypes } from "../pages/create-form";
 
 export type Kind = "star" | "planet" | "moon";

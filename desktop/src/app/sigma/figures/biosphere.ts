@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from "@angular/core";
-import type { Entity } from "@web/api/types";
+import type { Entity } from "@src/api/types";
 import { WorldState } from "../../state/world";
 import { nameOf } from "../model";
 import { numberOf } from "../drawing";

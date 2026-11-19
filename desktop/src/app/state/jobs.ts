@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
-import type { BuildStep, Job, JobDone, JobLog, JobStep } from "@web/api/types";
+import type { BuildStep, Job, JobDone, JobLog, JobStep } from "@src/api/types";
 import { request } from "../map/api";
 import { ProjectState } from "./project";
 import { WorldState } from "./world";

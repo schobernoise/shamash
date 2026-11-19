@@ -1,8 +1,8 @@
 import { Component, computed, inject, input } from "@angular/core";
-import { referencesOf } from "@web/api/generated/entities";
-import type { Entity } from "@web/api/types";
-import { isQuantity } from "@web/api/types";
-import { formatNumber } from "@web/lib/format";
+import { referencesOf } from "@src/api/generated/entities";
+import type { Entity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
+import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { numberOf, share, spanOf } from "./drawing";
 

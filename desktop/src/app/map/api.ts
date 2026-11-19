@@ -1,5 +1,5 @@
-import { ApiError } from "@web/api/client";
-import type { ErrorBody } from "@web/api/types";
+import { ApiError } from "@src/api/client";
+import type { ErrorBody } from "@src/api/types";
 
 export interface LayerInfo {
   name: string;

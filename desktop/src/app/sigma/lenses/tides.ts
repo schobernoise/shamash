@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from "@angular/core";
-import type { Entity } from "@web/api/types";
-import { formatNumber, labelOf } from "@web/lib/format";
+import type { Entity } from "@src/api/types";
+import { formatNumber, labelOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { meanOf, numberOf } from "../drawing";
 import { FIGURE_HOST, FigureDefs } from "../figures/frame";

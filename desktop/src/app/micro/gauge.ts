@@ -1,5 +1,5 @@
 import { Component, computed, input } from "@angular/core";
-import type { SpanSpec } from "@web/api/generated/entities";
+import type { SpanSpec } from "@src/api/generated/entities";
 
 export type GaugeTone = "" | "warn" | "bad";
 

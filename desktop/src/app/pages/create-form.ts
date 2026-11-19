@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
-import { ApiError } from "@web/api/client";
-import { ENTITY_TYPES, fieldsOf } from "@web/api/generated/entities";
-import type { EntityValue } from "@web/api/types";
-import { isPlainRecord, isQuantity } from "@web/api/types";
-import { labelOf } from "@web/lib/format";
+import { ApiError } from "@src/api/client";
+import { ENTITY_TYPES, fieldsOf } from "@src/api/generated/entities";
+import type { EntityValue } from "@src/api/types";
+import { isPlainRecord, isQuantity } from "@src/api/types";
+import { labelOf } from "@src/lib/format";
 import { WorldState } from "../state/world";
 
 interface Question {

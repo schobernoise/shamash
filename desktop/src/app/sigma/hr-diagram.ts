@@ -1,6 +1,6 @@
 import { Component, computed, input, output, resource } from "@angular/core";
-import { fetchMainSequence } from "@web/api/client";
-import { formatNumber } from "@web/lib/format";
+import { fetchMainSequence } from "@src/api/client";
+import { formatNumber } from "@src/lib/format";
 import { XyPad, type CurvePick, type PadBand, type PadPoint } from "../micro/xy-pad";
 
 function between(a: number, b: number, t: number): number {

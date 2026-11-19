@@ -1,5 +1,5 @@
 import { Component, computed, input } from "@angular/core";
-import type { Entity } from "@web/api/types";
+import type { Entity } from "@src/api/types";
 import { numberOf } from "../drawing";
 import { FIGURE_HOST, FigureDefs } from "../figures/frame";
 import { lensData, type PlantColour } from "./lens-data";

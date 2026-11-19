@@ -6,11 +6,12 @@
   "author": "Fabian Schober",
   "main": "electron/main.mjs",
   "scripts": {
-    "predev": "node scripts/shared.mjs && node scripts/tokens.mjs",
+    "predev": "node scripts/tokens.mjs",
     "dev": "ng serve",
-    "prebuild": "node scripts/shared.mjs && node scripts/tokens.mjs",
+    "prebuild": "node scripts/tokens.mjs",
     "build": "ng build",
     "start": "electron .",
+    "gen": "node scripts/generate.mjs",
     "dist": "electron-builder --linux AppImage --publish never"
   },
   "devDependencies": {

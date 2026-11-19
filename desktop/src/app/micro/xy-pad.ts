@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from "@angular/core";
-import type { SpanSpec } from "@web/api/generated/entities";
-import { formatNumber } from "@web/lib/format";
+import type { SpanSpec } from "@src/api/generated/entities";
+import { formatNumber } from "@src/lib/format";
 import { shareOf } from "./gauge";
 
 export interface PadPoint {

@@ -1,4 +1,4 @@
-import { ApiError } from "@web/api/client";
+import { ApiError } from "@src/api/client";
 import Feature, { type FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
 import View from "ol/View";

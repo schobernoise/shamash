@@ -23,13 +23,13 @@ format:
 	venv/bin/python -m black src tests
 
 web-install:
-	npm --prefix web install
+	npm --prefix ../desktop install
 
 web-dev:
-	npm --prefix web run dev
+	npm --prefix ../desktop run dev
 
 web-build:
-	npm --prefix web run build
+	npm --prefix ../desktop run build
 
 gen:
-	npm --prefix web run gen
+	npm --prefix ../desktop run gen

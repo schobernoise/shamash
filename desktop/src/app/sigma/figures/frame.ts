@@ -1,6 +1,6 @@
 import { Component, Directive, ElementRef, inject, output } from "@angular/core";
-import type { Entity } from "@web/api/types";
-import { isQuantity } from "@web/api/types";
+import type { Entity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
 import type { WorldState } from "../../state/world";
 
 export interface Drag {

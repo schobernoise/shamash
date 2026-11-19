@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import math
 from typing import Any, Dict
@@ -1215,6 +1216,32 @@ _OPEN_PROJECT_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def open_project() -> dict:
     """The folder SHAMASH_PROJECT names, and whether it holds a world.yml and maps a body yet."""
     return await run_in_threadpool(srv.projects.describe_open)
+
+
+WATCH_SECONDS = 1.0
+
+
+async def _fingerprint() -> Dict[str, Any]:
+    return await run_in_threadpool(srv.projects.fingerprint)
+
+
+@v1.get(
+    "/project/changes",
+    tags=["project"],
+    summary="Follow changes to the open project's files",
+    response_class=EventSourceResponse,
+    responses=_OPEN_PROJECT_ERRORS,
+)
+async def follow_project_changes(first=Depends(_fingerprint)):
+    """Server-sent `state` with the ETags of world.yml, each body's map.yml and every map layer, then `changed` whenever one differs."""
+    current = first
+    yield ServerSentEvent(data=current, event="state")
+    while True:
+        await asyncio.sleep(WATCH_SECONDS)
+        latest = await run_in_threadpool(srv.projects.fingerprint)
+        if latest != current:
+            current = latest
+            yield ServerSentEvent(data=current, event="changed")
 
 
 def _open_world(media_type: str, diagnostics: bool) -> tuple[str, str]:

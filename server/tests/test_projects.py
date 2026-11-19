@@ -287,6 +287,22 @@ class OpenProject(unittest.TestCase):
         )
         self.assertEqual(self.client.get("/v1/projects/sibling").status_code, 404)
 
+    def test_the_fingerprint_moves_with_a_layer_map_yml_or_world_yml_and_only_then(self):
+        project = self.root / "earth"
+        path = project / "earth" / "map.png"
+        path.write_bytes(b"painted")
+        before = srv.projects.fingerprint()
+        self.assertEqual(srv.projects.fingerprint(), before)
+        layer = "map"
+        for touched in (path, sh.services.cartography.manifest_path(project, "earth"), project / "world.yml"):
+            stamp = touched.stat()
+            os.utime(touched, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 10**9))
+        after = srv.projects.fingerprint()
+        self.assertNotEqual(after["bodies"]["earth"]["layers"][layer], before["bodies"]["earth"]["layers"][layer])
+        self.assertNotEqual(after["bodies"]["earth"]["map"], before["bodies"]["earth"]["map"])
+        self.assertNotEqual(after["world"], before["world"])
+        self.assertEqual(after["bodies"]["earth_moon_1"], before["bodies"]["earth_moon_1"])
+
     def test_the_world_round_trips_through_world_yml(self):
         opened = self.client.get("/v1/project/world")
         self.assertEqual(opened.status_code, 200)

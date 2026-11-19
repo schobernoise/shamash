@@ -88,6 +88,25 @@ def create_world() -> str:
         return etag(_world_file(directory))
 
 
+def fingerprint() -> Dict[str, Any]:
+    directory = open_project()
+    bodies = {}
+    if _is_map_project(directory):
+        cartography = sh.services.cartography
+        manifest = cartography.read_manifest(directory)
+        bodies = {
+            body_id: {
+                "map": etag(cartography.manifest_path(directory, body_id)),
+                "layers": {
+                    layer.name: etag(layer.path)
+                    for layer in cartography.map_layers(directory, body_id, entry)
+                },
+            }
+            for body_id, entry in manifest["bodies"].items()
+        }
+    return {"world": etag(_world_file(directory)), "bodies": bodies}
+
+
 def _world_file(directory: Path) -> Path:
     return directory / sh.services.cartography.WORLD_FILE
 
@@ -371,7 +390,7 @@ def _layer_summary(directory: Path, layer) -> Dict[str, Any]:
         "geometry": layer.geometry,
         "columns": [{"name": n, "type": t} for n, t in layer.columns],
         "file": layer.path.relative_to(directory).as_posix(),
-        "etag": etag(layer.path) if layer.editable else None,
+        "etag": etag(layer.path),
         "step": layer.step,
     }
 

@@ -123,6 +123,24 @@ class Variants(unittest.TestCase):
                 ):
                     sh.services.cartography.read_manifest(self.project)
 
+    def test_the_map_shows_the_generated_files_of_the_chosen_variant(self):
+        def layers() -> dict:
+            body = sh.services.cartography.read_manifest(self.project)["bodies"][
+                "earth"
+            ]
+            return {
+                l.name: l
+                for l in sh.services.cartography.map_layers(self.project, "earth", body)
+            }
+
+        self.built("hydrology", "rivers.geojson")
+        variants.branch(self.project, "earth", "hydrology")
+        rivers = layers()["rivers"]
+        self.assertEqual((rivers.path.parent.name, rivers.step), ("v2", "hydrology"))
+        variants.choose(self.project, "earth", "hydrology", 1)
+        self.assertEqual(layers()["rivers"].path.parent.name, "v1")
+        self.assertNotIn("lakes", layers())
+
 
 if __name__ == "__main__":
     unittest.main()

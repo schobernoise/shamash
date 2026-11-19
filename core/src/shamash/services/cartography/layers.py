@@ -5,25 +5,24 @@ from pathlib import Path
 
 import shamash as sh
 
-RASTERS = (
+PAINTED = (
     ("map", "map.png"),
     ("height", "height.png"),
     ("water", "water.png"),
     ("night", "night.png"),
     ("clouds", "clouds.png"),
-    ("suitability", "networks/suitability.png"),
 )
 GENERATED = (
-    ("rivers", "hydrology/rivers.geojson"),
-    ("lakes", "hydrology/lakes.geojson"),
-    ("ergs", "deserts/ergs.geojson"),
-    ("crests", "deserts/crests.geojson"),
-    ("roads", "networks/roads.geojson"),
-    ("cities", "networks/cities.geojson"),
-    ("currents", "climate/currents.geojson"),
-    ("winds-summer", "climate/winds_northern_summer.geojson"),
-    ("winds-winter", "climate/winds_northern_winter.geojson"),
-    ("flow", "tectonics/convection/flow.geojson"),
+    ("suitability", "networks", "suitability.png", "raster"),
+    ("rivers", "hydrology", "rivers.geojson", "vector"),
+    ("lakes", "hydrology", "lakes.geojson", "vector"),
+    ("ergs", "deserts", "ergs.geojson", "vector"),
+    ("crests", "deserts", "crests.geojson", "vector"),
+    ("roads", "networks", "roads.geojson", "vector"),
+    ("cities", "networks", "cities.geojson", "vector"),
+    ("currents", "climate", "currents.geojson", "vector"),
+    ("winds-summer", "climate", "winds_northern_summer.geojson", "vector"),
+    ("winds-winter", "climate", "winds_northern_winter.geojson", "vector"),
 )
 NAMED = (("name", "TEXT"),)
 PLATE_COLUMNS = (
@@ -48,6 +47,7 @@ class Layer:
     geometry: str | None = None
     columns: tuple = ()
     file_layers: tuple = ()
+    step: str | None = None
 
     @property
     def editable(self) -> bool:
@@ -65,6 +65,7 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             "areas",
             "MULTIPOLYGON",
             NAMED,
+            None,
         ),
         _drawn(
             "continents",
@@ -72,9 +73,15 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             "continents",
             "MULTIPOLYGON",
             NAMED,
+            "terrain",
         ),
         Layer(
-            "plates", phase / "plates.gpkg", "vector", *PLATE_LAYERS[0], PLATE_LAYERS
+            "plates",
+            phase / "plates.gpkg",
+            "vector",
+            *PLATE_LAYERS[0],
+            PLATE_LAYERS,
+            "tectonics",
         ),
         Layer(
             "plate-continents",
@@ -82,6 +89,7 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             "vector",
             *PLATE_LAYERS[1],
             PLATE_LAYERS,
+            "tectonics",
         ),
         _drawn(
             "fixed-cities",
@@ -89,11 +97,34 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             "cities",
             "POINT",
             (("name", "TEXT"), ("population", "REAL")),
+            "networks",
         ),
     ]
-    found = [Layer(name, body / path, "raster") for name, path in RASTERS]
-    found.append(Layer("dem", dem.with_name("dem_8bit.png"), "raster"))
-    found += [Layer(name, body / path, "vector") for name, path in GENERATED]
+    found = [Layer(name, body / path, "raster") for name, path in PAINTED]
+    found.append(
+        Layer(
+            "dem", dem.with_name("dem_8bit.png"), "raster", step=dem.parent.parent.name
+        )
+    )
+    found += [
+        Layer(
+            name,
+            sh.services.variants.folder(directory, body_id, step) / file,
+            kind,
+            step=step,
+        )
+        for name, step, file, kind in GENERATED
+    ]
+    found.append(
+        Layer(
+            "flow",
+            sh.services.tectonics.tectonics_directory(directory, body_id)
+            / "convection"
+            / "flow.geojson",
+            "vector",
+            step="tectonics",
+        )
+    )
     return [layer for layer in found if layer.path.is_file()] + drawn
 
 
@@ -126,9 +157,18 @@ def create_file(layer: Layer, crs_wkt: str) -> None:
         raise
 
 
-def _drawn(name: str, path: Path, table: str, geometry: str, columns: tuple) -> Layer:
+def _drawn(
+    name: str, path: Path, table: str, geometry: str, columns: tuple, step: str | None
+) -> Layer:
     return Layer(
-        name, path, "vector", table, geometry, columns, ((table, geometry, columns),)
+        name,
+        path,
+        "vector",
+        table,
+        geometry,
+        columns,
+        ((table, geometry, columns),),
+        step,
     )
 
 

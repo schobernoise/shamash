@@ -116,10 +116,14 @@ export function generatedStyle(tokens: () => Tokens, layer: string) {
   };
 }
 
+const GOLDEN_ANGLE = 137.508;
+
 export function frameStyle(tokens: () => Tokens, colour: keyof Tokens) {
-  return (): Style => {
+  return (feature: FeatureLike): Style => {
     const t = tokens();
-    return new Style({ stroke: new Stroke({ color: t[colour], width: 1.2 }), fill: new Fill({ color: "rgba(0,0,0,0)" }) });
+    const plate = feature.get("PLATEID1");
+    const fill = colour === "tectonics" && typeof plate === "number" ? `hsla(${(plate * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : "rgba(0,0,0,0)";
+    return new Style({ stroke: new Stroke({ color: t[colour], width: 1.2 }), fill: new Fill({ color: fill }) });
   };
 }
 

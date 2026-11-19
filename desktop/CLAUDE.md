@@ -46,6 +46,15 @@ Fabian's brief: an unbuilt layer shows "a preview of what the current parameters
 - **Shown** at 60 % opacity (`PREVIEW_OPACITY` in `MapEditor`, from the layer summary's `preview`), with the badge "preview · coarse" and a hint that Generate (or, for tectonics, Regenerate plates) builds it at the settings' resolution. The tectonics timeline plays the preview reconstruction's frames.
 - **Verified 2026-11-19 on Linux**, Electron under Xvfb over CDP, on a fresh `map init` project: φ opened on Tectonics and previewed it by itself (plates and continents over the timeline within ~7 s), Terrain previewed its DEM, faded (~9 s with its tectonics from nothing), Climate drew over the preview DEM; every file outside `preview/` byte-identical afterwards; on the ea-test copy, with terrain and tectonics built, no preview was requested. **Not verified here**: Generate on a fresh project's Terrain replacing its preview, since the real terrain needs real plates first (Regenerate plates, then Generate).
 
+## Convection in the preview (milestone D2, 2026-11-19)
+
+The brief's one editable layer lens: "the preview can be edited until the user is happy. Then the geopkg gets generated."
+
+- **On an unbuilt Tectonics layer**, adding, removing or dragging a well saves the wells and restarts the tectonics preview after 800 ms (`wellsEdited`), so the preview plates and the convection flow follow without a Save or a Regenerate. Regenerate plates stays the full-resolution build. On a built Tectonics layer the old flow holds (save, then regenerate), since a real reconstruction wins over a preview.
+- **The animation colours each plate** by its `PLATEID1` (hue by the golden angle, `frameStyle`). The frames carry no motion, so there are no arrows: direction and speed live only in the phase's drawing.
+- **Frame URLs carry a version** (`?v=`, the time the frames were last loaded): a new preview rewrites the same `plates_<t>Ma.geojson`, which the browser would otherwise serve from its cache.
+- **Verified 2026-11-19**, Electron over CDP on a fresh project: "+ upwelling" at the view's centre (0°, 0°) wrote `wells:` to map.yml, the preview re-ran (badge "previewing…", then a new flow.geojson ~10 s later), and all 40 convection arrows 4–18° from the well point away from it; the plates by screenshot, coloured, an ocean opened around the well.
+
 ## Watching the project (2026-11-19)
 
 Fabian's brief: "Shamash watches for changes and displays them". The server's `GET /v1/project/changes` (`../server/CLAUDE.md`, *Watching*) streams the ETags of world.yml, each body's map.yml and every map layer once a second; `state/watch.ts` (`WatchState`) follows it with an `EventSource`, opened by `ProjectState.start` once a project is open, and keeps the latest fingerprint as a signal.

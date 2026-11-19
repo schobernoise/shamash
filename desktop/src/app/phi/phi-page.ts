@@ -192,7 +192,7 @@ const COLOUR_TOKEN: Record<string, string> = {
                 <button class="sh-button" (click)="confirming.set(false)">Keep</button>
               }
             </div>
-            <p class="hint">{{ confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : "Drag a well on the map, save, then regenerate the plates to let them follow." }}</p>
+            <p class="hint">{{ confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : built() ? "Drag a well on the map, save, then regenerate the plates to let them follow." : "The preview follows the wells by itself; Regenerate plates builds them at full resolution." }}</p>
           </div>
         }
 
@@ -316,6 +316,7 @@ export class PhiPage {
   protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
   protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false });
+  private readonly framesVersion = signal(0);
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
   private previewTimer = 0;
   private previewedKey = "";
@@ -474,7 +475,7 @@ export class PhiPage {
       untracked(() =>
         this.editor?.setFrame(
           tectonic && this.frames().times.length
-            ? { plates: frameUrl(project.name, body.id, time, "plates"), continents: frameUrl(project.name, body.id, time, "continents") }
+            ? { plates: frameUrl(project.name, body.id, time, "plates", this.framesVersion()), continents: frameUrl(project.name, body.id, time, "continents", this.framesVersion()) }
             : null,
         ),
       );
@@ -557,14 +558,14 @@ export class PhiPage {
   protected addWell(kind: "up" | "down"): void {
     const [lon, lat] = this.editor?.centre() ?? [0, 0];
     this.wells.update((wells) => [...wells, { lon: Number(lon.toFixed(2)), lat: Number(lat.toFixed(2)), kind }]);
-    this.wellsDirty.set(true);
+    this.wellsEdited();
     this.showWells.set(true);
     this.drawWells();
   }
 
   protected removeWell(): void {
     this.wells.update((wells) => wells.slice(0, -1));
-    this.wellsDirty.set(true);
+    this.wellsEdited();
     this.drawWells();
   }
 
@@ -602,6 +603,7 @@ export class PhiPage {
     this.run(
       Promise.all([readFrames(project, body), readWells(project, body)]).then(([frames, wells]) => {
         this.frames.set(frames);
+        this.framesVersion.set(Date.now());
         this.frameSlot.set(Math.min(this.frameSlot(), Math.max(0, frames.times.length - 1)));
         this.wells.set(wells);
         this.wellsDirty.set(false);
@@ -619,8 +621,27 @@ export class PhiPage {
   private drawWells(): void {
     this.editor?.setWells(this.showWells() && this.layer() === "tectonics" ? this.wells() : null, (wells) => {
       this.wells.set(wells);
-      this.wellsDirty.set(true);
+      this.wellsEdited();
     });
+  }
+
+  private wellsEdited(): void {
+    this.wellsDirty.set(true);
+    const [project, body] = [this.project(), this.body()];
+    if (this.built() || !project || !body) return;
+    clearTimeout(this.previewTimer);
+    this.previewTimer = window.setTimeout(() => {
+      this.previewing.set({ body: body.id, step: "tectonics", error: null, running: true });
+      this.run(
+        writeWells(project.name, body.id, this.wells())
+          .then((wells) => {
+            this.wells.set(wells);
+            this.wellsDirty.set(false);
+            return startPreview(body.id, "tectonics");
+          })
+          .then(() => this.followPreview(body.id, "tectonics")),
+      );
+    }, PREVIEW_DEBOUNCE_MS);
   }
 
   protected assemble(steps: string[]): void {
@@ -760,7 +781,7 @@ export class PhiPage {
     if (this.layer() === "tectonics") {
       this.drawWells();
       const time = this.moment();
-      if (this.frames().times.length) editor.setFrame({ plates: frameUrl(project.name, body.id, time, "plates"), continents: frameUrl(project.name, body.id, time, "continents") });
+      if (this.frames().times.length) editor.setFrame({ plates: frameUrl(project.name, body.id, time, "plates", this.framesVersion()), continents: frameUrl(project.name, body.id, time, "continents", this.framesVersion()) });
     }
   }
 }

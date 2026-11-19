@@ -116,8 +116,8 @@ export async function readFrames(project: string, body: string): Promise<Frames>
   return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
 }
 
-export function frameUrl(project: string, body: string, time: number, layer: "plates" | "continents"): string {
-  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}`;
+export function frameUrl(project: string, body: string, time: number, layer: "plates" | "continents", version: number): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?v=${version}`;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };

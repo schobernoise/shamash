@@ -41,7 +41,7 @@ def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
     frequency = DEGREE_TO_FREQUENCY * planet["degree"]
     potential = noise.on_sphere(grid, seed, frequency=frequency, octaves=FLOW_OCTAVES)
     if wells:
-        potential = potential + well_field(grid, wells, planet["degree"])
+        potential = with_wells(potential, grid, wells, planet["degree"])
     stream = noise.on_sphere(
         grid, seed + 101, frequency=frequency, octaves=FLOW_OCTAVES
     )
@@ -86,18 +86,18 @@ def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
     }
 
 
-def well_field(grid: Grid, wells, degree: float) -> numpy.ndarray:
+def with_wells(potential, grid: Grid, wells, degree: float) -> numpy.ndarray:
     lon, lat = (numpy.radians(axis) for axis in grid.centres())
     width = math.radians(WELL_WIDTH / degree)
-    field = numpy.zeros(lon.shape)
     for well_lon, well_lat, sign in wells:
         wlon, wlat = math.radians(well_lon), math.radians(well_lat)
         cos_angle = numpy.sin(lat) * math.sin(wlat) + numpy.cos(lat) * math.cos(
             wlat
         ) * numpy.cos(lon - wlon)
         angle = numpy.arccos(numpy.clip(cos_angle, -1.0, 1.0))
-        field += sign * WELL_STRENGTH * numpy.exp(-((angle / width) ** 2))
-    return field
+        weight = numpy.exp(-((angle / width) ** 2))
+        potential = potential * (1 - weight) + sign * WELL_STRENGTH * weight
+    return potential
 
 
 def velocity(potential, stream, grid: Grid) -> numpy.ndarray:

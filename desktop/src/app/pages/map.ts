@@ -13,7 +13,7 @@ import { SpecTable, type SpecRow } from "../micro/spec-table";
 })
 export class MapPage {
   protected readonly VIEWS = VIEWS;
-  protected readonly projects = signal<{ name: string; body: string }[]>([]);
+  protected readonly projects = signal<{ name: string; bodies: string[] }[]>([]);
   protected readonly project = signal<ProjectInfo | null>(null);
   protected readonly bodyId = signal<string | null>(null);
   protected readonly view = signal<ViewName>("equirectangular");
@@ -86,9 +86,9 @@ export class MapPage {
     describeProject(name).then(
       (project) => {
         this.project.set(project);
-        this.bodyId.set(project.body);
+        this.bodyId.set(project.planet);
         this.editing.set(null);
-        const rasters = new Set(project.bodies.find((b) => b.id === project.body)?.layers.map((l) => l.name));
+        const rasters = new Set(project.bodies.find((b) => b.id === project.planet)?.layers.map((l) => l.name));
         this.basemap.set(BASEMAP_PREFERENCE.find((name) => rasters.has(name)) ?? null);
       },
       (error: Error) => this.failure.set(error.message),

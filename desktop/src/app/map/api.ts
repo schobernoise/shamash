@@ -15,13 +15,13 @@ export interface BodyInfo {
   id: string;
   name: string;
   radius_m: number;
+  grid: { major: number; minor: number };
   layers: LayerInfo[];
 }
 
 export interface ProjectInfo {
   name: string;
-  body: string;
-  grid: { major: number; minor: number };
+  planet: string;
   bodies: BodyInfo[];
 }
 
@@ -53,8 +53,8 @@ export function bodyUrl(project: string, body: string): string {
   return `${BASE}/${encodeURIComponent(project)}/bodies/${encodeURIComponent(body)}`;
 }
 
-export async function listProjects(): Promise<{ name: string; body: string }[]> {
-  return (await request<{ projects: { name: string; body: string }[] }>(BASE)).body.projects;
+export async function listProjects(): Promise<{ name: string; bodies: string[] }[]> {
+  return (await request<{ projects: { name: string; bodies: string[] }[] }>(BASE)).body.projects;
 }
 
 export async function describeProject(project: string): Promise<ProjectInfo> {

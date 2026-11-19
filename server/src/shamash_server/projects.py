@@ -31,10 +31,19 @@ def open_project() -> Path:
 def list_projects() -> List[Dict[str, Any]]:
     shown = [open_project()] if srv.settings.project else sorted(root().iterdir())
     return [
-        {"name": path.name, "body": sh.services.cartography.read_manifest(path)["body"]}
+        {
+            "name": path.name,
+            "bodies": list(sh.services.cartography.read_manifest(path)["bodies"]),
+        }
         for path in shown
-        if (path / sh.services.cartography.MANIFEST).is_file()
+        if _is_map_project(path)
     ]
+
+
+def _is_map_project(directory: Path) -> bool:
+    return (directory / sh.services.cartography.MANIFEST).is_file() or bool(
+        sh.services.cartography.mapped_bodies(directory)
+    )
 
 
 def describe_open() -> Dict[str, Any]:
@@ -43,7 +52,7 @@ def describe_open() -> Dict[str, Any]:
         "name": directory.name,
         "path": str(directory),
         "has_world": _world_file(directory).is_file(),
-        "has_map": (directory / sh.services.cartography.MANIFEST).is_file(),
+        "has_map": _is_map_project(directory),
     }
 
 
@@ -91,6 +100,7 @@ def describe(name: str) -> Dict[str, Any]:
                 "id": body_id,
                 "name": sh.god.summons(body_id).name or body_id,
                 "radius_m": sh.god.summons(body_id).radius,
+                "grid": entry["grid"],
                 "layers": [
                     _layer_summary(directory, layer)
                     for layer in sh.services.cartography.map_layers(
@@ -100,12 +110,15 @@ def describe(name: str) -> Dict[str, Any]:
             }
             for body_id, entry in manifest["bodies"].items()
         ]
-    return {
-        "name": name,
-        "body": manifest["body"],
-        "grid": manifest["grid"],
-        "bodies": bodies,
-    }
+        planet = _shown_planet(manifest)
+    return {"name": name, "planet": planet, "bodies": bodies}
+
+
+def _shown_planet(manifest: dict) -> str:
+    try:
+        return sh.services.cartography.mapped_planet(manifest)
+    except sh.core.exceptions.MapProjectError:
+        return next(iter(manifest["bodies"]))
 
 
 def raster(name: str, body_id: str, layer_name: str) -> Path:
@@ -220,10 +233,7 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
 def _project(name: str) -> tuple:
     base = root()
     directory = (base / name).resolve()
-    if (
-        directory.parent != base
-        or not (directory / sh.services.cartography.MANIFEST).is_file()
-    ):
+    if directory.parent != base or not _is_map_project(directory):
         raise srv.errors.ProjectNotFoundError(name)
     return directory, sh.services.cartography.read_manifest(directory)
 

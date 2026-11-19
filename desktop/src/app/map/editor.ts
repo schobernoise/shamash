@@ -313,7 +313,7 @@ export class MapEditor {
 
   private addGraticule(): void {
     if (this.graticule) this.map.removeLayer(this.graticule);
-    const grid = this.project?.grid ?? { major: 30, minor: 10 };
+    const grid = this.body?.grid ?? { major: 30, minor: 10 };
     this.graticule = new Graticule({
       strokeStyle: graticuleStroke(this.tokens),
       showLabels: true,

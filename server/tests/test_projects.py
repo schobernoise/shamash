@@ -59,13 +59,15 @@ class Projects(unittest.TestCase):
     def test_only_folders_with_a_map_yml_are_projects(self):
         self.assertEqual(
             self.client.get("/v1/projects").json(),
-            {"projects": [{"name": "earth", "body": "earth"}]},
+            {"projects": [{"name": "earth", "bodies": ["earth", "earth_moon_1"]}]},
         )
 
     def test_a_project_lists_its_bodies_with_radius_and_editable_layers(self):
         project = self.client.get("/v1/projects/earth").json()
         bodies = {body["id"]: body for body in project["bodies"]}
         self.assertEqual(set(bodies), {"earth", "earth_moon_1"})
+        self.assertEqual(project["planet"], "earth")
+        self.assertEqual(bodies["earth_moon_1"]["grid"], {"major": 30, "minor": 10})
         self.assertAlmostEqual(bodies["earth"]["radius_m"], 6.37e6, delta=2e4)
         areas = next(l for l in bodies["earth"]["layers"] if l["name"] == "areas")
         self.assertEqual(
@@ -171,7 +173,8 @@ class Projects(unittest.TestCase):
         self.assertEqual(written.status_code, 404)
 
     def test_a_project_outside_the_root_is_never_opened(self):
-        shutil.copy(self.root / "earth" / "map.yml", self.root.parent / "map.yml")
+        (self.root.parent / "earth").mkdir()
+        shutil.copy(self.root / "earth" / "earth" / "map.yml", self.root.parent / "earth")
         response = self.client.get("/v1/projects/%2E%2E")
         self.assertEqual(
             (response.status_code, response.json()["error"]["code"]),
@@ -220,7 +223,7 @@ class OpenProject(unittest.TestCase):
         )
         self.assertEqual(
             self.client.get("/v1/projects").json(),
-            {"projects": [{"name": "earth", "body": "earth"}]},
+            {"projects": [{"name": "earth", "bodies": ["earth", "earth_moon_1"]}]},
         )
         self.assertEqual(self.client.get("/v1/projects/sibling").status_code, 404)
 

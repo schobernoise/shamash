@@ -910,7 +910,7 @@ async def _feature(request: Request) -> Dict[str, Any]:
     responses={503: _PROJECT_ERRORS[503]},
 )
 async def list_projects() -> dict:
-    """The folders under SHAMASH_PROJECT_ROOT that hold a map.yml."""
+    """The folders under SHAMASH_PROJECT_ROOT that map a body (an <id>/map.yml), with the mapped body ids."""
     return {"projects": await run_in_threadpool(srv.projects.list_projects)}
 
 
@@ -921,7 +921,7 @@ async def list_projects() -> dict:
     responses=_PROJECT_ERRORS,
 )
 async def describe_project(project: str) -> dict:
-    """Its bodies with their radius and layers, each layer's ETag if it is editable."""
+    """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable."""
     return await run_in_threadpool(srv.projects.describe, project)
 
 
@@ -1033,7 +1033,7 @@ _OPEN_PROJECT_ERRORS: Dict[int | str, Dict[str, Any]] = {
     responses=_OPEN_PROJECT_ERRORS,
 )
 async def open_project() -> dict:
-    """The folder SHAMASH_PROJECT names, and whether it holds a world.yml and a map.yml yet."""
+    """The folder SHAMASH_PROJECT names, and whether it holds a world.yml and maps a body yet."""
     return await run_in_threadpool(srv.projects.describe_open)
 
 

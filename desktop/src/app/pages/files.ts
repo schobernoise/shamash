@@ -115,7 +115,7 @@ export class FilesPage {
     return [
       ["folder", info?.path ?? "—"],
       ["world", this.project.dirty() ? "world.yml · unsaved" : "world.yml"],
-      ["map", info?.has_map ? "map.yml" : "none yet"],
+      ["map", info?.has_map ? "a map.yml per body" : "none yet"],
       ...this.worldRows(),
     ];
   });

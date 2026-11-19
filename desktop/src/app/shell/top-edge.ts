@@ -55,7 +55,7 @@ async function fetchHealth(): Promise<Health> {
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
-            <button role="menuitem" (click)="sheet('job')">Build…</button>
+            @if (project.info()) { <button role="menuitem" (click)="sheet('job')">Build…</button> }
             <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
             <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>

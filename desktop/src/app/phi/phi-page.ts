@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
 import { Router } from "@angular/router";
+import { ApiError } from "@src/api/client";
 import type Feature from "ol/Feature";
 import {
   changeSettings,
@@ -39,7 +40,14 @@ const COLOUR_TOKEN: Record<string, string> = {
   selector: "sh-phi",
   host: { "(document:keydown)": "onKey($event)" },
   template: `
-    <div class="mapping">
+    @if (missing()) {
+      <div class="no-project">
+        <h2>φ needs a project</h2>
+        <p class="hint">φ maps the bodies of a project folder, and this server has none open.
+          {{ bridge ? "Open a world folder from the logo menu." : "Run the desktop app, or start shamash-server with SHAMASH_PROJECT set to a project folder." }}</p>
+      </div>
+    }
+    <div class="mapping" [style.display]="missing() ? 'none' : null">
       <div class="stack-wrap">
         <span class="sh-micro">Layers · {{ body()?.name ?? "—" }}</span>
         <div class="sh-layers" role="group" aria-label="Layers">
@@ -252,6 +260,8 @@ const COLOUR_TOKEN: Record<string, string> = {
   `,
   styles: `
     :host { display: block; height: 100%; }
+    .no-project { max-width: 520px; margin: 18vh auto 0; }
+    .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .olmap { position: absolute; inset: 0; }
     .mapbadge { left: auto; right: 14px; }
     :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 16px; }
@@ -281,6 +291,7 @@ export class PhiPage {
   protected readonly HATCHES = [0, 1, 2, 3];
 
   protected readonly project = signal<ProjectInfo | null>(null);
+  protected readonly missing = signal(false);
   protected readonly variants = signal<Variants | null>(null);
   protected readonly settings = signal<Settings | null>(null);
   protected readonly view = signal<ViewName>("equirectangular");
@@ -610,10 +621,15 @@ export class PhiPage {
 
   private load(): void {
     this.run(
-      listProjects().then(async (projects) => {
-        if (!projects.length) throw new Error("no map project is open: open a world folder that has been mapped");
-        this.project.set(await describeProject(projects[0].name));
-      }),
+      listProjects()
+        .catch((error: unknown) => {
+          if (error instanceof ApiError && error.code === "PROJECTS_DISABLED") return [];
+          throw error;
+        })
+        .then(async (projects) => {
+          this.missing.set(!projects.length);
+          if (projects.length) this.project.set(await describeProject(projects[0].name));
+        }),
     );
   }
 

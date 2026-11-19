@@ -116,6 +116,23 @@ export function generatedStyle(tokens: () => Tokens, layer: string) {
   };
 }
 
+export function frameStyle(tokens: () => Tokens, colour: keyof Tokens) {
+  return (): Style => {
+    const t = tokens();
+    return new Style({ stroke: new Stroke({ color: t[colour], width: 1.2 }), fill: new Fill({ color: "rgba(0,0,0,0)" }) });
+  };
+}
+
+export function wellStyle(tokens: () => Tokens) {
+  return (feature: FeatureLike): Style => {
+    const t = tokens();
+    const colour = feature.get("kind") === "up" ? t.tectonics : t.hydrosphere;
+    return new Style({
+      image: new Circle({ radius: 7, fill: new Fill({ color: colour }), stroke: new Stroke({ color: t.ground, width: 2 }) }),
+    });
+  };
+}
+
 export function graticuleStroke(tokens: Tokens): Stroke {
   return new Stroke({ color: tokens.hair, width: 1, lineDash: [2, 4] });
 }

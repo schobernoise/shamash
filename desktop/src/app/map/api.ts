@@ -75,6 +75,34 @@ export interface Variants {
 
 export type Settings = Record<string, Record<string, number>>;
 
+export interface Well {
+  lon: number;
+  lat: number;
+  kind: "up" | "down";
+}
+
+export interface Frames {
+  phase: string;
+  times: number[];
+}
+
+export async function readWells(project: string, body: string): Promise<Well[]> {
+  return (await request<{ wells: Well[] }>(`${bodyUrl(project, body)}/wells`)).body.wells;
+}
+
+export async function writeWells(project: string, body: string, wells: Well[]): Promise<Well[]> {
+  const init = { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wells }) };
+  return (await request<{ wells: Well[] }>(`${bodyUrl(project, body)}/wells`, init)).body.wells;
+}
+
+export async function readFrames(project: string, body: string): Promise<Frames> {
+  return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
+}
+
+export function frameUrl(project: string, body: string, time: number, layer: "plates" | "continents"): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}`;
+}
+
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 export async function readVariants(project: string, body: string): Promise<Variants> {

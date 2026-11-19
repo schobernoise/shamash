@@ -6,13 +6,19 @@ import {
   chooseVariant,
   describeProject,
   listProjects,
+  frameUrl,
+  readFrames,
   readSettings,
   readVariants,
+  readWells,
+  writeWells,
   type BodyInfo,
   type LayerInfo,
   type ProjectInfo,
   type Settings,
   type Variants,
+  type Frames,
+  type Well,
 } from "../map/api";
 import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
@@ -88,6 +94,18 @@ const COLOUR_TOKEN: Record<string, string> = {
           }
           @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
         </div>
+        @if (layer() === "tectonics") {
+          <div class="timeline">
+            <button class="sh-button" [disabled]="!frames().times.length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
+            @if (frames().times.length) {
+              <input class="sh-slider" type="range" min="0" [max]="frames().times.length - 1" [value]="frameSlot()" (input)="scrub($event.target)" aria-label="Moment" />
+              <span class="sh-micro moment">{{ moment() }} Ma</span>
+            } @else {
+              <span class="sh-micro faint">not reconstructed yet</span>
+            }
+            <button class="sh-button go" [disabled]="busy()" (click)="reconstruct()">Reconstruct</button>
+          </div>
+        }
         <div class="lensbar">
           <div class="sh-capsule" role="group" aria-label="Layer lenses">
             @for (lens of lenses(); track lens.name) {
@@ -136,6 +154,28 @@ const COLOUR_TOKEN: Record<string, string> = {
             <div class="row-buttons">
               @for (d of drawings(); track d.name) { <button class="sh-chip" (click)="chooseEdit(d.name)">edit {{ d.name }}</button> }
             </div>
+          </div>
+        }
+
+        @if (layer() === "tectonics") {
+          <div class="group">
+            <span class="sh-micro">Convection wells · {{ wells().length }}</span>
+            <div class="row-buttons">
+              <button class="sh-chip" [attr.aria-pressed]="showWells()" (click)="toggleWells()">{{ showWells() ? "hide" : "show" }} on the map</button>
+              <button class="sh-chip" (click)="addWell('up')">+ upwelling</button>
+              <button class="sh-chip" (click)="addWell('down')">+ downwelling</button>
+              <button class="sh-chip" [disabled]="!wells().length" (click)="removeWell()">remove the last</button>
+            </div>
+            <div class="row-buttons">
+              <button class="sh-button" [disabled]="!wellsDirty()" (click)="saveWells()">Save wells</button>
+              @if (!confirming()) {
+                <button class="sh-button" [disabled]="busy() || wellsDirty()" (click)="confirming.set(true)">Regenerate plates</button>
+              } @else {
+                <button class="sh-button go" (click)="regenerate()">Replace phase-1's plates</button>
+                <button class="sh-button" (click)="confirming.set(false)">Keep</button>
+              }
+            </div>
+            <p class="hint">{{ confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : "Drag a well on the map, save, then regenerate the plates to let them follow." }}</p>
           </div>
         }
 
@@ -229,6 +269,7 @@ const COLOUR_TOKEN: Record<string, string> = {
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .setting input { width: 11ch; font: inherit; text-align: right; color: var(--ink); background: var(--surface-inset); border: none; border-radius: var(--radius-cell); padding: 4px 6px; box-shadow: var(--shadow-press); font-variant-numeric: tabular-nums; }
     .sh-layer .label { align-items: baseline; }
+    .moment { min-width: 7ch; text-align: right; }
   `,
 })
 export class PhiPage {
@@ -251,6 +292,16 @@ export class PhiPage {
   protected readonly draft = signal<Record<string, string>>({});
   protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
+  protected readonly frames = signal<Frames>({ phase: "", times: [] });
+  protected readonly frameSlot = signal(0);
+  protected readonly playing = signal(false);
+  protected readonly wells = signal<Well[]>([]);
+  protected readonly wellsDirty = signal(false);
+  protected readonly showWells = signal(true);
+  protected readonly confirming = signal(false);
+  protected readonly moment = computed(() => this.frames().times[this.frameSlot()] ?? 0);
+  private player?: ReturnType<typeof setInterval>;
+  private lastJob: "plates" | "other" = "other";
   protected readonly assembling = signal<"qgis" | "blender" | "inkscape" | null>(null);
   protected readonly opened = signal<string | null>(null);
   protected readonly sheets = inject(SheetState);
@@ -347,9 +398,25 @@ export class PhiPage {
     });
     effect(() => {
       const running = this.jobs.running();
-      if (this.wasRunning && !running) untracked(() => this.load());
+      if (this.wasRunning && !running) untracked(() => this.afterJob());
       this.wasRunning = running;
     });
+    effect(() => {
+      const [ready, project, body, tectonic] = [this.ready(), this.project(), this.body(), this.layer() === "tectonics"];
+      if (ready && project && body) untracked(() => (tectonic ? this.loadTectonics(project.name, body.id) : this.leaveTectonics()));
+    });
+    effect(() => {
+      const [project, body, time, tectonic, ready] = [this.project(), this.body(), this.moment(), this.layer() === "tectonics", this.ready()];
+      if (!ready || !project || !body) return;
+      untracked(() =>
+        this.editor?.setFrame(
+          tectonic && this.frames().times.length
+            ? { plates: frameUrl(project.name, body.id, time, "plates"), continents: frameUrl(project.name, body.id, time, "continents") }
+            : null,
+        ),
+      );
+    });
+    destroyRef.onDestroy(() => clearInterval(this.player));
     effect(() => {
       this.layer();
       untracked(() => this.chooseEdit(null));
@@ -396,6 +463,101 @@ export class PhiPage {
     }
     this.message.set(null);
     this.jobs.start([this.layer()], newVariant);
+  }
+
+  protected togglePlay(): void {
+    if (this.playing()) {
+      clearInterval(this.player);
+      this.playing.set(false);
+      return;
+    }
+    this.playing.set(true);
+    this.player = setInterval(() => this.frameSlot.update((slot) => (slot + 1) % Math.max(1, this.frames().times.length)), 400);
+  }
+
+  protected scrub(target: EventTarget | null): void {
+    this.frameSlot.set((target as HTMLInputElement).valueAsNumber);
+  }
+
+  protected reconstruct(): void {
+    const refusal = this.jobs.refusal();
+    if (refusal) return this.message.set(refusal);
+    this.lastJob = "other";
+    this.jobs.start(["tectonics"]);
+  }
+
+  protected toggleWells(): void {
+    this.showWells.update((shown) => !shown);
+    this.drawWells();
+  }
+
+  protected addWell(kind: "up" | "down"): void {
+    const [lon, lat] = this.editor?.centre() ?? [0, 0];
+    this.wells.update((wells) => [...wells, { lon: Number(lon.toFixed(2)), lat: Number(lat.toFixed(2)), kind }]);
+    this.wellsDirty.set(true);
+    this.showWells.set(true);
+    this.drawWells();
+  }
+
+  protected removeWell(): void {
+    this.wells.update((wells) => wells.slice(0, -1));
+    this.wellsDirty.set(true);
+    this.drawWells();
+  }
+
+  protected saveWells(): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.run(
+      writeWells(project.name, body.id, this.wells()).then((wells) => {
+        this.wells.set(wells);
+        this.wellsDirty.set(false);
+      }),
+    );
+  }
+
+  protected regenerate(): void {
+    this.confirming.set(false);
+    const refusal = this.jobs.refusal();
+    if (refusal) return this.message.set(refusal);
+    this.lastJob = "plates";
+    this.jobs.start(null, false, true);
+  }
+
+  private afterJob(): void {
+    const succeeded = this.jobs.job()?.state === "succeeded";
+    if (this.lastJob === "plates" && succeeded) {
+      this.lastJob = "other";
+      this.jobs.start(["tectonics"]);
+      return;
+    }
+    this.lastJob = "other";
+    this.load();
+  }
+
+  private loadTectonics(project: string, body: string): void {
+    this.run(
+      Promise.all([readFrames(project, body), readWells(project, body)]).then(([frames, wells]) => {
+        this.frames.set(frames);
+        this.frameSlot.set(Math.min(this.frameSlot(), Math.max(0, frames.times.length - 1)));
+        this.wells.set(wells);
+        this.wellsDirty.set(false);
+        this.drawWells();
+      }),
+    );
+  }
+
+  private leaveTectonics(): void {
+    clearInterval(this.player);
+    this.playing.set(false);
+    this.editor?.setWells(null, () => undefined);
+  }
+
+  private drawWells(): void {
+    this.editor?.setWells(this.showWells() && this.layer() === "tectonics" ? this.wells() : null, (wells) => {
+      this.wells.set(wells);
+      this.wellsDirty.set(true);
+    });
   }
 
   protected assemble(steps: string[]): void {
@@ -484,6 +646,11 @@ export class PhiPage {
       else if (layer.kind === "vector" && visible) editor.setGenerated(layer.name, true);
     }
     editor.edit(this.editLayer(), this.tool());
+    if (this.layer() === "tectonics") {
+      this.drawWells();
+      const time = this.moment();
+      if (this.frames().times.length) editor.setFrame({ plates: frameUrl(project.name, body.id, time, "plates"), continents: frameUrl(project.name, body.id, time, "continents") });
+    }
   }
 }
 

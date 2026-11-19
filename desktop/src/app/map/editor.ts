@@ -4,7 +4,7 @@ import OlMap from "ol/Map";
 import View from "ol/View";
 import { ScaleLine } from "ol/control";
 import GeoJSON from "ol/format/GeoJSON";
-import type { Geometry } from "ol/geom";
+import { Point, type Geometry } from "ol/geom";
 import { Draw, Modify, Select, Snap } from "ol/interaction";
 import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer";
 import { addProjection, get as getProjection, transform } from "ol/proj";
@@ -12,9 +12,9 @@ import Projection from "ol/proj/Projection";
 import { register } from "ol/proj/proj4";
 import { ImageStatic, Vector as VectorSource } from "ol/source";
 import proj4 from "proj4";
-import { bodyUrl, readVector, writeFeature, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo } from "./api";
+import { bodyUrl, readVector, writeFeature, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
 import { asLayerGeometry, folded, unwrapped, widestEdge, WIDEST_EDGE_DEGREES } from "./geometry";
-import { editableStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, type Tokens } from "./styles";
+import { editableStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
 
 export const VIEWS = ["equirectangular", "north-polar", "south-polar"] as const;
 export type ViewName = (typeof VIEWS)[number];
@@ -87,6 +87,8 @@ export class MapEditor {
   private editing: LayerInfo | null = null;
   private select: Select | null = null;
   private interactions: (Select | Modify | Draw | Snap)[] = [];
+  private frame: VectorLayer<VectorSource<FeatureLike>, FeatureLike>[] = [];
+  private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
 
   constructor(target: HTMLElement, private readonly events: EditorEvents) {
     this.map = new OlMap({ target, controls: [new ScaleLine({ units: "metric", className: "sh-scale" })] });
@@ -166,6 +168,51 @@ export class MapEditor {
     });
     this.generated.set(name, layer);
     this.map.addLayer(layer);
+  }
+
+  setFrame(urls: { plates: string; continents: string } | null): void {
+    this.frame.forEach((layer) => this.map.removeLayer(layer));
+    this.frame = [];
+    if (!urls) return;
+    for (const [url, colour] of [[urls.continents, "foundation"], [urls.plates, "tectonics"]] as const) {
+      const layer = new VectorLayer({
+        source: new VectorSource({ url, format: new GeoJSON({ dataProjection: this.geographic() }), wrapX: this.view === "equirectangular" }),
+        style: frameStyle(() => this.tokens, colour),
+        zIndex: 2,
+      });
+      this.frame.push(layer);
+      this.map.addLayer(layer);
+    }
+  }
+
+  setWells(wells: Well[] | null, changed: (wells: Well[]) => void): void {
+    if (this.wells) {
+      this.map.removeLayer(this.wells.layer);
+      this.map.removeInteraction(this.wells.modify);
+      this.wells = null;
+    }
+    if (!wells) return;
+    const source = new VectorSource({
+      features: wells.map((w) => new Feature({ geometry: new Point(transform([w.lon, w.lat], this.geographic(), this.viewCode())), kind: w.kind })),
+    });
+    const layer = new VectorLayer({ source, style: wellStyle(() => this.tokens), zIndex: 4 });
+    const modify = new Modify({ source, hitDetection: layer });
+    modify.on("modifyend", () => changed(this.wellsOf(source)));
+    this.map.addLayer(layer);
+    this.map.addInteraction(modify);
+    this.wells = { layer, modify };
+  }
+
+  centre(): [number, number] {
+    const [lon, lat] = transform(this.map.getView().getCenter() ?? [0, 0], this.viewCode(), this.geographic());
+    return [((((lon + 180) % 360) + 360) % 360) - 180, lat];
+  }
+
+  private wellsOf(source: VectorSource): Well[] {
+    return source.getFeatures().map((feature) => {
+      const [lon, lat] = transform((feature.getGeometry() as Point).getCoordinates(), this.viewCode(), this.geographic());
+      return { lon: Number((((((lon + 180) % 360) + 360) % 360) - 180).toFixed(2)), lat: Number(lat.toFixed(2)), kind: feature.get("kind") };
+    });
   }
 
   setEditableVisible(name: string, visible: boolean): void {

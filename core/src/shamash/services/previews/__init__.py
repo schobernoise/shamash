@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import importlib
+from typing import TYPE_CHECKING
+
+_SERVICE = "shamash.services.previews.service"
+
+_EXPORTS = {
+    "FOLDER": _SERVICE,
+    "PREVIEW_RESOLUTION": _SERVICE,
+    "STEPS": _SERVICE,
+    "folder": _SERVICE,
+    "preview": _SERVICE,
+    "previewed": _SERVICE,
+}
+
+
+def __getattr__(name: str):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(importlib.import_module(_EXPORTS[name]), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS))
+
+
+if TYPE_CHECKING:
+    from shamash.services.previews.service import (
+        FOLDER,
+        PREVIEW_RESOLUTION,
+        STEPS,
+        folder,
+        preview,
+        previewed,
+    )
+
+__all__ = sorted(_EXPORTS)

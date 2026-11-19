@@ -158,7 +158,8 @@ class TerrainService:
             cartography.crs(body_id, "equirectangular"),
             elevation,
         )
-        self._link(directory, body_id, entry["width"])
+        if not sh.services.previews.previewed("terrain"):
+            self._link(directory, body_id, entry["width"])
 
     def _link(self, directory, body_id, width) -> None:
         path = sh.services.cartography.template_path(directory, body_id)

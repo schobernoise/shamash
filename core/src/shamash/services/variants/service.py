@@ -30,6 +30,8 @@ def chosen(directory: Path, body_id: str, step: str) -> int:
 
 
 def folder(directory: Path, body_id: str, step: str) -> Path:
+    if sh.services.previews.previewed(step):
+        return sh.services.previews.folder(directory, body_id, step)
     return directory / body_id / step / "v{}".format(chosen(directory, body_id, step))
 
 
@@ -161,6 +163,7 @@ def move_into_variants(directory: Path, body_id: str) -> bool:
             path
             for path in root.iterdir()
             if not (drawing and path.name.startswith(drawing))
+            and path.name != sh.services.previews.FOLDER
         ]
         if not outputs:
             continue

@@ -51,6 +51,7 @@ class Layer:
     columns: tuple = ()
     file_layers: tuple = ()
     step: str | None = None
+    preview: bool = False
 
     @property
     def editable(self) -> bool:
@@ -128,7 +129,26 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             step="tectonics",
         )
     )
-    return [layer for layer in found if layer.path.is_file()] + drawn
+    shown = (_or_preview(directory, body_id, layer) for layer in found)
+    return [layer for layer in shown if layer.path.is_file()] + drawn
+
+
+def _or_preview(directory: Path, body_id: str, layer: Layer) -> Layer:
+    if layer.path.is_file() or layer.step not in sh.services.previews.STEPS:
+        return layer
+    base = (
+        sh.services.tectonics.tectonics_directory(directory, body_id)
+        if layer.step == "tectonics"
+        else sh.services.variants.folder(directory, body_id, layer.step)
+    )
+    previewed = sh.services.previews.folder(directory, body_id, layer.step)
+    return Layer(
+        layer.name,
+        previewed / layer.path.relative_to(base),
+        layer.kind,
+        step=layer.step,
+        preview=True,
+    )
 
 
 def read_features(layer: Layer) -> list:

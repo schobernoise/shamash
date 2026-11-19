@@ -27,17 +27,30 @@ PHASE = "phase-"
 
 
 def tectonics_directory(directory: Path, body_id: str) -> Path:
+    if sh.services.previews.previewed("tectonics"):
+        return sh.services.previews.folder(directory, body_id, "tectonics")
     return directory / body_id / "tectonics"
 
 
+def frames_phase(directory: Path, body_id: str) -> Path:
+    preview = sh.services.previews.folder(directory, body_id, "tectonics") / (PHASE + "1")
+    if reconstruction(directory, body_id) is None and (preview / "reconstructed").is_dir():
+        return preview
+    return phases(directory, body_id)[-1]
+
+
 def frames(directory: Path, body_id: str) -> dict:
-    latest = phases(directory, body_id)[-1]
+    latest = frames_phase(directory, body_id)
     times = sorted(
         int(path.name[len("plates_") : -len("Ma.geojson")])
         for path in (latest / "reconstructed").glob("plates_*Ma.geojson")
         if path.name[len("plates_") : -len("Ma.geojson")].isdigit()
     )
-    return {"phase": latest.name, "times": times}
+    return {
+        "phase": latest.name,
+        "times": times,
+        "preview": latest.parent.name == sh.services.previews.FOLDER,
+    }
 
 
 def wells_of(entry: dict) -> list:

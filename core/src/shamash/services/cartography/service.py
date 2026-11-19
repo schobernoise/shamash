@@ -1424,7 +1424,10 @@ def _check_variants(path: Path, variants) -> None:
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:
-    return {**defaults, **entry.get(key, {})}
+    settings = {**defaults, **entry.get(key, {})}
+    if sh.services.previews.previewed(key):
+        settings["resolution"] = sh.services.previews.PREVIEW_RESOLUTION[key]
+    return settings
 
 
 def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: dict):

@@ -617,6 +617,26 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     variants.add_argument("--body", metavar="ID", help="only this body")
     add_common_args(variants, suppress=True)
 
+    preview = actions.add_parser(
+        "preview",
+        help="Preview a map step at a coarse resolution.",
+        description="Run tectonics, terrain or climate at a fixed coarse "
+        "resolution into <id>/<step>/preview/, running the steps before it as "
+        "previews too where they are not built. Variants, map.yml and the "
+        "Inkscape template are left alone.",
+    )
+    preview.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    preview.add_argument("step", metavar="STEP", choices=sh.services.previews.STEPS)
+    preview.add_argument("--body", metavar="ID", help="the body (default: the planet)")
+    add_common_args(preview, suppress=True)
+
     choose = actions.add_parser(
         "choose",
         help="Choose the variant of a map step that a body uses.",
@@ -1024,6 +1044,16 @@ MAP_ACTIONS = {
     )(args),
     "set": map_set,
     "variants": list_variants,
+    "preview": lambda args: in_project_world(
+        lambda directory: sh.services.previews.preview(
+            directory,
+            args.body
+            or sh.services.cartography.mapped_planet(
+                sh.services.cartography.read_manifest(directory)
+            ),
+            args.step,
+        )
+    )(args),
     "choose": lambda args: sh.services.variants.choose(
         args.directory,
         args.body or project_planet(args.directory),

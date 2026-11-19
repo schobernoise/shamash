@@ -626,7 +626,7 @@ class Generate(SeedProject, unittest.TestCase):
         (reconstructed / "continents_0Ma.geojson").write_text("{}")
         self.assertEqual(
             sh.services.tectonics.frames(self.project, "earth"),
-            {"phase": "phase-1", "times": [0, 10, 100]},
+            {"phase": "phase-1", "times": [0, 10, 100], "preview": False},
         )
 
     def test_map_tectonics_reads_the_seed_without_qgis(self):

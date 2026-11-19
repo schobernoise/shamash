@@ -117,7 +117,7 @@ def _serve_web(app: FastAPI, root: Path) -> None:
     if not index.is_file():
         raise FileNotFoundError(
             "SHAMASH_WEB_ROOT={} holds no index.html: build the web app "
-            "(make web-build) or unset it".format(root)
+            "(npm --prefix desktop run build) or unset it".format(root)
         )
     app.mount("/docs", StaticFiles(directory=root / "docs", html=True), name="web-docs")
 

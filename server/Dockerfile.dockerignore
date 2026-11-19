@@ -1,0 +1,10 @@
+*
+!desktop
+!server/pyproject.toml
+!server/README.md
+!server/src
+desktop/node_modules
+desktop/dist
+desktop/.angular
+desktop/release
+desktop/packaging

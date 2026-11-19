@@ -1,8 +1,8 @@
-FROM node:20-slim AS web
-WORKDIR /web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
-COPY web ./
+FROM node:24-slim AS web
+WORKDIR /desktop
+COPY desktop/package.json desktop/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY desktop ./
 RUN npm run build
 
 FROM python:3.12-slim AS build
@@ -12,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
-COPY src ./src
+COPY server/pyproject.toml server/README.md ./
+COPY server/src ./src
 
 RUN python -m venv /venv \
     && /venv/bin/pip install --no-cache-dir --upgrade pip \
@@ -21,7 +21,7 @@ RUN python -m venv /venv \
 
 FROM python:3.12-slim AS runtime
 COPY --from=build /venv /venv
-COPY --from=web /web/dist /srv/web
+COPY --from=web /desktop/dist/browser /srv/web
 ENV PATH="/venv/bin:${PATH}"
 ENV SHAMASH_API_HOST=0.0.0.0
 ENV SHAMASH_WEB_ROOT=/srv/web

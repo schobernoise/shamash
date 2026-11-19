@@ -2,7 +2,10 @@ import { Injectable, computed, inject, signal } from "@angular/core";
 import { ApiError } from "@src/api/client";
 import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
+import { startWithSample } from "./preferences";
 import { WorldState } from "./world";
+
+const SAVE_AS = "shamash-desktop.save-as";
 
 export interface DesktopBridge {
   openProject(): Promise<boolean>;
@@ -34,7 +37,7 @@ export class ProjectState {
   private readonly saved = signal<Envelope | null>(null);
   private discarding = false;
 
-  readonly dirty = computed(() => this.info() !== null && this.world.draft() !== this.saved());
+  readonly dirty = computed(() => this.world.draft() !== this.saved());
 
   constructor() {
     window.addEventListener("beforeunload", (event) => {
@@ -52,12 +55,35 @@ export class ProjectState {
     );
     this.info.set(info);
     if (desktop) this.recent.set(await desktop.recentProjects());
-    if (!info) return desktop ? undefined : this.world.loadDefault();
+    if (!info) return startWithSample() ? this.loadSample() : undefined;
     if (!info.has_world) {
       await request(`${BASE}:create`, { method: "POST" });
       this.info.set({ ...info, has_world: true });
     }
     await this.reload();
+    await this.takeStashedDraft();
+  }
+
+  async loadSample(): Promise<void> {
+    await this.world.loadDefault();
+    this.saved.set(this.world.draft());
+  }
+
+  async saveAs(): Promise<boolean> {
+    sessionStorage.setItem(SAVE_AS, JSON.stringify(this.world.draft()));
+    this.discarding = true;
+    const went = await desktop!.newProject();
+    this.discarding = went;
+    if (!went) sessionStorage.removeItem(SAVE_AS);
+    return went;
+  }
+
+  private async takeStashedDraft(): Promise<void> {
+    const stashed = sessionStorage.getItem(SAVE_AS);
+    if (!stashed) return;
+    await this.world.load(Promise.resolve(JSON.parse(stashed) as Envelope));
+    await this.save();
+    sessionStorage.removeItem(SAVE_AS);
   }
 
   async reload(): Promise<void> {
@@ -112,7 +138,7 @@ export class ProjectState {
   }
 
   private async leave(go: () => Promise<boolean>): Promise<boolean> {
-    if (this.dirty() && !confirm("world.yml has unsaved changes. Discard them?")) return false;
+    if (this.dirty() && !confirm(`${this.info() ? "world.yml" : "This world"} has unsaved changes. Discard them?`)) return false;
     this.discarding = true;
     const went = await go();
     this.discarding = went;

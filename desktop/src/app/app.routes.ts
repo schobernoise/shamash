@@ -10,7 +10,7 @@ export const routes: Routes = [
   { path: "sigma/:body/:morph", title: "shamash · Σ", component: SigmaPage },
   { path: "sigma/:body", redirectTo: "sigma/:body/foundation" },
   { path: "phi/:body/:layer", title: "shamash · φ", component: PhiPage },
-  { path: "phi/:body", redirectTo: "phi/:body/terrain" },
+  { path: "phi/:body", redirectTo: "phi/:body/tectonics" },
   { path: "phi", title: "shamash · φ", component: PhiPage },
   { path: "sigma", title: "shamash · Σ", component: SigmaPage },
   { path: "**", redirectTo: "sigma" },

@@ -3,6 +3,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
 import { stellarObjects, type StellarObject } from "../sigma/model";
+import { lastPhiRoute, rememberPhiRoute } from "../state/preferences";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
@@ -51,7 +52,8 @@ async function fetchHealth(): Promise<Health> {
                 <button role="menuitem" class="recent" (click)="act(project.openRecent(folder))">{{ folder }}</button>
               }
             }
-            <button role="menuitem" [disabled]="!project.info()" (click)="act(project.save())">Save <span class="sub">ctrl+s</span></button>
+            <button role="menuitem" [disabled]="!project.info() && !bridge" (click)="act(project.info() ? project.save() : project.saveAs())">Save <span class="sub">ctrl+s</span></button>
+            @if (bridge) { <button role="menuitem" [disabled]="!world.draft()" (click)="act(project.saveAs())">Save world as…</button> }
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
@@ -73,7 +75,7 @@ async function fetchHealth(): Promise<Health> {
 
       <div class="chooser-anchor">
         <span class="sh-chooser" aria-label="Solar system">{{ world.draft()?.world?.name || "no world" }}</span>
-        @if (project.dirty()) { <span class="unsaved sh-micro">unsaved</span> }
+        @if (project.dirty()) { <span class="unsaved sh-micro" [title]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
       </div>
 
       <nav class="sh-bodies" aria-label="Stellar objects">
@@ -199,7 +201,10 @@ export class TopEdge {
       if (!(event instanceof NavigationEnd)) return;
       this.url.set(event.urlAfterRedirects);
       if (event.urlAfterRedirects.startsWith("/sigma")) this.lastSigma = event.urlAfterRedirects;
-      if (event.urlAfterRedirects.startsWith("/phi")) this.lastPhi = event.urlAfterRedirects;
+      if (event.urlAfterRedirects.startsWith("/phi/")) {
+        this.lastPhi = event.urlAfterRedirects;
+        rememberPhiRoute(this.lastPhi);
+      }
       this.menu.set(null);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
@@ -255,7 +260,7 @@ export class TopEdge {
   }
 
   protected toPhi(): void {
-    this.router.navigateByUrl(this.lastPhi || "/phi");
+    this.router.navigateByUrl(this.lastPhi || lastPhiRoute() || "/phi");
   }
 
   protected placed(): void {

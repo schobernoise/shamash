@@ -31,7 +31,7 @@ import { WorldState } from "../state/world";
         <p class="hint">No project is open. A project is a folder: its world is world.yml, each body's maps sit in a folder beside it.</p>
         @if (!bridge) {
           <div class="buttons">
-            <button class="sh-button" (click)="world.loadDefault()">Load the seed world</button>
+            <button class="sh-button" (click)="run(project.loadSample())">Load the seed world</button>
             <label class="sh-button">Open .yml<input type="file" accept=".yml,.yaml" (change)="importYaml($event.target)" hidden /></label>
           </div>
         }

@@ -30,15 +30,27 @@ function fail(message) {
   app.exit(1);
 }
 
-function freePort() {
-  return new Promise((resolve, reject) => {
+function listenable(port) {
+  return new Promise((resolve) => {
     const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
+    probe.once("error", () => resolve(null));
+    probe.listen(port, "127.0.0.1", () => {
+      const { port: bound } = probe.address();
+      probe.close(() => resolve(bound));
     });
   });
+}
+
+function portPath() {
+  return path.join(app.getPath("userData"), "port");
+}
+
+async function stablePort() {
+  const remembered = existsSync(portPath()) ? Number(readFileSync(portPath(), "utf-8")) : 0;
+  const port = (remembered && (await listenable(remembered))) || (await listenable(0));
+  if (!port) throw new Error("no free port on 127.0.0.1");
+  if (port !== remembered) writeFileSync(portPath(), String(port), "utf-8");
+  return port;
 }
 
 function startServer(port, project) {
@@ -187,7 +199,7 @@ function askBeforeDiscarding(event) {
 async function open() {
   useKeyMenu();
   useBridge();
-  const port = await freePort();
+  const port = await stablePort();
   url = `http://127.0.0.1:${port}`;
   startServer(port, null);
   await waitForHealth(url);

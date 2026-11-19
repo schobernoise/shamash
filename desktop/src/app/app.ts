@@ -52,7 +52,7 @@ export class App {
     applyTheme(localStorage.getItem(THEME_KEY) ?? "dark");
     this.project.start().then(
       () => {
-        if (desktop && !this.project.info()) this.sheets.open.set("project");
+        if (desktop && !this.project.info() && !this.world.draft()) this.sheets.open.set("project");
       },
       (error: Error) => this.world.failure.set(error),
     );
@@ -61,7 +61,7 @@ export class App {
   protected onKey(event: KeyboardEvent): void {
     if (event.key === "s" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.project.save().catch((error: Error) => this.world.failure.set(error));
+      (this.project.info() || !desktop ? this.project.save() : this.project.saveAs()).catch((error: Error) => this.world.failure.set(error));
     }
   }
 }

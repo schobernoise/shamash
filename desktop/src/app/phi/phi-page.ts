@@ -286,7 +286,7 @@ export class PhiPage {
   protected readonly jobs = inject(JobState);
   private readonly router = inject(Router);
   readonly bodyParam = input<string>("", { alias: "body" });
-  readonly layerParam = input<string>("terrain", { alias: "layer" });
+  readonly layerParam = input<string>("tectonics", { alias: "layer" });
   protected readonly VIEWS = VIEWS;
   protected readonly HATCHES = [0, 1, 2, 3];
 
@@ -323,9 +323,9 @@ export class PhiPage {
 
   protected readonly body = computed<BodyInfo | null>(() => {
     const project = this.project();
-    return project?.bodies.find((b) => b.id === (this.bodyParam() || project.planet)) ?? null;
+    return project?.bodies.find((b) => b.id === this.bodyParam()) ?? project?.bodies.find((b) => b.id === project.planet) ?? null;
   });
-  protected readonly layer = computed(() => (STACK.some((s) => s.id === this.layerParam()) ? this.layerParam() : "terrain"));
+  protected readonly layer = computed(() => (STACK.some((s) => s.id === this.layerParam()) ? this.layerParam() : "tectonics"));
   protected readonly current = computed<StackLayer>(() => STACK.find((s) => s.id === this.layer())!);
   protected readonly lenses = computed(() => lensesOf(this.current(), this.body()?.layers ?? []));
   protected readonly drawings = computed(() => this.lenses().filter((l) => l.editable));
@@ -404,7 +404,7 @@ export class PhiPage {
     effect(() => {
       const body = this.body();
       const project = this.project();
-      if (body && project && !this.bodyParam()) this.router.navigate(["/phi", body.id, this.layer()], { replaceUrl: true });
+      if (body && project && body.id !== this.bodyParam()) this.router.navigate(["/phi", body.id, this.layer()], { replaceUrl: true });
       if (body && project) untracked(() => this.loadBody(project.name, body.id));
     });
     effect(() => {

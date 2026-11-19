@@ -132,6 +132,57 @@ class Currents(unittest.TestCase):
         self.assertGreater(numpy.abs(psi).max() / 1e6, 5, "Sv: a gyre, not noise")
 
 
+class Maps(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        header = "ncols 4\nnrows 2\nxllcorner -180\nyllcorner -90\ncellsize 90\nNODATA_value -9999\n"
+        (self.folder / "koppen.asc").write_text(header + "1 2 1 -9999\n2 2 1 1\n")
+        (self.folder / "koppen.json").write_text(
+            json.dumps(
+                [
+                    {"code": 1, "name": "Af", "rgb": [0, 0, 255]},
+                    {"code": 2, "name": "Am", "rgb": [0, 120, 255]},
+                ]
+            )
+        )
+        (self.folder / "temperature_mean_c.asc").write_text(
+            header + "-40 0 30 99\n15 -9999 -10 -60\n"
+        )
+
+    def rgba(self, name: str):
+        return orogen.grid.read_rgba(self.folder / name)
+
+    def test_classes_take_their_colours_and_nodata_stays_clear(self):
+        sh.services.climate.write_maps(self.folder)
+        koppen = self.rgba("koppen.png")
+        self.assertEqual(koppen.shape, (2, 4, 4))
+        self.assertEqual(koppen[0, 0].tolist(), [0, 0, 255, 255])
+        self.assertEqual(koppen[0, 1].tolist(), [0, 120, 255, 255])
+        self.assertEqual(koppen[0, 3, 3], 0)
+
+    def test_temperature_is_painted_from_its_stops_and_clamped_outside(self):
+        sh.services.climate.write_maps(self.folder)
+        painted = self.rgba("temperature_mean_c.png")
+        for (row, col), hex_ in (
+            ((0, 0), "#2c1a6b"),
+            ((0, 1), "#e8f4ff"),
+            ((0, 2), "#c0272d"),
+            ((0, 3), "#c0272d"),
+            ((1, 3), "#2c1a6b"),
+        ):
+            with self.subTest(cell=(row, col)):
+                self.assertEqual(
+                    painted[row, col, :3].tolist(),
+                    [int(hex_[i : i + 2], 16) for i in (1, 3, 5)],
+                )
+        self.assertEqual(painted[1, 1, 3], 0)
+        self.assertFalse((self.folder / "precipitation_mm.png").exists())
+
+    def test_a_map_newer_than_its_grid_is_not_drawn_again(self):
+        self.assertEqual(len(sh.services.climate.write_maps(self.folder)), 2)
+        self.assertEqual(sh.services.climate.write_maps(self.folder), [])
+
+
 class Build(unittest.TestCase):
 
     def setUp(self):

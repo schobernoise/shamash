@@ -374,6 +374,11 @@ class CartographyService:
                     path,
                     " (added {})".format(", ".join(added)) if added else "",
                 )
+        for body_id in manifest["bodies"]:
+            for path in sh.services.climate.write_maps(
+                sh.services.climate.climate_directory(directory, body_id)
+            ):
+                sh.logger.info("Drew %s", path)
         self._remove_scripts(directory)
         record_refresh(directory)
 

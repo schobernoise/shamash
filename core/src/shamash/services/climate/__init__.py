@@ -4,9 +4,13 @@ import importlib
 from typing import TYPE_CHECKING
 
 _SERVICE = "shamash.services.climate.service"
+_MAPS = "shamash.services.climate.maps"
 
 _EXPORTS = {
     "ClimateService": _SERVICE,
+    "PRECIPITATION_STOPS": _MAPS,
+    "TEMPERATURE_STOPS": _MAPS,
+    "write_maps": _MAPS,
     "LATITUDES": _SERVICE,
     "STEPS": _SERVICE,
     "climate_directory": _SERVICE,
@@ -30,6 +34,11 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:
+    from shamash.services.climate.maps import (
+        PRECIPITATION_STOPS,
+        TEMPERATURE_STOPS,
+        write_maps,
+    )
     from shamash.services.climate.service import (
         ClimateService,
         LATITUDES,

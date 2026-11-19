@@ -84,6 +84,7 @@ class ClimateService:
             sh.services.CartographyService().crs(body_id, "geographic"),
             settings,
         )
+        sh.services.climate.write_maps(out)
         modelled = sum(sh.god.summons(body_id).surface_temperature) / 2 - 273.15
         sh.logger.info(
             "%s: global mean %.1f C (the body's own surface temperature: %.1f C), "

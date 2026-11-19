@@ -165,7 +165,9 @@ class Service(unittest.TestCase):
 
     def test_the_sand_seas_are_drawn_on_a_locked_guide_layer(self):
         self.assertIn("earth", self.build())
-        document = sh.services.svg.read(self.directory / "earth" / "map.svg")
+        document = sh.services.svg.read(
+            self.directory / "earth" / "inkscape" / "map.svg"
+        )
         layer = next(
             element
             for element in document.iter()

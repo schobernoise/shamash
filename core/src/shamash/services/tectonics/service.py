@@ -113,7 +113,7 @@ class TectonicsService:
         if not prepared:
             sh.logger.warning(
                 "%s: no body has plates drawn in its latest tectonics phase; run "
-                "`shamash map qgis` and qgis/build_project.py to create one, then "
+                "`shamash map qgis` and <body>/qgis/build_project.py to create one, then "
                 "draw the plates in it",
                 directory,
             )
@@ -202,7 +202,7 @@ class TectonicsService:
             "%s: %d plates (%d large, the largest %.0f%% of the surface), %d "
             "continents on %.0f%% of it, convection degree %d, %.0f mm/yr, each "
             "plate's motion as its direction, speed and spin; draw them into QGIS "
-            "with `shamash map qgis` and qgis/build_project.py",
+            "with `shamash map qgis` and <body>/qgis/build_project.py",
             body_id,
             summary["plates"],
             summary["big_plates"],

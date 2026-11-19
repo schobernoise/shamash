@@ -160,14 +160,14 @@ class TerrainService:
         self._link(directory, body_id, entry["width"])
 
     def _link(self, directory, body_id, width) -> None:
-        path = directory / body_id / "map.svg"
+        path = sh.services.cartography.template_path(directory, body_id)
         document = sh.services.svg.read(path)
         channel = sh.services.svg.channel(document, "height")
         if channel is None:
             raise sh.core.exceptions.MapProjectError(
                 str(path), "has no height channel; run `shamash map refresh` first"
             )
-        sh.services.svg.put_image(channel, IMAGE_ID, "terrain/dem_8bit.png", width)
+        sh.services.svg.put_image(channel, IMAGE_ID, "../terrain/dem_8bit.png", width)
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)
         sh.logger.info("Linked the terrain into the height channel of %s", path)

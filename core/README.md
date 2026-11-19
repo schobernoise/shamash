@@ -62,7 +62,7 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 |---|---|---|
 | `refresh` | the world, map.yml | shamash's locked layers in every `map.svg` (grid, tropics, moon tracks, tectonics guide), missing channel layers, `export.sh`, `build.sh`; `map.svg.bak` first. Run after changing the world or updating shamash |
 | `georeference` | the PNGs `export.sh` wrote | `.pgw` + `.aux.xml` beside each, so GDAL and QGIS place them on the body's sphere; the height map in metres |
-| `qgis` | | `qgis/project.json` + `build_project.py`; run that with QGIS's Python for one `.qgz` per body |
+| `qgis` | | `<body>/qgis/project.json` + `build_project.py` per body; run each with QGIS's Python for that body's `.qgz` |
 | `blender` | | `blender/scene.json` + `build_scene.py`; run that with `blender -b --python-exit-code 1 -P` for `scene.blend` |
 | `plates` | each body's `Tectonics` | `phase-1/seed/`: plates, arrows and continents generated from mantle convection, which QGIS turns into the drawing; `--overwrite` replaces one |
 | `tectonics` | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr |
@@ -75,13 +75,14 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 **Files** in a map project
 
 ```
-map.yml               the world, the bodies, their template sizes, elevation ranges and settings
 export.sh, build.sh   written by shamash; export.sh needs Inkscape
-<body>/map.svg        the template you paint; map.png and one PNG per channel beside it after export
+<body>/map.yml       the body's settings
+<body>/inkscape/map.svg  the template you paint; map.png and one PNG per channel in <body>/ after export
 <body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
 <body>/terrain/       dem.png
 <body>/climate/       *.asc grids, koppen.json, winds_*.geojson, currents.geojson, planet.json
-qgis/, blender/       the data and scripts for QGIS and Blender
+<body>/qgis/         the data and script for the body's QGIS project, and the <body>.qgz it builds
+blender/             the data and script for the Blender scene of all bodies
 ```
 
 **Environment**: `QGIS_PYTHON` and `BLENDER` tell `build.sh` where QGIS's Python and Blender are (default `python3`, `blender`).

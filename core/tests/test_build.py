@@ -72,28 +72,35 @@ class Build(unittest.TestCase):
             png.write_bytes(b"")
             os.utime(png, (later, later))
         bodies = {command[1] for command in sh.services.build.export_commands(self.directory, self.manifest, "inkscape")}
-        self.assertEqual(bodies, {"earth_moon_1/map.svg"})
+        self.assertEqual(bodies, {"earth_moon_1/inkscape/map.svg"})
 
     def test_the_export_runs_each_command_in_the_project(self):
         self.service().export(self.directory)
         self.assertEqual(len(self.ran), 10)
         self.assertEqual({(cwd, command[0]) for command, cwd, _ in self.ran}, {(self.directory, sys.executable)})
 
-    def test_qgis_waits_for_the_first_export_then_runs_offscreen(self):
+    def test_qgis_waits_for_each_bodys_first_export_then_runs_offscreen(self):
         self.service().qgis(self.directory)
         self.assertEqual(self.ran, [])
         (self.directory / "earth" / "map.png").write_bytes(b"")
         self.service().qgis(self.directory)
-        command, cwd, env = self.ran[0]
-        self.assertEqual(command[1:], ["qgis/build_project.py", "--overwrite"])
-        self.assertEqual(env["QT_QPA_PLATFORM"], "offscreen")
+        self.assertEqual(
+            [command[1:] for command, _, _ in self.ran],
+            [["earth/qgis/build_project.py", "--overwrite"]],
+        )
+        self.assertEqual(self.ran[0][2]["QT_QPA_PLATFORM"], "offscreen")
 
     def outputs_newer_than_their_inputs(self) -> float:
-        for path in ("earth/map.png", "qgis/project.json", "qgis/build_project.py", "blender/scene.json", "blender/build_scene.py"):
+        inputs = ["blender/scene.json", "blender/build_scene.py"]
+        outputs = ["blender/scene.blend"]
+        for body_id in ("earth", "earth_moon_1"):
+            inputs += [body_id + "/map.png", body_id + "/qgis/project.json", body_id + "/qgis/build_project.py"]
+            outputs.append("{0}/qgis/{0}.qgz".format(body_id))
+        for path in inputs:
             (self.directory / path).parent.mkdir(exist_ok=True)
             (self.directory / path).write_bytes(b"")
         later = time.time() + 60
-        for path in ("qgis/earth.qgz", "qgis/earth_moon_1.qgz", "blender/scene.blend"):
+        for path in outputs:
             (self.directory / path).write_bytes(b"")
             os.utime(self.directory / path, (later, later))
         return later
@@ -108,14 +115,14 @@ class Build(unittest.TestCase):
         self.assertEqual(self.ran, [])
         self.service().qgis(self.directory)
         self.service().blender(self.directory)
-        self.assertEqual(len(self.ran), 2)
+        self.assertEqual(len(self.ran), 3)
 
     def test_a_changed_input_rebuilds_them_in_the_layer_build(self):
         later = self.outputs_newer_than_their_inputs()
-        os.utime(self.directory / "earth_moon_1" / "map.svg", (later + 60, later + 60))
+        os.utime(self.directory / "earth_moon_1" / "inkscape" / "map.svg", (later + 60, later + 60))
         self.service().qgis(self.directory, incremental=True)
         self.service().blender(self.directory, incremental=True)
-        self.assertEqual(len(self.ran), 2)
+        self.assertEqual(len(self.ran), 3)
 
     def test_a_missing_program_is_named_with_its_variable(self):
         service = self.service(PATH="", QGIS_PYTHON="no-such-qgis-python")

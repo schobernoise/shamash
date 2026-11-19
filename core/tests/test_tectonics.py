@@ -446,17 +446,17 @@ class Prepare(SeedProject, unittest.TestCase):
     def test_qgis_learns_where_each_bodys_plates_live(self):
         with computed():
             sh.services.CartographyService().write_qgis(self.project)
-        bodies = json.loads((self.project / "qgis" / "project.json").read_text())[
-            "bodies"
-        ]
+        bodies = json.loads(
+            (self.project / "earth" / "qgis" / "project.json").read_text()
+        )["bodies"]
         self.assertEqual(
             bodies[0]["tectonics"],
             [
                 {
                     "name": "phase-1",
-                    "gpkg": "../earth/tectonics/phase-1/plates.gpkg",
-                    "seed": "../earth/tectonics/phase-1/seed",
-                    "reconstructed": "../earth/tectonics/phase-1/reconstructed",
+                    "gpkg": "../tectonics/phase-1/plates.gpkg",
+                    "seed": "../tectonics/phase-1/seed",
+                    "reconstructed": "../tectonics/phase-1/reconstructed",
                 }
             ],
         )
@@ -516,13 +516,13 @@ class Prepare(SeedProject, unittest.TestCase):
         with computed():
             sh.services.CartographyService().refresh(self.project)
         svg = sh.services.svg
-        root = svg.read(self.project / "earth" / "map.svg").getroot()
+        root = svg.read(self.project / "earth" / "inkscape" / "map.svg").getroot()
         layer = next(g for g in root if g.get("id") == "shamash-tectonics")
         self.assertEqual(layer.get(svg._q(svg.SHAMASH, "owner")), "shamash")
         self.assertEqual(layer.get(svg._q(svg.SODIPODI, "insensitive")), "true")
         self.assertIn(
             "shamash-tectonics",
-            svg.generated_layers(svg.read(self.project / "earth" / "map.svg")),
+            svg.generated_layers(svg.read(self.project / "earth" / "inkscape" / "map.svg")),
         )
         path = next(
             e
@@ -532,7 +532,7 @@ class Prepare(SeedProject, unittest.TestCase):
         self.assertTrue(
             path.get("d").startswith("M190,110 L230,110"), "x = lon + 180, y = 90 - lat"
         )
-        moon = svg.read(self.project / "earth_moon_1" / "map.svg").getroot()
+        moon = svg.read(self.project / "earth_moon_1" / "inkscape" / "map.svg").getroot()
         self.assertFalse(
             any(g.get("id") == "shamash-tectonics" for g in moon),
             "nothing reconstructed there",
@@ -697,11 +697,11 @@ class Terrain(SeedProject, unittest.TestCase):
         )
         self.assertEqual(sh.services.cartography.png_size(out / "dem.png"), (360, 180))
         self.assertTrue((out / "dem.pgw").is_file())
-        root = sh.services.svg.read(self.project / "earth" / "map.svg").getroot()
+        root = sh.services.svg.read(self.project / "earth" / "inkscape" / "map.svg").getroot()
         image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")
         self.assertEqual(
             image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
-            "terrain/dem_8bit.png",
+            "../terrain/dem_8bit.png",
         )
 
     def built_dem(self, **settings) -> tuple:

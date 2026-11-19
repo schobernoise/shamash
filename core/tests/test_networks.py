@@ -364,7 +364,9 @@ class Service(unittest.TestCase):
         self.assertEqual(len(cities), 100)
         west = sum(c["geometry"]["coordinates"][0] < 0 for c in cities)
         self.assertGreater(west, 80)
-        document = sh.services.svg.read(self.directory / "earth" / "map.svg")
+        document = sh.services.svg.read(
+            self.directory / "earth" / "inkscape" / "map.svg"
+        )
         layer = next(e for e in document.iter() if e.get("id") == "shamash-networks")
         drawn = {e.get("id") for e in layer.iter()}
         self.assertIn("shamash-networks-highway-path", drawn)
@@ -461,7 +463,9 @@ class Service(unittest.TestCase):
         placed = sh.services.networks.networks_directory(self.directory, "earth")
         found = json.loads((placed / "objects.geojson").read_text())["features"]
         self.assertEqual(len(found), 4)
-        document = sh.services.svg.read(self.directory / "earth" / "map.svg")
+        document = sh.services.svg.read(
+            self.directory / "earth" / "inkscape" / "map.svg"
+        )
         self.assertIn(
             "shamash-networks-objects-path", {e.get("id") for e in document.iter()}
         )

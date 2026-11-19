@@ -43,7 +43,7 @@ def document(width: int) -> ET.ElementTree:
             "width": "{}px".format(width),
             "height": "{}px".format(height),
             "viewBox": "0 0 {} {}".format(width, height),
-            _q(INKSCAPE, "export-filename"): "map.png",
+            _q(INKSCAPE, "export-filename"): "../map.png",
             _q(INKSCAPE, "export-xdpi"): "96",
             _q(INKSCAPE, "export-ydpi"): "96",
         },
@@ -252,6 +252,14 @@ def put_layer(tree: ET.ElementTree, layer: ET.Element) -> None:
             root[index] = layer
             return
     root.append(layer)
+
+
+def link_one_folder_up(tree: ET.ElementTree) -> None:
+    for element in tree.iter():
+        for name in (_q(XLINK, "href"), _q(INKSCAPE, "export-filename")):
+            target = element.get(name)
+            if target and not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|[/\\#]", target):
+                element.set(name, "../" + target)
 
 
 def write(tree: ET.ElementTree, path: Path, backup: Path | None = None) -> bool:

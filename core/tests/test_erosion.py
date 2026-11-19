@@ -166,10 +166,11 @@ class Service(unittest.TestCase):
             out / "dem.png",
         )
         height = sh.services.svg.channel(
-            sh.services.svg.read(self.directory / "earth" / "map.svg"), "height"
+            sh.services.svg.read(self.directory / "earth" / "inkscape" / "map.svg"),
+            "height",
         )
         self.assertIn(
-            "erosion/dem_8bit.png",
+            "../erosion/dem_8bit.png",
             next(iter(height[0].attrib.values()), "")
             + "".join(height[0].attrib.values()),
         )

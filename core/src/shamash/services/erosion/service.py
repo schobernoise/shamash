@@ -147,7 +147,7 @@ class ErosionService:
         self._link(directory, body_id, entry["width"])
 
     def _link(self, directory, body_id, width) -> None:
-        path = directory / body_id / "map.svg"
+        path = sh.services.cartography.template_path(directory, body_id)
         document = sh.services.svg.read(path)
         channel = sh.services.svg.channel(document, "height")
         if channel is None:
@@ -155,7 +155,7 @@ class ErosionService:
                 str(path), "has no height channel; run `shamash map refresh` first"
             )
         sh.services.svg.put_image(
-            channel, sh.services.terrain.IMAGE_ID, "erosion/dem_8bit.png", width
+            channel, sh.services.terrain.IMAGE_ID, "../erosion/dem_8bit.png", width
         )
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)

@@ -149,7 +149,9 @@ class Service(unittest.TestCase):
         self.assertEqual(
             sh.services.cartography.png_size(out / "water.png"), (720, 360)
         )
-        document = sh.services.svg.read(self.directory / "earth" / "map.svg")
+        document = sh.services.svg.read(
+            self.directory / "earth" / "inkscape" / "map.svg"
+        )
         water = sh.services.svg.channel(document, "water")
         self.assertEqual(water[0].get("id"), sh.services.hydrology.IMAGE_ID)
 

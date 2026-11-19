@@ -283,18 +283,19 @@ class Georeference(unittest.TestCase):
     def test_qgis_gets_every_projection_of_every_body_and_the_script(self):
         with computed():
             sh.services.CartographyService().write_qgis(self.project)
-        qgis = self.project / "qgis"
-        data = json.loads((qgis / "project.json").read_text())
-        self.assertEqual([b["id"] for b in data["bodies"]], ["earth", "earth_moon_1"])
-        for body in data["bodies"]:
-            with self.subTest(body=body["id"]):
+        for body_id in ("earth", "earth_moon_1"):
+            qgis = sh.services.cartography.qgis_folder(self.project, body_id)
+            (body,) = json.loads((qgis / "project.json").read_text())["bodies"]
+            with self.subTest(body=body_id):
+                self.assertEqual(body["id"], body_id)
                 self.assertEqual(
                     tuple(body["crs"]),
                     sh.services.cartography.PROJECTIONS + ("equirectangular-180",),
                 )
                 self.assertIn("clon = 180", body["crs"]["equirectangular-180"])
-                self.assertTrue((qgis / body["raster"]).parent.is_dir())
-        self.assertIn("QgsProject", (qgis / "build_project.py").read_text())
+                self.assertEqual((qgis / body["raster"]).resolve(), (self.project / body_id / "map.png").resolve())
+                self.assertTrue((qgis / body["areas"]).parent.is_dir())
+                self.assertIn("QgsProject", (qgis / "build_project.py").read_text())
 
 
 class ExportOrder(unittest.TestCase):
@@ -363,11 +364,11 @@ class Verb(unittest.TestCase):
             (project / sh.services.cartography.WORLD_FILE).read_bytes(),
             world.read_bytes(),
         )
-        svg = project / "earth" / "map.svg"
+        svg = project / "earth" / "inkscape" / "map.svg"
         written = svg.stat().st_mtime_ns
         self.assertEqual(run("map", "refresh", str(project)), (0, ""))
         self.assertEqual(svg.stat().st_mtime_ns, written, "an unchanged map is not rewritten")
-        self.assertFalse((project / "earth" / "map.svg.bak").exists())
+        self.assertFalse((project / "earth" / "inkscape" / "map.svg.bak").exists())
 
     def test_a_moved_project_keeps_its_world(self):
         world = self.tmp / "world.yml"
@@ -451,7 +452,7 @@ class MapProject(unittest.TestCase):
         sh.services.cartography.unmap_bodies(project, ["earth_moon_1"])
         manifest = sh.services.cartography.read_manifest(project)
         self.assertEqual(list(manifest["bodies"]), ["earth"])
-        self.assertTrue((project / "earth_moon_1" / "map.svg").is_file())
+        self.assertTrue((project / "earth_moon_1" / "inkscape" / "map.svg").is_file())
         self.assertTrue((project / "earth_moon_1" / "map.yml.bak").is_file())
 
     def test_unmapping_every_body_leaves_no_map(self):
@@ -507,6 +508,35 @@ class MapProject(unittest.TestCase):
         self.assertTrue(root.is_file())
         self.assertEqual(sh.services.cartography.mapped_bodies(project), [])
 
+    def test_a_template_beside_its_map_yml_moves_into_inkscape_with_its_links(self):
+        project = self.init()
+        template = sh.services.cartography.template_path(project, "earth")
+        drawn = template.read_text()
+        self.assertIn('"../assets/surface.jpg"', drawn)
+        old = project / "earth" / "map.svg"
+        for name in ("map.svg", "map.svg.bak"):
+            old.with_name(name).write_text(drawn.replace('"../', '"'))
+        template.unlink()
+        (project / "qgis").mkdir()
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logged:
+            sh.services.cartography.read_manifest(project)
+        self.assertEqual(len(logged.output), 2)
+        self.assertIn("qgis is no longer read", logged.output[1])
+        for name in ("map.svg", "map.svg.bak"):
+            self.assertFalse(old.with_name(name).exists())
+            self.assertEqual(template.with_name(name).read_text(), drawn)
+        self.assertTrue((project / "qgis").is_dir())
+
+    def test_a_template_in_both_places_is_refused_and_moves_nothing(self):
+        project = self.init()
+        template = sh.services.cartography.template_path(project, "earth")
+        old = project / "earth" / "map.svg"
+        old.write_bytes(template.read_bytes())
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "both exist"):
+            sh.services.cartography.read_manifest(project)
+        self.assertTrue(old.is_file())
+
     def test_setting_a_value_changes_only_that_bodys_map(self):
         project = self.init()
         moon = (project / "earth_moon_1" / "map.yml").read_bytes()
@@ -525,12 +555,12 @@ class MapProject(unittest.TestCase):
 
     def test_refresh_draws_each_body_with_its_own_grid(self):
         project = self.init()
-        drawn = (project / "earth_moon_1" / "map.svg").read_text()
+        drawn = (project / "earth_moon_1" / "inkscape" / "map.svg").read_text()
         path = sh.services.cartography.manifest_path(project, "earth_moon_1")
         path.write_text(path.read_text().replace("major: 30.0", "major: 45.0"))
         with computed():
             sh.services.CartographyService().refresh(project)
-        self.assertNotEqual((project / "earth_moon_1" / "map.svg").read_text(), drawn)
+        self.assertNotEqual((project / "earth_moon_1" / "inkscape" / "map.svg").read_text(), drawn)
 
     def test_the_mapped_planet_is_the_one_body_with_moons(self):
         project = self.init()
@@ -568,10 +598,10 @@ class MapProject(unittest.TestCase):
         for body_id, body in manifest["bodies"].items():
             width = body["width"]
             with self.subTest(body=body_id):
-                root = ET.parse(project / body_id / "map.svg").getroot()
+                root = ET.parse(project / body_id / "inkscape" / "map.svg").getroot()
                 self.assertEqual(root.get("width"), "{}px".format(width))
                 self.assertEqual(root.get("height"), "{}px".format(width // 2))
-                self.assertEqual(root.get(INKSCAPE + "export-filename"), "map.png")
+                self.assertEqual(root.get(INKSCAPE + "export-filename"), "../map.png")
 
     def test_bodies_with_an_atmosphere_get_an_ocean(self):
         project = self.init()
@@ -596,24 +626,24 @@ class MapProject(unittest.TestCase):
         )
         linked = {}
         for body in ("earth", "earth_moon_1"):
-            root = ET.parse(project / body / "map.svg").getroot()
+            root = ET.parse(project / body / "inkscape" / "map.svg").getroot()
             for image in root.iter(SVG + "image"):
                 href = image.get("{http://www.w3.org/1999/xlink}href")
-                self.assertTrue((project / body / href).is_file(), href)
+                self.assertTrue((project / body / "inkscape" / href).is_file(), href)
                 linked.setdefault(body, []).append(href)
         self.assertEqual(
             sorted(linked["earth"]),
             [
-                "assets/clouds.png",
-                "assets/height.png",
-                "assets/night.png",
-                "assets/surface.jpg",
+                "../assets/clouds.png",
+                "../assets/height.png",
+                "../assets/night.png",
+                "../assets/surface.jpg",
             ],
         )
         self.assertEqual(
-            sorted(linked["earth_moon_1"]), ["assets/height.png", "assets/surface.jpg"]
+            sorted(linked["earth_moon_1"]), ["../assets/height.png", "../assets/surface.jpg"]
         )
-        land = layers(project / "earth" / "map.svg")["land"]
+        land = layers(project / "earth" / "inkscape" / "map.svg")["land"]
         self.assertEqual(land.get("style"), "display:none")
         self.assertIsNone(land.get(SODIPODI + "insensitive"))
 
@@ -623,7 +653,7 @@ class MapProject(unittest.TestCase):
         project = self.init(world_path=world)
         self.assertFalse((project / "ATTRIBUTION.md").exists())
         self.assertFalse((project / "earth" / "assets").exists())
-        root = ET.parse(project / "earth" / "map.svg").getroot()
+        root = ET.parse(project / "earth" / "inkscape" / "map.svg").getroot()
         self.assertEqual(list(root.iter(SVG + "image")), [])
 
     def test_cameras_default_to_three_radii_above_zero_zero_and_refuse_nonsense(self):
@@ -649,7 +679,7 @@ class MapProject(unittest.TestCase):
                 sh.services.cartography.read_manifest(project)
 
     def test_shamash_layers_are_locked_and_owned_and_yours_are_not(self):
-        path = self.init() / "earth" / "map.svg"
+        path = self.init() / "earth" / "inkscape" / "map.svg"
         found = layers(path)
         channels = ["channel-" + n for n in sh.services.svg.CHANNELS]
         grid = ["shamash-grid", "shamash-grid-minor", "shamash-grid-major"]
@@ -685,7 +715,7 @@ class MapProject(unittest.TestCase):
 
     def test_layers_adds_only_what_is_missing_and_keeps_paint(self):
         project = self.init()
-        path = project / "earth" / "map.svg"
+        path = project / "earth" / "inkscape" / "map.svg"
         tree = sh.services.svg.read(path)
         root = tree.getroot()
         clouds = next(g for g in root if g.get("id") == "channel-clouds")
@@ -697,14 +727,14 @@ class MapProject(unittest.TestCase):
         found = layers(path)
         self.assertIn("channel-night", found)
         self.assertIsNotNone(found["channel-clouds"].find(SVG + "circle"))
-        self.assertTrue((project / "earth" / "map.svg.bak").is_file())
+        self.assertTrue((project / "earth" / "inkscape" / "map.svg.bak").is_file())
         stack = [g.get("id") for g in ET.parse(path).getroot()]
         self.assertEqual(stack[-2:], ["shamash-grid", "shamash-orbits"])
 
     def test_a_planet_map_carries_each_moons_ground_track_unbroken_by_the_seam(self):
         project = self.init()
-        planet, moon = layers(project / "earth" / "map.svg"), layers(
-            project / "earth_moon_1" / "map.svg"
+        planet, moon = layers(project / "earth" / "inkscape" / "map.svg"), layers(
+            project / "earth_moon_1" / "inkscape" / "map.svg"
         )
         self.assertNotIn("shamash-orbits", moon)
         d = planet["shamash-orbits-earth_moon_1"].find(SVG + "path").get("d")
@@ -771,7 +801,7 @@ class MapProject(unittest.TestCase):
 
     def test_lines_sit_where_the_projection_puts_them(self):
         width, height = 10000, 5000
-        found = layers(self.init() / "earth" / "map.svg")
+        found = layers(self.init() / "earth" / "inkscape" / "map.svg")
         major_lon = [(lon + 180) / 360 * width for lon in range(-180, 181, 30)]
         major_lat = sorted((90 - lat) / 180 * height for lat in range(-90, 91, 30))
         self.assertOffsets(line_offsets(found["shamash-grid-major"], "V"), major_lon)
@@ -787,7 +817,7 @@ class MapProject(unittest.TestCase):
     def test_auroral_ovals_ring_the_magnetic_poles(self):
         width, height = 10000, 5000
         project = self.init()
-        found = layers(project / "earth" / "map.svg")
+        found = layers(project / "earth" / "inkscape" / "map.svg")
         d = found["shamash-grid-aurora"].find(SVG + "path").get("d")
         points = [
             (
@@ -812,7 +842,7 @@ class MapProject(unittest.TestCase):
                 )
                 self.assertAlmostEqual(angle, radius, delta=0.02)
         self.assertNotIn(
-            "shamash-grid-aurora", layers(project / "earth_moon_1" / "map.svg")
+            "shamash-grid-aurora", layers(project / "earth_moon_1" / "inkscape" / "map.svg")
         )
 
     def assertOffsets(self, actual, expected):
@@ -825,7 +855,7 @@ class MapProject(unittest.TestCase):
         self.assertEqual(sh.services.svg.meridians([90], 10000), "M7500,0V5000")
 
     def test_strokes_scale_with_the_width(self):
-        found = layers(self.init() / "earth_moon_1" / "map.svg")
+        found = layers(self.init() / "earth_moon_1" / "inkscape" / "map.svg")
         style = found["shamash-grid-minor"].find(SVG + "path").get("style")
         self.assertIn("stroke-width:0.41", style)
         self.assertNotIn("shamash-grid-tropics", found)
@@ -835,13 +865,13 @@ class MapProject(unittest.TestCase):
         with self.assertLogs(sh.logger, "WARNING") as logged:
             project = self.init(seed_world(Planet={"axial_tilt": None}))
         self.assertIn("axial_tilt", logged.output[0])
-        found = layers(project / "earth" / "map.svg")
+        found = layers(project / "earth" / "inkscape" / "map.svg")
         self.assertNotIn("shamash-grid-tropics", found)
         self.assertIn("shamash-grid-major", found)
 
     def test_redrawing_keeps_what_is_yours(self):
         project = self.init()
-        path = project / "earth" / "map.svg"
+        path = project / "earth" / "inkscape" / "map.svg"
         tree = ET.parse(path)
         surface = next(g for g in tree.getroot() if g.get("id") == "surface")
         ET.SubElement(surface, SVG + "path", {"id": "continent", "d": "M1,1h5v5z"})
@@ -868,11 +898,11 @@ class MapProject(unittest.TestCase):
             (90 - 50) / 180 * 5000,
             delta=0.001,
         )
-        self.assertEqual((project / "earth" / "map.svg.bak").read_bytes(), before)
+        self.assertEqual((project / "earth" / "inkscape" / "map.svg.bak").read_bytes(), before)
 
     def test_redrawing_keeps_a_plugins_namespace_prefix(self):
         project = self.init()
-        path = project / "earth" / "map.svg"
+        path = project / "earth" / "inkscape" / "map.svg"
         text = path.read_text(encoding="utf-8")
         text = text.replace(
             "<svg ", '<svg xmlns:someplugin="https://example.org/someplugin" ', 1
@@ -890,7 +920,7 @@ class MapProject(unittest.TestCase):
             self.init()
         with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no <body>/map.yml"):
             sh.services.cartography.read_manifest(self.tmp)
-        (project / "earth_moon_1" / "map.svg").unlink()
+        (project / "earth_moon_1" / "inkscape" / "map.svg").unlink()
         with (
             computed(),
             self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "earth_moon_1"),

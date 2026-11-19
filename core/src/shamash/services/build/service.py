@@ -40,7 +40,7 @@ def exported(directory: Path, body_id: str) -> list:
 
 
 def needs_export(directory: Path, body_id: str) -> bool:
-    drawn = (directory / body_id / "map.svg").stat().st_mtime
+    drawn = sh.services.cartography.template_path(directory, body_id).stat().st_mtime
     return any(not png.is_file() or png.stat().st_mtime < drawn for png in exported(directory, body_id))
 
 
@@ -52,6 +52,7 @@ def newest(directory: Path, manifest: dict, own: list) -> float:
         if path.is_file()
         and not path.name.endswith(".aux.xml")
         and not path.name.startswith(sh.services.cartography.MANIFEST)
+        and not path.is_relative_to(sh.services.cartography.qgis_folder(directory, body_id))
     ]
     return max(path.stat().st_mtime for path in read + own)
 
@@ -68,7 +69,7 @@ def export_commands(directory: Path, manifest: dict, inkscape: str) -> list:
         if not needs_export(directory, body_id):
             continue
         grey = sh.services.cartography.snapped_elevation(body_id, body["elevation"])[1]
-        svg = "{}/map.svg".format(body_id)
+        svg = sh.services.cartography.template_path(directory, body_id).relative_to(directory).as_posix()
         hide = ",".join(sh.services.svg.generated_layers(sh.services.svg.read(directory / svg)))
         commands.append([
             inkscape,
@@ -145,15 +146,20 @@ class BuildService:
 
     def qgis(self, directory: Path, incremental: bool = False) -> None:
         manifest = sh.services.cartography.read_manifest(directory)
-        if not any((directory / body / "map.png").is_file() for body in manifest["bodies"]):
-            sh.logger.info("the QGIS projects wait for the first export")
+        for body_id in manifest["bodies"]:
+            self.qgis_body(directory, manifest, body_id, incremental)
+
+    def qgis_body(self, directory: Path, manifest: dict, body_id: str, incremental: bool) -> None:
+        if not (directory / body_id / "map.png").is_file():
+            sh.logger.info("the QGIS project of %s waits for its first export", body_id)
             return
-        projects = [directory / "qgis" / "{}.qgz".format(body_id) for body_id in manifest["bodies"]]
-        own = [directory / "qgis" / "project.json", directory / "qgis" / "build_project.py"]
-        if incremental and current(projects, directory, manifest, own):
-            sh.logger.info("the QGIS projects are newer than everything they read")
+        folder = sh.services.cartography.qgis_folder(directory, body_id)
+        own = [folder / "project.json", folder / "build_project.py"]
+        if incremental and current([folder / "{}.qgz".format(body_id)], directory, manifest, own):
+            sh.logger.info("the QGIS project of %s is newer than everything it reads", body_id)
             return
-        command = [self.program("QGIS_PYTHON"), "qgis/build_project.py", "--overwrite"]
+        script = (folder / "build_project.py").relative_to(directory).as_posix()
+        command = [self.program("QGIS_PYTHON"), script, "--overwrite"]
         self.run(command, directory, {**self.env, "QT_QPA_PLATFORM": "offscreen"})
 
     def blender(self, directory: Path, incremental: bool = False) -> None:

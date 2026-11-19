@@ -169,14 +169,16 @@ class NetworkService:
         self._link_lights(directory, body_id, entry["width"])
 
     def _link_lights(self, directory, body_id, width) -> None:
-        path = directory / body_id / "map.svg"
+        path = sh.services.cartography.template_path(directory, body_id)
         document = sh.services.svg.read(path)
         channel = sh.services.svg.channel(document, "night")
         if channel is None:
             raise sh.core.exceptions.MapProjectError(
                 str(path), "has no night channel; run `shamash map refresh` first"
             )
-        sh.services.svg.put_image(channel, NIGHT_IMAGE_ID, "networks/night.png", width)
+        sh.services.svg.put_image(
+            channel, NIGHT_IMAGE_ID, "../networks/night.png", width
+        )
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)
         sh.logger.info("Linked city lights into the night channel of %s", path)

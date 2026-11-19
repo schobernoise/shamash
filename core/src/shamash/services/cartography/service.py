@@ -328,6 +328,7 @@ class CartographyService:
         }
         for body_id, body_width in widths.items():
             (directory / body_id).mkdir(parents=True)
+            template_path(directory, body_id).parent.mkdir()
             document = sh.services.svg.document(body_width)
             sh.services.svg.add_channels(document)
             for layer in self._owned_layers(
@@ -338,8 +339,8 @@ class CartographyService:
                 _fill_from_sample(
                     document, sampled[body_id], directory / body_id, body_width
                 )
-            sh.services.svg.write(document, directory / body_id / "map.svg")
-            sh.logger.info("Wrote %s", directory / body_id / "map.svg")
+            sh.services.svg.write(document, template_path(directory, body_id))
+            sh.logger.info("Wrote %s", template_path(directory, body_id))
         if sampled:
             shutil.copy2(samples.ATTRIBUTION, directory / "ATTRIBUTION.md")
         for body_id, entry in bodies.items():
@@ -387,9 +388,9 @@ class CartographyService:
                 sh.logger.warning(
                     "%s/map.png is blank: nothing is painted outside the grid and "
                     "the channels, or it was exported from a different map.svg "
-                    "than %s/map.svg",
+                    "than %s",
                     body_id,
-                    body_id,
+                    template_path(Path(), body_id).as_posix(),
                 )
             radius = self._surface(body_id).radius
             wkt = self.crs(body_id, "equirectangular")
@@ -414,82 +415,73 @@ class CartographyService:
 
     def write_qgis(self, directory: Path) -> None:
         manifest = read_manifest(directory)
-        bodies = []
-        for body_id in manifest["bodies"]:
-            body = self._surface(body_id)
-            bodies.append(
-                {
-                    "id": body_id,
-                    "name": body.name or body_id,
-                    "raster": "../{}/map.png".format(body_id),
-                    "tectonics": [
-                        _qgis_phase(directory, phase)
-                        for phase in sh.services.tectonics.phases(directory, body_id)
-                    ],
-                    "terrain": "../{}".format(
-                        sh.services.terrain.current_dem(
-                            directory, body_id, manifest["bodies"][body_id]
-                        )
-                        .relative_to(directory)
-                        .as_posix()
-                    ),
-                    "erosion": "../{}/erosion".format(body_id),
-                    "continents": "../{}".format(
-                        sh.services.terrain.continents_path(directory, body_id)
-                        .relative_to(directory)
-                        .as_posix()
-                    ),
-                    "areas": "../{}".format(
-                        sh.services.areas.areas_path(directory, body_id)
-                        .relative_to(directory)
-                        .as_posix()
-                    ),
-                    "deserts": "../{}/deserts".format(body_id),
-                    "networks": "../{}/networks".format(body_id),
-                    "fixed_cities": "../{}".format(
-                        sh.services.networks.fixed_cities_path(directory, body_id)
-                        .relative_to(directory)
-                        .as_posix()
-                    ),
-                    "climate": "../{}/climate".format(body_id),
-                    "hydrology": "../{}/hydrology".format(body_id),
-                    "convection": "../{}/tectonics/convection".format(body_id),
-                    "elevation": snapped_elevation(
-                        body_id, manifest["bodies"][body_id]["elevation"]
-                    )[0],
-                    "crs": {
-                        **{
-                            projection: self.crs(body_id, projection)
-                            for projection in PROJECTIONS
-                        },
-                        "equirectangular-180": self.crs(
-                            body_id, "equirectangular", 180.0
-                        ),
+        for body_id, entry in manifest["bodies"].items():
+            qgis = qgis_folder(directory, body_id)
+            qgis.mkdir(exist_ok=True)
+            sh.utils.write_if_changed(
+                qgis / "project.json",
+                json.dumps(
+                    {
+                        "shamash_core": sh.__version__,
+                        "bodies": [self._qgis_body(directory, body_id, entry)],
                     },
-                }
+                    indent=2,
+                )
+                + "\n",
             )
-        qgis = directory / "qgis"
-        qgis.mkdir(exist_ok=True)
-        sh.utils.write_if_changed(
-            qgis / "project.json",
-            json.dumps({"shamash_core": sh.__version__, "bodies": bodies}, indent=2) + "\n",
-        )
-        sh.utils.write_if_changed(
-            qgis / "build_project.py",
-            (APPS / "qgis" / "build_project.py").read_text(encoding="utf-8"),
-        )
-        sh.logger.info(
-            "Wrote %s. Build the projects with QGIS's Python: "
-            "QT_QPA_PLATFORM=offscreen python3 %s -- or in QGIS's Python console: "
-            "exec(open(%r).read(), {'__file__': %r})",
-            qgis / "project.json",
-            qgis / "build_project.py",
-            str((qgis / "build_project.py").resolve()),
-            str((qgis / "build_project.py").resolve()),
-        )
+            sh.utils.write_if_changed(
+                qgis / "build_project.py",
+                (APPS / "qgis" / "build_project.py").read_text(encoding="utf-8"),
+            )
+            sh.logger.info(
+                "Wrote %s. Build the project with QGIS's Python: "
+                "QT_QPA_PLATFORM=offscreen python3 %s -- or in QGIS's Python console: "
+                "exec(open(%r).read(), {'__file__': %r})",
+                qgis / "project.json",
+                qgis / "build_project.py",
+                str((qgis / "build_project.py").resolve()),
+                str((qgis / "build_project.py").resolve()),
+            )
+
+    def _qgis_body(self, directory: Path, body_id: str, entry: dict) -> dict:
+        folder = directory / body_id
+
+        def seen_from_qgis(path: Path) -> str:
+            return "../" + path.relative_to(folder).as_posix()
+
+        return {
+            "id": body_id,
+            "name": self._surface(body_id).name or body_id,
+            "raster": seen_from_qgis(folder / "map.png"),
+            "tectonics": [
+                _qgis_phase(seen_from_qgis(phase), phase.name)
+                for phase in sh.services.tectonics.phases(directory, body_id)
+            ],
+            "terrain": seen_from_qgis(
+                sh.services.terrain.current_dem(directory, body_id, entry)
+            ),
+            "erosion": seen_from_qgis(folder / "erosion"),
+            "continents": seen_from_qgis(
+                sh.services.terrain.continents_path(directory, body_id)
+            ),
+            "areas": seen_from_qgis(sh.services.areas.areas_path(directory, body_id)),
+            "deserts": seen_from_qgis(folder / "deserts"),
+            "networks": seen_from_qgis(folder / "networks"),
+            "fixed_cities": seen_from_qgis(
+                sh.services.networks.fixed_cities_path(directory, body_id)
+            ),
+            "climate": seen_from_qgis(folder / "climate"),
+            "hydrology": seen_from_qgis(folder / "hydrology"),
+            "convection": seen_from_qgis(folder / "tectonics" / "convection"),
+            "elevation": snapped_elevation(body_id, entry["elevation"])[0],
+            "crs": {
+                **{projection: self.crs(body_id, projection) for projection in PROJECTIONS},
+                "equirectangular-180": self.crs(body_id, "equirectangular", 180.0),
+            },
+        }
 
     def _template(self, directory: Path, body_id: str) -> Path:
-        path = directory / body_id / "map.svg"
+        path = template_path(directory, body_id)
         if not path.is_file():
             raise sh.core.exceptions.MapProjectError(
                 str(path), "missing; {} maps {}".format(manifest_path(directory, body_id), body_id)
@@ -848,7 +840,7 @@ def _fill_from_sample(document, source: Path, body_dir: Path, width: int) -> Non
             sh.services.svg.image(
                 layers[layer_id],
                 "sample-" + name.split(".")[0],
-                "assets/" + name,
+                "../assets/" + name,
                 width,
             )
     if (source / "lakes.path").is_file():
@@ -982,10 +974,9 @@ def world_file(radius: float, width: int) -> tuple:
     )
 
 
-def _qgis_phase(directory: Path, phase: Path) -> dict:
-    base = "../" + phase.relative_to(directory).as_posix()
+def _qgis_phase(base: str, name: str) -> dict:
     return {
-        "name": phase.name,
+        "name": name,
         "gpkg": base + "/plates.gpkg",
         "seed": base + "/seed",
         "reconstructed": base + "/reconstructed",
@@ -1015,6 +1006,14 @@ def mapped_bodies(directory: Path) -> list:
     )
 
 
+def template_path(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "inkscape" / "map.svg"
+
+
+def qgis_folder(directory: Path, body_id: str) -> Path:
+    return directory / body_id / "qgis"
+
+
 def read_manifest(directory: Path) -> dict:
     if (directory / MANIFEST).is_file():
         convert_single_manifest(directory)
@@ -1024,12 +1023,42 @@ def read_manifest(directory: Path) -> dict:
             str(directory),
             "no <body>/{}; start a project with `shamash map init`".format(MANIFEST),
         )
+    moved = [body_id for body_id in bodies if move_into_app_folders(directory, body_id)]
+    if moved and (directory / "qgis").is_dir():
+        sh.logger.warning(
+            "%s is no longer read: each body's QGIS project is built in <body>/qgis/ "
+            "now, so you can delete it",
+            directory / "qgis",
+        )
     return {
         "bodies": {
             body_id: read_body(manifest_path(directory, body_id), body_id)
             for body_id in bodies
         }
     }
+
+
+def move_into_app_folders(directory: Path, body_id: str) -> bool:
+    old = directory / body_id / "map.svg"
+    new = template_path(directory, body_id)
+    if not old.is_file():
+        return False
+    if new.is_file():
+        raise sh.core.exceptions.MapProjectError(
+            str(old),
+            "and {} both exist; delete one or the other, then run again".format(new),
+        )
+    new.parent.mkdir(exist_ok=True)
+    for name in ("map.svg.bak", "map.svg"):
+        if (old.parent / name).is_file():
+            document = sh.services.svg.read(old.parent / name)
+            sh.services.svg.link_one_folder_up(document)
+            sh.services.svg.write(document, new.parent / name)
+            (old.parent / name).unlink()
+    sh.logger.warning(
+        "Moved %s into %s; its image links now point one folder up", old, new.parent
+    )
+    return True
 
 
 def read_body(path: Path, body_id: str) -> dict:

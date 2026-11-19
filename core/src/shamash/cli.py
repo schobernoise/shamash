@@ -227,7 +227,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     init = actions.add_parser(
         "init",
         help="Start a map project for a body and its moons.",
-        description="Write DIRECTORY/<id>/map.svg for ENTITY_ID and each of "
+        description="Write DIRECTORY/<id>/inkscape/map.svg for ENTITY_ID and each of "
         "its moons, DIRECTORY/<id>/map.yml per body, and DIRECTORY/world.yml: a copy of -w, "
         "or of the seed world. A project's world is always its world.yml. "
         "DIRECTORY must be empty, not exist, or hold only its world.yml.",
@@ -296,8 +296,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     qgis = actions.add_parser(
         "qgis",
         help="Write the data and script that build a QGIS project per body.",
-        description="Write DIRECTORY/qgis/project.json and build_project.py. "
-        "Run the script with QGIS's Python to get one .qgz per body; shamash "
+        description="Write DIRECTORY/<id>/qgis/project.json and build_project.py "
+        "per body. Run a script with QGIS's Python to get its <id>.qgz; shamash "
         "itself never imports QGIS.",
     )
     qgis.add_argument(
@@ -369,7 +369,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         description="For each body whose world has a Tectonics entity, generate "
         "phase-1's plates, each with its motion, and its continents from the "
         "mantle's convection (shamash-orogen), into <id>/tectonics/phase-1/seed/; "
-        "`map qgis` and qgis/build_project.py then turn them into plates.gpkg to "
+        "`map qgis` and <id>/qgis/build_project.py then turn them into plates.gpkg to "
         "edit. tectonics.seed and tectonics.resolution in <id>/map.yml choose the "
         "layout and its grid. Refuses where phase-1 is drawn or seeded already.",
     )
@@ -415,7 +415,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         description="For each body whose latest phase (<id>/tectonics/phase-N) "
         "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
         "as its seed: plates made disjoint, collided continents merged, each "
-        "plate still turning as it did. qgis/build_project.py turns the seed "
+        "plate still turning as it did. <id>/qgis/build_project.py turns the seed "
         "into the new phase's plates.gpkg, where its motion can be changed.",
     )
     next_phase.add_argument(

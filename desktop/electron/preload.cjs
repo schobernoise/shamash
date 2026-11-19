@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld("shamashDesktop", {
   newProject: () => ipcRenderer.invoke("project:new"),
   recentProjects: () => ipcRenderer.invoke("project:recent"),
   openRecent: (folder) => ipcRenderer.invoke("project:open-recent", folder),
+  openInProject: (relative) => ipcRenderer.invoke("project:open-path", relative),
   setTitleBar: (color, symbolColor) => ipcRenderer.send("title-bar", color, symbolColor),
 });

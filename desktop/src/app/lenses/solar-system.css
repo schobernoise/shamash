@@ -1,7 +1,7 @@
 :host {
   display: grid;
   grid-template-columns: 1fr 320px;
-  gap: var(--gutter);
+  gap: var(--space-4);
   height: 100%;
   min-height: 0;
 }
@@ -93,7 +93,7 @@ p {
   font-family: var(--font-micro);
   font-weight: 300;
   font-size: 11px;
-  letter-spacing: var(--micro-tracking);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   fill: var(--ink);
 }

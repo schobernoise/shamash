@@ -4,6 +4,7 @@ import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
 import { stellarObjects, type StellarObject } from "../sigma/model";
 import { ProjectState, desktop } from "../state/project";
+import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 
@@ -52,8 +53,8 @@ async function fetchHealth(): Promise<Health> {
             <button role="menuitem" [disabled]="!project.info()" (click)="act(project.save())">Save <span class="sub">ctrl+s</span></button>
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
-            <button role="menuitem" (click)="go(['/files'])">Files <span class="sub">F4</span></button>
-            <button role="menuitem" (click)="go(['/build'])">Build <span class="sub">F6</span></button>
+            <button role="menuitem" (click)="sheet('project')">Project…</button>
+            <button role="menuitem" (click)="sheet('job')">Build…</button>
             <hr />
             <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>
             <button role="menuitem" (click)="about.set(!about())">About</button>
@@ -143,6 +144,7 @@ async function fetchHealth(): Promise<Health> {
 export class TopEdge {
   protected readonly world = inject(WorldState);
   protected readonly project = inject(ProjectState);
+  private readonly sheets = inject(SheetState);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
@@ -220,6 +222,11 @@ export class TopEdge {
 
   protected go(commands: string[]): void {
     this.router.navigate(commands);
+  }
+
+  protected sheet(kind: "project" | "job"): void {
+    this.menu.set(null);
+    this.sheets.open.set(kind);
   }
 
   protected openDocs(): void {

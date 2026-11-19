@@ -9,6 +9,7 @@ export interface DesktopBridge {
   newProject(): Promise<boolean>;
   recentProjects(): Promise<string[]>;
   openRecent(folder: string): Promise<boolean>;
+  openInProject(relative: string): Promise<string>;
   setTitleBar(color: string, symbolColor: string): void;
 }
 

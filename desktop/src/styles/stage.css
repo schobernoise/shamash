@@ -1,4 +1,7 @@
-html, body { height: 100%; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html, body { font-synthesis: none; scrollbar-color: var(--hair-strong) transparent; scrollbar-width: thin; }
+button, input, select { font: inherit; color: inherit; }
 body {
   background: var(--ground);
   color: var(--ink);

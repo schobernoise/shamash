@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import type { BuildStep, Job, JobDone, JobLog, JobStep } from "@web/api/types";
 import { request } from "../map/api";
+import { ProjectState } from "./project";
 import { WorldState } from "./world";
 
 const BASE = "/v1/project/jobs";
@@ -9,11 +10,18 @@ const LOG_LIMIT = 1000;
 @Injectable({ providedIn: "root" })
 export class JobState {
   private readonly world = inject(WorldState);
+  private readonly project = inject(ProjectState);
   readonly steps = signal<BuildStep[]>([]);
   readonly job = signal<Job | null>(null);
   readonly step = signal<JobStep | null>(null);
   readonly log = signal<JobLog[]>([]);
   readonly running = computed(() => this.job()?.state === "running");
+  readonly refusal = computed(() => {
+    if (!this.project.info()) return "no project is open";
+    if (this.running()) return "a build is running";
+    if (this.project.dirty()) return "world.yml has unsaved changes, and a build reads the file: save first (ctrl+s)";
+    return null;
+  });
   private source: EventSource | null = null;
 
   constructor() {

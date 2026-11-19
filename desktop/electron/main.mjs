@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from "electron";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -21,6 +21,7 @@ let server = null;
 let quitting = false;
 let window = null;
 let url = null;
+let openFolderPath = null;
 
 function fail(message) {
   quitting = true;
@@ -45,6 +46,8 @@ function startServer(port, project) {
   mkdirSync(workspace, { recursive: true });
   const env = { ...process.env, SHAMASH_WEB_ROOT: WEB_ROOT };
   if (project) env.SHAMASH_PROJECT = project;
+  const opened = project ?? process.env.SHAMASH_PROJECT;
+  openFolderPath = opened ? path.resolve(opened) : null;
   server = spawn(SERVER_BIN, ["--host", "127.0.0.1", "--port", String(port)], {
     cwd: workspace,
     env,
@@ -150,11 +153,20 @@ async function newProject() {
   return switchTo(folder);
 }
 
+async function openInProject(relative) {
+  if (!openFolderPath) return "no project is open";
+  const target = path.resolve(openFolderPath, relative);
+  if (target !== openFolderPath && !target.startsWith(openFolderPath + path.sep)) return `${relative} is outside the project`;
+  if (!existsSync(target)) return `${relative} does not exist yet`;
+  return shell.openPath(target);
+}
+
 function useBridge() {
   ipcMain.handle("project:open", openProject);
   ipcMain.handle("project:new", newProject);
   ipcMain.handle("project:recent", readRecent);
   ipcMain.handle("project:open-recent", (_event, folder) => openFolder(folder));
+  ipcMain.handle("project:open-path", (_event, relative) => openInProject(String(relative)));
   ipcMain.on("title-bar", (_event, color, symbolColor) =>
     window.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT }),
   );

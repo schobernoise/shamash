@@ -10,7 +10,7 @@ export interface StackLayer {
 export const STACK: StackLayer[] = [
   { id: "tectonics", name: "Tectonics", lenses: ["flow", "plates", "plate-continents"], variants: false },
   { id: "terrain", name: "Terrain", lenses: ["dem", "continents", "areas"], variants: true },
-  { id: "climate", name: "Climate", lenses: ["currents", "winds-summer", "winds-winter"], variants: true },
+  { id: "climate", name: "Climate", lenses: ["koppen", "temperature", "precipitation", "currents", "winds-summer", "winds-winter"], variants: true },
   { id: "erosion", name: "Erosion", lenses: ["dem"], variants: true },
   { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes"], variants: true },
   { id: "deserts", name: "Deserts", lenses: ["ergs", "crests"], variants: true },

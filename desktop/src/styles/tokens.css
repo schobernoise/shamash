@@ -40,11 +40,3 @@
   font-weight: 400;
   font-display: block;
 }
-
-:root {
-  --font-display: var(--font-ui);
-  --gutter: var(--space-4);
-  --micro-size: 10px;
-  --micro-tracking: 0.14em;
-  --value-size: 15px;
-}

@@ -1,4 +1,4 @@
-<div class="canvas bracket">
+<div class="canvas">
   <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet">
     <defs>
       <pattern id="crosshairs" width="100" height="100" patternUnits="userSpaceOnUse">
@@ -71,12 +71,12 @@
   <sh-spec-table [rows]="details()" />
   <div class="speeds">
     @for (value of SPEEDS; track value) {
-      <button class="key-button micro" [class.on]="speed() === value" (click)="speed.set(value)">
+      <button class="sh-chip" [attr.aria-pressed]="speed() === value" (click)="speed.set(value)">
         {{ value === 0 ? "pause" : value + "×" }}
       </button>
     }
   </div>
-  <p class="micro">
+  <p class="sh-micro">
     orbits, zone and scale bar to scale · body sizes, moon orbits and time are not · sweep schematic
   </p>
 </aside>

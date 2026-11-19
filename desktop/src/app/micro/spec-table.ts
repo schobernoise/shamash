@@ -8,8 +8,8 @@ export type SpecRow = [label: string, value: string];
     <table>
       @for (row of rows(); track row[0]) {
         <tr>
-          <th class="micro">{{ row[0] }}</th>
-          <td class="micro">{{ row[1] }}</td>
+          <th class="sh-micro">{{ row[0] }}</th>
+          <td class="sh-micro">{{ row[1] }}</td>
         </tr>
       }
     </table>

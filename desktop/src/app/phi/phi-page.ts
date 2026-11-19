@@ -17,7 +17,8 @@ import {
 import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
 import { JobState } from "../state/jobs";
-import { ProjectState } from "../state/project";
+import { desktop } from "../state/project";
+import { SheetState } from "../state/sheets";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
 
 const COLOUR_TOKEN: Record<string, string> = {
@@ -102,7 +103,7 @@ const COLOUR_TOKEN: Record<string, string> = {
         <div>
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
           <h1>{{ current().name }}</h1>
-          <div class="sh-micro status">{{ jobLine() }}</div>
+          <button class="sh-micro status" title="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}</button>
         </div>
         @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
         @for (m of mismatches(); track m) { <p class="hint warn">{{ m }}</p> }
@@ -155,6 +156,13 @@ const COLOUR_TOKEN: Record<string, string> = {
           </div>
         }
 
+        <div class="exports">
+          <span class="sh-micro">Assemble</span>
+          <button class="sh-button" (click)="assembling.set('qgis')">QGIS project <span class="sh-micro">{{ body()?.id }}.qgz</span></button>
+          <button class="sh-button" (click)="assembling.set('blender')">Blender scene <span class="sh-micro">all bodies</span></button>
+          <button class="sh-button" (click)="assembling.set('inkscape')">Inkscape <span class="sh-micro">map.svg</span></button>
+        </div>
+
         <div class="group">
           <span class="sh-micro">View</span>
           <div class="row-buttons">
@@ -164,6 +172,43 @@ const COLOUR_TOKEN: Record<string, string> = {
         </div>
       </aside>
     </div>
+
+    @if (assembling(); as kind) {
+      <div class="sheet" role="dialog" [attr.aria-label]="kind">
+        <button class="sh-cell close" aria-label="Close" (click)="assembling.set(null)">✕</button>
+        @switch (kind) {
+          @case ("qgis") {
+            <h2>QGIS project</h2>
+            <p class="hint">Built from the chosen variant of each layer, as map.yml records them, into {{ body()?.id }}/qgis/{{ body()?.id }}.qgz. shamash never talks to QGIS; it reads what you save.</p>
+            @for (row of chosenRows(); track row.step) {
+              <div class="row"><span>{{ row.step }}</span><span class="sh-micro" [class.warn]="!row.built">{{ row.built ? "v" + row.chosen : "not built" }}</span></div>
+            }
+            <div class="row-buttons">
+              <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['qgis-inputs', 'qgis'])">Assemble {{ body()?.id }}.qgz</button>
+              @if (bridge) { <button class="sh-button" (click)="openFile(body()!.id + '/qgis/' + body()!.id + '.qgz')">Open</button> }
+            </div>
+          }
+          @case ("blender") {
+            <h2>Blender scene</h2>
+            <p class="hint">The solar system as one scene: every mapped body with its exported maps, into blender/scene.blend.</p>
+            <div class="row-buttons">
+              <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['blender-inputs', 'blender'])">Assemble scene.blend</button>
+              @if (bridge) { <button class="sh-button" (click)="openFile('blender/scene.blend')">Open</button> }
+            </div>
+          }
+          @case ("inkscape") {
+            <h2>Inkscape</h2>
+            <p class="hint">Paint {{ body()?.id }}/inkscape/map.svg; Export writes its PNGs, which the Painted layer, QGIS and Blender read. Open uses the app your desktop gives .svg files, which may be a browser.</p>
+            <div class="row-buttons">
+              @if (bridge) { <button class="sh-button" (click)="openFile(body()!.id + '/inkscape/map.svg')">Open map.svg</button> }
+              <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['export', 'georeference'])">Export the PNGs</button>
+            </div>
+          }
+        }
+        @if (jobs.refusal(); as reason) { <p class="hint">{{ reason }}</p> }
+        @if (opened(); as m) { <p class="hint bad">{{ m }}</p> }
+      </div>
+    }
   `,
   styles: `
     :host { display: block; height: 100%; }
@@ -177,7 +222,8 @@ const COLOUR_TOKEN: Record<string, string> = {
     .faint { color: var(--ink-faint); }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
-    .status { margin-top: 6px; color: var(--accent-ink); }
+    .status { all: unset; display: block; margin-top: 6px; color: var(--accent-ink); cursor: pointer; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+    .status:hover { text-decoration: underline; }
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -187,7 +233,6 @@ const COLOUR_TOKEN: Record<string, string> = {
 })
 export class PhiPage {
   protected readonly jobs = inject(JobState);
-  private readonly projectState = inject(ProjectState);
   private readonly router = inject(Router);
   readonly bodyParam = input<string>("", { alias: "body" });
   readonly layerParam = input<string>("terrain", { alias: "layer" });
@@ -206,6 +251,13 @@ export class PhiPage {
   protected readonly draft = signal<Record<string, string>>({});
   protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
+  protected readonly assembling = signal<"qgis" | "blender" | "inkscape" | null>(null);
+  protected readonly opened = signal<string | null>(null);
+  protected readonly sheets = inject(SheetState);
+  protected readonly bridge = desktop;
+  protected readonly chosenRows = computed(() =>
+    Object.entries(this.variants()?.steps ?? {}).map(([step, v]) => ({ step, chosen: v.chosen, built: v.numbers.includes(v.chosen) })),
+  );
 
   protected readonly body = computed<BodyInfo | null>(() => {
     const project = this.project();
@@ -337,12 +389,23 @@ export class PhiPage {
   }
 
   protected generate(newVariant: boolean): void {
-    if (this.projectState.dirty()) {
-      this.message.set("world.yml has unsaved changes: save first (ctrl+s), the build reads the file");
+    const refusal = this.jobs.refusal();
+    if (refusal) {
+      this.message.set(refusal);
       return;
     }
     this.message.set(null);
     this.jobs.start([this.layer()], newVariant);
+  }
+
+  protected assemble(steps: string[]): void {
+    this.opened.set(null);
+    this.jobs.start(steps);
+  }
+
+  protected openFile(relative: string): void {
+    this.opened.set(null);
+    desktop!.openInProject(relative).then((error) => this.opened.set(error || null));
   }
 
   protected setSetting(key: string, target: EventTarget | null): void {

@@ -29,30 +29,30 @@ export function childTypes(parentType: string | null): string[] {
 @Component({
   selector: "sh-create-form",
   template: `
-    <form class="bracket" (submit)="$event.preventDefault(); submit()">
+    <form (submit)="$event.preventDefault(); submit()">
       <div class="head">
-        <span class="micro">new</span>
+        <span class="sh-micro">new</span>
         <select (change)="choose($any($event.target).value)">
           @for (option of types(); track option) {
             <option [value]="option" [selected]="option === type()">{{ option }}</option>
           }
         </select>
-        @if (parent(); as p) { <span class="micro">on {{ p }}</span> }
+        @if (parent(); as p) { <span class="sh-micro">on {{ p }}</span> }
       </div>
       <table>
         <tr>
-          <th class="micro">id</th>
+          <th class="sh-micro">id</th>
           <td><input type="text" placeholder="next free one" [value]="id()" (input)="id.set($any($event.target).value)" /></td>
         </tr>
         @for (name of fields(); track name) {
           <tr>
-            <th class="micro">{{ label(name) }}</th>
+            <th class="sh-micro">{{ label(name) }}</th>
             <td><input type="text" [value]="values()[name] ?? ''" (input)="set(name, $any($event.target).value)" /></td>
           </tr>
         }
         @for (q of questions(); track q.name) {
           <tr class="question">
-            <th class="micro">{{ q.question }}</th>
+            <th class="sh-micro">{{ q.question }}</th>
             <td>
               @if (q.options) {
                 <select (change)="answer(q.name, $any($event.target).value)">
@@ -69,11 +69,11 @@ export function childTypes(parentType: string | null): string[] {
           </tr>
         }
       </table>
-      <p class="micro hint">values are SI unless given a unit, as in 1.0:MSol; empty fields are left out</p>
-      @if (problem()) { <p class="micro bad">{{ problem() }}</p> }
+      <p class="sh-micro hint">values are SI unless given a unit, as in 1.0:MSol; empty fields are left out</p>
+      @if (problem()) { <p class="sh-micro bad">{{ problem() }}</p> }
       <div class="actions">
-        <button class="key-button micro" type="submit" [disabled]="busy()">create</button>
-        <button class="key-button micro" type="button" (click)="closed.emit()">cancel</button>
+        <button class="sh-chip" type="submit" [disabled]="busy()">create</button>
+        <button class="sh-chip" type="button" (click)="closed.emit()">cancel</button>
       </div>
     </form>
   `,
@@ -114,7 +114,7 @@ export function childTypes(parentType: string | null): string[] {
       border: none;
       border-bottom: var(--hairline) dashed var(--hair-strong);
       padding: 1px 0;
-      font-size: var(--value-size);
+      font-size: 15px;
     }
     select option {
       background: var(--ground);

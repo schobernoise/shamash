@@ -33,8 +33,7 @@
               "src/styles/generated/tokens.css",
               "src/styles/tokens.css",
               "src/styles/system.css",
-              "src/styles/stage.css",
-              "src/styles/micro.css"
+              "src/styles/stage.css"
             ]
           },
           "configurations": {

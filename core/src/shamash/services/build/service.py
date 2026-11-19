@@ -49,7 +49,9 @@ def newest(directory: Path, manifest: dict, own: list) -> float:
         path
         for body_id in manifest["bodies"]
         for path in (directory / body_id).rglob("*")
-        if path.is_file() and not path.name.endswith(".aux.xml")
+        if path.is_file()
+        and not path.name.endswith(".aux.xml")
+        and not path.name.startswith(sh.services.cartography.MANIFEST)
     ]
     return max(path.stat().st_mtime for path in read + own)
 

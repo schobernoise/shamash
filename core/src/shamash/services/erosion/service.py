@@ -73,7 +73,7 @@ class ErosionService:
             eroded.append(body_id)
         if not eroded:
             sh.logger.info(
-                "%s: no body erodes (bodies.<id>.erosion.duration is 0 in map.yml)",
+                "%s: no body erodes (erosion.duration is 0 in every <id>/map.yml)",
                 directory,
             )
             return eroded

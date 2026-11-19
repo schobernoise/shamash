@@ -228,7 +228,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "init",
         help="Start a map project for a body and its moons.",
         description="Write DIRECTORY/<id>/map.svg for ENTITY_ID and each of "
-        "its moons, DIRECTORY/map.yml, and DIRECTORY/world.yml: a copy of -w, "
+        "its moons, DIRECTORY/<id>/map.yml per body, and DIRECTORY/world.yml: a copy of -w, "
         "or of the seed world. A project's world is always its world.yml. "
         "DIRECTORY must be empty, not exist, or hold only its world.yml.",
     )
@@ -331,7 +331,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     build = actions.add_parser(
         "build",
-        help="Regenerate everything derived from the world, map.yml and the SVGs.",
+        help="Regenerate everything derived from the world, each body's map.yml and the SVGs.",
         description="Run every step in order: the tectonics, the layers, the "
         "terrain, climate, erosion, rivers, sand seas and cities, the Inkscape "
         "export (only maps whose SVG is newer than their PNGs), the "
@@ -370,7 +370,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "phase-1's plates, each with its motion, and its continents from the "
         "mantle's convection (shamash-orogen), into <id>/tectonics/phase-1/seed/; "
         "`map qgis` and qgis/build_project.py then turn them into plates.gpkg to "
-        "edit. tectonics.seed and tectonics.resolution in map.yml choose the "
+        "edit. tectonics.seed and tectonics.resolution in <id>/map.yml choose the "
         "layout and its grid. Refuses where phase-1 is drawn or seeded already.",
     )
     generate.add_argument(
@@ -394,7 +394,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         description="Read the plates.gpkg of each body's latest tectonics phase "
         "(plates, each moving by its direction, speed and spin, and continents), "
         "turn each plate's motion into a rotation about an Euler pole over the body's "
-        "tectonics.duration in map.yml, write the phase's gplates/ "
+        "tectonics.duration in <id>/map.yml, write the phase's gplates/ "
         "(tectonics.json, rotations.rot, the plates and continents as GeoJSON) "
         "and reconstruct it with shamash-orogen: reconstructed/ every "
         "tectonics.step Myr, and next/, the present as a next phase's drawing.",
@@ -433,7 +433,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Build each body's elevation map from its plate tectonics.",
         description="For each body with a reconstructed tectonics phase, build "
         "a global DEM of the latest one's present with shamash-orogen, at the "
-        "body's terrain.resolution in map.yml, over its elevation range: "
+        "body's terrain.resolution in <id>/map.yml, over its elevation range: "
         "<id>/terrain/dem.png, georeferenced as a height map and linked into "
         "the bottom of the height channel of its map.svg.",
     )
@@ -455,7 +455,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "run shamash-orogen's climate model: a seasonal energy balance model "
         "with the body's insolation, greenhouse effect and Bond albedo, Hadley "
         "cells scaled by its rotation, and heuristic rain, on a grid of the "
-        "body's climate.resolution in map.yml. Writes <id>/climate/: monthly "
+        "body's climate.resolution in <id>/map.yml. Writes <id>/climate/: monthly "
         "temperature and precipitation summaries, Köppen-Geiger classes and "
         "solstice winds, for QGIS.",
     )
@@ -472,7 +472,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     erosion = actions.add_parser(
         "erosion",
         help="Carve each body's terrain by rivers and glaciers, depositing the sediment.",
-        description="For each body whose map.yml erosion.duration is above 0 (Myr), "
+        description="For each body whose <id>/map.yml erosion.duration is above 0 (Myr), "
         "erode its terrain/dem.png with shamash-orogen: stream power with "
         "deposition (Yuan et al. 2019) for rivers and glaciers (Hergarten 2021), "
         "driven by the climate's runoff and temperature. Writes <id>/erosion/, "
@@ -499,7 +499,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "climate`), run shamash-orogen's hydrology: depressions filled by "
         "Priority-Flood, D8 flow, runoff from the climate by the Budyko curve, "
         "lakes from a water balance (spilling, terminal, or salt flats) and "
-        "rivers from hydrology.river_discharge m3/s on in map.yml. Writes "
+        "rivers from hydrology.river_discharge m3/s on in <id>/map.yml. Writes "
         "<id>/hydrology/ and links its water.png into the bottom of the water "
         "channel, under what is painted there.",
     )
@@ -543,7 +543,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "settlements on a 0.25 deg grid: suitability from a cultivable climate "
         "(growing degree days and moisture, after Ramankutty et al. 2002), the "
         "coast, rivers, lakes and gentle ground; Zipf city sizes (networks.cities, "
-        ".largest, .zipf in map.yml), placed largest first by weighted chance, each "
+        ".largest, .zipf in <id>/map.yml), placed largest first by weighted chance, each "
         "keeping a market radius that grows with its size (networks.spacing km "
         "for the largest). Cities drawn in <id>/networks/cities.gpkg (QGIS's "
         "networks group) are kept. Writes <id>/networks/ and redraws the owned "
@@ -562,9 +562,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     set_settings = actions.add_parser(
         "set",
-        help="Change a body's settings in map.yml.",
+        help="Change a body's settings in its <id>/map.yml.",
         description="Set numbers in a body's camera, observer, tectonics, terrain, "
-        "climate, hydrology, erosion, deserts or networks settings in map.yml (an "
+        "climate, hydrology, erosion, deserts or networks settings in <id>/map.yml (an "
         "area is the fid of a feature in <body>/areas.gpkg, 0 for everywhere), checked as every map action checks "
         "them. Only the keys given change; the rest of the file, comments "
         "included, stays as it was.",
@@ -580,7 +580,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     set_settings.add_argument(
         "--body",
         metavar="ID",
-        help="the body whose settings change (default: map.yml's body)",
+        help="the body whose settings change (default: the mapped planet)",
     )
     set_settings.add_argument(
         "--set",
@@ -606,8 +606,8 @@ def add_area_argument(parser, section: str) -> None:
         action="append",
         metavar="[BODY=]FID",
         help="work only inside the feature FID of <body>/areas.gpkg (QGIS's areas "
-        "layer), 0 for everywhere, for this run instead of map.yml's "
-        "{}.area; a bare FID is for map.yml's body. Repeatable.".format(section),
+        "layer), 0 for everywhere, for this run instead of <id>/map.yml's "
+        "{}.area; a bare FID is for the mapped planet. Repeatable.".format(section),
     )
 
 
@@ -616,7 +616,7 @@ def area_overrides(args: argparse.Namespace) -> dict:
     overrides = {}
     for value in args.area or []:
         body_id, equals, fid = value.rpartition("=")
-        body_id = body_id if equals else manifest["body"]
+        body_id = body_id if equals else sh.services.cartography.mapped_planet(manifest)
         if body_id not in manifest["bodies"]:
             raise ValueError(
                 "--area {}: the project maps {}, not {!r}".format(
@@ -840,8 +840,17 @@ def number(text: str):
         return float(text)
 
 
+def project_planet(directory: Path) -> str:
+    world = sh.services.cartography.project_world(directory)
+    with sh.god.scope():
+        sh.services.Worldloader().load(world)
+        return sh.services.cartography.mapped_planet(
+            sh.services.cartography.read_manifest(directory)
+        )
+
+
 def map_set(args: argparse.Namespace) -> None:
-    body_id = args.body or sh.services.cartography.read_manifest(args.directory)["body"]
+    body_id = args.body or project_planet(args.directory)
     sections = {}
     for name, value in parse_values(args.values).items():
         section, dot, key = name.partition(".")

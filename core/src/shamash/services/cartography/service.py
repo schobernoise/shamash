@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import shutil
@@ -320,12 +321,10 @@ class CartographyService:
             sh.services.BaseService.new_world(world)
         elif not own_world:
             shutil.copyfile(world_path, world)
-        manifest = {
+        shared = {
             "shamash_core": sh.__version__,
-            "body": entity_id,
             "grid": {"major": major, "minor": minor},
             "refreshed": {"world": world_digest(world)},
-            "bodies": bodies,
         }
         for body_id, body_width in widths.items():
             (directory / body_id).mkdir(parents=True)
@@ -343,11 +342,13 @@ class CartographyService:
             sh.logger.info("Wrote %s", directory / body_id / "map.svg")
         if sampled:
             shutil.copy2(samples.ATTRIBUTION, directory / "ATTRIBUTION.md")
-        (directory / MANIFEST).write_text(
-            yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        sh.logger.info("Wrote %s", directory / MANIFEST)
+        for body_id, entry in bodies.items():
+            path = manifest_path(directory, body_id)
+            path.write_text(
+                yaml.safe_dump({**shared, **entry}, sort_keys=False, allow_unicode=True),
+                encoding="utf-8",
+            )
+            sh.logger.info("Wrote %s", path)
         self._remove_scripts(directory)
 
     def refresh(self, directory: Path) -> None:
@@ -355,16 +356,15 @@ class CartographyService:
         gone = [body_id for body_id in manifest["bodies"] if body_id not in sh.god.world]
         if gone:
             raise sh.core.exceptions.MapProjectError(
-                str(directory / MANIFEST),
-                "lists {}, which the world no longer has: remove them from bodies".format(", ".join(gone)),
+                str(directory),
+                "maps {}, which the world no longer has: unmap them".format(", ".join(gone)),
             )
-        grid = manifest["grid"]
         for body_id, body in manifest["bodies"].items():
             path = self._template(directory, body_id)
             document = sh.services.svg.read(path)
             added = sh.services.svg.add_channels(document)
             for layer in self._owned_layers(
-                body_id, body["width"], grid["major"], grid["minor"], directory
+                body_id, body["width"], body["grid"]["major"], body["grid"]["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
             if sh.services.svg.write(document, path, backup=path.with_name("map.svg.bak")):
@@ -492,7 +492,7 @@ class CartographyService:
         path = directory / body_id / "map.svg"
         if not path.is_file():
             raise sh.core.exceptions.MapProjectError(
-                str(path), "missing; map.yml lists {} as a body".format(body_id)
+                str(path), "missing; {} maps {}".format(manifest_path(directory, body_id), body_id)
             )
         return path
 
@@ -998,170 +998,232 @@ def project_world(directory: Path) -> Path:
     if not world.is_file():
         raise sh.core.exceptions.MapProjectError(
             str(directory),
-            "no {}: a project's world lives beside its {}".format(WORLD_FILE, MANIFEST),
+            "no {}: a project's world lives beside its body folders".format(WORLD_FILE),
         )
     return world
 
 
+def manifest_path(directory: Path, body_id: str) -> Path:
+    return directory / body_id / MANIFEST
+
+
+def mapped_bodies(directory: Path) -> list:
+    if not directory.is_dir():
+        return []
+    return sorted(
+        entry.name for entry in directory.iterdir() if (entry / MANIFEST).is_file()
+    )
+
+
 def read_manifest(directory: Path) -> dict:
-    path = directory / MANIFEST
-    if not path.is_file():
+    if (directory / MANIFEST).is_file():
+        convert_single_manifest(directory)
+    bodies = mapped_bodies(directory)
+    if not bodies:
         raise sh.core.exceptions.MapProjectError(
             str(directory),
-            "no {}; start a project with `shamash map init`".format(MANIFEST),
+            "no <body>/{}; start a project with `shamash map init`".format(MANIFEST),
         )
-    manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(manifest, dict):
-        manifest = {}
-    return checked_manifest(path, manifest)
+    return {
+        "bodies": {
+            body_id: read_body(manifest_path(directory, body_id), body_id)
+            for body_id in bodies
+        }
+    }
 
 
-def checked_manifest(path: Path, manifest: dict) -> dict:
-    missing = [
-        key for key in ("body", "grid", "bodies") if key not in manifest
+def read_body(path: Path, body_id: str) -> dict:
+    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return checked_body(path, body_id, body if isinstance(body, dict) else {})
+
+
+def mapped_planet(manifest: dict) -> str:
+    planets = [
+        body_id
+        for body_id in manifest["bodies"]
+        if sh.utils.provides(type(sh.god.summons(body_id)), "moons")
     ]
-    if missing:
+    if len(planets) != 1:
         raise sh.core.exceptions.MapProjectError(
-            str(path), "missing {}".format(", ".join(missing))
+            ", ".join(manifest["bodies"]),
+            "the project maps {} planets ({}); the Blender scene and a command "
+            "without --body need exactly one until the solar-system scene "
+            "exists".format(len(planets), ", ".join(planets) or "none"),
         )
-    _check_world_entry(path, manifest)
-    for body_id, body in manifest["bodies"].items():
-        if not isinstance(body, dict) or not {"width", "elevation"} <= set(body):
+    return planets[0]
+
+
+def convert_single_manifest(directory: Path) -> None:
+    root = directory / MANIFEST
+    round_trip = _round_trip()
+    document = round_trip.load(root.read_text(encoding="utf-8"))
+    _check_world_entry(root, dict(document))
+    already = mapped_bodies(directory)
+    if already:
+        raise sh.core.exceptions.MapProjectError(
+            str(root),
+            "is a single-file map, but {} already have their own {}; delete one "
+            "or the other (an interrupted conversion leaves both: delete the "
+            "body files and open the project again)".format(", ".join(already), MANIFEST),
+        )
+    if "bodies" not in document or "grid" not in document:
+        raise sh.core.exceptions.MapProjectError(str(root), "missing bodies or grid")
+    shared = {
+        key: document[key]
+        for key in ("shamash_core", "grid", "refreshed")
+        if key in document
+    }
+    bodies = {}
+    for body_id, entry in document["bodies"].items():
+        body = ruamel.yaml.comments.CommentedMap(shared)
+        body.update(entry)
+        bodies[body_id] = checked_body(root, body_id, body)
+    for body_id, body in bodies.items():
+        path = manifest_path(directory, body_id)
+        path.parent.mkdir(exist_ok=True)
+        _write_body(path, body_id, round_trip, body)
+    root.replace(root.with_name(MANIFEST + ".bak"))
+    sh.logger.warning(
+        "Converted %s into one %s per body (%s); the old file is %s",
+        root,
+        MANIFEST,
+        ", ".join(bodies),
+        root.with_name(MANIFEST + ".bak"),
+    )
+
+
+def checked_body(path: Path, body_id: str, body: dict) -> dict:
+    if not {"width", "elevation", "grid"} <= set(body):
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "needs width, elevation and grid (got {!r})".format(body)
+        )
+    grid = body["grid"]
+    if (
+        not isinstance(grid, dict)
+        or set(grid) != {"major", "minor"}
+        or not all(isinstance(v, (int, float)) and v > 0 for v in grid.values())
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "grid takes major and minor, in degrees > 0 (got {!r})".format(grid)
+        )
+    if not isinstance(body.get("ocean", False), bool):
+        raise sh.core.exceptions.MapProjectError(str(path), "ocean must be true or false")
+    _check_placement(path, body_id, body, "camera", CAMERA)
+    _check_placement(path, body_id, body, "observer", OBSERVER)
+    _check_placement(path, body_id, body, "tectonics", TECTONICS)
+    _check_placement(path, body_id, body, "terrain", TERRAIN)
+    _check_placement(path, body_id, body, "climate", CLIMATE)
+    _check_placement(path, body_id, body, "hydrology", HYDROLOGY)
+    _check_placement(path, body_id, body, "erosion", EROSION)
+    _check_placement(path, body_id, body, "deserts", DESERTS)
+    _check_placement(path, body_id, body, "networks", NETWORKS)
+    for section in AREA_SECTIONS:
+        fid = placement(body, section, PLACEMENTS[section])["area"]
+        if fid < 0 or fid != int(fid):
             raise sh.core.exceptions.MapProjectError(
                 str(path),
-                "bodies.{} needs width and elevation (got {!r})".format(body_id, body),
+                "{}.area is the fid of a feature in {}/areas.gpkg, or 0 "
+                "for everywhere (got {!r})".format(section, body_id, fid),
             )
-        if not isinstance(body.get("ocean", False), bool):
-            raise sh.core.exceptions.MapProjectError(
-                str(path), "bodies.{}.ocean must be true or false".format(body_id)
-            )
-        _check_placement(path, body_id, body, "camera", CAMERA)
-        _check_placement(path, body_id, body, "observer", OBSERVER)
-        _check_placement(path, body_id, body, "tectonics", TECTONICS)
-        _check_placement(path, body_id, body, "terrain", TERRAIN)
-        _check_placement(path, body_id, body, "climate", CLIMATE)
-        _check_placement(path, body_id, body, "hydrology", HYDROLOGY)
-        _check_placement(path, body_id, body, "erosion", EROSION)
-        _check_placement(path, body_id, body, "deserts", DESERTS)
-        _check_placement(path, body_id, body, "networks", NETWORKS)
-        for section in AREA_SECTIONS:
-            fid = placement(body, section, PLACEMENTS[section])["area"]
-            if fid < 0 or fid != int(fid):
-                raise sh.core.exceptions.MapProjectError(
-                    str(path),
-                    "bodies.{}.{}.area is the fid of a feature in {}/areas.gpkg, or 0 "
-                    "for everywhere (got {!r})".format(body_id, section, body_id, fid),
-                )
-        _check_objects(path, body_id, body.get("objects") or {})
-        networks = placement(body, "networks", NETWORKS)
-        if (
-            networks["cities"] < 1
-            or networks["cities"] != int(networks["cities"])
-            or networks["largest"] <= 0
-            or networks["zipf"] <= 0
-            or networks["spacing"] < 0
-            or networks["seed"] != int(networks["seed"])
-            or networks["navigable"] <= 0
-            or networks["sea_lanes"] not in (0, 1)
-        ):
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.networks takes a whole number of cities >= 1, the largest "
-                "city's population > 0, a zipf exponent > 0, spacing >= 0 (km around "
-                "the largest city), a whole-number seed, navigable > 0 (m3/s from "
-                "which a river carries boats) and sea_lanes 0 or 1 (got {!r})".format(
-                    body_id, networks
-                ),
-            )
-        erosion = placement(body, "erosion", EROSION)
-        if (
-            erosion["duration"] < 0
-            or erosion["erodibility"] <= 0
-            or erosion["deposition"] < 0
-            or erosion["glacial"] < 0
-            or erosion["steps"] < 1
-            or erosion["steps"] != int(erosion["steps"])
-        ):
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.erosion takes duration >= 0 (Myr, 0 is off), erodibility > 0, "
-                "deposition >= 0, glacial >= 0 and a whole number of steps >= 1 "
-                "(got {!r})".format(body_id, erosion),
-            )
-        if placement(body, "hydrology", HYDROLOGY)["river_discharge"] <= 0:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.hydrology.river_discharge is in m3/s and must be more "
-                "than 0".format(body_id),
-            )
-        if not 0 < placement(body, "climate", CLIMATE)["resolution"] <= 5:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.climate.resolution is in degrees per cell, more than 0 "
-                "and at most 5".format(body_id),
-            )
-        _check_whole_cells(path, body_id, body, "climate", CLIMATE)
-        climate = placement(body, "climate", CLIMATE)
-        if (
-            not 0 < climate["itcz_reach"] <= 1
-            or not 0 < climate["dry_damping"] <= 1
-            or not 0 < climate["humidity"] <= 1
-            or climate["rainfall"] <= 0
-            or climate["inland_scale"] <= 0
-            or climate["mixed_layer"] <= 0
-        ):
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.climate takes itcz_reach, dry_damping and humidity in "
-                "0 to 1 (how far the rain belt follows the sun, how much hotter dry "
-                "land runs, the assumed relative humidity), rainfall > 0 (mm/day), "
-                "inland_scale > 0 (km moisture reaches inland) and mixed_layer > 0 "
-                "(m of ocean) (got {!r})".format(body_id, climate),
-            )
-        if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.terrain.resolution is in degrees per pixel, more than 0 "
-                "and at most 1".format(body_id),
-            )
-        _check_whole_cells(path, body_id, body, "terrain", TERRAIN)
-        if placement(body, "terrain", TERRAIN)["continents"] not in (0, 1):
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.terrain.continents is 0 for the reconstructed continents "
-                "at 0 Ma or 1 for those drawn in {}/continents.gpkg".format(
-                    body_id, body_id
-                ),
-            )
-        terrain = placement(body, "terrain", TERRAIN)
-        if terrain["fresh"] not in (0, 1) or terrain["clip"] not in (0, 1):
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.terrain.fresh is 0 to build on the existing DEM or 1 for a "
-                "new one, and terrain.clip 1 to clip a new one to the area or 0 to "
-                "build it over the whole globe".format(body_id),
-            )
-        timeline = placement(body, "tectonics", TECTONICS)
-        if not 0 < timeline["resolution"] <= 5:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.tectonics.resolution is in degrees per cell, more than 0 "
-                "and at most 5".format(body_id),
-            )
-        _check_whole_cells(path, body_id, body, "tectonics", TECTONICS)
-        if not 0 < timeline["step"] <= timeline["duration"]:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.tectonics needs 0 < step <= duration, in Myr "
-                "(got {!r})".format(body_id, timeline),
-            )
-        if placement(body, "camera", CAMERA)["distance"] <= 1:
-            raise sh.core.exceptions.MapProjectError(
-                str(path),
-                "bodies.{}.camera.distance is in body radii from its centre, so it "
-                "must be more than 1".format(body_id),
-            )
-    return manifest
+    _check_objects(path, body_id, body.get("objects") or {})
+    networks = placement(body, "networks", NETWORKS)
+    if (
+        networks["cities"] < 1
+        or networks["cities"] != int(networks["cities"])
+        or networks["largest"] <= 0
+        or networks["zipf"] <= 0
+        or networks["spacing"] < 0
+        or networks["seed"] != int(networks["seed"])
+        or networks["navigable"] <= 0
+        or networks["sea_lanes"] not in (0, 1)
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "networks takes a whole number of cities >= 1, the largest "
+            "city's population > 0, a zipf exponent > 0, spacing >= 0 (km around "
+            "the largest city), a whole-number seed, navigable > 0 (m3/s from "
+            "which a river carries boats) and sea_lanes 0 or 1 (got {!r})".format(networks),
+        )
+    erosion = placement(body, "erosion", EROSION)
+    if (
+        erosion["duration"] < 0
+        or erosion["erodibility"] <= 0
+        or erosion["deposition"] < 0
+        or erosion["glacial"] < 0
+        or erosion["steps"] < 1
+        or erosion["steps"] != int(erosion["steps"])
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "erosion takes duration >= 0 (Myr, 0 is off), erodibility > 0, "
+            "deposition >= 0, glacial >= 0 and a whole number of steps >= 1 "
+            "(got {!r})".format(erosion),
+        )
+    if placement(body, "hydrology", HYDROLOGY)["river_discharge"] <= 0:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "hydrology.river_discharge is in m3/s and must be more than 0"
+        )
+    if not 0 < placement(body, "climate", CLIMATE)["resolution"] <= 5:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "climate.resolution is in degrees per cell, more than 0 and at most 5",
+        )
+    _check_whole_cells(path, body_id, body, "climate", CLIMATE)
+    climate = placement(body, "climate", CLIMATE)
+    if (
+        not 0 < climate["itcz_reach"] <= 1
+        or not 0 < climate["dry_damping"] <= 1
+        or not 0 < climate["humidity"] <= 1
+        or climate["rainfall"] <= 0
+        or climate["inland_scale"] <= 0
+        or climate["mixed_layer"] <= 0
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "climate takes itcz_reach, dry_damping and humidity in "
+            "0 to 1 (how far the rain belt follows the sun, how much hotter dry "
+            "land runs, the assumed relative humidity), rainfall > 0 (mm/day), "
+            "inland_scale > 0 (km moisture reaches inland) and mixed_layer > 0 "
+            "(m of ocean) (got {!r})".format(climate),
+        )
+    if not 0 < placement(body, "terrain", TERRAIN)["resolution"] <= 1:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "terrain.resolution is in degrees per pixel, more than 0 and at most 1",
+        )
+    _check_whole_cells(path, body_id, body, "terrain", TERRAIN)
+    if placement(body, "terrain", TERRAIN)["continents"] not in (0, 1):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "terrain.continents is 0 for the reconstructed continents "
+            "at 0 Ma or 1 for those drawn in {}/continents.gpkg".format(body_id),
+        )
+    terrain = placement(body, "terrain", TERRAIN)
+    if terrain["fresh"] not in (0, 1) or terrain["clip"] not in (0, 1):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "terrain.fresh is 0 to build on the existing DEM or 1 for a "
+            "new one, and terrain.clip 1 to clip a new one to the area or 0 to "
+            "build it over the whole globe",
+        )
+    timeline = placement(body, "tectonics", TECTONICS)
+    if not 0 < timeline["resolution"] <= 5:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "tectonics.resolution is in degrees per cell, more than 0 and at most 5",
+        )
+    _check_whole_cells(path, body_id, body, "tectonics", TECTONICS)
+    if not 0 < timeline["step"] <= timeline["duration"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "tectonics needs 0 < step <= duration, in Myr (got {!r})".format(timeline),
+        )
+    if placement(body, "camera", CAMERA)["distance"] <= 1:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "camera.distance is in body radii from its centre, so it must be more than 1",
+        )
+    return body
 
 
 AREA_SECTIONS = tuple(
@@ -1176,38 +1238,33 @@ def set_body_settings(
         raise ValueError(
             "map set takes {}, not {!r}".format(", ".join(PLACEMENTS), section)
         )
-    path = directory / MANIFEST
-    read_manifest(directory)
-    round_trip = _round_trip()
-    document = round_trip.load(path.read_text(encoding="utf-8"))
-    if body_id not in document["bodies"]:
+    if body_id not in read_manifest(directory)["bodies"]:
         raise sh.core.exceptions.MapProjectError(
-            str(path), "lists no body {!r}".format(body_id)
+            str(directory),
+            "maps no body {!r} (no {})".format(body_id, manifest_path(directory, body_id)),
         )
-    body = document["bodies"][body_id]
+    path = manifest_path(directory, body_id)
+    round_trip = _round_trip()
+    body = round_trip.load(path.read_text(encoding="utf-8"))
     if section not in body:
         body[section] = {}
     body[section].update(values)
-    _write_manifest(path, round_trip, document)
-    sh.logger.info("Set bodies.%s.%s %s in %s", body_id, section, values, path)
+    _write_body(path, body_id, round_trip, body)
+    sh.logger.info("Set %s %s in %s", section, values, path)
 
 
 def unmap_bodies(directory: Path, body_ids: list) -> None:
-    path = directory / MANIFEST
-    read_manifest(directory)
-    round_trip = _round_trip()
-    document = round_trip.load(path.read_text(encoding="utf-8"))
-    if document["body"] in body_ids:
-        raise sh.core.exceptions.MapProjectError(
-            str(path), "is the map of {}, which cannot be unmapped".format(document["body"])
-        )
-    mapped = [body_id for body_id in body_ids if body_id in document["bodies"]]
-    if not mapped:
-        return
+    mapped = [body_id for body_id in body_ids if body_id in read_manifest(directory)["bodies"]]
     for body_id in mapped:
-        del document["bodies"][body_id]
-    _write_manifest(path, round_trip, document)
-    sh.logger.info("Unmapped %s in %s; their folders stay", ", ".join(mapped), path)
+        path = manifest_path(directory, body_id)
+        path.replace(path.with_name(MANIFEST + ".bak"))
+    if mapped:
+        sh.logger.info(
+            "Unmapped %s; their folders stay, each %s renamed to %s.bak",
+            ", ".join(mapped),
+            MANIFEST,
+            MANIFEST,
+        )
 
 
 def _check_world_entry(path: Path, manifest: dict) -> None:
@@ -1234,12 +1291,13 @@ def world_digest(path: Path) -> str:
 
 
 def record_refresh(directory: Path) -> None:
-    world = project_world(directory)
-    path = directory / MANIFEST
+    digest = world_digest(project_world(directory))
     round_trip = _round_trip()
-    document = round_trip.load(path.read_text(encoding="utf-8"))
-    document["refreshed"] = {"world": world_digest(world)}
-    _write_manifest(path, round_trip, document)
+    for body_id in mapped_bodies(directory):
+        path = manifest_path(directory, body_id)
+        body = round_trip.load(path.read_text(encoding="utf-8"))
+        body["refreshed"] = {"world": digest}
+        _write_body(path, body_id, round_trip, body)
 
 
 def _round_trip() -> ruamel.yaml.YAML:
@@ -1254,11 +1312,15 @@ def _round_trip() -> ruamel.yaml.YAML:
     return round_trip
 
 
-def _write_manifest(path: Path, round_trip: ruamel.yaml.YAML, document) -> None:
-    checked_manifest(path, document)
+def _write_body(path: Path, body_id: str, round_trip: ruamel.yaml.YAML, body) -> None:
+    checked_body(path, body_id, body)
+    stream = io.StringIO()
+    round_trip.dump(body, stream)
+    text = stream.getvalue()
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return
     temporary = path.with_name(path.name + ".tmp")
-    with temporary.open("w", encoding="utf-8") as stream:
-        round_trip.dump(document, stream)
+    temporary.write_text(text, encoding="utf-8")
     sh.utils.replace_file(temporary, path)
 
 
@@ -1278,9 +1340,7 @@ def _check_placement(path: Path, body_id: str, body: dict, key: str, defaults: d
     ):
         raise sh.core.exceptions.MapProjectError(
             str(path),
-            "bodies.{}.{} takes numbers for {} (got {!r})".format(
-                body_id, key, ", ".join(defaults), given
-            ),
+            "{} takes numbers for {} (got {!r})".format(key, ", ".join(defaults), given),
         )
 
 
@@ -1291,10 +1351,8 @@ def _check_whole_cells(path: Path, body_id: str, body: dict, key: str, defaults:
         nearest = sorted(WHOLE_CELL_RESOLUTIONS, key=lambda r: abs(r - resolution))
         raise sh.core.exceptions.MapProjectError(
             str(path),
-            "bodies.{}.{}.resolution must divide 180 degrees into whole cells, "
-            "like {:g} or {:g} (got {!r})".format(
-                body_id, key, nearest[0], nearest[1], resolution
-            ),
+            "{}.resolution must divide 180 degrees into whole cells, "
+            "like {:g} or {:g} (got {!r})".format(key, nearest[0], nearest[1], resolution),
         )
 
 
@@ -1303,7 +1361,7 @@ def _check_objects(path: Path, body_id: str, recipes) -> None:
 
     def refuse(problem: str):
         raise sh.core.exceptions.MapProjectError(
-            str(path), "bodies.{}.objects: {}".format(body_id, problem)
+            str(path), "objects: {}".format(problem)
         )
 
     if not isinstance(recipes, dict):

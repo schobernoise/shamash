@@ -338,7 +338,7 @@ class Prepare(SeedProject, unittest.TestCase):
             return sh.services.TectonicsService().next_phase(self.project)
 
     def test_init_writes_the_default_timeline(self):
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
+        manifest = sh.services.cartography.read_manifest(self.project)
         self.assertEqual(
             manifest["bodies"]["earth"]["tectonics"], sh.services.cartography.TECTONICS
         )
@@ -425,17 +425,19 @@ class Prepare(SeedProject, unittest.TestCase):
         connection.execute("DELETE FROM plates")
         connection.commit()
         connection.close()
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["tectonics"] = {"duration": 50}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["tectonics"] = {"duration": 50}
+        path.write_text(yaml.safe_dump(body))
         self.assertEqual(self.prepare(), ["earth"])
         rot = (self.phase() / "gplates" / "rotations.rot").read_text()
         self.assertIn("102 50.0 ", rot)
 
     def test_a_timeline_whose_step_exceeds_it_is_refused(self):
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["tectonics"] = {"duration": 5, "step": 10}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["tectonics"] = {"duration": 5, "step": 10}
+        path.write_text(yaml.safe_dump(body))
         with self.assertRaisesRegex(
             sh.core.exceptions.MapProjectError, "step <= duration"
         ):
@@ -553,9 +555,10 @@ class Generate(SeedProject, unittest.TestCase):
 
     def setUp(self):
         super().setUp()
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["tectonics"]["resolution"] = 4.0
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["tectonics"]["resolution"] = 4.0
+        path.write_text(yaml.safe_dump(body))
 
     def generate(self, data=None, overwrite=False):
         with computed(data), contextlib.redirect_stdout(io.StringIO()):
@@ -678,9 +681,10 @@ class Terrain(SeedProject, unittest.TestCase):
     def test_the_dem_spans_the_maps_range_and_is_linked_into_the_height_channel(self):
         self.draw()
         self.prepare()
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["terrain"] = {"resolution": 1}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["terrain"] = {"resolution": 1}
+        path.write_text(yaml.safe_dump(body))
         self.assertEqual(self.build(), ["earth"])
         out = self.project / "earth" / "terrain"
         with computed():
@@ -843,12 +847,11 @@ class Terrain(SeedProject, unittest.TestCase):
         self.assertEqual(layer[0].get(svg._q(svg.XLINK, "href")), "new.png")
 
     def test_a_resolution_outside_0_to_1_degree_is_refused(self):
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        self.assertEqual(
-            manifest["bodies"]["earth"]["terrain"], sh.services.cartography.TERRAIN
-        )
-        manifest["bodies"]["earth"]["terrain"] = {"resolution": 0}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        self.assertEqual(body["terrain"], sh.services.cartography.TERRAIN)
+        body["terrain"] = {"resolution": 0}
+        path.write_text(yaml.safe_dump(body))
         with self.assertRaisesRegex(
             sh.core.exceptions.MapProjectError, "terrain.resolution"
         ):

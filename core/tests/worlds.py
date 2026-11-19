@@ -65,6 +65,13 @@ def clean_process_world(test) -> None:
     test.addCleanup(sh.god.reset)
 
 
+def edit_body(project: Path, body_id: str, change) -> None:
+    path = sh.services.cartography.manifest_path(project, body_id)
+    body = yaml.safe_load(path.read_text())
+    change(body)
+    path.write_text(yaml.safe_dump(body))
+
+
 def quiet_logging(test) -> None:
     logging.disable(logging.CRITICAL)
     test.addCleanup(logging.disable, logging.NOTSET)

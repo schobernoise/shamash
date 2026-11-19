@@ -98,14 +98,7 @@ def _towards(azimuth_deg: float, elevation_deg: float, distance: float) -> list:
 class SceneService:
     def write_blender(self, directory: Path) -> None:
         manifest = sh.services.cartography.read_manifest(directory)
-        planet = sh.god.summons(manifest["body"])
-        if not sh.utils.provides(type(planet), "moons"):
-            raise sh.core.exceptions.MapProjectError(
-                str(directory),
-                "a Blender scene is built around a planet; {} is a {}".format(
-                    manifest["body"], type(planet).__name__
-                ),
-            )
+        planet = sh.god.summons(sh.services.cartography.mapped_planet(manifest))
         star = planet.habitability_star()
         tilt = self.tilt(planet)
         moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
@@ -127,8 +120,8 @@ class SceneService:
         start = bodies_at(0.0)
         scene = {
             "shamash_core": sh.__version__,
-            "units": "1 Blender unit = the radius of {}".format(manifest["body"]),
-            "moment": "vernal equinox of {}".format(manifest["body"]),
+            "units": "1 Blender unit = the radius of {}".format(planet._id),
+            "moment": "vernal equinox of {}".format(planet._id),
             "exposure": math.log2(EXPOSURE_TARGET / white),
             "star": {
                 "id": star._id,

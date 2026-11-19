@@ -451,10 +451,10 @@ class Service(unittest.TestCase):
             self.assertEqual(eridu[0]["geometry"]["coordinates"], [-30.125, -10.125])
 
     def test_objects_from_map_yml_are_placed_and_drawn(self):
-        manifest = self.directory / sh.services.cartography.MANIFEST
+        manifest = sh.services.cartography.manifest_path(self.directory, "earth")
         text = manifest.read_text().replace(
-            "    objects: {}\n",
-            "    objects:\n      mines: {count: 4, spacing: 200, weights: {flat: 1}}\n",
+            "objects: {}\n",
+            "objects:\n  mines: {count: 4, spacing: 200, weights: {flat: 1}}\n",
         )
         manifest.write_text(text)
         self.build()
@@ -467,7 +467,7 @@ class Service(unittest.TestCase):
         )
 
     def test_bad_object_recipes_are_refused(self):
-        manifest = self.directory / sh.services.cartography.MANIFEST
+        manifest = sh.services.cartography.manifest_path(self.directory, "earth")
         original = manifest.read_text()
         for recipe in (
             "{count: 4, spacing: 200, weights: {gold: 1}}",
@@ -478,8 +478,8 @@ class Service(unittest.TestCase):
         ):
             manifest.write_text(
                 original.replace(
-                    "    objects: {}\n",
-                    "    objects:\n      mines: {}\n".format(recipe),
+                    "objects: {}\n",
+                    "objects:\n  mines: {}\n".format(recipe),
                 )
             )
             with (

@@ -13,7 +13,7 @@ from naturedynamics.astrophysics import orbital, photometry
 
 import shamash as sh
 from shamash.services.scene import service as scene_service
-from tests.worlds import computed, quiet_logging, seed_world
+from tests.worlds import computed, edit_body, quiet_logging, seed_world
 
 DEG = math.radians
 
@@ -169,11 +169,8 @@ class Scene(unittest.TestCase):
 
     def test_map_yml_decides_which_bodies_have_an_ocean(self):
         self.bake()
-        path = self.tmp / "m" / sh.services.cartography.MANIFEST
-        manifest = yaml.safe_load(path.read_text())
-        manifest["bodies"]["earth"]["ocean"] = False
-        del manifest["bodies"]["earth_moon_1"]["ocean"]
-        path.write_text(yaml.safe_dump(manifest))
+        edit_body(self.tmp / "m", "earth", lambda body: body.update(ocean=False))
+        edit_body(self.tmp / "m", "earth_moon_1", lambda body: body.pop("ocean"))
         with computed():
             sh.services.SceneService().write_blender(self.tmp / "m")
         earth, moon = json.loads(
@@ -207,11 +204,8 @@ class Scene(unittest.TestCase):
 
     def test_map_yml_places_each_camera(self):
         self.bake()
-        path = self.tmp / "m" / sh.services.cartography.MANIFEST
-        manifest = yaml.safe_load(path.read_text())
-        manifest["bodies"]["earth"]["camera"] = {"lat": 45, "lon": 90, "distance": 2}
-        manifest["bodies"]["earth_moon_1"]["camera"] = {"lat": 90}
-        path.write_text(yaml.safe_dump(manifest))
+        edit_body(self.tmp / "m", "earth", lambda body: body.update(camera={"lat": 45, "lon": 90, "distance": 2}))
+        edit_body(self.tmp / "m", "earth_moon_1", lambda body: body.update(camera={"lat": 90}))
         with computed():
             sh.services.SceneService().write_blender(self.tmp / "m")
         scene = json.loads((self.tmp / "m" / "blender" / "scene.json").read_text())

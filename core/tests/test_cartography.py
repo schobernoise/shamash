@@ -3,6 +3,7 @@ import io
 import json
 import logging
 import math
+import os
 import re
 import struct
 import subprocess
@@ -20,7 +21,22 @@ import yaml
 
 import shamash as sh
 from shamash import cli
-from tests.worlds import clean_process_world, computed, quiet_logging, seed_world
+from tests.worlds import clean_process_world, computed, quiet_logging, seed_entry, seed_world
+
+
+def single_file(project: Path, **extra) -> Path:
+    bodies = {}
+    for body_id in sh.services.cartography.mapped_bodies(project):
+        path = sh.services.cartography.manifest_path(project, body_id)
+        body = yaml.safe_load(path.read_text())
+        shared = {key: body.pop(key) for key in ("shamash_core", "grid", "refreshed")}
+        bodies[body_id] = body
+        path.unlink()
+    root = project / sh.services.cartography.MANIFEST
+    root.write_text(
+        yaml.safe_dump({**shared, "body": "earth", **extra, "bodies": bodies}, sort_keys=False)
+    )
+    return root
 
 BODIES = ("sol", "earth", "earth_moon_1")
 
@@ -364,20 +380,20 @@ class Verb(unittest.TestCase):
         self.assertEqual(run("map", "refresh", str(moved)), (0, ""))
 
     def test_a_world_entry_must_name_the_projects_own_world(self):
-        project = self.tmp / "earth-map"
-        run("map", "init", "earth", str(project))
-        manifest = project / sh.services.cartography.MANIFEST
-        data = yaml.safe_load(manifest.read_text())
-        own = project / sh.services.cartography.WORLD_FILE
-        for named in (str(own.resolve()), "world.yml"):
+        cases = ((True, None), ("world.yml", None), (str(self.tmp / "elsewhere.yml"), "move"), (None, "shamash new"))
+        for index, (named, fix) in enumerate(cases):
+            project = self.tmp / "earth-map-{}".format(index)
+            run("map", "init", "earth", str(project))
+            own = project / sh.services.cartography.WORLD_FILE
+            named = str(own.resolve()) if named is True else named
             with self.subTest(world=named):
-                manifest.write_text(yaml.safe_dump({**data, "world": named}))
-                self.assertEqual(sh.services.cartography.project_world(project), own)
-        for named, fix in ((str(self.tmp / "elsewhere.yml"), "move"), (None, "shamash new")):
-            with self.subTest(world=named):
-                manifest.write_text(yaml.safe_dump({**data, "world": named}))
+                single_file(project, world=named)
+                if fix is None:
+                    self.assertEqual(sh.services.cartography.project_world(project), own)
+                    continue
                 with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, fix):
                     sh.services.cartography.read_manifest(project)
+                self.assertEqual(sh.services.cartography.mapped_bodies(project), [])
 
     def test_a_project_without_its_world_is_refused(self):
         project = self.tmp / "earth-map"
@@ -436,19 +452,105 @@ class MapProject(unittest.TestCase):
         manifest = sh.services.cartography.read_manifest(project)
         self.assertEqual(list(manifest["bodies"]), ["earth"])
         self.assertTrue((project / "earth_moon_1" / "map.svg").is_file())
+        self.assertTrue((project / "earth_moon_1" / "map.yml.bak").is_file())
 
-    def test_the_maps_own_body_cannot_be_unmapped(self):
+    def test_unmapping_every_body_leaves_no_map(self):
         project = self.init()
-        before = (project / "map.yml").read_bytes()
-        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "map of earth"):
-            sh.services.cartography.unmap_bodies(project, ["earth", "earth_moon_1"])
-        self.assertEqual((project / "map.yml").read_bytes(), before)
+        sh.services.cartography.unmap_bodies(project, ["earth", "earth_moon_1"])
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no <body>/map.yml"):
+            sh.services.cartography.read_manifest(project)
+
+    def test_init_writes_one_map_per_body_and_none_at_the_root(self):
+        project = self.init(major=45.0, minor=15.0)
+        self.assertFalse((project / "map.yml").exists())
+        self.assertEqual(sh.services.cartography.mapped_bodies(project), ["earth", "earth_moon_1"])
+        for body_id in ("earth", "earth_moon_1"):
+            body = yaml.safe_load((project / body_id / "map.yml").read_text())
+            self.assertEqual(body["grid"], {"major": 45.0, "minor": 15.0})
+            self.assertEqual(body["shamash_core"], sh.__version__)
+            self.assertIn("world", body["refreshed"])
+            self.assertNotIn("body", body)
+
+    def test_a_single_file_map_is_converted_once(self):
+        project = self.init()
+        before = sh.services.cartography.read_manifest(project)
+        root = single_file(project)
+        root.write_text(root.read_text().replace("    terrain:\n", "    # drawn by hand\n    terrain:\n", 1))
+        logging.disable(logging.NOTSET)
+        with self.assertLogs(sh.logger, "WARNING") as logged:
+            self.assertEqual(sh.services.cartography.read_manifest(project), before)
+        self.assertIn("map.yml.bak", logged.output[0])
+        self.assertFalse(root.exists())
+        self.assertTrue(root.with_name("map.yml.bak").is_file())
+        earth = (project / "earth" / "map.yml").read_text()
+        self.assertIn("# drawn by hand", earth)
+        self.assertNotIn("body:", earth)
+        self.assertEqual(sh.services.cartography.read_manifest(project), before)
+
+    def test_a_single_file_map_beside_body_maps_is_refused_and_changes_nothing(self):
+        project = self.init()
+        moon = (project / "earth_moon_1" / "map.yml").read_bytes()
+        root = single_file(project)
+        (project / "earth_moon_1" / "map.yml").write_bytes(moon)
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "earth_moon_1 already"):
+            sh.services.cartography.read_manifest(project)
+        self.assertTrue(root.is_file())
+        self.assertFalse((project / "earth" / "map.yml").exists())
+        self.assertEqual((project / "earth_moon_1" / "map.yml").read_bytes(), moon)
+
+    def test_a_bad_body_in_a_single_file_map_converts_nothing(self):
+        project = self.init()
+        root = single_file(project)
+        root.write_text(root.read_text().replace("distance: 3.0", "distance: 0.5"))
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "camera.distance"):
+            sh.services.cartography.read_manifest(project)
+        self.assertTrue(root.is_file())
+        self.assertEqual(sh.services.cartography.mapped_bodies(project), [])
+
+    def test_setting_a_value_changes_only_that_bodys_map(self):
+        project = self.init()
+        moon = (project / "earth_moon_1" / "map.yml").read_bytes()
+        sh.services.cartography.set_body_settings(project, "earth", "terrain", {"seed": 7})
+        self.assertEqual((project / "earth_moon_1" / "map.yml").read_bytes(), moon)
+        self.assertIn("seed: 7", (project / "earth" / "map.yml").read_text())
+
+    def test_recording_an_unchanged_world_rewrites_no_map(self):
+        project = self.init()
+        sh.services.cartography.record_refresh(project)
+        paths = [project / body_id / "map.yml" for body_id in ("earth", "earth_moon_1")]
+        for path in paths:
+            os.utime(path, ns=(10**9, 10**9))
+        sh.services.cartography.record_refresh(project)
+        self.assertEqual([path.stat().st_mtime_ns for path in paths], [10**9, 10**9])
+
+    def test_refresh_draws_each_body_with_its_own_grid(self):
+        project = self.init()
+        drawn = (project / "earth_moon_1" / "map.svg").read_text()
+        path = sh.services.cartography.manifest_path(project, "earth_moon_1")
+        path.write_text(path.read_text().replace("major: 30.0", "major: 45.0"))
+        with computed():
+            sh.services.CartographyService().refresh(project)
+        self.assertNotEqual((project / "earth_moon_1" / "map.svg").read_text(), drawn)
+
+    def test_the_mapped_planet_is_the_one_body_with_moons(self):
+        project = self.init()
+        manifest = sh.services.cartography.read_manifest(project)
+        with computed():
+            self.assertEqual(sh.services.cartography.mapped_planet(manifest), "earth")
+            with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "maps 0 planets"):
+                sh.services.cartography.mapped_planet({"bodies": {"earth_moon_1": {}}})
+        second = seed_entry("Planet")
+        second["id"] = "mars"
+        data = seed_world()
+        data["world"]["entities"].append(second)
+        with computed(data), self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "maps 2 planets"):
+            sh.services.cartography.mapped_planet({"bodies": {"earth": {}, "mars": {}}})
 
     def test_refresh_names_a_mapped_body_the_world_no_longer_has(self):
         project = self.init()
         with computed():
             sh.services.EditService().delete("earth_moon_1", cascade=True)
-            with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "lists earth_moon_1, which the world no longer has"):
+            with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "maps earth_moon_1, which the world no longer has"):
                 sh.services.CartographyService().refresh(project)
 
     def test_one_template_per_body_and_a_manifest(self):
@@ -478,10 +580,10 @@ class MapProject(unittest.TestCase):
             {body_id: body["ocean"] for body_id, body in manifest["bodies"].items()},
             {"earth": True, "earth_moon_1": False},
         )
-        path = project / sh.services.cartography.MANIFEST
+        path = sh.services.cartography.manifest_path(project, "earth")
         path.write_text(path.read_text().replace("ocean: true", "ocean: maybe"))
         with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError, "earth.ocean must be true or false"
+            sh.core.exceptions.MapProjectError, "earth/map.yml: ocean must be true or false"
         ):
             sh.services.cartography.read_manifest(project)
 
@@ -532,7 +634,7 @@ class MapProject(unittest.TestCase):
             self.assertEqual(
                 body["observer"], {"lat": 0.0, "lon": 0.0, "azimuth": 90.0}
             )
-        path = project / sh.services.cartography.MANIFEST
+        path = sh.services.cartography.manifest_path(project, "earth")
         original = path.read_text()
         for good, bad, message in (
             ("distance: 3.0", "distance: 1.0", "must be more than 1"),
@@ -641,7 +743,7 @@ class MapProject(unittest.TestCase):
             sh.services.CartographyService().init_project(
                 "earth", folder, world_path=world
             )
-        self.assertTrue((folder / sh.services.cartography.MANIFEST).is_file())
+        self.assertTrue(sh.services.cartography.manifest_path(folder, "earth").is_file())
         other = self.tmp / "other"
         other.mkdir()
         (other / "notes.txt").write_text("mine")
@@ -786,7 +888,7 @@ class MapProject(unittest.TestCase):
         project = self.init()
         with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "not empty"):
             self.init()
-        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no map.yml"):
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "no <body>/map.yml"):
             sh.services.cartography.read_manifest(self.tmp)
         (project / "earth_moon_1" / "map.svg").unlink()
         with (
@@ -814,7 +916,7 @@ class ManifestHeldOpen(unittest.TestCase):
         self.project = Path(self.enterContext(tempfile.TemporaryDirectory())) / "m"
         with computed():
             sh.services.CartographyService().init_project("earth", self.project)
-        self.manifest = self.project / "map.yml"
+        self.manifest = self.project / "earth" / "map.yml"
 
     def set_seed_while_held(self, seconds: float) -> None:
         held = open(self.manifest, encoding="utf-8")

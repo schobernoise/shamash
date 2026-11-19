@@ -101,7 +101,9 @@ class Flag(unittest.TestCase):
         argv = ["map", "hydrology", str(self.directory)]
         for value in values:
             argv += ["--area", value]
-        return cli.area_overrides(cli.parse_args(argv))
+        with sh.god.scope():
+            sh.services.Worldloader().load(sh.services.cartography.project_world(self.directory))
+            return cli.area_overrides(cli.parse_args(argv))
 
     def test_a_bare_fid_is_for_the_projects_own_body(self):
         self.assertEqual(self.overrides("3"), {"earth": 3})

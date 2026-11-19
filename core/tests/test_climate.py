@@ -143,9 +143,10 @@ class Build(unittest.TestCase):
                 self.project,
                 world_path=sh.services.BaseService.default_world_path(),
             )
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["climate"] = {"resolution": 5}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["climate"] = {"resolution": 5}
+        path.write_text(yaml.safe_dump(body))
 
     def build(self):
         with computed(), contextlib.redirect_stdout(io.StringIO()):
@@ -190,9 +191,10 @@ class Build(unittest.TestCase):
         )
 
     def test_a_resolution_outside_0_to_5_degrees_is_refused(self):
-        manifest = yaml.safe_load((self.project / "map.yml").read_text())
-        manifest["bodies"]["earth"]["climate"] = {"resolution": 10}
-        (self.project / "map.yml").write_text(yaml.safe_dump(manifest))
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        body = yaml.safe_load(path.read_text())
+        body["climate"] = {"resolution": 10}
+        path.write_text(yaml.safe_dump(body))
         with self.assertRaisesRegex(
             sh.core.exceptions.MapProjectError, "climate.resolution"
         ):

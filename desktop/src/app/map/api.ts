@@ -88,6 +88,16 @@ export interface Frames {
   preview: boolean;
 }
 
+export interface StepState {
+  step: string;
+  state: "built" | "stale" | "ready" | "blocked" | "off";
+  reason: string | null;
+}
+
+export async function readStates(project: string, body: string): Promise<StepState[]> {
+  return (await request<{ states: StepState[] }>(`${bodyUrl(project, body)}/states`)).body.states;
+}
+
 export interface Preview {
   body: string;
   step: string;

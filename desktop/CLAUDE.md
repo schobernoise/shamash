@@ -46,6 +46,14 @@ Fabian's brief: an unbuilt layer shows "a preview of what the current parameters
 - **Shown** at 60 % opacity (`PREVIEW_OPACITY` in `MapEditor`, from the layer summary's `preview`), with the badge "preview · coarse" and a hint that Generate (or, for tectonics, Regenerate plates) builds it at the settings' resolution. The tectonics timeline plays the preview reconstruction's frames.
 - **Verified 2026-11-19 on Linux**, Electron under Xvfb over CDP, on a fresh `map init` project: φ opened on Tectonics and previewed it by itself (plates and continents over the timeline within ~7 s), Terrain previewed its DEM, faded (~9 s with its tectonics from nothing), Climate drew over the preview DEM; every file outside `preview/` byte-identical afterwards; on the ea-test copy, with terrain and tectonics built, no preview was requested. **Not verified here**: Generate on a fresh project's Terrain replacing its preview, since the real terrain needs real plates first (Regenerate plates, then Generate).
 
+## Layer states (2026-11-19)
+
+The brief's "little indicators near each one, giving information about variants and if built already or not", from core's `services/pipeline` (moved there from shamash-gui) through `GET …/bodies/{b}/states`, read in `loadBody` with variants and settings, so the change stream's re-describe refreshes them.
+
+- **The stack**: before each layer's name a mark, ✓ built, ~ stale, · ready, ! blocked, – off (painted shows the export step); the first layer that is stale, ready or blocked in build order gets the accent dot instead of its mark (gui's `first_open`). The variant pips stay; the old lone `!` for a mismatch is gone, a mismatch being one of the stale reasons now. The tooltip has the state and its reason.
+- **The badge** reads `v1 · stale`, `blocked` or `off`, the preview badges first; **the panel** shows `stale · …` or `blocked · …` above the settings. Core's reasons name CLI commands; φ words them as its own buttons (`COMMANDS`, as gui's `worded`: "run Reconstruct on Tectonics first").
+- **Verified 2026-11-19**, Electron over CDP: on the project D3 built, touching the chosen DEM (`dem.png` and `dem_8bit.png`, as a terrain build writes both; the watcher sees only map layers, so `dem.png` alone would not reach φ) turned Climate `~` with "earth/terrain/v1/dem.png is newer" and the dot; `shamash map choose … terrain 2` from a shell gave "made from terrain v1; terrain v2 is chosen"; a fresh `map init` project read Tectonics `!` with the dot ("no plates drawn … generate them with Regenerate plates on Tectonics or draw them in QGIS"), everything after it `!`, Erosion `–`, Painted `·`. The stack by screenshot.
+
 ## Make a moment the present (milestone D3, 2026-11-19)
 
 The brief's TropoPlate idea, "animating in a low resolution first, and then rendering a configuration the user likes in higher resolution"; decided with Fabian that rendering a moment makes it the present.

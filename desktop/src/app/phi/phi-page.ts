@@ -11,6 +11,7 @@ import {
   readFrames,
   readPreviews,
   readSettings,
+  readStates,
   startPreview,
   readVariants,
   readWells,
@@ -19,6 +20,7 @@ import {
   type LayerInfo,
   type ProjectInfo,
   type Settings,
+  type StepState,
   type Variants,
   type Frames,
   type Well,
@@ -32,6 +34,21 @@ import { WatchState } from "../state/watch";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
 
 const PREVIEWED = ["tectonics", "terrain", "climate"];
+const STATE_STEP: Record<string, string> = { painted: "export" };
+const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
+const COMMANDS: Record<string, string> = {
+  "map plates": "Regenerate plates on Tectonics",
+  "map tectonics": "Reconstruct on Tectonics",
+  "map terrain": "Generate on Terrain",
+  "map climate": "Generate on Climate",
+  "map erosion": "Generate on Erosion",
+  "map hydrology": "Generate on Hydrology",
+  "map deserts": "Generate on Deserts",
+  "map networks": "Generate on Networks",
+  "map build": "Build… in the logo menu",
+  create: "Σ's + on the body",
+};
+const MARKS: Record<string, string> = { built: "✓", stale: "~", ready: "·", blocked: "!", off: "–" };
 const PREVIEW_DEBOUNCE_MS = 800;
 
 const COLOUR_TOKEN: Record<string, string> = {
@@ -64,12 +81,11 @@ const COLOUR_TOKEN: Record<string, string> = {
                 @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (48 + k * 28) + ' 14 L' + (30 + k * 28) + ' 46'" /> }
               </svg>
               <span class="label">
-                <span class="sh-micro">{{ s.layer.name }}</span>
+                <span class="sh-micro">@if (s.state) {<span [class]="'mark ' + s.state.state" [class.next]="s.next">{{ s.next ? "•" : MARKS[s.state.state] }}</span>}{{ s.layer.name }}</span>
                 <span class="sh-pips">
                   @for (n of s.numbers; track n) { <i></i> }
                   @if (s.layer.variants && !s.numbers.length) { <i class="preview"></i> }
                 </span>
-                @if (s.mismatched) { <span class="sh-micro warn" title="Made from an upstream variant that is no longer chosen">!</span> }
               </span>
             </button>
           }
@@ -151,7 +167,9 @@ const COLOUR_TOKEN: Record<string, string> = {
           <p class="hint">A preview at a coarse resolution, from the current settings. {{ current().variants ? "Generate v" + next() + " builds it at the settings' resolution." : "Regenerate plates builds them at full resolution." }}</p>
         }
         @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
-        @for (m of mismatches(); track m) { <p class="hint warn">{{ m }}</p> }
+        @if (layerState(); as st) {
+          @if (st.reason && st.state !== "built") { <p class="hint" [class.warn]="st.state === 'stale'" [class.bad]="st.state === 'blocked'">{{ st.state }} · {{ st.reason }}</p> }
+        }
 
         @if (editLayer(); as edited) {
           <div class="group">
@@ -291,6 +309,11 @@ const COLOUR_TOKEN: Record<string, string> = {
     .faint { color: var(--ink-faint); }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
+    .mark { display: inline-block; width: 1.4em; color: var(--ink-dim); }
+    .mark.stale { color: var(--warn); }
+    .mark.blocked { color: var(--bad); }
+    .mark.next { color: var(--accent); }
+    .bad { color: var(--bad); }
     .status { all: unset; display: block; margin-top: 6px; color: var(--accent-ink); cursor: pointer; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
     .status:hover { text-decoration: underline; }
     .group { display: grid; gap: 8px; }
@@ -365,17 +388,26 @@ export class PhiPage {
   protected readonly numbers = computed(() => this.variants()?.steps[this.layer()]?.numbers ?? []);
   protected readonly chosen = computed(() => this.variants()?.steps[this.layer()]?.chosen ?? 1);
   protected readonly next = computed(() => Math.max(0, ...this.numbers()) + 1);
-  protected readonly mismatches = computed(() =>
-    (this.variants()?.mismatches ?? []).filter((m) => m.startsWith(`${this.layer()} v`)),
+  protected readonly MARKS = MARKS;
+  protected readonly states = signal<StepState[]>([]);
+  protected readonly layerState = computed(() => this.stateOf(this.layer()));
+  private readonly nextLayer = computed(
+    () => STACK.find((layer) => ["stale", "ready", "blocked"].includes(this.stateOf(layer.id)?.state ?? ""))?.id ?? null,
   );
   protected readonly stackTopDown = computed(() =>
     [...STACK].reverse().map((layer) => {
       const numbers = this.variants()?.steps[layer.id]?.numbers ?? [];
-      const mismatched = (this.variants()?.mismatches ?? []).some((m) => m.startsWith(`${layer.id} v`));
-      const title = layer.variants ? (numbers.length ? `${numbers.length} variant${numbers.length > 1 ? "s" : ""} built` : "Not built yet") : layer.name;
-      return { layer, numbers, mismatched, title };
+      const state = this.stateOf(layer.id);
+      const built = layer.variants ? (numbers.length ? `${numbers.length} variant${numbers.length > 1 ? "s" : ""} built` : "Not built yet") : layer.name;
+      const title = state ? `${built} · ${state.state}${state.reason ? ": " + state.reason : ""}` : built;
+      return { layer, numbers, state, title, next: this.nextLayer() === layer.id };
     }),
   );
+
+  private stateOf(layer: string): StepState | undefined {
+    const state = this.states().find((s) => s.step === (STATE_STEP[layer] ?? layer));
+    return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
+  }
   protected readonly sectionValues = computed(() => {
     const section = this.settings()?.[this.layer()];
     return section ? Object.entries(section) : null;
@@ -398,8 +430,10 @@ export class PhiPage {
     const preview = this.previewing();
     if (preview?.running && preview.step === this.layer()) return "previewing…";
     if (this.showsPreview()) return "preview · coarse";
-    if (!this.current().variants) return this.current().name;
-    return this.numbers().length ? `v${this.chosen()} · built` : this.previewable() ? "no preview yet" : "not built";
+    const state = this.layerState()?.state;
+    if (state === "blocked" || state === "off") return state;
+    if (!this.current().variants) return state === "stale" ? `${this.current().name} · stale` : this.current().name;
+    return this.numbers().length ? `v${this.chosen()} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
   });
   protected readonly jobLine = computed(() => {
     const job = this.jobs.job();
@@ -763,9 +797,10 @@ export class PhiPage {
   }
 
   private loadBody(project: string, body: string): void {
-    this.run(Promise.all([readVariants(project, body), readSettings(project, body)]).then(([variants, settings]) => {
+    this.run(Promise.all([readVariants(project, body), readSettings(project, body), readStates(project, body)]).then(([variants, settings, states]) => {
       this.variants.set(variants);
       this.settings.set(settings);
+      this.states.set(states);
     }));
   }
 

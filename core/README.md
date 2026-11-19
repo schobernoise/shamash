@@ -67,10 +67,12 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `plates` | each body's `Tectonics` | `phase-1/seed/`: plates, arrows and continents generated from mantle convection, which QGIS turns into the drawing; `--overwrite` replaces one |
 | `tectonics` | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr |
 | `next-phase` | the latest phase's end | `phase-N+1/seed/`, which QGIS turns into the next drawing |
-| `terrain` | the latest reconstructed phase | `<body>/terrain/dem.png`, linked under the height channel |
-| `climate` | `dem.png`, the world | `<body>/climate/`: temperatures, precipitation, Köppen-Geiger classes, winds, ocean currents |
+| `terrain` | the latest reconstructed phase | `<body>/terrain/v<n>/dem.png`, linked under the height channel |
+| `climate` | `dem.png`, the world | `<body>/climate/v<n>/`: temperatures, precipitation, Köppen-Geiger classes, winds, ocean currents |
+| `variants` | each body's step folders | lists every step's variants, the chosen one, what it was made from, and any chosen variant made from an upstream one no longer chosen |
+| `choose STEP N` | | the body's `map.yml` (`variants:`), and its channels relinked to the chosen variants |
 
-`build.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
+`build.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. `--new-variant` on terrain, climate, erosion, hydrology, deserts or networks first copies each body's chosen variant to the next number and chooses it, so the run leaves the old one as it was. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
 
 **Files** in a map project
 
@@ -79,8 +81,9 @@ export.sh, build.sh   written by shamash; export.sh needs Inkscape
 <body>/map.yml       the body's settings
 <body>/inkscape/map.svg  the template you paint; map.png and one PNG per channel in <body>/ after export
 <body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
-<body>/terrain/       dem.png
-<body>/climate/       *.asc grids, koppen.json, winds_*.geojson, currents.geojson, planet.json
+<body>/terrain/v<n>/   dem.png: one folder per variant, the chosen one named in <body>/map.yml
+<body>/climate/v<n>/   *.asc grids, koppen.json, winds_*.geojson, currents.geojson, planet.json
+                      (erosion, hydrology, deserts and networks likewise)
 <body>/qgis/         the data and script for the body's QGIS project, and the <body>.qgz it builds
 blender/             the data and script for the Blender scene of all bodies
 ```

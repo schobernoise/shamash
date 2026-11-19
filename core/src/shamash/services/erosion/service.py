@@ -13,7 +13,7 @@ AOI_LAYER = "aoi"
 
 
 def erosion_directory(directory: Path, body_id: str) -> Path:
-    return directory / body_id / "erosion"
+    return sh.services.variants.folder(directory, body_id, "erosion")
 
 
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
@@ -29,7 +29,7 @@ def output(directory: Path, body_id: str) -> Path:
 
 
 def aoi_path(directory: Path, body_id: str) -> Path:
-    return erosion_directory(directory, body_id) / "aoi.gpkg"
+    return directory / body_id / "erosion" / "aoi.gpkg"
 
 
 def aoi_polygons(directory: Path, body_id: str) -> list:
@@ -77,6 +77,7 @@ class ErosionService:
                 directory,
             )
             return eroded
+        sh.services.variants.record(directory, eroded, "erosion")
         sh.logger.info("Rebuilding the climate on the eroded terrain")
         sh.services.ClimateService().build(directory)
         return eroded
@@ -155,7 +156,9 @@ class ErosionService:
                 str(path), "has no height channel; run `shamash map refresh` first"
             )
         sh.services.svg.put_image(
-            channel, sh.services.terrain.IMAGE_ID, "../erosion/dem_8bit.png", width
+            channel, sh.services.terrain.IMAGE_ID, sh.services.variants.href(
+                directory, body_id, erosion_directory(directory, body_id) / "dem_8bit.png"
+            ), width
         )
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)

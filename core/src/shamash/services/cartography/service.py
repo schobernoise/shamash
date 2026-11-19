@@ -460,18 +460,18 @@ class CartographyService:
             "terrain": seen_from_qgis(
                 sh.services.terrain.current_dem(directory, body_id, entry)
             ),
-            "erosion": seen_from_qgis(folder / "erosion"),
+            "erosion": seen_from_qgis(sh.services.erosion.erosion_directory(directory, body_id)),
             "continents": seen_from_qgis(
                 sh.services.terrain.continents_path(directory, body_id)
             ),
             "areas": seen_from_qgis(sh.services.areas.areas_path(directory, body_id)),
-            "deserts": seen_from_qgis(folder / "deserts"),
-            "networks": seen_from_qgis(folder / "networks"),
+            "deserts": seen_from_qgis(sh.services.deserts.deserts_directory(directory, body_id)),
+            "networks": seen_from_qgis(sh.services.networks.networks_directory(directory, body_id)),
             "fixed_cities": seen_from_qgis(
                 sh.services.networks.fixed_cities_path(directory, body_id)
             ),
-            "climate": seen_from_qgis(folder / "climate"),
-            "hydrology": seen_from_qgis(folder / "hydrology"),
+            "climate": seen_from_qgis(sh.services.climate.climate_directory(directory, body_id)),
+            "hydrology": seen_from_qgis(sh.services.hydrology.hydrology_directory(directory, body_id)),
             "convection": seen_from_qgis(folder / "tectonics" / "convection"),
             "elevation": snapped_elevation(body_id, entry["elevation"])[0],
             "crs": {
@@ -1024,6 +1024,8 @@ def read_manifest(directory: Path) -> dict:
             "no <body>/{}; start a project with `shamash map init`".format(MANIFEST),
         )
     moved = [body_id for body_id in bodies if move_into_app_folders(directory, body_id)]
+    for body_id in bodies:
+        sh.services.variants.move_into_variants(directory, body_id)
     if moved and (directory / "qgis").is_dir():
         sh.logger.warning(
             "%s is no longer read: each body's QGIS project is built in <body>/qgis/ "
@@ -1137,6 +1139,7 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
         )
     if not isinstance(body.get("ocean", False), bool):
         raise sh.core.exceptions.MapProjectError(str(path), "ocean must be true or false")
+    _check_variants(path, body.get("variants", {}))
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
     _check_placement(path, body_id, body, "tectonics", TECTONICS)
@@ -1282,6 +1285,17 @@ def set_body_settings(
     sh.logger.info("Set %s %s in %s", section, values, path)
 
 
+def set_body_variant(directory: Path, body_id: str, step: str, number: int) -> None:
+    path = manifest_path(directory, body_id)
+    round_trip = _round_trip()
+    body = round_trip.load(path.read_text(encoding="utf-8"))
+    if "variants" not in body:
+        body["variants"] = {}
+    body["variants"][step] = number
+    _write_body(path, body_id, round_trip, body)
+    sh.logger.info("Chose %s v%d in %s", step, number, path)
+
+
 def unmap_bodies(directory: Path, body_ids: list) -> None:
     mapped = [body_id for body_id in body_ids if body_id in read_manifest(directory)["bodies"]]
     for body_id in mapped:
@@ -1351,6 +1365,20 @@ def _write_body(path: Path, body_id: str, round_trip: ruamel.yaml.YAML, body) ->
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(text, encoding="utf-8")
     sh.utils.replace_file(temporary, path)
+
+
+def _check_variants(path: Path, variants) -> None:
+    steps = sh.services.variants.STEPS
+    if not isinstance(variants, dict) or not all(
+        step in steps and type(number) is int and number > 0
+        for step, number in variants.items()
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "variants maps {} to a variant number from 1 (got {!r})".format(
+                ", ".join(steps), variants
+            ),
+        )
 
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:

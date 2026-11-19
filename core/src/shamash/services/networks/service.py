@@ -16,7 +16,7 @@ NIGHT_IMAGE_ID = "shamash-networks-night"
 
 
 def networks_directory(directory: Path, body_id: str) -> Path:
-    return directory / body_id / "networks"
+    return sh.services.variants.folder(directory, body_id, "networks")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -24,7 +24,7 @@ def output(directory: Path, body_id: str) -> Path:
 
 
 def fixed_cities_path(directory: Path, body_id: str) -> Path:
-    return networks_directory(directory, body_id) / "cities.gpkg"
+    return directory / body_id / "networks" / "cities.gpkg"
 
 
 def fixed_cities(directory: Path, body_id: str) -> list:
@@ -74,6 +74,7 @@ class NetworkService:
                 directory,
             )
             return built
+        sh.services.variants.record(directory, built, "networks")
         sh.services.CartographyService().refresh(directory)
         return built
 
@@ -177,7 +178,12 @@ class NetworkService:
                 str(path), "has no night channel; run `shamash map refresh` first"
             )
         sh.services.svg.put_image(
-            channel, NIGHT_IMAGE_ID, "../networks/night.png", width
+            channel,
+            NIGHT_IMAGE_ID,
+            sh.services.variants.href(
+                directory, body_id, networks_directory(directory, body_id) / "night.png"
+            ),
+            width,
         )
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)

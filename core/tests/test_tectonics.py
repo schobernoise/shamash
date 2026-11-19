@@ -686,7 +686,7 @@ class Terrain(SeedProject, unittest.TestCase):
         body["terrain"] = {"resolution": 1}
         path.write_text(yaml.safe_dump(body))
         self.assertEqual(self.build(), ["earth"])
-        out = self.project / "earth" / "terrain"
+        out = sh.services.terrain.terrain_directory(self.project, "earth")
         with computed():
             low, high = sh.services.cartography.snapped_elevation(
                 "earth", sh.services.cartography.ELEVATION_RANGE
@@ -701,7 +701,7 @@ class Terrain(SeedProject, unittest.TestCase):
         image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")
         self.assertEqual(
             image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
-            "../terrain/dem_8bit.png",
+            "../terrain/v1/dem_8bit.png",
         )
 
     def built_dem(self, **settings) -> tuple:
@@ -709,7 +709,7 @@ class Terrain(SeedProject, unittest.TestCase):
             self.project, "earth", "terrain", settings
         )
         self.build()
-        out = self.project / "earth" / "terrain"
+        out = sh.services.terrain.terrain_directory(self.project, "earth")
         return (
             read_png_rows(out / "dem.png", 16, 0),
             read_png_rows(out / "dem_8bit.png", 8, 0),
@@ -741,7 +741,7 @@ class Terrain(SeedProject, unittest.TestCase):
             self.build()
 
     def heights(self):
-        out = self.project / "earth" / "terrain"
+        out = sh.services.terrain.terrain_directory(self.project, "earth")
         return read_png16(out / "dem.png", *json.loads((out / "dem.json").read_text())["elevation"])
 
     def area_weight(self):
@@ -779,7 +779,7 @@ class Terrain(SeedProject, unittest.TestCase):
                 sh.services.cartography.set_body_settings(self.project, "earth", "terrain", {key: 2})
 
     def land_share(self, inside) -> tuple:
-        out = self.project / "earth" / "terrain"
+        out = sh.services.terrain.terrain_directory(self.project, "earth")
         elevation = json.loads((out / "dem.json").read_text())["elevation"]
         land = read_png16(out / "dem.png", *elevation) > 0
         return land[inside].mean(), land[~inside].mean()

@@ -446,6 +446,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_area_argument(terrain, "terrain")
+    add_variant_argument(terrain)
     add_common_args(terrain, suppress=True)
 
     climate = actions.add_parser(
@@ -467,6 +468,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
+    add_variant_argument(climate)
     add_common_args(climate, suppress=True)
 
     erosion = actions.add_parser(
@@ -490,6 +492,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_area_argument(erosion, "erosion")
+    add_variant_argument(erosion)
     add_common_args(erosion, suppress=True)
 
     hydrology = actions.add_parser(
@@ -512,6 +515,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_area_argument(hydrology, "hydrology")
+    add_variant_argument(hydrology)
     add_common_args(hydrology, suppress=True)
 
     deserts = actions.add_parser(
@@ -534,6 +538,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_area_argument(deserts, "deserts")
+    add_variant_argument(deserts)
     add_common_args(deserts, suppress=True)
 
     networks = actions.add_parser(
@@ -558,6 +563,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     add_area_argument(networks, "networks")
+    add_variant_argument(networks)
     add_common_args(networks, suppress=True)
 
     set_settings = actions.add_parser(
@@ -591,6 +597,51 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="a number to set, as in --set terrain.resolution=0.2. Repeatable.",
     )
     add_common_args(set_settings, suppress=True)
+
+    variants = actions.add_parser(
+        "variants",
+        help="List each body's variants of every map step.",
+        description="List the variants of terrain, climate, erosion, hydrology, "
+        "deserts and networks in each body's <id>/<step>/v<n>/, the chosen one "
+        "marked, what each chosen one was made from, and every chosen variant "
+        "made from an upstream variant that is no longer chosen.",
+    )
+    variants.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    variants.add_argument("--body", metavar="ID", help="only this body")
+    add_common_args(variants, suppress=True)
+
+    choose = actions.add_parser(
+        "choose",
+        help="Choose the variant of a map step that a body uses.",
+        description="Save the choice in the body's <id>/map.yml and link the "
+        "chosen variants into its map.svg's channels. Every later step, QGIS and "
+        "Blender read the chosen variant.",
+    )
+    choose.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    choose.add_argument("step", metavar="STEP", choices=sh.services.variants.STEPS)
+    choose.add_argument(
+        "number", metavar="N", type=int, help="the variant, as in 2 for v2"
+    )
+    choose.add_argument(
+        "--body",
+        metavar="ID",
+        help="the body whose choice changes (default: the mapped planet)",
+    )
+    add_common_args(choose, suppress=True)
     args = parser.parse_args(argv)
     args.helped = args.verb is None and not (
         args.export or args.print_world or args.worldfile
@@ -598,6 +649,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     if args.helped:
         parser.print_help()
     return args
+
+
+def add_variant_argument(parser) -> None:
+    parser.add_argument(
+        "--new-variant",
+        action="store_true",
+        help="first copy each body's chosen variant of this step to the next "
+        "number, choose it, and run there",
+    )
 
 
 def add_area_argument(parser, section: str) -> None:
@@ -631,6 +691,20 @@ def area_overrides(args: argparse.Namespace) -> dict:
             )
         overrides[body_id] = int(fid)
     return overrides
+
+
+def with_new_variant(step: str, action):
+
+    def run_step(args: argparse.Namespace) -> None:
+        if args.new_variant:
+            for body_id in sh.services.cartography.read_manifest(args.directory)[
+                "bodies"
+            ]:
+                if sh.services.variants.folder(args.directory, body_id, step).is_dir():
+                    sh.services.variants.branch(args.directory, body_id, step)
+        action(args)
+
+    return run_step
 
 
 def with_areas(service):
@@ -863,6 +937,38 @@ def map_set(args: argparse.Namespace) -> None:
         )
 
 
+def list_variants(args: argparse.Namespace) -> None:
+    bodies = sh.services.cartography.read_manifest(args.directory)["bodies"]
+    for body_id in [args.body] if args.body else bodies:
+        for step in sh.services.variants.STEPS:
+            existing = sh.services.variants.numbers(args.directory, body_id, step)
+            if not existing:
+                continue
+            chosen = sh.services.variants.chosen(args.directory, body_id, step)
+            made = sh.services.variants.made_from(args.directory, body_id, step)
+            print(
+                "{} {}: {}{}".format(
+                    body_id,
+                    step,
+                    ", ".join(
+                        "v{}{}".format(n, " (chosen)" if n == chosen else "")
+                        for n in existing
+                    ),
+                    (
+                        ""
+                        if made is None
+                        else "; made from "
+                        + (
+                            ", ".join("{} v{}".format(k, v) for k, v in made.items())
+                            or "no variant"
+                        )
+                    ),
+                )
+            )
+        for mismatch in sh.services.variants.mismatches(args.directory, body_id):
+            print("! " + mismatch)
+
+
 MAP_ACTIONS = {
     "init": map_init,
     "refresh": in_project_world(
@@ -882,14 +988,27 @@ MAP_ACTIONS = {
     "tectonics": in_project_world(
         lambda directory: sh.services.TectonicsService().prepare(directory)
     ),
-    "terrain": with_areas(lambda: sh.services.TerrainService()),
-    "climate": in_project_world(
-        lambda directory: sh.services.ClimateService().build(directory)
+    "terrain": with_new_variant(
+        "terrain", with_areas(lambda: sh.services.TerrainService())
     ),
-    "erosion": with_areas(lambda: sh.services.ErosionService()),
-    "hydrology": with_areas(lambda: sh.services.HydrologyService()),
-    "deserts": with_areas(lambda: sh.services.DesertService()),
-    "networks": with_areas(lambda: sh.services.NetworkService()),
+    "climate": with_new_variant(
+        "climate",
+        in_project_world(
+            lambda directory: sh.services.ClimateService().build(directory)
+        ),
+    ),
+    "erosion": with_new_variant(
+        "erosion", with_areas(lambda: sh.services.ErosionService())
+    ),
+    "hydrology": with_new_variant(
+        "hydrology", with_areas(lambda: sh.services.HydrologyService())
+    ),
+    "deserts": with_new_variant(
+        "deserts", with_areas(lambda: sh.services.DesertService())
+    ),
+    "networks": with_new_variant(
+        "networks", with_areas(lambda: sh.services.NetworkService())
+    ),
     "plates": lambda args: in_project_world(
         lambda directory: sh.services.TectonicsService().generate(
             directory, args.overwrite
@@ -904,6 +1023,13 @@ MAP_ACTIONS = {
         )
     )(args),
     "set": map_set,
+    "variants": list_variants,
+    "choose": lambda args: sh.services.variants.choose(
+        args.directory,
+        args.body or project_planet(args.directory),
+        args.step,
+        args.number,
+    ),
 }
 
 

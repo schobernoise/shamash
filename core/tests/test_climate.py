@@ -171,7 +171,7 @@ class Build(unittest.TestCase):
             json.dumps({"resolution": 1.0, "elevation": [-11200, 9200]})
         )
         self.assertEqual(self.build(), ["earth"])
-        out = self.project / "earth" / "climate"
+        out = sh.services.climate.climate_directory(self.project, "earth")
         for name in (
             "planet.json",
             "climate.json",

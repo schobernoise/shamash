@@ -13,7 +13,7 @@ IMAGE_ID = "shamash-hydrology"
 
 
 def hydrology_directory(directory: Path, body_id: str) -> Path:
-    return directory / body_id / "hydrology"
+    return sh.services.variants.folder(directory, body_id, "hydrology")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -38,6 +38,7 @@ class HydrologyService:
                 "and `shamash map climate` first",
                 directory,
             )
+        sh.services.variants.record(directory, built, "hydrology")
         return built
 
     def _build_body(self, directory, body_id, entry, dem, climate, area=0) -> None:
@@ -92,7 +93,16 @@ class HydrologyService:
             raise sh.core.exceptions.MapProjectError(
                 str(path), "has no water channel; run `shamash map refresh` first"
             )
-        sh.services.svg.put_image(channel, IMAGE_ID, "../hydrology/water.png", width)
+        sh.services.svg.put_image(
+            channel,
+            IMAGE_ID,
+            sh.services.variants.href(
+                directory,
+                body_id,
+                hydrology_directory(directory, body_id) / "water.png",
+            ),
+            width,
+        )
         shutil.copy2(path, path.with_name("map.svg.bak"))
         sh.services.svg.write(document, path)
         sh.logger.info("Linked rivers and lakes into the water channel of %s", path)

@@ -44,6 +44,7 @@ _EXPORTS = {
     "areas": ("shamash.services.areas", None),
     "deserts": ("shamash.services.deserts", None),
     "networks": ("shamash.services.networks", None),
+    "variants": ("shamash.services.variants", None),
 }
 
 
@@ -91,6 +92,7 @@ if TYPE_CHECKING:
         hydrology,
         networks,
         terrain,
+        variants,
     )
     from shamash.services.networks.service import NetworkService
     from shamash.services.deserts.service import DesertService

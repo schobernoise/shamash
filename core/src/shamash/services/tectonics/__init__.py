@@ -12,6 +12,8 @@ _EXPORTS = {
     "POLAR_LIMIT": _SERVICE,
     "TectonicsService": _SERVICE,
     "densify": _SERVICE,
+    "frames": _SERVICE,
+    "wells_of": _SERVICE,
     "missing": _SERVICE,
     "generation_needs": _SERVICE,
     "output": _SERVICE,
@@ -51,6 +53,7 @@ if TYPE_CHECKING:
         POLAR_LIMIT,
         TectonicsService,
         densify,
+        frames,
         missing,
         generation_needs,
         output,
@@ -62,6 +65,7 @@ if TYPE_CHECKING:
         seed_layer,
         tectonics_directory,
         unwrapped,
+        wells_of,
     )
 
 __all__ = sorted(_EXPORTS)

@@ -30,6 +30,23 @@ def tectonics_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "tectonics"
 
 
+def frames(directory: Path, body_id: str) -> dict:
+    latest = phases(directory, body_id)[-1]
+    times = sorted(
+        int(path.name[len("plates_") : -len("Ma.geojson")])
+        for path in (latest / "reconstructed").glob("plates_*Ma.geojson")
+        if path.name[len("plates_") : -len("Ma.geojson")].isdigit()
+    )
+    return {"phase": latest.name, "times": times}
+
+
+def wells_of(entry: dict) -> list:
+    return [
+        (well["lon"], well["lat"], 1 if well["kind"] == "up" else -1)
+        for well in entry.get("wells", [])
+    ]
+
+
 def phases(directory: Path, body_id: str) -> list:
     root = tectonics_directory(directory, body_id)
     if (root / "plates.gpkg").is_file():
@@ -180,7 +197,7 @@ class TectonicsService:
             )
         grid = orogen.grid.Grid(float(settings["resolution"]))
         crs = sh.services.CartographyService().crs(body_id, "geographic")
-        result = orogen.plates.generate(planet, grid, int(settings["seed"]))
+        result = orogen.plates.generate(planet, grid, int(settings["seed"]), wells_of(entry))
         if drawn.is_file():
             if is_drawn:
                 shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))

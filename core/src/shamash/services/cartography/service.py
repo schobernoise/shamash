@@ -1145,6 +1145,7 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
     if not isinstance(body.get("ocean", False), bool):
         raise sh.core.exceptions.MapProjectError(str(path), "ocean must be true or false")
     _check_variants(path, body.get("variants", {}))
+    _check_wells(path, body.get("wells", []))
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
     _check_placement(path, body_id, body, "tectonics", TECTONICS)
@@ -1301,6 +1302,20 @@ def set_body_variant(directory: Path, body_id: str, step: str, number: int) -> N
     sh.logger.info("Chose %s v%d in %s", step, number, path)
 
 
+def set_body_wells(directory: Path, body_id: str, wells: list) -> None:
+    if body_id not in read_manifest(directory)["bodies"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(directory),
+            "maps no body {!r} (no {})".format(body_id, manifest_path(directory, body_id)),
+        )
+    path = manifest_path(directory, body_id)
+    round_trip = _round_trip()
+    body = round_trip.load(path.read_text(encoding="utf-8"))
+    body["wells"] = wells
+    _write_body(path, body_id, round_trip, body)
+    sh.logger.info("Set %d convection wells in %s", len(wells), path)
+
+
 def unmap_bodies(directory: Path, body_ids: list) -> None:
     mapped = [body_id for body_id in body_ids if body_id in read_manifest(directory)["bodies"]]
     for body_id in mapped:
@@ -1370,6 +1385,28 @@ def _write_body(path: Path, body_id: str, round_trip: ruamel.yaml.YAML, body) ->
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(text, encoding="utf-8")
     sh.utils.replace_file(temporary, path)
+
+
+def _check_wells(path: Path, wells) -> None:
+    def fine(well) -> bool:
+        return (
+            isinstance(well, dict)
+            and set(well) == {"lon", "lat", "kind"}
+            and well["kind"] in ("up", "down")
+            and all(
+                isinstance(well[key], (int, float)) and not isinstance(well[key], bool)
+                for key in ("lon", "lat")
+            )
+            and -180 <= well["lon"] <= 180
+            and -90 <= well["lat"] <= 90
+        )
+
+    if not isinstance(wells, list) or not all(fine(well) for well in wells):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "wells is a list of {{lon, lat, kind}}, lon -180..180, lat -90..90, "
+            "kind up or down (got {!r})".format(wells),
+        )
 
 
 def _check_variants(path: Path, variants) -> None:

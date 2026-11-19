@@ -17,6 +17,7 @@ import shapely
 import yaml
 from naturedynamics.geophysics import plate_kinematics as pk
 import orogen.boundaries
+import orogen.grid
 import orogen.seafloor
 from orogen import plates as generated
 from orogen import motion, rotation, tiling
@@ -590,6 +591,43 @@ class Generate(SeedProject, unittest.TestCase):
         self.assertFalse((self.phase() / "plates.gpkg").exists())
         with self.assertRaises(sh.core.exceptions.MapProjectError):
             self.generate()
+
+    def test_an_upwelling_in_map_yml_becomes_the_potential_high_around_it(self):
+        sh.services.cartography.set_body_wells(
+            self.project, "earth", [{"lon": -60, "lat": 20, "kind": "up"}]
+        )
+        self.generate()
+        values, cell = orogen.grid.read_asc(
+            self.project / "earth" / "tectonics" / "convection" / "convection.asc"
+        )
+        i, j = numpy.unravel_index(numpy.nanargmax(values), values.shape)
+        lon, lat = -180 + (j + 0.5) * cell, 90 - (i + 0.5) * cell
+        self.assertLess(math.hypot((lon + 60) * math.cos(math.radians(20)), lat - 20), 20)
+
+    def test_wells_are_checked_and_written_keeping_comments(self):
+        path = sh.services.cartography.manifest_path(self.project, "earth")
+        path.write_text("# mine\n" + path.read_text())
+        sh.services.cartography.set_body_wells(
+            self.project, "earth", [{"lon": 10, "lat": -5, "kind": "down"}]
+        )
+        self.assertTrue(path.read_text().startswith("# mine\n"))
+        entry = sh.services.cartography.read_manifest(self.project)["bodies"]["earth"]
+        self.assertEqual(sh.services.tectonics.wells_of(entry), [(10, -5, -1)])
+        for wells in ([{"lon": 10, "lat": 95, "kind": "up"}], [{"lon": 0, "lat": 0, "kind": "sideways"}], {"lon": 0}):
+            with self.subTest(wells=wells):
+                with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "wells is a list"):
+                    sh.services.cartography.set_body_wells(self.project, "earth", wells)
+
+    def test_the_frames_are_the_reconstructed_times_in_order(self):
+        reconstructed = self.phase() / "reconstructed"
+        reconstructed.mkdir(parents=True, exist_ok=True)
+        for t in (100, 0, 10):
+            (reconstructed / "plates_{}Ma.geojson".format(t)).write_text("{}")
+        (reconstructed / "continents_0Ma.geojson").write_text("{}")
+        self.assertEqual(
+            sh.services.tectonics.frames(self.project, "earth"),
+            {"phase": "phase-1", "times": [0, 10, 100]},
+        )
 
     def test_map_tectonics_reads_the_seed_without_qgis(self):
         self.generate()

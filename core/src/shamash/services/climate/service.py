@@ -7,7 +7,7 @@ from pathlib import Path
 import orogen.climate
 import orogen.grid
 from naturedynamics import constants as nd_constants
-from naturedynamics.astrophysics import insolation, orbital, planetary
+from naturedynamics.astrophysics import planetary
 from naturedynamics.thermodynamics import laws
 
 import shamash as sh
@@ -119,29 +119,8 @@ def planet_parameters(body_id: str, ocean: bool) -> dict:
             body_id,
         )
         tilt = 0.0
-    e, a = orbit.eccentricity, orbit.semi_major_axis
-    periapsis = orbit.longitude_of_periapsis
-    perihelion_flux = body.main_star_apparent_brightness[0]
-    equinox = orbital.mean_from_eccentric_anomaly(
-        orbital.eccentric_from_true_anomaly(math.pi - periapsis, e), e
-    )
-    table, longitudes = [], []
-    for step in range(STEPS):
-        anomaly = orbital.true_from_eccentric_anomaly(
-            orbital.eccentric_anomaly(equinox + 2 * math.pi * step / STEPS, e), e
-        )
-        flux = (
-            perihelion_flux * (a * (1 - e) / orbital.conic_radius(a, e, anomaly)) ** 2
-        )
-        solar = insolation.solar_longitude(anomaly, periapsis)
-        declination = insolation.solar_declination(tilt, solar)
-        table.append(
-            [
-                insolation.daily_mean_insolation(flux, math.radians(lat), declination)
-                for lat in LATITUDES
-            ]
-        )
-        longitudes.append(math.degrees(solar))
+    year = sh.services.lenses.seasons(body_id)
+    table, longitudes = year["insolation"], year["solar_longitude"]
     molar_mass = atmosphere.atm_molar_mass
     gamma = nd_constants.ADIABATIC_INDEX_DIATOMIC
     return {

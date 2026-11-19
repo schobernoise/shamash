@@ -48,17 +48,17 @@ class Biosphere(sh.models.Metaphysical):
             self.parent_moon_or_planet, sh.models.Atmosphere
         )
 
-    def surface_irradiance(self) -> list[float]:
+    def top_of_atmosphere_irradiance(self) -> list[float]:
         body = sh.god.summons(self.parent_moon_or_planet)
         star = sh.god.summons(body.parent_star)
         perihelion, aphelion = body.main_star_apparent_brightness
-        mean_flux = (perihelion + aphelion) / 2.0
-
-        wavelengths = photometry.visible_wavelengths()
-        top_of_atmosphere = stellar.blackbody_spectrum(
-            wavelengths, star.temperature, mean_flux
+        return stellar.blackbody_spectrum(
+            photometry.visible_wavelengths(), star.temperature, (perihelion + aphelion) / 2.0
         )
 
+    def surface_irradiance(self) -> list[float]:
+        wavelengths = photometry.visible_wavelengths()
+        top_of_atmosphere = self.top_of_atmosphere_irradiance()
         atmosphere = self._atmosphere()
         if atmosphere is None:
             return top_of_atmosphere

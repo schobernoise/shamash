@@ -45,6 +45,7 @@ _EXPORTS = {
     "deserts": ("shamash.services.deserts", None),
     "networks": ("shamash.services.networks", None),
     "variants": ("shamash.services.variants", None),
+    "lenses": ("shamash.services.lenses", None),
 }
 
 

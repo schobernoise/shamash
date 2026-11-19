@@ -957,6 +957,72 @@ async def project_vector(project: str, body: str, layer: str) -> Response:
     return _geojson(collection, etag)
 
 
+@v1.get(
+    "/projects/{project}/bodies/{body}/variants",
+    tags=["projects"],
+    summary="A body's variants",
+    responses=_PROJECT_ERRORS,
+)
+async def body_variants(project: str, body: str) -> dict:
+    """Each step's variant numbers, the chosen one and what it was made from, and every mismatch."""
+    return await run_in_threadpool(srv.projects.variants, project, body)
+
+
+@v1.put(
+    "/projects/{project}/bodies/{body}/variants/{step}",
+    tags=["projects"],
+    summary="Choose a variant",
+    responses={
+        **_PROJECT_ERRORS,
+        404: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "No such project, body, step with variants or variant "
+            "(PROJECT_NOT_FOUND, LAYER_NOT_FOUND, VARIANT_NOT_FOUND).",
+        },
+    },
+)
+async def choose_variant(
+    project: str, body: str, step: str, choice: srv.schemas.VariantChoice
+) -> dict:
+    """Save the choice in the body's map.yml and link the chosen variants into its map.svg."""
+    return await run_in_threadpool(
+        srv.projects.choose_variant, project, body, step, choice.number
+    )
+
+
+@v1.get(
+    "/projects/{project}/bodies/{body}/settings",
+    tags=["projects"],
+    summary="A body's map settings",
+    responses=_PROJECT_ERRORS,
+)
+async def body_settings(project: str, body: str) -> dict:
+    """Every settings section of the body's map.yml, its values over core's defaults."""
+    return await run_in_threadpool(srv.projects.settings, project, body)
+
+
+@v1.patch(
+    "/projects/{project}/bodies/{body}/settings/{section}",
+    tags=["projects"],
+    summary="Change map settings",
+    responses={
+        **_PROJECT_ERRORS,
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "An unknown section or key, or a value core refuses "
+            "(SETTING_REJECTED).",
+        },
+    },
+)
+async def change_settings(
+    project: str, body: str, section: str, change: srv.schemas.SettingValues
+) -> dict:
+    """Set the numbers given, as `shamash map set` does; comments in map.yml stay."""
+    return await run_in_threadpool(
+        srv.projects.set_settings, project, body, section, change.values
+    )
+
+
 @v1.post(
     "/projects/{project}/bodies/{body}/vector/{layer}/features",
     tags=["projects"],
@@ -1163,14 +1229,15 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
         },
         422: {
             "model": srv.schemas.ErrorResponse,
-            "description": "A step that is no build step (UNKNOWN_BUILD_STEP).",
+            "description": "A step that is no build step, or with new_variant "
+            "anything but one step that has variants (UNKNOWN_BUILD_STEP).",
         },
         **_OPEN_PROJECT_ERRORS,
     },
 )
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
-    job = await run_in_threadpool(srv.jobs.start, asked.steps)
+    job = await run_in_threadpool(srv.jobs.start, asked.steps, asked.new_variant)
     return job.describe()
 
 

@@ -226,8 +226,81 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
         try:
             yield layer
         except sh.core.exceptions.MapProjectError as error:
-            reason = re.sub(re.escape(str(root())) + r"[\\/]", "", error.message)
-            raise srv.errors.FeatureRejectedError(layer_name, reason) from error
+            raise srv.errors.FeatureRejectedError(
+                layer_name, _relative(error.message)
+            ) from error
+
+
+def variants(name: str, body_id: str) -> Dict[str, Any]:
+    directory, _ = _body(name, body_id)
+    known = sh.services.variants
+    return {
+        "steps": {
+            step: {
+                "numbers": known.numbers(directory, body_id, step),
+                "chosen": known.chosen(directory, body_id, step),
+                "made_from": known.made_from(directory, body_id, step),
+            }
+            for step in known.STEPS
+        },
+        "mismatches": known.mismatches(directory, body_id),
+    }
+
+
+def choose_variant(name: str, body_id: str, step: str, number: int) -> Dict[str, Any]:
+    directory, _ = _body(name, body_id)
+    if step not in sh.services.variants.STEPS:
+        raise srv.errors.VariantNotFoundError(
+            step,
+            "{} has no variants; these steps do: {}".format(
+                step, ", ".join(sh.services.variants.STEPS)
+            ),
+        )
+    with _writes:
+        try:
+            sh.services.variants.choose(directory, body_id, step, number)
+        except sh.core.exceptions.MapProjectError as error:
+            raise srv.errors.VariantNotFoundError(
+                step, _relative(error.message)
+            ) from error
+    return variants(name, body_id)
+
+
+def settings(name: str, body_id: str) -> Dict[str, Dict[str, Any]]:
+    _, entry = _body(name, body_id)
+    return {
+        section: sh.services.cartography.placement(entry, section, defaults)
+        for section, defaults in sh.services.cartography.PLACEMENTS.items()
+    }
+
+
+def set_settings(
+    name: str, body_id: str, section: str, values: Dict[str, Any]
+) -> Dict[str, Dict[str, Any]]:
+    directory, _ = _body(name, body_id)
+    with _writes:
+        try:
+            sh.services.cartography.set_body_settings(
+                directory, body_id, section, values
+            )
+        except sh.core.exceptions.MapProjectError as error:
+            raise srv.errors.SettingRejectedError(
+                section, _relative(error.message)
+            ) from error
+        except ValueError as error:
+            raise srv.errors.SettingRejectedError(section, str(error)) from error
+    return settings(name, body_id)
+
+
+def _body(name: str, body_id: str) -> tuple:
+    directory, manifest = _project(name)
+    if body_id not in manifest["bodies"]:
+        raise srv.errors.LayerNotFoundError(name, body_id, "", "body")
+    return directory, manifest["bodies"][body_id]
+
+
+def _relative(message: str) -> str:
+    return re.sub(re.escape(str(root())) + r"[\\/]", "", message)
 
 
 def _project(name: str) -> tuple:
@@ -266,6 +339,7 @@ def _layer_summary(directory: Path, layer) -> Dict[str, Any]:
         "columns": [{"name": n, "type": t} for n, t in layer.columns],
         "file": layer.path.relative_to(directory).as_posix(),
         "etag": etag(layer.path) if layer.editable else None,
+        "step": layer.step,
     }
 
 

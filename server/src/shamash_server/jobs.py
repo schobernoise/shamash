@@ -81,16 +81,33 @@ def _checked(steps: List[str] | None) -> List[str] | None:
     return steps
 
 
+def _build(directory: Path, steps: List[str] | None) -> List[str]:
+    return [cli(), "map", "build", str(directory)] + (
+        ["--steps", *steps] if steps else []
+    )
+
+
+def _new_variant(directory: Path, steps: List[str] | None) -> List[str]:
+    known = list(sh.services.variants.STEPS)
+    if not steps or len(steps) != 1 or steps[0] not in known:
+        raise srv.errors.UnknownBuildStepError(
+            sorted(set(steps or []) - set(known)), known
+        )
+    return [cli(), "map", steps[0], str(directory), "--new-variant"]
+
+
 def running() -> Job | None:
     return next((job for job in _jobs.values() if job.state == RUNNING), None)
 
 
-def start(steps: List[str] | None) -> Job:
+def start(steps: List[str] | None, new_variant: bool = False) -> Job:
     directory = srv.projects.open_project()
-    chosen = _checked(steps)
-    command = [cli(), "map", "build", str(directory)]
-    if chosen:
-        command += ["--steps", *chosen]
+    command = (
+        _new_variant(directory, steps)
+        if new_variant
+        else _build(directory, _checked(steps))
+    )
+    chosen = steps
     with _starting:
         active = running()
         if active:

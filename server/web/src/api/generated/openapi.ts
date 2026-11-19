@@ -397,6 +397,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/bodies/{body}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A body's variants
+         * @description Each step's variant numbers, the chosen one and what it was made from, and every mismatch.
+         */
+        get: operations["body_variants_v1_projects__project__bodies__body__variants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/variants/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose a variant
+         * @description Save the choice in the body's map.yml and link the chosen variants into its map.svg.
+         */
+        put: operations["choose_variant_v1_projects__project__bodies__body__variants__step__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A body's map settings
+         * @description Every settings section of the body's map.yml, its values over core's defaults.
+         */
+        get: operations["body_settings_v1_projects__project__bodies__body__settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/settings/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change map settings
+         * @description Set the numbers given, as `shamash map set` does; comments in map.yml stay.
+         */
+        patch: operations["change_settings_v1_projects__project__bodies__body__settings__section__patch"];
+        trace?: never;
+    };
     "/v1/projects/{project}/bodies/{body}/vector/{layer}/features": {
         parameters: {
             query?: never;
@@ -755,6 +835,12 @@ export interface components {
              * @description Names from /v1/schema/build-steps, run in the build's order. Left out or null: every step.
              */
             steps?: string[] | null;
+            /**
+             * New Variant
+             * @description Run the one step given as `shamash map <step> --new-variant`: each body's chosen variant is copied to the next number, chosen, and rebuilt there. Only terrain, climate, erosion, hydrology, deserts and networks have variants.
+             * @default false
+             */
+            new_variant: boolean;
         };
         /**
          * Quantity
@@ -806,6 +892,19 @@ export interface components {
              */
             saved_at: string;
         };
+        /**
+         * SettingValues
+         * @description Numbers to set in one section of a body's map.yml; the rest stays.
+         */
+        SettingValues: {
+            /**
+             * Values
+             * @description Key to number, as in {"seed": 7}.
+             */
+            values: {
+                [key: string]: number;
+            };
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -818,6 +917,17 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VariantChoice
+         * @description The variant a body uses from now on.
+         */
+        VariantChoice: {
+            /**
+             * Number
+             * @description As in 2 for v2.
+             */
+            number: number;
         };
         /**
          * World
@@ -2099,6 +2209,260 @@ export interface operations {
             };
         };
     };
+    body_variants_v1_projects__project__bodies__body__variants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    choose_variant_v1_projects__project__bodies__body__variants__step__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body, step with variants or variant (PROJECT_NOT_FOUND, LAYER_NOT_FOUND, VARIANT_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    body_settings_v1_projects__project__bodies__body__settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_settings_v1_projects__project__bodies__body__settings__section__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                section: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingValues"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unknown section or key, or a value core refuses (SETTING_REJECTED). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     add_feature_v1_projects__project__bodies__body__vector__layer__features_post: {
         parameters: {
             query?: never;
@@ -2638,7 +3002,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description A step that is no build step (UNKNOWN_BUILD_STEP). */
+            /** @description A step that is no build step, or with new_variant anything but one step that has variants (UNKNOWN_BUILD_STEP). */
             422: {
                 headers: {
                     [name: string]: unknown;

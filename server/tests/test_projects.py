@@ -172,6 +172,40 @@ class Projects(unittest.TestCase):
         )
         self.assertEqual(written.status_code, 404)
 
+    def test_a_variant_is_listed_chosen_and_a_missing_one_is_404(self):
+        variants = "/v1/projects/earth/bodies/earth/variants"
+        for number in (1, 2):
+            (self.root / "earth" / "earth" / "terrain" / "v{}".format(number)).mkdir(parents=True)
+        terrain = self.client.get(variants).json()["steps"]["terrain"]
+        self.assertEqual((terrain["numbers"], terrain["chosen"]), ([1, 2], 1))
+        chosen = self.client.put(variants + "/terrain", json={"number": 2})
+        self.assertEqual(chosen.json()["steps"]["terrain"]["chosen"], 2)
+        self.assertIn("terrain: 2", (self.root / "earth" / "earth" / "map.yml").read_text())
+        for step, number in (("terrain", 3), ("tectonics", 1)):
+            with self.subTest(step=step):
+                missing = self.client.put(variants + "/" + step, json={"number": number})
+                self.assertEqual(
+                    (missing.status_code, missing.json()["error"]["code"]),
+                    (404, "VARIANT_NOT_FOUND"),
+                )
+                self.assertNotIn(str(self.root), missing.json()["error"]["message"])
+
+    def test_settings_read_with_defaults_and_set_like_map_set(self):
+        settings = "/v1/projects/earth/bodies/earth/settings"
+        terrain = self.client.get(settings).json()["terrain"]
+        self.assertEqual(terrain, sh.services.cartography.PLACEMENTS["terrain"])
+        changed = self.client.patch(settings + "/terrain", json={"values": {"seed": 7}})
+        self.assertEqual(changed.json()["terrain"]["seed"], 7)
+        self.assertIn("seed: 7\n", (self.root / "earth" / "earth" / "map.yml").read_text())
+        for section, values in (("terrain", {"seed": -1, "resolution": 0}), ("weather", {"x": 1})):
+            with self.subTest(section=section):
+                refused = self.client.patch(settings + "/" + section, json={"values": values})
+                self.assertEqual(
+                    (refused.status_code, refused.json()["error"]["code"]),
+                    (422, "SETTING_REJECTED"),
+                )
+                self.assertNotIn(str(self.root), refused.json()["error"]["message"])
+
     def test_a_project_outside_the_root_is_never_opened(self):
         (self.root.parent / "earth").mkdir()
         shutil.copy(self.root / "earth" / "earth" / "map.yml", self.root.parent / "earth")

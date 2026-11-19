@@ -128,6 +128,27 @@ class JobRequest(BaseModel):
         description="Names from /v1/schema/build-steps, run in the build's "
         "order. Left out or null: every step.",
     )
+    new_variant: bool = Field(
+        default=False,
+        description="Run the one step given as `shamash map <step> --new-variant`: "
+        "each body's chosen variant is copied to the next number, chosen, and "
+        "rebuilt there. Only terrain, climate, erosion, hydrology, deserts and "
+        "networks have variants.",
+    )
+
+
+class VariantChoice(BaseModel):
+    """The variant a body uses from now on."""
+
+    number: int = Field(ge=1, description="As in 2 for v2.")
+
+
+class SettingValues(BaseModel):
+    """Numbers to set in one section of a body's map.yml; the rest stays."""
+
+    values: Dict[str, int | float] = Field(
+        description='Key to number, as in {"seed": 7}.'
+    )
 
 
 class Job(BaseModel):

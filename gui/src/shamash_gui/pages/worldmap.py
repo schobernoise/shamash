@@ -42,8 +42,8 @@ class WorldMapPage(QWidget):
 
     def show_project(self, project) -> None:
         self.strip.setVisible(project.is_project)
-        if project.is_project:
-            self.strip.show_states(pipeline.body_states(project, project.manifest["body"]))
+        if project.is_project and project.planet:
+            self.strip.show_states(pipeline.body_states(project, project.planet))
         self.everything_button.setEnabled(project.is_project and not self.main.busy)
 
     def build_consequences(self) -> list:

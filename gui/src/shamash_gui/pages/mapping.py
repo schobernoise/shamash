@@ -37,8 +37,8 @@ class MappingPage(QWidget):
         layout.addWidget(QLabel("Map a body", objectName="heading"))
         layout.addWidget(
             QLabel(
-                "Starts the map project in this folder: map.yml, one Inkscape template per "
-                "body (its moons come along), and the build scripts.",
+                "Starts the map project in this folder: one map.yml and Inkscape template "
+                "per body (its moons come along), and the build scripts.",
                 wordWrap=True,
             )
         )

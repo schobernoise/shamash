@@ -183,14 +183,8 @@ class ObjectsPage(QWidget):
     def mapped(self, doomed: list) -> list:
         return [body_id for body_id in doomed if body_id in self.main.project.bodies]
 
-    def map_body(self, doomed: list) -> str | None:
-        project = self.main.project
-        return project.manifest["body"] if project.is_project and project.manifest["body"] in doomed else None
-
     def delete_consequence(self) -> list:
         entity_id, dependents, doomed = self.form.entity_id, self.dependents(), self.doomed()
-        if self.map_body(doomed):
-            return []
         lines = [
             "Deletes {} and everything hanging off it: {}.".format(entity_id, ", ".join(dependents))
             if dependents
@@ -203,10 +197,6 @@ class ObjectsPage(QWidget):
 
     def delete(self) -> None:
         entity_id, dependents, doomed = self.form.entity_id, self.dependents(), self.doomed()
-        map_body = self.map_body(doomed)
-        if map_body:
-            sh.logger.error("%s is the body this folder maps: it cannot be deleted here", map_body)
-            return
         try:
             edits.save(self.world, lambda service: service.delete(entity_id, cascade=bool(dependents)))
             if self.mapped(doomed):

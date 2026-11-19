@@ -20,6 +20,7 @@ class Project:
     world: Path | None = None
     error: str | None = None
     world_error: str | None = None
+    planet: str | None = None
 
     @property
     def editable(self) -> bool:
@@ -48,21 +49,22 @@ class Project:
         return self.directory / "blender" / "scene.blend"
 
     @property
-    def drawn_world(self) -> str | None:
-        return (self.manifest.get("refreshed") or {}).get("world") if self.manifest else None
+    def drawn_worlds(self) -> set:
+        return {(entry.get("refreshed") or {}).get("world") for entry in self.manifest["bodies"].values()} if self.manifest else set()
 
     @property
     def watched(self) -> list:
         svgs = [self.svg(body_id) for body_id in self.bodies]
         areas = [sh.services.areas.areas_path(self.directory, body_id) for body_id in self.bodies]
         cities = [sh.services.networks.fixed_cities_path(self.directory, body_id) for body_id in self.bodies]
-        return [self.directory / sh.services.cartography.MANIFEST, *svgs, *areas, *cities] + ([self.world] if self.world else [])
+        manifests = [sh.services.cartography.manifest_path(self.directory, body_id) for body_id in self.bodies]
+        return [*manifests, *svgs, *areas, *cities] + ([self.world] if self.world else [])
 
     @property
     def stale(self) -> list:
         reasons = []
         if self.is_project and self.world and self.world.is_file():
-            if self.drawn_world != sh.services.cartography.world_digest(self.world):
+            if self.drawn_worlds != {sh.services.cartography.world_digest(self.world)}:
                 reasons.append("world changed")
         if any(newer(self.svg(b), self.svg(b).with_name("map.png")) for b in self.bodies):
             reasons.append("drawings not exported")
@@ -83,13 +85,22 @@ def checked(project: Project) -> Project:
     try:
         with sh.god.scope():
             sh.services.Worldloader().load(project.world)
+            planet = shown_planet(project.manifest) if project.manifest else None
     except (sh.core.exceptions.AppError, ValueError, OSError) as error:
         return dataclasses.replace(project, world_error=str(error))
-    return project
+    return dataclasses.replace(project, planet=planet)
+
+
+def shown_planet(manifest: dict) -> str:
+    try:
+        return sh.services.cartography.mapped_planet(manifest)
+    except sh.core.exceptions.MapProjectError:
+        return next(iter(manifest["bodies"]))
 
 
 def unchecked(directory: Path) -> Project:
-    if not (directory / sh.services.cartography.MANIFEST).is_file():
+    single_file = (directory / sh.services.cartography.MANIFEST).is_file()
+    if not single_file and not sh.services.cartography.mapped_bodies(directory):
         world = directory / WORLD_FILE
         if world.is_file():
             return Project(directory, world=world, error="no map yet")

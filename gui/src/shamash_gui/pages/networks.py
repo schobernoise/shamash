@@ -55,7 +55,7 @@ class NetworksPage(QWidget):
         self.build_button.setEnabled(not self.main.busy)
 
     def edit_recipes(self) -> None:
-        launchers.open_with_system(self.main.project.directory / sh.services.cartography.MANIFEST)
+        launchers.open_with_system(sh.services.cartography.manifest_path(self.main.project.directory, self.body.currentText()))
 
     def build(self) -> None:
         if self.settings.commit() is None:
@@ -95,7 +95,7 @@ def fixed_status(directory, body_id: str) -> str:
 def objects_status(project, body_id: str) -> str:
     recipes = (project.manifest["bodies"].get(body_id, {}).get("objects") if project.is_project else None) or {}
     if not recipes:
-        return "no objects: add recipes under bodies.{}.objects in map.yml, e.g. mines: {{count: 30, spacing: 150, weights: {{steep: 1, high: 1, city: 0.3}}}}".format(body_id)
+        return "no objects: add recipes under objects in {}/map.yml, e.g. mines: {{count: 30, spacing: 150, weights: {{steep: 1, high: 1, city: 0.3}}}}".format(body_id)
     summary = sh.services.networks.networks_directory(project.directory, body_id) / "settlements.json"
     placed = (pipeline.summary(summary) or {}).get("objects", {})
     return "objects: " + ", ".join(

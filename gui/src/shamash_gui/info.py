@@ -90,7 +90,7 @@ def of_setting(section: str, key: str, body_id: str | None) -> Info:
             sh.utils.field_description(field),
             " / ".join("{} {}".format(value, label) for value, label in choices) if choices else None,
         ),
-        "map.yml · bodies.{}.{}.{} · no docs page".format(body_id or "<body>", section, key),
+        "{}/map.yml · {}.{} · no docs page".format(body_id or "<body>", section, key),
     )
 
 

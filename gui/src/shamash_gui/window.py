@@ -167,7 +167,7 @@ class Window(QWidget):
         self.show_job_state()
         for page in self.pages.values():
             page.show_project(project)
-        states = pipeline.body_states(project, project.manifest["body"]) if project.is_project else None
+        states = pipeline.body_states(project, project.planet) if project.is_project and project.planet else None
         self.bar.show_states(project, states, self.busy)
 
     def show_page(self, name: str) -> None:

@@ -26,6 +26,7 @@ import { GENERATED_COLOUR } from "../map/styles";
 import { JobState } from "../state/jobs";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
+import { WatchState } from "../state/watch";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
 
 const COLOUR_TOKEN: Record<string, string> = {
@@ -284,6 +285,9 @@ const COLOUR_TOKEN: Record<string, string> = {
 })
 export class PhiPage {
   protected readonly jobs = inject(JobState);
+  private readonly watch = inject(WatchState);
+  private watched: string | null = null;
+  private shownKey = "";
   private readonly router = inject(Router);
   readonly bodyParam = input<string>("", { alias: "body" });
   readonly layerParam = input<string>("tectonics", { alias: "layer" });
@@ -321,6 +325,10 @@ export class PhiPage {
     Object.entries(this.variants()?.steps ?? {}).map(([step, v]) => ({ step, chosen: v.chosen, built: v.numbers.includes(v.chosen) })),
   );
 
+  private readonly showKey = computed(() => {
+    const [project, body] = [this.project(), this.body()];
+    return project && body ? `${project.name}/${body.id}/${this.view()}` : "";
+  });
   protected readonly body = computed<BodyInfo | null>(() => {
     const project = this.project();
     return project?.bodies.find((b) => b.id === this.bodyParam()) ?? project?.bodies.find((b) => b.id === project.planet) ?? null;
@@ -398,8 +406,20 @@ export class PhiPage {
       this.ready.set(true);
     });
     effect(() => {
-      const [ready, project, body, view] = [this.ready(), this.project(), this.body(), this.view()];
-      if (ready && project && body) untracked(() => this.show(project, body, view));
+      const [ready, key] = [this.ready(), this.showKey()];
+      if (ready && key) untracked(() => this.show(this.project()!, this.body()!, this.view()));
+    });
+    effect(() => {
+      const body = this.body();
+      if (body && this.shownKey === untracked(this.showKey)) untracked(() => this.refreshed(body));
+    });
+    effect(() => {
+      const print = this.watch.fingerprint();
+      const body = untracked(this.body);
+      if (!print || !body || this.jobs.running()) return;
+      const seen = JSON.stringify(print.bodies[body.id] ?? null);
+      if (this.watched !== null && seen !== this.watched) untracked(() => this.load());
+      this.watched = seen;
     });
     effect(() => {
       const body = this.body();
@@ -650,8 +670,25 @@ export class PhiPage {
     this.draft.set(Object.fromEntries((layer?.columns ?? []).map((c) => [c.name, String(feature?.get(c.name) ?? "")])));
   }
 
+  private refreshed(body: BodyInfo): void {
+    const editor = this.editor;
+    if (!editor) return;
+    editor.refresh(body);
+    const names = new Set(body.layers.map((l) => l.name));
+    if (!this.basemap() || !names.has(this.basemap()!)) {
+      this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
+      editor.setBasemap(this.basemap());
+    }
+    for (const layer of body.layers) {
+      if (!layer.editable && layer.kind === "vector" && this.shown().has(layer.name)) editor.setGenerated(layer.name, true);
+    }
+  }
+
   private show(project: ProjectInfo, body: BodyInfo, view: ViewName): void {
     const editor = this.editor!;
+    this.shownKey = `${project.name}/${body.id}/${view}`;
+    const print = this.watch.fingerprint();
+    this.watched = print ? JSON.stringify(print.bodies[body.id] ?? null) : null;
     const names = new Set(body.layers.map((l) => l.name));
     if (!this.basemap() || !names.has(this.basemap()!)) this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
     editor.show(project, body, view);

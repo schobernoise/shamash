@@ -1,8 +1,9 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
+import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { ApiError } from "@src/api/client";
 import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
 import { startWithSample } from "./preferences";
+import { WatchState } from "./watch";
 import { WorldState } from "./world";
 
 const SAVE_AS = "shamash-desktop.save-as";
@@ -30,6 +31,8 @@ export const desktop = (window as unknown as { shamashDesktop?: DesktopBridge })
 @Injectable({ providedIn: "root" })
 export class ProjectState {
   private readonly world = inject(WorldState);
+  private readonly watch = inject(WatchState);
+  private readonly busy = signal(false);
   readonly info = signal<ProjectInfo | null>(null);
   readonly recent = signal<string[]>([]);
   readonly conflict = signal<string | null>(null);
@@ -42,6 +45,12 @@ export class ProjectState {
   constructor() {
     window.addEventListener("beforeunload", (event) => {
       if (this.dirty() && !this.discarding) event.preventDefault();
+    });
+    effect(() => {
+      const outside = this.watch.fingerprint()?.world;
+      const [known, busy, conflict] = [this.etag(), this.busy(), this.conflict()];
+      if (!outside || !known || busy || outside === known || outside === conflict) return;
+      untracked(() => (this.dirty() ? this.conflict.set(outside) : this.reload().catch((error: Error) => this.world.failure.set(error))));
     });
   }
 
@@ -62,6 +71,7 @@ export class ProjectState {
     }
     await this.reload();
     await this.takeStashedDraft();
+    this.watch.follow();
   }
 
   async loadSample(): Promise<void> {
@@ -87,17 +97,23 @@ export class ProjectState {
   }
 
   async reload(): Promise<void> {
-    const { body, etag } = await request<Envelope>(`${BASE}/world`);
-    await this.world.load(Promise.resolve(body));
-    this.etag.set(etag);
-    this.saved.set(this.world.draft());
-    this.conflict.set(null);
+    this.busy.set(true);
+    try {
+      const { body, etag } = await request<Envelope>(`${BASE}/world`);
+      await this.world.load(Promise.resolve(body));
+      this.etag.set(etag);
+      this.saved.set(this.world.draft());
+      this.conflict.set(null);
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   async save(overwrite = false): Promise<void> {
     const draft = this.world.draft();
     if (!this.info() || !draft) return;
     const etag = overwrite ? this.conflict() : this.etag();
+    this.busy.set(true);
     try {
       const { body } = await request<{ etag: string }>(`${BASE}/world`, {
         method: "PUT",
@@ -113,6 +129,8 @@ export class ProjectState {
         return;
       }
       throw error;
+    } finally {
+      this.busy.set(false);
     }
   }
 

@@ -83,6 +83,7 @@ export class MapEditor {
   private body: BodyInfo | null = null;
   private view: ViewName = "equirectangular";
   private basemap: ImageLayer<ImageStatic> | null = null;
+  private basemapName: string | null = null;
   private graticule: Graticule | null = null;
   private editing: LayerInfo | null = null;
   private select: Select | null = null;
@@ -131,6 +132,7 @@ export class MapEditor {
   setBasemap(name: string | null): void {
     if (this.basemap) this.map.removeLayer(this.basemap);
     this.basemap = null;
+    this.basemapName = name;
     if (!name || !this.project || !this.body) return;
     this.basemap = new ImageLayer({
       source: new ImageStatic({
@@ -145,8 +147,27 @@ export class MapEditor {
   }
 
   private layerUrl(kind: "raster" | "vector", name: string): string {
-    const file = this.body!.layers.find((l) => l.name === name)?.file ?? "";
-    return `${bodyUrl(this.project!.name, this.body!.id)}/${kind}/${encodeURIComponent(name)}?file=${encodeURIComponent(file)}`;
+    const layer = this.body!.layers.find((l) => l.name === name);
+    const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
+    return `${bodyUrl(this.project!.name, this.body!.id)}/${kind}/${encodeURIComponent(name)}?${version}`;
+  }
+
+  refresh(body: BodyInfo): void {
+    if (!this.body || body.id !== this.body.id) return;
+    const before = new Map(this.body.layers.map((l) => [l.name, l]));
+    this.body = body;
+    const changed = (name: string) => {
+      const [was, now] = [before.get(name), body.layers.find((l) => l.name === name)];
+      return was?.etag !== now?.etag || was?.file !== now?.file;
+    };
+    if (this.basemapName && changed(this.basemapName)) this.setBasemap(this.basemapName);
+    for (const name of [...this.generated.keys()].filter(changed)) {
+      this.setGenerated(name, false);
+      this.setGenerated(name, true);
+    }
+    for (const layer of body.layers.filter((l) => l.editable && l.etag !== this.etags.get(l.file))) {
+      void this.load(layer).catch((error: Error) => this.events.failed(error));
+    }
   }
 
   setGenerated(name: string, visible: boolean): void {

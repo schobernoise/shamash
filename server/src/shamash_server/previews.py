@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
+
+import shamash as sh
+import shamash_server as srv
+
+RUNNING, DONE, FAILED, REPLACED = "running", "done", "failed", "replaced"
+
+
+@dataclass
+class Preview:
+    body: str
+    step: str
+    process: subprocess.Popen
+    started: float = field(default_factory=time.time)
+    state: str = RUNNING
+    error: str | None = None
+    replaced: bool = False
+
+    def describe(self) -> Dict[str, Any]:
+        return {
+            "body": self.body,
+            "step": self.step,
+            "state": self.state,
+            "error": self.error,
+            "started": self.started,
+        }
+
+
+_previews: Dict[str, Preview] = {}
+_starting = threading.Lock()
+
+
+def start(body_id: str, step: str) -> Preview:
+    if step not in sh.services.previews.STEPS:
+        raise srv.errors.UnknownPreviewError(step, sh.services.previews.STEPS)
+    directory = srv.projects.open_project()
+    command = [
+        srv.jobs.cli(),
+        "map",
+        "preview",
+        str(directory),
+        step,
+        "--body",
+        body_id,
+    ]
+    with _starting:
+        active = srv.jobs.running()
+        if active:
+            raise srv.errors.JobRunningError(active.id)
+        previous = _previews.get(body_id)
+        if previous and previous.state == RUNNING:
+            previous.replaced = True
+            srv.jobs.kill_group(previous.process)
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={
+                **sh.services.build.host_environment(),
+                "PYTHONUNBUFFERED": "1",
+                "PYTHONIOENCODING": "utf-8",
+            },
+            **srv.jobs.OWN_PROCESS_GROUP,
+        )
+        preview = Preview(body_id, step, process)
+        _previews[body_id] = preview
+    threading.Thread(target=_read, args=(preview,), daemon=True).start()
+    return preview
+
+
+def _read(preview: Preview) -> None:
+    for line in preview.process.stdout:
+        record = sh.utils.parse_record(line.rstrip())
+        if record and record[0] == "ERROR" and record[1] != "EXIT FAILED":
+            preview.error = record[1]
+    code = preview.process.wait()
+    preview.state = REPLACED if preview.replaced else DONE if code == 0 else FAILED
+    sh.logger.info("Preview of %s for %s %s", preview.step, preview.body, preview.state)
+
+
+def describe() -> List[Dict[str, Any]]:
+    return [preview.describe() for preview in _previews.values()]
+
+
+def stop_all() -> None:
+    for preview in _previews.values():
+        if preview.state == RUNNING:
+            preview.replaced = True
+            srv.jobs.kill_group(preview.process)
+            preview.process.wait()

@@ -220,7 +220,7 @@ class Projects(unittest.TestCase):
 
     def test_frames_list_the_reconstruction_and_serve_its_files(self):
         frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
-        self.assertEqual(self.client.get(frames).json(), {"phase": "phase-1", "times": []})
+        self.assertEqual(self.client.get(frames).json(), {"phase": "phase-1", "times": [], "preview": False})
         reconstructed = self.root / "earth" / "earth" / "tectonics" / "phase-1" / "reconstructed"
         reconstructed.mkdir(parents=True)
         for t in (0, 10):

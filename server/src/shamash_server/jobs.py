@@ -116,6 +116,7 @@ def start(
         active = running()
         if active:
             raise srv.errors.JobRunningError(active.id)
+        srv.previews.stop_all()
         process = subprocess.Popen(
             command,
             stdout=subprocess.PIPE,
@@ -192,14 +193,18 @@ async def follow(job: Job, after: int) -> AsyncIterator[tuple[int, Dict[str, Any
 
 def _stop(job: Job) -> None:
     job.cancelled = True
+    kill_group(job.process)
+
+
+def kill_group(process: subprocess.Popen) -> None:
     if WINDOWS:
         subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(job.process.pid)],
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)],
             capture_output=True,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     else:
-        os.killpg(job.process.pid, signal.SIGTERM)
+        os.killpg(process.pid, signal.SIGTERM)
 
 
 def cancel(job_id: int) -> Job:

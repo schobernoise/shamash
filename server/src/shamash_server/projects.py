@@ -335,7 +335,7 @@ def frames(name: str, body_id: str) -> Dict[str, Any]:
 
 def frame(name: str, body_id: str, time: int, layer: str) -> Path:
     directory, _ = _body(name, body_id)
-    latest = sh.services.tectonics.phases(directory, body_id)[-1]
+    latest = sh.services.tectonics.frames_phase(directory, body_id)
     path = latest / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
     if layer not in ("plates", "continents") or not path.is_file():
         raise srv.errors.LayerNotFoundError(
@@ -392,6 +392,7 @@ def _layer_summary(directory: Path, layer) -> Dict[str, Any]:
         "file": layer.path.relative_to(directory).as_posix(),
         "etag": etag(layer.path),
         "step": layer.step,
+        "preview": layer.preview,
     }
 
 

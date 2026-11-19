@@ -278,6 +278,19 @@ class JobProgramMissingError(sh.core.exceptions.AppError):
         )
 
 
+class UnknownPreviewError(sh.core.exceptions.AppError):
+    def __init__(self, step: str, known: tuple) -> None:
+        super().__init__(
+            message="There is no preview of {}; there are previews of {}.".format(
+                step, ", ".join(known)
+            ),
+            error_code="UNKNOWN_PREVIEW",
+            status_code=JOBS + 5,
+            details={"step": step, "steps": list(known)},
+            log_level=logging.DEBUG,
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -315,6 +328,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     JobNotFoundError: 404,
     JobNotRunningError: 409,
     UnknownBuildStepError: 422,
+    UnknownPreviewError: 422,
     InvalidLensError: 422,
     JobProgramMissingError: 500,
     sh.core.exceptions.FileError: 500,

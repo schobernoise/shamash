@@ -72,6 +72,7 @@ async def _lifespan(app: FastAPI):
             "World database ready; migrations applied now: %s", applied or "none"
         )
     yield
+    srv.previews.stop_all()
     srv.jobs.stop_all()
 
 

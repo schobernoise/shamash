@@ -1395,6 +1395,40 @@ async def list_jobs() -> dict:
     return {"jobs": srv.jobs.jobs()}
 
 
+@v1.post(
+    "/project/previews/{body}/{step}",
+    tags=["jobs"],
+    summary="Preview a step of one body at a coarse resolution",
+    status_code=202,
+    responses={
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A build job is running (JOB_RUNNING).",
+        },
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "No preview for this step (UNKNOWN_PREVIEW).",
+        },
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def start_preview(
+    body: str = Path(description="The mapped body."),
+    step: str = Path(
+        description="tectonics, terrain or climate.",
+        json_schema_extra={"enum": list(sh.services.previews.STEPS)},
+    ),
+) -> dict:
+    """Run `shamash map preview` for the body, replacing a preview of it still running; the files arrive through the change stream."""
+    return srv.previews.start(body, step).describe()
+
+
+@v1.get("/project/previews", tags=["jobs"], summary="The previews since this server started")
+async def list_previews() -> dict:
+    """Per body the latest preview: its step, state and the last error it logged."""
+    return {"previews": srv.previews.describe()}
+
+
 _JOB_ID = Path(description="The job's id, from starting it or from the list.")
 
 

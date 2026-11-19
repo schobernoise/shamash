@@ -636,7 +636,7 @@ class NextStep(QLabel):
         for name, buttons in self.runs.items():
             state = states[name] if states else None
             for button in buttons:
-                info.attach(button, info.of_step(state, self.titles.get(state.step.page, state.step.page)) if state else None)
+                info.attach(button, info.of_step(state, self.titles.get(pipeline.page(state), pipeline.page(state))) if state else None)
         if states is None:
             self.setText("unknown while the world file does not load")
             return
@@ -646,13 +646,13 @@ class NextStep(QLabel):
             return
         self.setText("{}: {}: {}".format(
             "start here" if state.state == pipeline.BLOCKED else "next",
-            self.titles.get(state.step.page, state.step.name),
+            self.titles.get(pipeline.page(state), state.step.name),
             state.reason or "ready to run",
         ))
 
 
 def page_state(states: dict, page: str) -> pipeline.State | None:
-    steps = [state for state in states.values() if state.step.page == page]
+    steps = [state for state in states.values() if pipeline.page(state) == page]
     if not steps:
         return None
     opened = [state for state in steps if state.state in (pipeline.BLOCKED, pipeline.READY, pipeline.STALE)]
@@ -712,7 +712,7 @@ class FunctionBar(QFrame):
             state = page_state(states, page) if states else None
             button.setText("{} {}{}".format(key, STRIP_MARKS[state.state] + " " if state else "", label))
             button.setEnabled(self.reachable(page, project, busy))
-            button.next_step = first is not None and first.step.page == page
+            button.next_step = first is not None and pipeline.page(first) == page
             set_state(button, state.state if state else "")
             button.update()
             info.attach(button, info.of_step(state, title) if state else info.Info(title, (), "{}: opens this page".format(key)))

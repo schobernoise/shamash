@@ -2,6 +2,7 @@ import { Component, computed, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { JobSheet } from "./shell/job-sheet";
 import { ProjectSheet } from "./shell/project-sheet";
+import { SettingsSheet } from "./shell/settings-sheet";
 import { THEME_KEY, TopEdge, applyTheme } from "./shell/top-edge";
 import { JobState } from "./state/jobs";
 import { ProjectState, desktop } from "./state/project";
@@ -10,13 +11,14 @@ import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [JobSheet, ProjectSheet, RouterOutlet, TopEdge],
+  imports: [JobSheet, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge],
   template: `
     <sh-top-edge />
     <main class="stage">
       <router-outlet />
       @if (sheets.open() === "project") { <sh-project-sheet /> }
       @if (sheets.open() === "job") { <sh-job-sheet /> }
+      @if (sheets.open() === "settings") { <sh-settings-sheet /> }
     </main>
     <div class="status sh-micro" [class.bad]="status().tone === 'bad'">{{ status().text }}</div>
   `,

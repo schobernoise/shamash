@@ -25,6 +25,7 @@ const SYSTEM_LENSES = [
   { id: "neighborhood", name: "Stellar neighbourhood", ready: false },
   { id: "galaxy", name: "Galaxy", ready: false },
   { id: "system", name: "Solar system", ready: true },
+  { id: "matrix", name: "Matrix", ready: true },
 ];
 
 async function fetchHealth(): Promise<Health> {
@@ -55,6 +56,7 @@ async function fetchHealth(): Promise<Health> {
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
             <button role="menuitem" (click)="sheet('job')">Build…</button>
+            <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
             <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>
             <button role="menuitem" (click)="about.set(!about())">About</button>
@@ -224,7 +226,7 @@ export class TopEdge {
     this.router.navigate(commands);
   }
 
-  protected sheet(kind: "project" | "job"): void {
+  protected sheet(kind: "project" | "job" | "settings"): void {
     this.menu.set(null);
     this.sheets.open.set(kind);
   }

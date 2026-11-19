@@ -18,6 +18,7 @@ export const PICTO: Record<string, string> = {
     [19, 8, 2.6],
   ),
   galaxy: frame('<path class="ink" d="M13 16c2-1 2-4-1-4s-5 3-4 6 6 5 9 2 3-9-2-11-11 0-11 6"/><path class="ink" d="M13 16c-1 2 1 4 3 3"/>', [13, 16, 1.8]),
+  matrix: frame('<path class="ink" d="M5 9h16M5 14h16M5 19h16M5 24h16M10 6v21"/>'),
   system: frame(
     '<ellipse class="ink" cx="13" cy="16" rx="10" ry="5"/><ellipse class="ink" cx="13" cy="16" rx="6" ry="3"/><circle class="solid" cx="21.5" cy="18.4" r="1.2"/>',
     [13, 16, 2],

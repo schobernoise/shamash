@@ -1,4 +1,5 @@
 import type { Routes } from "@angular/router";
+import { BuildPage } from "./pages/build";
 import { DatasheetPage } from "./pages/datasheet";
 import { FilesPage } from "./pages/files";
 import { MapPage } from "./pages/map";
@@ -9,6 +10,7 @@ export const PAGES = [
   { key: "F3", path: "datasheet", title: "datasheet", component: DatasheetPage },
   { key: "F4", path: "files", title: "files", component: FilesPage },
   { key: "F5", path: "map", title: "map", component: MapPage },
+  { key: "F6", path: "build", title: "build", component: BuildPage },
 ];
 
 export const routes: Routes = [

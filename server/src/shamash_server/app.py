@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+FOLLOWERS_GRACE_SECONDS = 1
+
 
 def _respond(request: Request, status: int, body: dict) -> Response:
     media_type = srv.payload.media_type_out(request.headers.get("accept"))
@@ -63,13 +65,14 @@ def _handle_unexpected(request: Request, exc: Exception) -> Response:
 
 
 @asynccontextmanager
-async def _migrate_storage(app: FastAPI):
+async def _lifespan(app: FastAPI):
     if srv.settings.database_url:
         applied = srv.storage.migrate()
         sh.logger.info(
             "World database ready; migrations applied now: %s", applied or "none"
         )
     yield
+    srv.jobs.stop_all()
 
 
 def create_app() -> FastAPI:
@@ -81,7 +84,7 @@ def create_app() -> FastAPI:
         version=srv.settings.version,
         docs_url="/v1/api-docs",
         redoc_url="/v1/redoc",
-        lifespan=_migrate_storage,
+        lifespan=_lifespan,
     )
 
     @app.middleware("http")
@@ -152,5 +155,6 @@ def serve(argv: Sequence[str] | None = None) -> int:
         port=args.port,
         reload=args.reload,
         access_log=False,
+        timeout_graceful_shutdown=FOLLOWERS_GRACE_SECONDS,
     )
     return 0

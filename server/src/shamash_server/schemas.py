@@ -120,6 +120,34 @@ class RevisionList(BaseModel):
     revisions: List[RevisionSummary]
 
 
+class JobRequest(BaseModel):
+    """Which build steps a job runs."""
+
+    steps: List[str] | None = Field(
+        default=None,
+        description="Names from /v1/schema/build-steps, run in the build's "
+        "order. Left out or null: every step.",
+    )
+
+
+class Job(BaseModel):
+    """One run of `shamash map build` on the open project."""
+
+    id: int
+    steps: List[str] | None
+    state: str = Field(description="running, succeeded, failed or cancelled.")
+    exit_code: int | None
+    started: float = Field(description="Unix time.")
+    ended: float | None
+    events: int = Field(description="How many events the job has produced so far.")
+
+
+class JobList(BaseModel):
+    """The jobs since this server started, newest first."""
+
+    jobs: List[Job]
+
+
 class ErrorDetail(BaseModel):
     """The `error` object every failure carries."""
 

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 _EXPORTS = {
     "app": ("shamash_server.app", None),
     "errors": ("shamash_server.errors", None),
+    "jobs": ("shamash_server.jobs", None),
     "payload": ("shamash_server.payload", None),
     "projects": ("shamash_server.projects", None),
     "routes": ("shamash_server.routes", None),
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
         app,
         config,
         errors,
+        jobs,
         payload,
         projects,
         routes,
@@ -55,6 +57,7 @@ __all__ = [
     "config",
     "create_app",
     "errors",
+    "jobs",
     "payload",
     "projects",
     "routes",

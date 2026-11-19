@@ -7,9 +7,10 @@ from typing import Any, Dict
 import yaml
 import shamash as sh
 import shamash_server as srv
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 router = APIRouter()
 v1 = APIRouter(prefix="/v1", tags=["world"])
@@ -934,7 +935,8 @@ async def describe_project(project: str) -> dict:
 async def project_raster(project: str, body: str, layer: str) -> FileResponse:
     """The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°."""
     return FileResponse(
-        await run_in_threadpool(srv.projects.raster, project, body, layer)
+        await run_in_threadpool(srv.projects.raster, project, body, layer),
+        headers={"Cache-Control": "no-cache"},
     )
 
 
@@ -1126,6 +1128,119 @@ def _written(written: Dict[str, Any], status: int) -> Response:
         status_code=status,
         headers={"ETag": written["etag"]},
     )
+
+
+@v1.get(
+    "/schema/build-steps",
+    tags=["jobs"],
+    summary="The steps a job can run",
+    response_model=list,
+)
+def build_steps() -> list:
+    """Every step of `shamash map build`, in the order a build runs them."""
+    return srv.jobs.build_steps()
+
+
+_JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    404: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "No such job since this server started (JOB_NOT_FOUND).",
+    },
+    500: _ERRORS[500],
+}
+
+
+@v1.post(
+    "/project/jobs",
+    tags=["jobs"],
+    summary="Start a build of the open project",
+    status_code=201,
+    response_model=srv.schemas.Job,
+    responses={
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A job is still running (JOB_RUNNING).",
+        },
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A step that is no build step (UNKNOWN_BUILD_STEP).",
+        },
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def start_job(asked: srv.schemas.JobRequest) -> dict:
+    """Run `shamash map build` on the open project as its own process; follow it through its events."""
+    job = await run_in_threadpool(srv.jobs.start, asked.steps)
+    return job.describe()
+
+
+@v1.get(
+    "/project/jobs",
+    tags=["jobs"],
+    summary="The jobs since this server started",
+    response_model=srv.schemas.JobList,
+)
+async def list_jobs() -> dict:
+    """Newest first; a running one is the job to follow after a reload."""
+    return {"jobs": srv.jobs.jobs()}
+
+
+_JOB_ID = Path(description="The job's id, from starting it or from the list.")
+
+
+def _job(job_id: int = _JOB_ID):
+    return srv.jobs.find(job_id)
+
+
+@v1.get(
+    "/project/jobs/{job_id}",
+    tags=["jobs"],
+    summary="One job",
+    response_model=srv.schemas.Job,
+    responses=_JOB_ERRORS,
+)
+async def describe_job(job=Depends(_job)) -> dict:
+    """The job's state, and its exit code once it has ended."""
+    return job.describe()
+
+
+@v1.get(
+    "/project/jobs/{job_id}/events",
+    tags=["jobs"],
+    summary="Follow a job",
+    response_class=EventSourceResponse,
+    responses=_JOB_ERRORS,
+)
+async def follow_job(
+    job=Depends(_job),
+    last_event_id: int = Header(
+        default=0,
+        ge=0,
+        description="Resume after this event; EventSource sends it when it reconnects.",
+    ),
+):
+    """Server-sent events `step`, `log` and a final `done`, from the job's first unless Last-Event-ID says otherwise."""
+    async for number, event in srv.jobs.follow(job, last_event_id):
+        yield ServerSentEvent(data=event, event=event["type"], id=str(number))
+
+
+@v1.post(
+    "/project/jobs/{job_id}:cancel",
+    tags=["jobs"],
+    summary="Cancel a running job",
+    response_model=srv.schemas.Job,
+    responses={
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "The job has already ended (JOB_NOT_RUNNING).",
+        },
+        **_JOB_ERRORS,
+    },
+)
+async def cancel_job(job_id: int = _JOB_ID) -> dict:
+    """Terminate the job's process and everything it started; its events end with `done`, state cancelled."""
+    job = await run_in_threadpool(srv.jobs.cancel, job_id)
+    return job.describe()
 
 
 @router.get("/healthz", tags=["meta"], summary="Liveness", response_model=dict)

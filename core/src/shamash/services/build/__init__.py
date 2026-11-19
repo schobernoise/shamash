@@ -10,6 +10,7 @@ _EXPORTS = {
     "LAYERS": _SERVICE,
     "PROGRAMS": _SERVICE,
     "export_commands": _SERVICE,
+    "host_environment": _SERVICE,
     "needs_export": _SERVICE,
     "run_logged": _SERVICE,
 }
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
         PROGRAMS,
         BuildService,
         export_commands,
+        host_environment,
         needs_export,
         run_logged,
     )

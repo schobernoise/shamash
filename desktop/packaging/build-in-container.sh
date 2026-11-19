@@ -5,7 +5,8 @@ trap 'chown -R "$HOST_UID:$HOST_GID" /out' EXIT
 
 copy_source() {
     mkdir -p "/build/src/$2"
-    tar -C "$1" --exclude=venv --exclude=.git --exclude=build --exclude=dist --exclude=release \
+    tar -C "$1" --anchored --exclude=./build --exclude=./dist --no-anchored \
+        --exclude=venv --exclude=.git --exclude=release \
         --exclude=node_modules --exclude=.angular --exclude=shared --exclude='*.egg-info' \
         --exclude=__pycache__ --exclude=packaging/server -cf - . | tar -C "/build/src/$2" -xf -
 }

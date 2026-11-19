@@ -349,10 +349,17 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
-    build.add_argument(
+    chosen_steps = build.add_mutually_exclusive_group()
+    chosen_steps.add_argument(
         "--layers",
         action="store_true",
         help="only the layers, the export, georeferencing, QGIS and Blender, not the simulations",
+    )
+    chosen_steps.add_argument(
+        "--steps",
+        metavar="STEP",
+        nargs="+",
+        help="only these steps, in the build's order",
     )
     add_common_args(build, suppress=True)
 
@@ -884,7 +891,7 @@ MAP_ACTIONS = {
     ),
     "build": lambda args: in_project_world(
         lambda directory: sh.services.BuildService().build(
-            directory, sh.services.build.LAYERS if args.layers else None
+            directory, sh.services.build.LAYERS if args.layers else args.steps
         )
     )(args),
     "set": map_set,

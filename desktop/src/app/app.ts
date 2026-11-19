@@ -2,6 +2,7 @@ import { Component, computed, inject, resource, signal } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { PAGES } from "./app.routes";
 import { SpecTable, type SpecRow } from "./micro/spec-table";
+import { JobState } from "./state/jobs";
 import { ProjectState, desktop } from "./state/project";
 import { WorldState } from "./state/world";
 
@@ -28,6 +29,7 @@ async function fetchHealth(): Promise<Health> {
 export class App {
   protected readonly world = inject(WorldState);
   protected readonly project = inject(ProjectState);
+  private readonly jobs = inject(JobState);
   private readonly router = inject(Router);
   protected readonly PAGES = PAGES;
   protected readonly theme = signal(localStorage.getItem(THEME_KEY) ?? "dark");
@@ -47,9 +49,15 @@ export class App {
     const error = this.world.error() ?? this.health.error();
     if (error) return { tone: "bad", text: error.message };
     if (this.project.conflict()) return { tone: "bad", text: "world.yml changed on disk: F4 to reload or overwrite" };
+    if (this.jobs.running()) return { tone: "", text: this.building() };
     if (this.world.computing()) return { tone: "", text: "computing" };
     return { tone: this.world.snapshot() ? "" : "idle", text: this.world.snapshot() ? "ready" : "no world" };
   });
+
+  private building(): string {
+    const step = this.jobs.step();
+    return step ? `building ${step.number}/${step.total} · ${step.label} · F6` : "building · F6";
+  }
 
   constructor() {
     this.applyTheme(this.theme());

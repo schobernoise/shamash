@@ -42,6 +42,9 @@ class Settings:
     project: str | None = field(
         default_factory=lambda: os.getenv("SHAMASH_PROJECT") or None
     )
+    executable: str | None = field(
+        default_factory=lambda: os.getenv("SHAMASH_EXECUTABLE") or None
+    )
     database_url: str | None = field(
         default_factory=lambda: os.getenv("SHAMASH_DATABASE_URL") or None
     )

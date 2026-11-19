@@ -3,12 +3,24 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import shamash as sh
 
 LAYERS = ("refresh", "export", "georeference", "qgis-inputs", "qgis", "blender-inputs", "blender")
 PROGRAMS = {"INKSCAPE": "inkscape", "QGIS_PYTHON": "python3", "BLENDER": "blender"}
+
+
+def host_environment() -> dict:
+    env = dict(os.environ)
+    if not getattr(sys, "frozen", False):
+        return env
+    original = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    env.pop("LD_LIBRARY_PATH", None)
+    if original is not None:
+        env["LD_LIBRARY_PATH"] = original
+    return env
 
 
 def run_logged(command: list, cwd: Path, env: dict) -> None:
@@ -82,7 +94,7 @@ def export_commands(directory: Path, manifest: dict, inkscape: str) -> list:
 class BuildService:
     def __init__(self, run=run_logged, env: dict | None = None):
         self.run = run
-        self.env = dict(os.environ if env is None else env)
+        self.env = host_environment() if env is None else dict(env)
 
     def steps(self, incremental: bool = False) -> list:
         cartography = sh.services.CartographyService()

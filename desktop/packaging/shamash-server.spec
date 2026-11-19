@@ -16,17 +16,27 @@ HIDDEN = [
 ]
 EXCLUDES = ["scipy", "matplotlib", "PIL", "PySide6", "tkinter"]
 
-analysis = Analysis(
-    [os.path.join(SPECPATH, "entry_server.py")],
-    datas=DATAS,
-    hiddenimports=HIDDEN,
-    excludes=EXCLUDES,
+
+
+def frozen(entry, name):
+    analysis = Analysis(
+        [os.path.join(SPECPATH, entry)],
+        datas=DATAS,
+        hiddenimports=HIDDEN,
+        excludes=EXCLUDES,
+    )
+    executable = EXE(
+        PYZ(analysis.pure),
+        analysis.scripts,
+        exclude_binaries=True,
+        name=name,
+        console=True,
+    )
+    return executable, analysis.binaries, analysis.datas
+
+
+COLLECT(
+    *frozen("entry_server.py", "shamash-server"),
+    *frozen("entry_cli.py", "shamash"),
+    name="server",
 )
-executable = EXE(
-    PYZ(analysis.pure),
-    analysis.scripts,
-    exclude_binaries=True,
-    name="shamash-server",
-    console=True,
-)
-COLLECT(executable, analysis.binaries, analysis.datas, name="server")

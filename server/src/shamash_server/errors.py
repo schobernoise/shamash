@@ -8,6 +8,7 @@ import shamash as sh
 DEFAULT_STATUS = 500
 STORAGE = sh.utils.enums.ErrorCategory.APPLICATION + 20
 PROJECTS = sh.utils.enums.ErrorCategory.APPLICATION + 30
+JOBS = sh.utils.enums.ErrorCategory.APPLICATION + 40
 
 
 class UnsupportedMediaTypeError(sh.core.exceptions.AppError):
@@ -185,6 +186,64 @@ class FeatureRejectedError(sh.core.exceptions.AppError):
         )
 
 
+class JobRunningError(sh.core.exceptions.AppError):
+    def __init__(self, job_id: int) -> None:
+        super().__init__(
+            message="Job {} is still running: a project builds one job at a "
+            "time. Wait for it or cancel it.".format(job_id),
+            error_code="JOB_RUNNING",
+            status_code=JOBS,
+            details={"job": job_id},
+            log_level=logging.DEBUG,
+        )
+
+
+class JobNotFoundError(sh.core.exceptions.AppError):
+    def __init__(self, job_id: int) -> None:
+        super().__init__(
+            message="No job {} since this server started.".format(job_id),
+            error_code="JOB_NOT_FOUND",
+            status_code=JOBS + 1,
+            details={"job": job_id},
+            log_level=logging.DEBUG,
+        )
+
+
+class JobNotRunningError(sh.core.exceptions.AppError):
+    def __init__(self, job_id: int, state: str) -> None:
+        super().__init__(
+            message="Job {} is not running: it {}.".format(job_id, state),
+            error_code="JOB_NOT_RUNNING",
+            status_code=JOBS + 2,
+            details={"job": job_id, "state": state},
+            log_level=logging.DEBUG,
+        )
+
+
+class UnknownBuildStepError(sh.core.exceptions.AppError):
+    def __init__(self, unknown: list, known: list) -> None:
+        asked = "no build step {}".format(", ".join(unknown)) if unknown else "no steps"
+        super().__init__(
+            message="A job got {}. Name some of: {}; or leave steps out to "
+            "build everything.".format(asked, ", ".join(known)),
+            error_code="UNKNOWN_BUILD_STEP",
+            status_code=JOBS + 3,
+            details={"unknown": unknown, "steps": known},
+            log_level=logging.DEBUG,
+        )
+
+
+class JobProgramMissingError(sh.core.exceptions.AppError):
+    def __init__(self, program: str) -> None:
+        super().__init__(
+            message="Jobs run the shamash CLI, and {} is not a file. Install "
+            "shamash-core beside the server or set SHAMASH_EXECUTABLE.".format(program),
+            error_code="JOB_PROGRAM_MISSING",
+            status_code=JOBS + 4,
+            details={"program": program},
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -216,6 +275,11 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     PreconditionRequiredError: 428,
     LayerChangedError: 412,
     FeatureRejectedError: 422,
+    JobRunningError: 409,
+    JobNotFoundError: 404,
+    JobNotRunningError: 409,
+    UnknownBuildStepError: 422,
+    JobProgramMissingError: 500,
     sh.core.exceptions.FileError: 500,
     sh.core.exceptions.ConfigurationError: 500,
     sh.core.exceptions.AppError: DEFAULT_STATUS,

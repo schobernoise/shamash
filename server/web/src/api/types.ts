@@ -44,6 +44,40 @@ export interface ErrorBody {
   error: ErrorDetail;
 }
 
+export interface BuildStep {
+  name: string;
+  label: string;
+}
+
+export interface Job {
+  id: number;
+  steps: string[] | null;
+  state: "running" | "succeeded" | "failed" | "cancelled";
+  exit_code: number | null;
+  started: number;
+  ended: number | null;
+  events: number;
+}
+
+export interface JobStep {
+  type: "step";
+  number: number;
+  total: number;
+  label: string;
+}
+
+export interface JobLog {
+  type: "log";
+  level: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
+  message: string;
+}
+
+export interface JobDone {
+  type: "done";
+  state: Job["state"];
+  exit_code: number;
+}
+
 export function isQuantity(v: unknown): v is Quantity {
   return (
     typeof v === "object" &&

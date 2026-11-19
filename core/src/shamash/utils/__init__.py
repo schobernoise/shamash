@@ -88,7 +88,7 @@ if TYPE_CHECKING:
     from shamash.utils.references import reference_bodies
     from shamash.utils.schema import describe_config, describe_entities
 
-from shamash.utils.logger import configure_logging, logger  # noqa: E402
+from shamash.utils.logger import configure_logging, logger, parse_record  # noqa: E402
 
 __all__ = [
     "AutoReprMixin",
@@ -113,6 +113,7 @@ __all__ = [
     "helpers",
     "logger",
     "missing_required_fields",
+    "parse_record",
     "property_units",
     "property_description",
     "required_fields",

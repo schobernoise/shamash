@@ -7,7 +7,7 @@ collection of such algorithms.
 
 ## Status (2026-11-04)
 
-Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../gui/CLAUDE.md` has the cross-package handoff. 0.3.1 (2026-10-31) is the `plates.cell_boxes` fix under *Cell boxes must share their edges exactly* alone. 0.4.0 (2026-11-02) is the climate work of 2026-10-31 and 2026-11-01: dry land runs hotter, the rain belt reaches the Hadley edge, and six constants became `TUNING` settings recorded in climate.json. The default climate's output changed, and shamash-core 2026.8.0 needs `build(settings=)`. 0.5.0 (2026-11-04): `dem.build(fresh=)` (and `--fresh`) builds a new DEM that blends into `sea_level()` instead of the previous one, and `climate.sampled` gives each grid cell the DEM cell it lies in when the DEM is coarser than the grid (the sample Earth at 1° had no roads); shamash-core 2026.9.0 needs `fresh=`.
+Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). `../gui/CLAUDE.md` has the cross-package handoff. 0.3.1 (2026-10-31) is the `plates.cell_boxes` fix under *Cell boxes must share their edges exactly* alone. 0.4.0 (2026-11-02) is the climate work of 2026-10-31 and 2026-11-01: dry land runs hotter, the rain belt reaches the Hadley edge, and six constants became `TUNING` settings recorded in climate.json. The default climate's output changed, and shamash-core 2026.8.0 needs `build(settings=)`. 0.5.0 (2026-11-04): `dem.build(fresh=)` (and `--fresh`) builds a new DEM that blends into `sea_level()` instead of the previous one, and `climate.sampled` gives each grid cell the DEM cell it lies in when the DEM is coarser than the grid (the sample Earth at 1° had no roads); shamash-core 2026.9.0 needs `fresh=`. 0.6.0 (2026-11-19, unreleased): `plates.generate(wells=)`, see *Convection wells*; shamash-core needs it.
 
 ## Structure
 
@@ -449,6 +449,10 @@ byte.
 - **Known rough edges**: coastlines are ragged (5 octaves, no smoothing
   beyond `SMOOTHING_CELLS`), and plate edges keep some of the grid's
   staircase.
+
+### Convection wells (2026-11-19, 0.6.0)
+
+Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down) and adds `sign · WELL_STRENGTH · exp(−(d/σ)²)` to the noise potential (`well_field`), `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern). The potential is not renormalised, so a well dominates its neighbourhood: upwellings are maxima the flow runs away from (ridges), downwellings minima it runs into (subduction), and the plates (`morse_smale` basins) and continents follow. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes checked on a 2° grid, seed 7). `WELL_STRENGTH` 3.5 was chosen by measuring the flow 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward share 0.16/0.92 without wells (the noise there runs the other way), 0.84/0.06 at 2.5, 0.98/0.01 at 3.5. The maximum of the potential lands within the well's width, not on it: the noise still adds (−67°, 13° for the upwelling at 3.5).
 
 ## Hydrology (2026-10-18, `hydrology.py`)
 

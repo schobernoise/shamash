@@ -32,12 +32,16 @@ SMOOTHING_CELLS = 0.8
 FIRST_PLATE_ID = 101
 SECONDS_PER_MYR = 1e6 * 31557600.0
 NEIGHBOURS = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+WELL_STRENGTH = 3.5
+WELL_WIDTH = 90.0
 
 
-def generate(planet: dict, grid: Grid, seed: int) -> dict:
+def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
     rng = numpy.random.default_rng(seed)
     frequency = DEGREE_TO_FREQUENCY * planet["degree"]
     potential = noise.on_sphere(grid, seed, frequency=frequency, octaves=FLOW_OCTAVES)
+    if wells:
+        potential = potential + well_field(grid, wells, planet["degree"])
     stream = noise.on_sphere(
         grid, seed + 101, frequency=frequency, octaves=FLOW_OCTAVES
     )
@@ -80,6 +84,20 @@ def generate(planet: dict, grid: Grid, seed: int) -> dict:
         "potential": potential,
         "flow": flow * scale * planet["radius"],
     }
+
+
+def well_field(grid: Grid, wells, degree: float) -> numpy.ndarray:
+    lon, lat = (numpy.radians(axis) for axis in grid.centres())
+    width = math.radians(WELL_WIDTH / degree)
+    field = numpy.zeros(lon.shape)
+    for well_lon, well_lat, sign in wells:
+        wlon, wlat = math.radians(well_lon), math.radians(well_lat)
+        cos_angle = numpy.sin(lat) * math.sin(wlat) + numpy.cos(lat) * math.cos(
+            wlat
+        ) * numpy.cos(lon - wlon)
+        angle = numpy.arccos(numpy.clip(cos_angle, -1.0, 1.0))
+        field += sign * WELL_STRENGTH * numpy.exp(-((angle / width) ** 2))
+    return field
 
 
 def velocity(potential, stream, grid: Grid) -> numpy.ndarray:

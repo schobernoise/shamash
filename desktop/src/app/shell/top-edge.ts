@@ -104,7 +104,7 @@ async function fetchHealth(): Promise<Health> {
 
       <div class="sh-mode" role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" title="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
-        <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="go(['/phi'])"></button>
+        <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>
     </div>
 
@@ -153,6 +153,7 @@ export class TopEdge {
   protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
   private readonly url = signal(this.router.url);
   private lastSigma = "";
+  private lastPhi = "";
   private readonly healthResource = resource({ loader: fetchHealth });
   protected readonly health = computed(() => (this.healthResource.hasValue() ? this.healthResource.value() : undefined));
 
@@ -167,7 +168,7 @@ export class TopEdge {
   })();
 
   protected readonly mode = computed(() => (this.url().startsWith("/phi") ? "phi" : "sigma"));
-  protected readonly bodyId = computed(() => /^\/sigma\/(?!lens\/)([^/]+)/.exec(this.url())?.[1] ?? null);
+  protected readonly bodyId = computed(() => /^\/(?:sigma|phi)\/(?!lens\/)([^/]+)/.exec(this.url())?.[1] ?? null);
   protected readonly lensId = computed(() => /^\/sigma\/lens\/([^/]+)/.exec(this.url())?.[1] ?? null);
   protected readonly objects = computed(() => stellarObjects(this.world.entities()));
   protected readonly groups = computed(() => {
@@ -194,6 +195,7 @@ export class TopEdge {
       if (!(event instanceof NavigationEnd)) return;
       this.url.set(event.urlAfterRedirects);
       if (event.urlAfterRedirects.startsWith("/sigma")) this.lastSigma = event.urlAfterRedirects;
+      if (event.urlAfterRedirects.startsWith("/phi")) this.lastPhi = event.urlAfterRedirects;
       this.menu.set(null);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
@@ -230,7 +232,10 @@ export class TopEdge {
   }
 
   protected pick(o: StellarObject): void {
-    if (this.mode() === "phi") return;
+    if (this.mode() === "phi") {
+      if (o.kind !== "star") this.router.navigate(["/phi", o.entity.id, /^\/phi\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "terrain"]);
+      return;
+    }
     const morph = /^\/sigma\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "foundation";
     this.router.navigate(["/sigma", o.entity.id, o.morphs.some((m) => m.key === morph) ? morph : "foundation"]);
   }
@@ -238,6 +243,10 @@ export class TopEdge {
   protected toSigma(): void {
     const first = this.objects()[0];
     this.router.navigateByUrl(this.lastSigma || (first ? `/sigma/${first.entity.id}/foundation` : "/sigma"));
+  }
+
+  protected toPhi(): void {
+    this.router.navigateByUrl(this.lastPhi || "/phi");
   }
 
   protected placed(): void {

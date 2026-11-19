@@ -9,7 +9,24 @@ export interface Tokens {
   hairStrong: string;
   accent: string;
   ground: string;
+  tectonics: string;
+  atmosphere: string;
+  hydrosphere: string;
+  foundation: string;
 }
+
+export const GENERATED_COLOUR: Record<string, keyof Tokens> = {
+  flow: "tectonics",
+  currents: "hydrosphere",
+  "winds-summer": "atmosphere",
+  "winds-winter": "atmosphere",
+  rivers: "hydrosphere",
+  lakes: "hydrosphere",
+  ergs: "foundation",
+  crests: "foundation",
+  roads: "ink",
+  cities: "ink",
+};
 
 const LEADER_PX = 14;
 const SHELF_PX = 70;
@@ -25,6 +42,10 @@ export function readTokens(): Tokens {
     hairStrong: token("--hair-strong"),
     accent: token("--accent"),
     ground: token("--ground"),
+    tectonics: token("--m-tectonics"),
+    atmosphere: token("--m-atmosphere"),
+    hydrosphere: token("--m-hydrosphere"),
+    foundation: token("--m-foundation"),
   };
 }
 
@@ -83,13 +104,14 @@ export function editableStyle(tokens: () => Tokens, layer: string, isSelected: (
   };
 }
 
-export function generatedStyle(tokens: () => Tokens) {
+export function generatedStyle(tokens: () => Tokens, layer: string) {
   return (): Style => {
     const t = tokens();
+    const colour = t[GENERATED_COLOUR[layer] ?? "hairStrong"];
     return new Style({
-      stroke: new Stroke({ color: t.hairStrong, width: 1 }),
+      stroke: new Stroke({ color: colour, width: 1 }),
       fill: new Fill({ color: "rgba(0,0,0,0)" }),
-      image: new Circle({ radius: 1.5, fill: new Fill({ color: t.inkDim }) }),
+      image: new Circle({ radius: 1.5, fill: new Fill({ color: colour }) }),
     });
   };
 }

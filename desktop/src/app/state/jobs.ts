@@ -25,8 +25,12 @@ export class JobState {
     );
   }
 
-  start(steps: string[] | null): void {
-    const asked = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps }) };
+  start(steps: string[] | null, newVariant = false): void {
+    const asked = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ steps, new_variant: newVariant }),
+    };
     this.report(request<Job>(BASE, asked).then(({ body }) => this.follow(body)));
   }
 

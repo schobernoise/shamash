@@ -132,7 +132,7 @@ export class MapEditor {
     if (!name || !this.project || !this.body) return;
     this.basemap = new ImageLayer({
       source: new ImageStatic({
-        url: `${bodyUrl(this.project.name, this.body.id)}/raster/${encodeURIComponent(name)}`,
+        url: this.layerUrl("raster", name),
         projection: codesFor(this.body).raster,
         imageExtent: WHOLE_GLOBE,
         interpolate: true,
@@ -140,6 +140,11 @@ export class MapEditor {
       zIndex: 0,
     });
     this.map.addLayer(this.basemap);
+  }
+
+  private layerUrl(kind: "raster" | "vector", name: string): string {
+    const file = this.body!.layers.find((l) => l.name === name)?.file ?? "";
+    return `${bodyUrl(this.project!.name, this.body!.id)}/${kind}/${encodeURIComponent(name)}?file=${encodeURIComponent(file)}`;
   }
 
   setGenerated(name: string, visible: boolean): void {
@@ -152,11 +157,11 @@ export class MapEditor {
     if (this.generated.has(name) || !this.project || !this.body) return;
     const layer = new VectorLayer({
       source: new VectorSource({
-        url: `${bodyUrl(this.project.name, this.body.id)}/vector/${encodeURIComponent(name)}`,
+        url: this.layerUrl("vector", name),
         format: new GeoJSON({ dataProjection: this.geographic() }),
         wrapX: this.view === "equirectangular",
       }),
-      style: generatedStyle(() => this.tokens),
+      style: generatedStyle(() => this.tokens, name),
       zIndex: 2,
     });
     this.generated.set(name, layer);

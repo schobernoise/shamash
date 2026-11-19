@@ -1,0 +1,440 @@
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
+import { Router } from "@angular/router";
+import type Feature from "ol/Feature";
+import {
+  changeSettings,
+  chooseVariant,
+  describeProject,
+  listProjects,
+  readSettings,
+  readVariants,
+  type BodyInfo,
+  type LayerInfo,
+  type ProjectInfo,
+  type Settings,
+  type Variants,
+} from "../map/api";
+import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
+import { GENERATED_COLOUR } from "../map/styles";
+import { JobState } from "../state/jobs";
+import { ProjectState } from "../state/project";
+import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
+
+const COLOUR_TOKEN: Record<string, string> = {
+  tectonics: "--m-tectonics",
+  atmosphere: "--m-atmosphere",
+  hydrosphere: "--m-hydrosphere",
+  foundation: "--m-foundation",
+  ink: "--ink",
+};
+
+@Component({
+  selector: "sh-phi",
+  host: { "(document:keydown)": "onKey($event)" },
+  template: `
+    <div class="mapping">
+      <div class="stack-wrap">
+        <span class="sh-micro">Layers · {{ body()?.name ?? "—" }}</span>
+        <div class="sh-layers" role="group" aria-label="Layers">
+          @for (s of stackTopDown(); track s.layer.id) {
+            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [title]="s.title" (click)="pick(s.layer.id)">
+              <svg viewBox="0 0 168 72" aria-hidden="true">
+                <path class="plane" d="M30 10 L160 10 L138 50 L8 50 Z" />
+                @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (48 + k * 28) + ' 14 L' + (30 + k * 28) + ' 46'" /> }
+              </svg>
+              <span class="label">
+                <span class="sh-micro">{{ s.layer.name }}</span>
+                <span class="sh-pips">
+                  @for (n of s.numbers; track n) { <i></i> }
+                  @if (s.layer.variants && !s.numbers.length) { <i class="preview"></i> }
+                </span>
+                @if (s.mismatched) { <span class="sh-micro warn" title="Made from an upstream variant that is no longer chosen">!</span> }
+              </span>
+            </button>
+          }
+        </div>
+        <p class="hint">Build order runs bottom to top. A layer shows what its step has written for the chosen variant.</p>
+      </div>
+
+      <div class="mapcol">
+        <div class="variants">
+          @if (current().variants) {
+            <span class="sh-micro">Variants</span>
+            @for (n of numbers(); track n) {
+              <button class="sh-chip" [attr.aria-pressed]="n === chosen()" [disabled]="busy()" (click)="choose(n)">v{{ n }}</button>
+            } @empty {
+              <span class="sh-micro faint">none built yet</span>
+            }
+          } @else {
+            <span class="sh-micro">{{ current().id === "painted" ? "Painted in Inkscape, exported by Build" : "Tectonics has phases, not variants" }}</span>
+          }
+        </div>
+        <div class="mapframe">
+          <div class="mapbox">
+            <div #map class="olmap"></div>
+            <span class="mapbadge sh-micro">{{ badge() }}</span>
+            @if (jobs.running()) {
+              <div class="building"><i [style.width.%]="progress()"></i></div>
+            }
+          </div>
+        </div>
+        <div class="tools">
+          @if (current().variants) {
+            <button class="sh-button go" [disabled]="busy()" (click)="generate(true)">Generate v{{ next() }}</button>
+            @if (numbers().length) {
+              <button class="sh-button" [disabled]="busy()" (click)="generate(false)">Rebuild v{{ chosen() }}</button>
+            }
+          }
+          @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
+        </div>
+        <div class="lensbar">
+          <div class="sh-capsule" role="group" aria-label="Layer lenses">
+            @for (lens of lenses(); track lens.name) {
+              <button class="sh-cell lens sh-micro" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
+            } @empty {
+              <span class="sh-micro faint pad">nothing to show yet</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <aside class="mpanel">
+        <div>
+          <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
+          <h1>{{ current().name }}</h1>
+          <div class="sh-micro status">{{ jobLine() }}</div>
+        </div>
+        @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
+        @for (m of mismatches(); track m) { <p class="hint warn">{{ m }}</p> }
+
+        @if (editLayer(); as edited) {
+          <div class="group">
+            <span class="sh-micro">Editing {{ edited.name }}</span>
+            <div class="row-buttons">
+              <button class="sh-chip" [attr.aria-pressed]="tool() === 'select'" (click)="chooseEdit(edited.name, 'select')">select · move</button>
+              <button class="sh-chip" [attr.aria-pressed]="tool() === 'draw'" (click)="chooseEdit(edited.name, 'draw')">draw {{ edited.geometry === "POINT" ? "point" : "polygon" }}</button>
+              <button class="sh-chip" (click)="chooseEdit(null)">done</button>
+            </div>
+            @if (selected(); as feature) {
+              <span class="sh-micro">fid {{ feature.getId() ?? "unsaved" }}</span>
+              @for (column of edited.columns; track column.name) {
+                <label class="setting"><span class="sh-micro">{{ column.name }}</span>
+                  <input type="text" [value]="draft()[column.name] ?? ''" (input)="setDraft(column.name, $event.target)" /></label>
+              }
+              <div class="row-buttons">
+                <button class="sh-button" (click)="saveProperties()">Save</button>
+                <button class="sh-button" (click)="deleteSelected()">Delete</button>
+              </div>
+            } @else {
+              <p class="hint">{{ tool() === "draw" ? "Click to place vertices, double-click to finish; Esc restarts." : "Click a feature to select it, drag its vertices to move them." }}</p>
+            }
+          </div>
+        } @else if (drawings().length) {
+          <div class="group">
+            <span class="sh-micro">Drawings</span>
+            <div class="row-buttons">
+              @for (d of drawings(); track d.name) { <button class="sh-chip" (click)="chooseEdit(d.name)">edit {{ d.name }}</button> }
+            </div>
+          </div>
+        }
+
+        @if (sectionValues(); as values) {
+          <div class="group">
+            <span class="sh-micro">Settings · {{ current().id }} in map.yml</span>
+            @for (entry of values; track entry[0]) {
+              <label class="setting"><span class="sh-micro">{{ entry[0] }}</span>
+                <input type="number" step="any" [value]="entry[1]" (change)="setSetting(entry[0], $event.target)" /></label>
+            }
+          </div>
+        }
+
+        @if (legend().length) {
+          <div class="legend">
+            <span class="sh-micro">Legend</span>
+            @for (item of legend(); track item.name) { <div><i [style.background]="item.colour"></i>{{ item.name }}</div> }
+          </div>
+        }
+
+        <div class="group">
+          <span class="sh-micro">View</span>
+          <div class="row-buttons">
+            @for (v of VIEWS; track v) { <button class="sh-chip" [attr.aria-pressed]="view() === v" (click)="view.set(v)">{{ v }}</button> }
+          </div>
+          <span class="sh-micro">{{ cursorText() }}</span>
+        </div>
+      </aside>
+    </div>
+  `,
+  styles: `
+    :host { display: block; height: 100%; }
+    .olmap { position: absolute; inset: 0; }
+    .mapbadge { left: auto; right: 14px; }
+    :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 16px; }
+    :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
+    .mapbox { width: 100%; height: 100%; aspect-ratio: auto; }
+    .lens { padding: 0 10px; font-size: 10px; }
+    .pad { padding: 8px 10px; }
+    .faint { color: var(--ink-faint); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    .status { margin-top: 6px; color: var(--accent-ink); }
+    .group { display: grid; gap: 8px; }
+    .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+    .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .setting input { width: 11ch; font: inherit; text-align: right; color: var(--ink); background: var(--surface-inset); border: none; border-radius: var(--radius-cell); padding: 4px 6px; box-shadow: var(--shadow-press); font-variant-numeric: tabular-nums; }
+    .sh-layer .label { align-items: baseline; }
+  `,
+})
+export class PhiPage {
+  protected readonly jobs = inject(JobState);
+  private readonly projectState = inject(ProjectState);
+  private readonly router = inject(Router);
+  readonly bodyParam = input<string>("", { alias: "body" });
+  readonly layerParam = input<string>("terrain", { alias: "layer" });
+  protected readonly VIEWS = VIEWS;
+  protected readonly HATCHES = [0, 1, 2, 3];
+
+  protected readonly project = signal<ProjectInfo | null>(null);
+  protected readonly variants = signal<Variants | null>(null);
+  protected readonly settings = signal<Settings | null>(null);
+  protected readonly view = signal<ViewName>("equirectangular");
+  protected readonly basemap = signal<string | null>(null);
+  protected readonly shown = signal<ReadonlySet<string>>(new Set());
+  protected readonly editing = signal<string | null>(null);
+  protected readonly tool = signal<Tool>("select");
+  protected readonly selected = signal<Feature | null>(null);
+  protected readonly draft = signal<Record<string, string>>({});
+  protected readonly message = signal<string | null>(null);
+  protected readonly cursor = signal<[number, number] | null>(null);
+
+  protected readonly body = computed<BodyInfo | null>(() => {
+    const project = this.project();
+    return project?.bodies.find((b) => b.id === (this.bodyParam() || project.planet)) ?? null;
+  });
+  protected readonly layer = computed(() => (STACK.some((s) => s.id === this.layerParam()) ? this.layerParam() : "terrain"));
+  protected readonly current = computed<StackLayer>(() => STACK.find((s) => s.id === this.layer())!);
+  protected readonly lenses = computed(() => lensesOf(this.current(), this.body()?.layers ?? []));
+  protected readonly drawings = computed(() => this.lenses().filter((l) => l.editable));
+  protected readonly editLayer = computed(() => this.body()?.layers.find((l) => l.editable && l.name === this.editing()) ?? null);
+  protected readonly numbers = computed(() => this.variants()?.steps[this.layer()]?.numbers ?? []);
+  protected readonly chosen = computed(() => this.variants()?.steps[this.layer()]?.chosen ?? 1);
+  protected readonly next = computed(() => Math.max(0, ...this.numbers()) + 1);
+  protected readonly mismatches = computed(() =>
+    (this.variants()?.mismatches ?? []).filter((m) => m.startsWith(`${this.layer()} v`)),
+  );
+  protected readonly stackTopDown = computed(() =>
+    [...STACK].reverse().map((layer) => {
+      const numbers = this.variants()?.steps[layer.id]?.numbers ?? [];
+      const mismatched = (this.variants()?.mismatches ?? []).some((m) => m.startsWith(`${layer.id} v`));
+      const title = layer.variants ? (numbers.length ? `${numbers.length} variant${numbers.length > 1 ? "s" : ""} built` : "Not built yet") : layer.name;
+      return { layer, numbers, mismatched, title };
+    }),
+  );
+  protected readonly sectionValues = computed(() => {
+    const section = this.settings()?.[this.layer()];
+    return section ? Object.entries(section) : null;
+  });
+  protected readonly busy = computed(() => this.jobs.running());
+  protected readonly progress = computed(() => {
+    const step = this.jobs.step();
+    return step ? ((step.number - 1) / step.total) * 100 : 5;
+  });
+  protected readonly badge = computed(() => {
+    if (!this.current().variants) return this.current().name;
+    return this.numbers().length ? `v${this.chosen()} · built` : "not built";
+  });
+  protected readonly jobLine = computed(() => {
+    const job = this.jobs.job();
+    if (!job) return "";
+    const step = this.jobs.step();
+    if (job.state === "running") return step ? `building ${step.number}/${step.total} · ${step.label}` : "building";
+    const error = [...this.jobs.log()].reverse().find((l) => l.level === "ERROR");
+    return job.state === "failed" && error ? `failed · ${error.message}` : `last job ${job.state}`;
+  });
+  protected readonly legend = computed(() =>
+    this.lenses()
+      .filter((l) => l.kind === "vector" && !l.editable && this.shown().has(l.name))
+      .map((l) => ({ name: l.name, colour: `var(${COLOUR_TOKEN[GENERATED_COLOUR[l.name] ?? "ink"]})` })),
+  );
+  protected readonly cursorText = computed(() => {
+    const at = this.cursor();
+    return at ? `lon ${at[0].toFixed(3)} · lat ${at[1].toFixed(3)}` : "lon — · lat —";
+  });
+
+  private readonly target = viewChild.required<ElementRef<HTMLElement>>("map");
+  private readonly ready = signal(false);
+  private editor: MapEditor | null = null;
+  private wasRunning = false;
+
+  constructor() {
+    this.load();
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      this.editor = new MapEditor(this.target().nativeElement, {
+        selected: (feature) => this.select(feature),
+        failed: (error) => this.message.set(error.message),
+        cursor: (at) => this.cursor.set(at),
+      });
+      const theme = new MutationObserver(() => this.editor?.themeChanged());
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      destroyRef.onDestroy(() => {
+        theme.disconnect();
+        this.editor?.dispose();
+      });
+      this.ready.set(true);
+    });
+    effect(() => {
+      const [ready, project, body, view] = [this.ready(), this.project(), this.body(), this.view()];
+      if (ready && project && body) untracked(() => this.show(project, body, view));
+    });
+    effect(() => {
+      const body = this.body();
+      const project = this.project();
+      if (body && project && !this.bodyParam()) this.router.navigate(["/phi", body.id, this.layer()], { replaceUrl: true });
+      if (body && project) untracked(() => this.loadBody(project.name, body.id));
+    });
+    effect(() => {
+      const running = this.jobs.running();
+      if (this.wasRunning && !running) untracked(() => this.load());
+      this.wasRunning = running;
+    });
+    effect(() => {
+      this.layer();
+      untracked(() => this.chooseEdit(null));
+    });
+  }
+
+  protected pick(layer: string): void {
+    const body = this.body();
+    if (body) this.router.navigate(["/phi", body.id, layer]);
+  }
+
+  protected isShown(lens: LayerInfo): boolean {
+    return lens.kind === "raster" ? this.basemap() === lens.name : this.shown().has(lens.name);
+  }
+
+  protected toggle(lens: LayerInfo): void {
+    if (lens.kind === "raster") {
+      this.basemap.set(this.basemap() === lens.name ? null : lens.name);
+      this.editor?.setBasemap(this.basemap());
+      return;
+    }
+    const visible = !this.shown().has(lens.name);
+    this.shown.update((names) => {
+      const next = new Set(names);
+      if (visible) next.add(lens.name);
+      else next.delete(lens.name);
+      return next;
+    });
+    if (lens.editable) this.editor?.setEditableVisible(lens.name, visible);
+    else this.editor?.setGenerated(lens.name, visible);
+  }
+
+  protected choose(number: number): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.run(chooseVariant(project.name, body.id, this.layer(), number).then(() => this.load()));
+  }
+
+  protected generate(newVariant: boolean): void {
+    if (this.projectState.dirty()) {
+      this.message.set("world.yml has unsaved changes: save first (ctrl+s), the build reads the file");
+      return;
+    }
+    this.message.set(null);
+    this.jobs.start([this.layer()], newVariant);
+  }
+
+  protected setSetting(key: string, target: EventTarget | null): void {
+    const [project, body] = [this.project(), this.body()];
+    const value = (target as HTMLInputElement).valueAsNumber;
+    if (!project || !body || Number.isNaN(value)) return;
+    this.run(changeSettings(project.name, body.id, this.layer(), { [key]: value }).then((settings) => this.settings.set(settings)));
+  }
+
+  protected chooseEdit(name: string | null, tool: Tool = "select"): void {
+    if (name && !this.shown().has(name)) this.toggle(this.body()!.layers.find((l) => l.name === name)!);
+    this.editing.set(name);
+    this.tool.set(tool);
+    this.editor?.edit(this.editLayer(), tool);
+  }
+
+  protected deleteSelected(): void {
+    void this.editor?.deleteSelected();
+  }
+
+  protected setDraft(column: string, target: EventTarget | null): void {
+    this.draft.update((draft) => ({ ...draft, [column]: (target as HTMLInputElement).value }));
+  }
+
+  protected saveProperties(): void {
+    const [feature, layer] = [this.selected(), this.editLayer()];
+    if (!feature || !layer) return;
+    try {
+      void this.editor?.saveProperties(feature, typed(layer, this.draft()));
+    } catch (error) {
+      this.message.set((error as Error).message);
+    }
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === "Delete") this.deleteSelected();
+    if (event.key === "Escape" && this.tool() === "draw") this.chooseEdit(this.editing(), "draw");
+  }
+
+  private load(): void {
+    this.run(
+      listProjects().then(async (projects) => {
+        if (!projects.length) throw new Error("no map project is open: open a world folder that has been mapped");
+        this.project.set(await describeProject(projects[0].name));
+      }),
+    );
+  }
+
+  private loadBody(project: string, body: string): void {
+    this.run(Promise.all([readVariants(project, body), readSettings(project, body)]).then(([variants, settings]) => {
+      this.variants.set(variants);
+      this.settings.set(settings);
+    }));
+  }
+
+  private run(action: Promise<unknown>): void {
+    action.catch((error: Error) => this.message.set(error.message));
+  }
+
+  private select(feature: Feature | null): void {
+    this.selected.set(feature);
+    const layer = this.editLayer();
+    this.draft.set(Object.fromEntries((layer?.columns ?? []).map((c) => [c.name, String(feature?.get(c.name) ?? "")])));
+  }
+
+  private show(project: ProjectInfo, body: BodyInfo, view: ViewName): void {
+    const editor = this.editor!;
+    const names = new Set(body.layers.map((l) => l.name));
+    if (!this.basemap() || !names.has(this.basemap()!)) this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
+    editor.show(project, body, view);
+    editor.setBasemap(this.basemap());
+    for (const layer of body.layers) {
+      const visible = this.shown().has(layer.name);
+      if (layer.editable) editor.setEditableVisible(layer.name, visible);
+      else if (layer.kind === "vector" && visible) editor.setGenerated(layer.name, true);
+    }
+    editor.edit(this.editLayer(), this.tool());
+  }
+}
+
+function typed(layer: LayerInfo, draft: Record<string, string>): Record<string, unknown> {
+  return Object.fromEntries(
+    layer.columns.map(({ name, type }) => {
+      const text = draft[name]?.trim() ?? "";
+      if (text === "") return [name, null];
+      if (type === "TEXT") return [name, text];
+      const number = Number(text);
+      if (Number.isNaN(number) || (type === "INTEGER" && !Number.isInteger(number))) {
+        throw new Error(`${name} must be ${type === "INTEGER" ? "a whole number" : "a number"}, not ${JSON.stringify(text)}`);
+      }
+      return [name, number];
+    }),
+  );
+}

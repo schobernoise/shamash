@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world:lens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A lens on one entity: data assembled from several objects
+         * @description Send a world, get back the arrays a lens draws: too large to send with every compute.
+         */
+        post: operations["world_lens_v1_world_lens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schema/entities": {
         parameters: {
             query?: never;
@@ -1467,6 +1487,64 @@ export interface operations {
                     "application/json": components["schemas"]["CrsEnvelope"];
                     "application/yaml": unknown;
                     "text/plain": unknown;
+                };
+            };
+            /** @description Body sent as something other than JSON or YAML. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The world is unreadable: malformed payload, unknown entity type, missing required field, wrong-dimension unit, or a reference to an entity that isn't there. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    world_lens_v1_world_lens_post: {
+        parameters: {
+            query: {
+                /** @description The entity the lens looks at. */
+                entity_id: string;
+                /** @description seasons (a Planet: insolation by latitude over the year) or plant-colour (a Biosphere: its star's light at the top of the atmosphere and the surface, and the leaves' reflectance). */
+                lens: "seasons" | "plant-colour";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorldEnvelope"];
+                "application/yaml": components["schemas"]["WorldEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/yaml": unknown;
                 };
             };
             /** @description Body sent as something other than JSON or YAML. */

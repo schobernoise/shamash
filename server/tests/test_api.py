@@ -1,3 +1,4 @@
+import math
 import unittest
 from unittest import mock
 
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 
 import shamash as sh
 import shamash_server as srv
-from tests.worlds import computed, quiet_logging
+from tests.worlds import computed, quiet_logging, seed_world
 
 SEED_YAML = sh.services.BaseService.default_world_path().read_bytes()
 
@@ -370,3 +371,45 @@ class MainSequence(unittest.TestCase):
         self.assertAlmostEqual(nearest["temperature"], 5771, delta=50)
         self.assertTrue(nearest["supports_life"])
         self.assertEqual(data["references"][0]["name"], "Sun")
+
+
+class Lens(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        self.client = TestClient(srv.create_app())
+
+    def lens(self, entity_id: str, lens: str):
+        return self.client.post(
+            "/v1/world:lens",
+            params={"entity_id": entity_id, "lens": lens},
+            json=seed_world(),
+        )
+
+    def test_seasons_and_plant_colour_come_as_arrays(self):
+        seasons = self.lens("earth", "seasons").json()
+        self.assertEqual(len(seasons["insolation"]), seasons["steps"])
+        self.assertEqual(len(seasons["insolation"][0]), len(seasons["latitudes"]))
+        self.assertTrue(
+            all(math.isfinite(v) for row in seasons["insolation"] for v in row)
+        )
+        biosphere = next(
+            e["id"]
+            for e in seed_world()["world"]["entities"]
+            if e["type"] == "Biosphere"
+        )
+        colour = self.lens(biosphere, "plant-colour").json()
+        self.assertEqual(len(colour["wavelengths_nm"]), len(colour["leaf_reflectance"]))
+
+    def test_an_unknown_lens_or_the_wrong_entity_is_422(self):
+        for entity_id, lens in (
+            ("earth", "weather"),
+            ("sol", "seasons"),
+            ("earth", "plant-colour"),
+        ):
+            with self.subTest(entity_id=entity_id, lens=lens):
+                refused = self.lens(entity_id, lens)
+                self.assertEqual(
+                    (refused.status_code, refused.json()["error"]["code"]),
+                    (422, "INVALID_LENS"),
+                )
+        self.assertEqual(self.lens("nobody", "seasons").status_code, 422)

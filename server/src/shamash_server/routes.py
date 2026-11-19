@@ -458,6 +458,65 @@ async def world_crs(
     return Response(content=srv.payload.render(body, media_out), media_type=media_out)
 
 
+def _lens(data: Dict[str, Any], entity_id: str, lens: str) -> Dict[str, Any]:
+    known = sh.services.lenses.LENSES
+    if lens not in known:
+        raise srv.errors.InvalidLensError(
+            lens, entity_id, "no lens {!r}; there are {}".format(lens, ", ".join(known))
+        )
+    wanted, compute = known[lens]
+    with sh.god.scope():
+        sh.services.Worldloader().load_data(data)
+        entity = sh.god.summons(entity_id)
+        if type(entity).__name__ != wanted:
+            raise srv.errors.InvalidLensError(
+                lens,
+                entity_id,
+                "the {} lens takes a {}; {} is a {}".format(
+                    lens, wanted, entity_id, type(entity).__name__
+                ),
+            )
+        return {"lens": lens, "entity_id": entity_id, **compute(entity_id)}
+
+
+@v1.post(
+    "/world:lens",
+    summary="A lens on one entity: data assembled from several objects",
+    response_class=Response,
+    responses={200: {"content": _WORLD_CONTENT}, **_ERRORS},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+                "application/yaml": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+            },
+        }
+    },
+)
+async def world_lens(
+    request: Request,
+    entity_id: str = Query(..., description="The entity the lens looks at."),
+    lens: str = Query(
+        ...,
+        description="seasons (a Planet: insolation by latitude over the year) or "
+        "plant-colour (a Biosphere: its star's light at the top of the "
+        "atmosphere and the surface, and the leaves' reflectance).",
+        json_schema_extra={"enum": list(sh.services.lenses.LENSES)},
+    ),
+) -> Response:
+    """Send a world, get back the arrays a lens draws: too large to send with every compute."""
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    body = await run_in_threadpool(_lens, data, entity_id, lens)
+    return Response(content=srv.payload.render(body, media_out), media_type=media_out)
+
+
 @v1.get(
     "/schema/entities",
     tags=["meta"],

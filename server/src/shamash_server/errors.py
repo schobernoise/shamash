@@ -9,6 +9,7 @@ DEFAULT_STATUS = 500
 STORAGE = sh.utils.enums.ErrorCategory.APPLICATION + 20
 PROJECTS = sh.utils.enums.ErrorCategory.APPLICATION + 30
 JOBS = sh.utils.enums.ErrorCategory.APPLICATION + 40
+LENSES = sh.utils.enums.ErrorCategory.APPLICATION + 50
 
 
 class UnsupportedMediaTypeError(sh.core.exceptions.AppError):
@@ -208,6 +209,17 @@ class SettingRejectedError(sh.core.exceptions.AppError):
         )
 
 
+class InvalidLensError(sh.core.exceptions.AppError):
+    def __init__(self, lens: str, entity_id: str, reason: str) -> None:
+        super().__init__(
+            message=reason,
+            error_code="INVALID_LENS",
+            status_code=LENSES,
+            details={"lens": lens, "entity_id": entity_id},
+            log_level=logging.DEBUG,
+        )
+
+
 class JobRunningError(sh.core.exceptions.AppError):
     def __init__(self, job_id: int) -> None:
         super().__init__(
@@ -303,6 +315,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     JobNotFoundError: 404,
     JobNotRunningError: 409,
     UnknownBuildStepError: 422,
+    InvalidLensError: 422,
     JobProgramMissingError: 500,
     sh.core.exceptions.FileError: 500,
     sh.core.exceptions.ConfigurationError: 500,

@@ -70,6 +70,10 @@ class Project:
             reasons.append("drawings not exported")
         return reasons
 
+    @property
+    def mismatches(self) -> list:
+        return [m for b in self.bodies for m in sh.services.variants.mismatches(self.directory, b)] if self.manifest else []
+
 
 def newer(source: Path, derived: Path) -> bool:
     return source.is_file() and (not derived.is_file() or source.stat().st_mtime > derived.stat().st_mtime)

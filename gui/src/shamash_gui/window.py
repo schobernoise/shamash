@@ -162,8 +162,10 @@ class Window(QWidget):
         self.project = project
         self.watcher.watch(project)
         self.project_name.setText(project.directory.name)
-        self.changed_marker.setText("~" if project.stale else "")
-        info.attach(self.changed_marker, info.of_gui("out of date", tuple("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale)))
+        self.changed_marker.setText("~" if project.stale or project.mismatches else "")
+        info.attach(self.changed_marker, info.of_gui("out of date", tuple("{}: {}".format(reason, projects.STALE_REASONS[reason]) for reason in project.stale) + tuple(
+            "{}: rerun that step, or choose the matching variant with shamash map choose".format(m) for m in project.mismatches
+        )))
         self.show_job_state()
         for page in self.pages.values():
             page.show_project(project)

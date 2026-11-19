@@ -292,6 +292,39 @@ def set_settings(
     return settings(name, body_id)
 
 
+def wells(name: str, body_id: str) -> List[Dict[str, Any]]:
+    _, entry = _body(name, body_id)
+    return list(entry.get("wells", []))
+
+
+def set_wells(name: str, body_id: str, given: list) -> List[Dict[str, Any]]:
+    directory, _ = _body(name, body_id)
+    with _writes:
+        try:
+            sh.services.cartography.set_body_wells(directory, body_id, given)
+        except sh.core.exceptions.MapProjectError as error:
+            raise srv.errors.SettingRejectedError(
+                "wells", _relative(error.message)
+            ) from error
+    return wells(name, body_id)
+
+
+def frames(name: str, body_id: str) -> Dict[str, Any]:
+    directory, _ = _body(name, body_id)
+    return sh.services.tectonics.frames(directory, body_id)
+
+
+def frame(name: str, body_id: str, time: int, layer: str) -> Path:
+    directory, _ = _body(name, body_id)
+    latest = sh.services.tectonics.phases(directory, body_id)[-1]
+    path = latest / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
+    if layer not in ("plates", "continents") or not path.is_file():
+        raise srv.errors.LayerNotFoundError(
+            name, body_id, "{} at {} Ma".format(layer, time), "frame"
+        )
+    return path
+
+
 def _body(name: str, body_id: str) -> tuple:
     directory, manifest = _project(name)
     if body_id not in manifest["bodies"]:

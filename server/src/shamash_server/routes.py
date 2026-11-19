@@ -991,6 +991,61 @@ async def choose_variant(
 
 
 @v1.get(
+    "/projects/{project}/bodies/{body}/wells",
+    tags=["projects"],
+    summary="A body's convection wells",
+    responses=_PROJECT_ERRORS,
+)
+async def body_wells(project: str, body: str) -> dict:
+    """The upwellings and downwellings in the body's map.yml that `map plates` follows."""
+    return {"wells": await run_in_threadpool(srv.projects.wells, project, body)}
+
+
+@v1.put(
+    "/projects/{project}/bodies/{body}/wells",
+    tags=["projects"],
+    summary="Replace the convection wells",
+    responses={
+        **_PROJECT_ERRORS,
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A well core refuses (SETTING_REJECTED).",
+        },
+    },
+)
+async def replace_wells(project: str, body: str, given: srv.schemas.Wells) -> dict:
+    """Write them to the body's map.yml; comments stay. Takes effect at the next `map plates`."""
+    wells = [well.model_dump() for well in given.wells]
+    return {"wells": await run_in_threadpool(srv.projects.set_wells, project, body, wells)}
+
+
+@v1.get(
+    "/projects/{project}/bodies/{body}/tectonics/frames",
+    tags=["projects"],
+    summary="The reconstructed moments",
+    responses=_PROJECT_ERRORS,
+)
+async def tectonic_frames(project: str, body: str) -> dict:
+    """The latest phase and the times (Ma, ascending) its reconstruction wrote."""
+    return await run_in_threadpool(srv.projects.frames, project, body)
+
+
+@v1.get(
+    "/projects/{project}/bodies/{body}/tectonics/frames/{time}/{layer}",
+    tags=["projects"],
+    summary="One reconstructed moment",
+    response_class=FileResponse,
+    responses=_PROJECT_ERRORS,
+)
+async def tectonic_frame(project: str, body: str, time: int, layer: str) -> FileResponse:
+    """The plates or continents of that moment as GeoJSON."""
+    return FileResponse(
+        await run_in_threadpool(srv.projects.frame, project, body, time, layer),
+        media_type=_GEOJSON,
+    )
+
+
+@v1.get(
     "/projects/{project}/bodies/{body}/settings",
     tags=["projects"],
     summary="A body's map settings",
@@ -1237,7 +1292,9 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 )
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
-    job = await run_in_threadpool(srv.jobs.start, asked.steps, asked.new_variant)
+    job = await run_in_threadpool(
+        srv.jobs.start, asked.steps, asked.new_variant, asked.plates
+    )
     return job.describe()
 
 

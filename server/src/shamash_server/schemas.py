@@ -128,6 +128,12 @@ class JobRequest(BaseModel):
         description="Names from /v1/schema/build-steps, run in the build's "
         "order. Left out or null: every step.",
     )
+    plates: bool = Field(
+        default=False,
+        description="Run `shamash map plates <dir> --overwrite` instead of a build: "
+        "phase-1's plates generated anew from the convection and its wells; a "
+        "drawn plates.gpkg is kept as plates.gpkg.bak. steps is ignored.",
+    )
     new_variant: bool = Field(
         default=False,
         description="Run the one step given as `shamash map <step> --new-variant`: "
@@ -141,6 +147,20 @@ class VariantChoice(BaseModel):
     """The variant a body uses from now on."""
 
     number: int = Field(ge=1, description="As in 2 for v2.")
+
+
+class Well(BaseModel):
+    """An upwelling or downwelling the generated plates follow."""
+
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+    kind: str = Field(description="up or down.")
+
+
+class Wells(BaseModel):
+    """A body's convection wells, replacing the ones in its map.yml."""
+
+    wells: List[Well]
 
 
 class SettingValues(BaseModel):

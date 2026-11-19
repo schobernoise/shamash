@@ -206,6 +206,32 @@ class Projects(unittest.TestCase):
                 )
                 self.assertNotIn(str(self.root), refused.json()["error"]["message"])
 
+    def test_wells_are_written_to_map_yml_and_refused_when_wrong(self):
+        wells = "/v1/projects/earth/bodies/earth/wells"
+        self.assertEqual(self.client.get(wells).json(), {"wells": []})
+        given = [{"lon": -60.0, "lat": 20.0, "kind": "up"}]
+        self.assertEqual(self.client.put(wells, json={"wells": given}).json(), {"wells": given})
+        self.assertIn("kind: up", (self.root / "earth" / "earth" / "map.yml").read_text())
+        refused = self.client.put(wells, json={"wells": [{"lon": 0, "lat": 0, "kind": "sideways"}]})
+        self.assertEqual(
+            (refused.status_code, refused.json()["error"]["code"]), (422, "SETTING_REJECTED")
+        )
+        self.assertEqual(self.client.put(wells, json={"wells": [{"lon": 0, "lat": 95, "kind": "up"}]}).status_code, 422)
+
+    def test_frames_list_the_reconstruction_and_serve_its_files(self):
+        frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
+        self.assertEqual(self.client.get(frames).json(), {"phase": "phase-1", "times": []})
+        reconstructed = self.root / "earth" / "earth" / "tectonics" / "phase-1" / "reconstructed"
+        reconstructed.mkdir(parents=True)
+        for t in (0, 10):
+            (reconstructed / "plates_{}Ma.geojson".format(t)).write_text('{"type": "FeatureCollection", "features": []}')
+        self.assertEqual(self.client.get(frames).json()["times"], [0, 10])
+        served = self.client.get(frames + "/10/plates")
+        self.assertEqual((served.status_code, served.json()["type"]), (200, "FeatureCollection"))
+        for missing in ("/20/plates", "/10/continents", "/10/secrets"):
+            with self.subTest(url=missing):
+                self.assertEqual(self.client.get(frames + missing).status_code, 404)
+
     def test_a_project_outside_the_root_is_never_opened(self):
         (self.root.parent / "earth").mkdir()
         shutil.copy(self.root / "earth" / "earth" / "map.yml", self.root.parent / "earth")

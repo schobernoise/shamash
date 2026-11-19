@@ -100,14 +100,18 @@ def running() -> Job | None:
     return next((job for job in _jobs.values() if job.state == RUNNING), None)
 
 
-def start(steps: List[str] | None, new_variant: bool = False) -> Job:
+def start(
+    steps: List[str] | None, new_variant: bool = False, plates: bool = False
+) -> Job:
     directory = srv.projects.open_project()
-    command = (
-        _new_variant(directory, steps)
-        if new_variant
-        else _build(directory, _checked(steps))
-    )
-    chosen = steps
+    if plates:
+        command, chosen = [cli(), "map", "plates", str(directory), "--overwrite"], [
+            "plates"
+        ]
+    elif new_variant:
+        command, chosen = _new_variant(directory, steps), steps
+    else:
+        command, chosen = _build(directory, _checked(steps)), steps
     with _starting:
         active = running()
         if active:

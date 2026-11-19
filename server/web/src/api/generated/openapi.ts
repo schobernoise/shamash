@@ -437,6 +437,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/bodies/{body}/wells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A body's convection wells
+         * @description The upwellings and downwellings in the body's map.yml that `map plates` follows.
+         */
+        get: operations["body_wells_v1_projects__project__bodies__body__wells_get"];
+        /**
+         * Replace the convection wells
+         * @description Write them to the body's map.yml; comments stay. Takes effect at the next `map plates`.
+         */
+        put: operations["replace_wells_v1_projects__project__bodies__body__wells_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/tectonics/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reconstructed moments
+         * @description The latest phase and the times (Ma, ascending) its reconstruction wrote.
+         */
+        get: operations["tectonic_frames_v1_projects__project__bodies__body__tectonics_frames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/bodies/{body}/tectonics/frames/{time}/{layer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One reconstructed moment
+         * @description The plates or continents of that moment as GeoJSON.
+         */
+        get: operations["tectonic_frame_v1_projects__project__bodies__body__tectonics_frames__time___layer__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/bodies/{body}/settings": {
         parameters: {
             query?: never;
@@ -836,6 +900,12 @@ export interface components {
              */
             steps?: string[] | null;
             /**
+             * Plates
+             * @description Run `shamash map plates <dir> --overwrite` instead of a build: phase-1's plates generated anew from the convection and its wells; a drawn plates.gpkg is kept as plates.gpkg.bak. steps is ignored.
+             * @default false
+             */
+            plates: boolean;
+            /**
              * New Variant
              * @description Run the one step given as `shamash map <step> --new-variant`: each body's chosen variant is copied to the next number, chosen, and rebuilt there. Only terrain, climate, erosion, hydrology, deserts and networks have variants.
              * @default false
@@ -928,6 +998,29 @@ export interface components {
              * @description As in 2 for v2.
              */
             number: number;
+        };
+        /**
+         * Well
+         * @description An upwelling or downwelling the generated plates follow.
+         */
+        Well: {
+            /** Lon */
+            lon: number;
+            /** Lat */
+            lat: number;
+            /**
+             * Kind
+             * @description up or down.
+             */
+            kind: string;
+        };
+        /**
+         * Wells
+         * @description A body's convection wells, replacing the ones in its map.yml.
+         */
+        Wells: {
+            /** Wells */
+            wells: components["schemas"]["Well"][];
         };
         /**
          * World
@@ -2299,6 +2392,252 @@ export interface operations {
                 };
             };
             /** @description No such project, body, step with variants or variant (PROJECT_NOT_FOUND, LAYER_NOT_FOUND, VARIANT_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    body_wells_v1_projects__project__bodies__body__wells_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replace_wells_v1_projects__project__bodies__body__wells_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Wells"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A well core refuses (SETTING_REJECTED). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tectonic_frames_v1_projects__project__bodies__body__tectonics_frames_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Our fault. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SHAMASH_PROJECT_ROOT is not set (PROJECTS_DISABLED). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tectonic_frame_v1_projects__project__bodies__body__tectonics_frames__time___layer__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                body: string;
+                time: number;
+                layer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such project, body or layer (PROJECT_NOT_FOUND, LAYER_NOT_FOUND). */
             404: {
                 headers: {
                     [name: string]: unknown;

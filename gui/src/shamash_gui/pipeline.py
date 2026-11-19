@@ -52,7 +52,7 @@ def drawing(directory: Path, body_id: str) -> Path:
 
 
 def svg(directory: Path, body_id: str) -> Path:
-    return directory / body_id / "map.svg"
+    return sh.services.cartography.template_path(directory, body_id)
 
 
 def png(directory: Path, body_id: str) -> Path:
@@ -73,7 +73,7 @@ def nothing_missing(directory: Path, body_id: str, entry: dict) -> None:
 
 
 def qgz(directory: Path, body_id: str) -> Path:
-    return directory / "qgis" / "{}.qgz".format(body_id)
+    return sh.services.cartography.qgis_folder(directory, body_id) / "{}.qgz".format(body_id)
 
 
 def blend(directory: Path, body_id: str) -> Path:

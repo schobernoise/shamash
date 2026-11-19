@@ -111,7 +111,7 @@ class HomePage(QWidget):
     def open_qgis(self) -> None:
         path = self.main.project.qgz(self.qgis.body.currentText())
         if not path.is_file():
-            sh.logger.warning("no qgis/%s yet: Generate World Map > build everything", path.name)
+            sh.logger.warning("no %s yet: Generate World Map > build everything", path)
             return
         self.launch("qgis", path)
 

@@ -39,10 +39,10 @@ class Project:
         return list(self.manifest["bodies"]) if self.manifest else []
 
     def svg(self, body_id: str) -> Path:
-        return self.directory / body_id / "map.svg"
+        return sh.services.cartography.template_path(self.directory, body_id)
 
     def qgz(self, body_id: str) -> Path:
-        return self.directory / "qgis" / "{}.qgz".format(body_id)
+        return sh.services.cartography.qgis_folder(self.directory, body_id) / "{}.qgz".format(body_id)
 
     @property
     def blend(self) -> Path:
@@ -66,7 +66,7 @@ class Project:
         if self.is_project and self.world and self.world.is_file():
             if self.drawn_worlds != {sh.services.cartography.world_digest(self.world)}:
                 reasons.append("world changed")
-        if any(newer(self.svg(b), self.svg(b).with_name("map.png")) for b in self.bodies):
+        if any(newer(self.svg(b), self.directory / b / "map.png") for b in self.bodies):
             reasons.append("drawings not exported")
         return reasons
 

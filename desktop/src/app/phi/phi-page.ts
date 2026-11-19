@@ -9,7 +9,9 @@ import {
   listProjects,
   frameUrl,
   readFrames,
+  readPreviews,
   readSettings,
+  startPreview,
   readVariants,
   readWells,
   writeWells,
@@ -28,6 +30,9 @@ import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WatchState } from "../state/watch";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
+
+const PREVIEWED = ["tectonics", "terrain", "climate"];
+const PREVIEW_DEBOUNCE_MS = 800;
 
 const COLOUR_TOKEN: Record<string, string> = {
   tectonics: "--m-tectonics",
@@ -132,6 +137,9 @@ const COLOUR_TOKEN: Record<string, string> = {
           <h1>{{ current().name }}</h1>
           <button class="sh-micro status" title="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}</button>
         </div>
+        @if (showsPreview()) {
+          <p class="hint">A preview at a coarse resolution, from the current settings. {{ current().variants ? "Generate v" + next() + " builds it at the settings' resolution." : "Regenerate plates builds them at full resolution." }}</p>
+        }
         @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
         @for (m of mismatches(); track m) { <p class="hint warn">{{ m }}</p> }
 
@@ -307,7 +315,10 @@ export class PhiPage {
   protected readonly draft = signal<Record<string, string>>({});
   protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
-  protected readonly frames = signal<Frames>({ phase: "", times: [] });
+  protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false });
+  protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
+  private previewTimer = 0;
+  private previewedKey = "";
   protected readonly frameSlot = signal(0);
   protected readonly playing = signal(false);
   protected readonly wells = signal<Well[]>([]);
@@ -361,9 +372,21 @@ export class PhiPage {
     const step = this.jobs.step();
     return step ? ((step.number - 1) / step.total) * 100 : 5;
   });
+  protected readonly built = computed(() =>
+    this.layer() === "tectonics" ? this.frames().times.length > 0 && !this.frames().preview : this.numbers().length > 0,
+  );
+  protected readonly previewable = computed(() => PREVIEWED.includes(this.layer()));
+  protected readonly showsPreview = computed(
+    () =>
+      !this.built() &&
+      ((this.layer() === "tectonics" && this.frames().preview) || (this.body()?.layers ?? []).some((l) => l.step === this.layer() && l.preview)),
+  );
   protected readonly badge = computed(() => {
+    const preview = this.previewing();
+    if (preview?.running && preview.step === this.layer()) return "previewing…";
+    if (this.showsPreview()) return "preview · coarse";
     if (!this.current().variants) return this.current().name;
-    return this.numbers().length ? `v${this.chosen()} · built` : "not built";
+    return this.numbers().length ? `v${this.chosen()} · built` : this.previewable() ? "no preview yet" : "not built";
   });
   protected readonly jobLine = computed(() => {
     const job = this.jobs.job();
@@ -412,6 +435,15 @@ export class PhiPage {
     effect(() => {
       const body = this.body();
       if (body && this.shownKey === untracked(this.showKey)) untracked(() => this.refreshed(body));
+    });
+    effect(() => {
+      const [project, body, layer, built, running] = [this.project(), this.body(), this.layer(), this.built(), this.jobs.running()];
+      const known = layer === "tectonics" ? this.frames().phase !== "" : this.variants() !== null;
+      if (!project || !body || running || built || !known || !PREVIEWED.includes(layer)) return;
+      const key = `${project.name}/${body.id}/${layer}`;
+      if (key === this.previewedKey) return;
+      this.previewedKey = key;
+      untracked(() => this.requestPreview(body.id, layer));
     });
     effect(() => {
       const print = this.watch.fingerprint();
@@ -605,7 +637,33 @@ export class PhiPage {
     const [project, body] = [this.project(), this.body()];
     const value = (target as HTMLInputElement).valueAsNumber;
     if (!project || !body || Number.isNaN(value)) return;
-    this.run(changeSettings(project.name, body.id, this.layer(), { [key]: value }).then((settings) => this.settings.set(settings)));
+    this.run(
+      changeSettings(project.name, body.id, this.layer(), { [key]: value }).then((settings) => {
+        this.settings.set(settings);
+        if (this.previewable() && !this.built()) this.requestPreview(body.id, this.layer());
+      }),
+    );
+  }
+
+  private requestPreview(body: string, step: string): void {
+    clearTimeout(this.previewTimer);
+    this.previewTimer = window.setTimeout(() => {
+      this.previewing.set({ body, step, error: null, running: true });
+      this.run(startPreview(body, step).then(() => this.followPreview(body, step)));
+    }, PREVIEW_DEBOUNCE_MS);
+  }
+
+  private async followPreview(body: string, step: string): Promise<void> {
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const latest = (await readPreviews()).find((p) => p.body === body);
+      if (!latest || latest.step !== step || latest.state === "replaced") return;
+      if (latest.state === "running") continue;
+      this.previewing.set({ body, step, error: latest.error, running: false });
+      if (latest.state === "failed") this.message.set(`Preview of ${step} failed: ${latest.error ?? "see the server log"}`);
+      this.load();
+      return;
+    }
   }
 
   protected chooseEdit(name: string | null, tool: Tool = "select"): void {

@@ -10,6 +10,7 @@ export interface LayerInfo {
   file: string;
   etag: string | null;
   step: string | null;
+  preview: boolean;
 }
 
 export interface BodyInfo {
@@ -84,6 +85,22 @@ export interface Well {
 export interface Frames {
   phase: string;
   times: number[];
+  preview: boolean;
+}
+
+export interface Preview {
+  body: string;
+  step: string;
+  state: "running" | "done" | "failed" | "replaced";
+  error: string | null;
+}
+
+export async function startPreview(body: string, step: string): Promise<Preview> {
+  return (await request<Preview>(`/v1/project/previews/${encodeURIComponent(body)}/${encodeURIComponent(step)}`, { method: "POST" })).body;
+}
+
+export async function readPreviews(): Promise<Preview[]> {
+  return (await request<{ previews: Preview[] }>("/v1/project/previews")).body.previews;
 }
 
 export async function readWells(project: string, body: string): Promise<Well[]> {

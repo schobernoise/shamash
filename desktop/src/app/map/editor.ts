@@ -28,6 +28,8 @@ export interface EditorEvents {
   cursor(lonLat: [number, number] | null): void;
 }
 
+const PREVIEW_OPACITY = 0.6;
+
 function codesFor(body: BodyInfo): Record<ViewName | "geographic" | "raster", string> {
   const base = `shamash:${body.id}`;
   return {
@@ -142,6 +144,7 @@ export class MapEditor {
         interpolate: true,
       }),
       zIndex: 0,
+      opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
     });
     this.map.addLayer(this.basemap);
   }
@@ -150,6 +153,10 @@ export class MapEditor {
     const layer = this.body!.layers.find((l) => l.name === name);
     const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
     return `${bodyUrl(this.project!.name, this.body!.id)}/${kind}/${encodeURIComponent(name)}?${version}`;
+  }
+
+  private isPreview(name: string): boolean {
+    return this.body?.layers.find((l) => l.name === name)?.preview ?? false;
   }
 
   refresh(body: BodyInfo): void {
@@ -186,6 +193,7 @@ export class MapEditor {
       }),
       style: generatedStyle(() => this.tokens, name),
       zIndex: 2,
+      opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
     });
     this.generated.set(name, layer);
     this.map.addLayer(layer);

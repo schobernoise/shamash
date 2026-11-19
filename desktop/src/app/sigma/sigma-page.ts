@@ -5,7 +5,14 @@ import { ApiError } from "@web/api/client";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 import { WorldState } from "../state/world";
+import { numberOf } from "./drawing";
+import { AtmosphereFigure } from "./figures/atmosphere";
+import { BiosphereFigure } from "./figures/biosphere";
+import { editNumber } from "./figures/frame";
+import { MagnetosphereFigure } from "./figures/magnetosphere";
+import { TectonicsFigure } from "./figures/tectonics";
 import { FoundationFigure } from "./foundation-figure";
+import { HrDiagram } from "./hr-diagram";
 import { Field } from "./field";
 import { MassStrip } from "./mass-strip";
 import { MORPH_TYPES, addableTypes, stellarObjects } from "./model";
@@ -16,16 +23,25 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [CreateForm, Field, FoundationFigure, MassStrip, Readout],
+  imports: [AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, Readout, TectonicsFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
         <div class="rail-wrap">
           <div class="rail-switch" role="group" aria-label="Objects or lenses">
-            <button aria-pressed="true" title="Morphological objects"></button>
-            <button aria-pressed="false" disabled title="Object lenses come later"></button>
+            <button [attr.aria-pressed]="!lens()" title="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
+            <button [attr.aria-pressed]="lens()" [disabled]="o.kind !== 'star'" [title]="o.kind === 'star' ? 'Lenses' : 'Object lenses of planets and moons come later'"
+                    (click)="router.navigate(['/sigma', o.entity.id, 'main-sequence'])"></button>
           </div>
-          <span class="sh-micro rail-kind">Objects</span>
+          <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
+          @if (lens()) {
+            <div class="sh-rail" role="group" aria-label="Object lenses">
+              <button class="sh-tile" aria-pressed="true" aria-label="Main sequence" style="--tile-color: var(--accent)">
+                <span [innerHTML]="tiles['spectrum']"></span><span class="name sh-micro">Main sequence</span>
+              </button>
+              <span></span>
+            </div>
+          } @else {
           <div class="sh-rail" role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
@@ -37,11 +53,22 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <button class="sh-tile add" aria-label="Add a morphological object" [disabled]="!addable().length"
                     [title]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
           </div>
+          }
         </div>
 
         <div class="figure">
-          @if (morph()?.key === "foundation") {
+          @if (lens()) {
+            <sh-hr-diagram class="hr" [mass]="starMass()" (massChange)="setStarMass($event)" />
+          } @else if (morph()?.key === "foundation") {
             <sh-foundation-figure [entity]="o.entity" (go)="router.navigate(['/sigma', $event, 'foundation'])" />
+          } @else if (morph()?.key === "magnetosphere") {
+            <sh-magnetosphere-figure [entity]="morph()!.entities[0]" />
+          } @else if (morph()?.key === "atmosphere") {
+            <sh-atmosphere-figure [entity]="morph()!.entities[0]" />
+          } @else if (morph()?.key === "tectonics") {
+            <sh-tectonics-figure [entity]="morph()!.entities[0]" />
+          } @else if (morph()?.key === "biosphere") {
+            <sh-biosphere-figure [entity]="morph()!.entities[0]" />
           } @else if (morph(); as m) {
             <div class="placeholder">
               <span class="tile" [innerHTML]="tiles[m.key]"></span>
@@ -57,7 +84,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
         </div>
 
         <section class="panel">
-          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ morph()?.name }}</div>
+          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ lens() ? "Lens · Main sequence" : morph()?.name }}</div>
           <h1 class="obj-name" [class.star]="o.kind === 'star'">{{ o.name }}</h1>
           @if (morph()?.key === "foundation") {
             <sh-mass-strip [entity]="o.entity" />
@@ -105,6 +132,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
     .remove { margin-top: 36px; }
     .missing { padding: 40px; }
     .figure { position: relative; }
+    .hr { width: min(100%, 760px); padding: 0 16px; }
   `,
 })
 export class SigmaPage {
@@ -119,9 +147,14 @@ export class SigmaPage {
   );
 
   protected readonly object = computed(() => stellarObjects(this.world.entities()).find((o) => o.entity.id === this.body()));
+  protected readonly lens = computed(() => this.morphKey() === "main-sequence" && this.object()?.kind === "star");
   protected readonly morph = computed(() => {
     const morphs = this.object()?.morphs ?? [];
     return morphs.find((m) => m.key === this.morphKey()) ?? morphs.at(0);
+  });
+  protected readonly starMass = computed(() => {
+    const star = this.object()?.entity;
+    return star ? numberOf(star, "mass") : null;
   });
   protected readonly addable = computed(() => {
     const o = this.object();
@@ -142,6 +175,11 @@ export class SigmaPage {
       const first = stellarObjects(this.world.entities())[0];
       if (!this.body() && first) this.router.navigate(["/sigma", first.entity.id, "foundation"], { replaceUrl: true });
     });
+  }
+
+  protected setStarMass(mass: number): void {
+    const star = this.object()?.entity;
+    if (star) editNumber(this.world, star, "mass", mass);
   }
 
   protected word(kind: keyof typeof WORDS): string {

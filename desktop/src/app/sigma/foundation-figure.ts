@@ -4,6 +4,7 @@ import { isQuantity } from "@web/api/types";
 import { formatNumber } from "@web/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
+import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./figures/frame";
 import { along, arcPath, arcTicks, clamp, lerp, lineTicks, numberOf, pt, sector, share, spanOf, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
@@ -15,15 +16,11 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 
 @Component({
   selector: "sh-foundation-figure",
-  styles: `:host { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }`,
+  imports: [FigureDefs, FigureDrag],
+  styles: FIGURE_HOST,
   template: `
-    <svg class="fig" viewBox="0 0 640 640" role="img" [attr.aria-label]="nameOf(entity()) + ' drawing'"
-         (pointermove)="drag($event)" (pointerup)="active = null" (pointercancel)="active = null">
-      <defs>
-        <pattern id="stip" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="0.75" class="inkfill" /></pattern>
-        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" class="ln" /></pattern>
-        <pattern id="xhatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 0V7M0 0H7" class="dim" /></pattern>
-      </defs>
+    <svg class="fig" viewBox="0 0 640 640" role="img" [attr.aria-label]="nameOf(entity()) + ' drawing'" shFigure #fig="figure" (dragged)="drag($event)">
+      <defs shFigureDefs></defs>
       @if (star(); as s) {
         @for (loop of s.loops; track $index) {
           <path [attr.d]="loop.d" fill="none" [attr.stroke]="s.colour" [attr.stroke-width]="loop.width" stroke-linecap="round" opacity="0.85" />
@@ -46,12 +43,12 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
         <text class="note" [attr.x]="S.cx - 12" [attr.y]="s.ageTop + 6" text-anchor="end">age · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
-        <circle class="handle" [attr.cx]="S.cx" [attr.cy]="s.ageY" r="8" (pointerdown)="grab($event, 'age')" />
+        <circle class="handle" [attr.cx]="S.cx" [attr.cy]="s.ageY" r="8" (pointerdown)="fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 16" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(S.mass)" />
         @for (tick of s.massTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <text class="note" [attr.transform]="'translate(' + (S.mass[0] - 6) + ' ' + (S.mass[1] - 26) + ') rotate(-47)'">mass</text>
-        <circle class="handle" [attr.cx]="s.massAt[0]" [attr.cy]="s.massAt[1]" r="8" (pointerdown)="grab($event, 'mass')" />
+        <circle class="handle" [attr.cx]="s.massAt[0]" [attr.cy]="s.massAt[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
         <text class="big" [attr.x]="s.massAt[0] + 16" [attr.y]="s.massAt[1] + 20">{{ fmt(s.mass) }} M☉</text>
         @if (s.wind !== null) {
           <path class="acc" [attr.d]="s.windArcs[0]" />
@@ -87,21 +84,21 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="ln" [attr.d]="axis.line" />
           <path class="dim dash" [attr.d]="axis.normal" />
           <path class="acc" [attr.d]="axis.arc" />
-          <circle class="handle" [attr.cx]="axis.top[0]" [attr.cy]="axis.top[1]" r="8" (pointerdown)="grab($event, 'tilt')" />
+          <circle class="handle" [attr.cx]="axis.top[0]" [attr.cy]="axis.top[1]" r="8" (pointerdown)="fig.grab($event, 'tilt')" />
           <text class="big" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6">{{ fmt(b.tilt) }}°</text>
           <text class="note" [attr.x]="B.cx + 12" [attr.y]="B.cy - b.r - 82">axial tilt</text>
         }
         @if (b.density; as d) {
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <circle class="handle" [attr.cx]="d.at[0]" [attr.cy]="d.at[1]" r="7" (pointerdown)="grab($event, 'density')" />
+          <circle class="handle" [attr.cx]="d.at[0]" [attr.cy]="d.at[1]" r="7" (pointerdown)="fig.grab($event, 'density')" />
           <text class="note" [attr.transform]="d.label">density · {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(B.mass)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(-41)'">mass</text>
-          <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="grab($event, 'mass')" />
+          <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
         @for (other of b.others; track other.id) {
@@ -120,7 +117,6 @@ export class FoundationFigure {
   private readonly world = inject(WorldState);
   readonly entity = input.required<Entity>();
   readonly go = output<string>();
-  protected active: string | null = null;
   protected readonly S = STAR;
   protected readonly B = BODY;
   protected readonly fmt = fmt;
@@ -248,40 +244,27 @@ export class FoundationFigure {
     return `M${x0} ${y0}L${x1} ${y1}`;
   }
 
-  protected grab(event: PointerEvent, handle: string): void {
-    this.active = handle;
-    (event.currentTarget as Element).closest("svg")?.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  }
-
-  protected drag(event: PointerEvent): void {
-    if (!this.active) return;
-    const svg = event.currentTarget as SVGSVGElement;
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
-    const at: [number, number] = [p.x, p.y];
+  protected drag({ handle, at }: Drag): void {
     const e = this.entity();
-    if (this.active === "mass") {
+    const [x, y] = at;
+    if (handle === "mass") {
       const span = spanOf(e, "mass");
       const line = e.type === "Star" ? STAR.mass : BODY.mass;
       if (span) this.set("mass", valueAt(along(line[0], line[1], line[2], line[3], at), span));
     }
-    if (this.active === "age") {
+    if (handle === "age") {
       const s = this.star();
-      if (s) this.set("current_age", clamp(((STAR.cy - STAR.r - 16 - p.y) / (STAR.cy - STAR.r - 16 - s.ageTop)) * s.ageHigh, 0, s.ageHigh));
+      if (s) this.set("current_age", clamp(((STAR.cy - STAR.r - 16 - y) / (STAR.cy - STAR.r - 16 - s.ageTop)) * s.ageHigh, 0, s.ageHigh));
     }
-    if (this.active === "tilt") {
-      this.set("axial_tilt", clamp(Math.atan2(p.x - BODY.cx, BODY.cy - p.y) / (Math.PI / 180), 0, 90));
-    }
-    if (this.active === "density") {
+    if (handle === "tilt") this.set("axial_tilt", clamp((Math.atan2(x - BODY.cx, BODY.cy - y) * 180) / Math.PI, 0, 90));
+    if (handle === "density") {
       const span = spanOf(e, "density");
-      const angle = (Math.atan2(p.y - BODY.cy, p.x - BODY.cx) * 180) / Math.PI;
+      const angle = (Math.atan2(y - BODY.cy, x - BODY.cx) * 180) / Math.PI;
       if (span) this.set("density", valueAt(clamp(((angle < 0 ? angle + 360 : angle) - 150) / 65, 0, 1), span));
     }
   }
 
   private set(name: string, value: number): void {
-    const e = this.entity();
-    const current = e[name];
-    this.world.edit(e.id, name, isQuantity(current) ? { value, unit: current.unit } : value);
+    editNumber(this.world, this.entity(), name, value);
   }
 }

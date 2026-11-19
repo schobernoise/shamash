@@ -1,0 +1,135 @@
+import { Component, computed, inject, input } from "@angular/core";
+import type { Entity } from "@web/api/types";
+import { isPlainRecord, isQuantity } from "@web/api/types";
+import { formatNumber } from "@web/lib/format";
+import { WorldState } from "../../state/world";
+import { clamp, numberOf, pt } from "../drawing";
+import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
+
+const CX = 320;
+const CY = 330;
+const R0 = 120;
+const KPA_PER_ATM = 101.325;
+const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
+const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
+const ELEMENTS = new Set(["ar", "he", "ne", "kr", "xe"]);
+const LAYERS: [string, number][] = [
+  ["troposphere", 1.4],
+  ["stratosphere", 6],
+  ["mesosphere", 10],
+];
+
+const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
+const gasName = (key: string) => {
+  if (key === "water_vapor") return "H₂O";
+  if (ELEMENTS.has(key)) return key[0].toUpperCase() + key.slice(1);
+  return key.toUpperCase().replace(/_(\d)/g, (_, d: string) => SUBSCRIPT[Number(d)]);
+};
+const thicknessOf = (kpa: number) => clamp(18 + 26 * Math.log10(1 + kpa / 10), 6, 110);
+
+function valuesOf(entity: Entity, name: string): number[] {
+  const value = entity[name];
+  const raw = isQuantity(value) ? value.value : value;
+  return Array.isArray(raw) ? raw.filter((v): v is number => typeof v === "number") : typeof raw === "number" ? [raw] : [];
+}
+
+@Component({
+  selector: "sh-atmosphere-figure",
+  imports: [FigureDefs, FigureDrag],
+  styles: FIGURE_HOST,
+  template: `
+    @let f = figure();
+    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Atmosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
+      <defs shFigureDefs></defs>
+      @if (f.sky) { <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.outer" [attr.fill]="f.sky" opacity="0.22" /> }
+      @for (layer of f.layers; track layer.name) {
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="layer.r" class="faint dash" />
+        <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: 8px">{{ layer.name }}</text>
+      }
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="paper" />
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" fill="url(#stip)" opacity="0.25" />
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="ln15" />
+      @for (s of f.segments; track s.name) {
+        <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
+        <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
+        <path class="dim" [attr.d]="s.leader" />
+        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor">{{ s.name }} · {{ fmt(s.share, 3) }} %</text>
+      }
+      <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: 30px; font-weight: 300">{{ fmt(f.pressure) }}</text>
+      <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
+      @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
+      @if (f.pressure !== null) {
+        <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'pressure')" />
+        <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end">pressure</text>
+      }
+      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620">scale height · {{ fmt(f.scaleHeight) }} km · layers illustrative</text> }
+    </svg>
+  `,
+})
+export class AtmosphereFigure {
+  private readonly world = inject(WorldState);
+  readonly entity = input.required<Entity>();
+  protected readonly CX = CX;
+  protected readonly CY = CY;
+  protected readonly R0 = R0;
+  protected readonly fmt = fmt;
+
+  protected readonly figure = computed(() => {
+    const e = this.entity();
+    const pressure = numberOf(e, "atmospheric_pressure");
+    const unit = isQuantity(e["atmospheric_pressure"]) ? e["atmospheric_pressure"].unit : "atm";
+    const kpa = pressure === null ? 0 : unit === "atm" ? pressure * KPA_PER_ATM : pressure;
+    const thick = pressure ? thicknessOf(kpa) : 0;
+    const composition = isPlainRecord(e["full_composition"]) ? (e["full_composition"] as Record<string, number>) : {};
+    const shares = Object.entries(composition)
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const total = shares.reduce((sum, [, v]) => sum + v, 0) || 1;
+    const scaled = shares.map(([, v]) => Math.max((v / total) * 360, 4));
+    const sum = scaled.reduce((a, b) => a + b, 0) || 1;
+    let a = -90;
+    let small = 0;
+    const segments = shares.map(([key, share], i) => {
+      const sweep = (scaled[i] / sum) * 360;
+      const [ri, ro, a1] = [R0 + 4, R0 + 4 + thick, a + sweep];
+      const big = sweep > 180 ? 1 : 0;
+      const d = `M${pt(CX, CY, ri, a).join(" ")}A${ri} ${ri} 0 ${big} 1 ${pt(CX, CY, ri, a1).join(" ")}L${pt(CX, CY, ro, a1).join(" ")}A${ro} ${ro} 0 ${big} 0 ${pt(CX, CY, ro, a).join(" ")}Z`;
+      const mid = a + sweep / 2;
+      const from = pt(CX, CY, ro + 8, mid);
+      const tiny = sweep < 12;
+      const right = tiny || Math.cos(mid * (Math.PI / 180)) >= 0;
+      const end: [number, number] = tiny ? [CX + 200, 40 + small++ * 26] : pt(CX, CY, ro + 60, mid);
+      a = a1;
+      return {
+        name: gasName(key),
+        share,
+        d,
+        fill: `var(--${COLOURS[key] ?? "ink-faint"})`,
+        leader: `M${from.join(" ")}L${end.join(" ")}`,
+        label: [end[0] + (right ? 6 : -6), end[1] + 5],
+        anchor: right ? "start" : "end",
+      };
+    });
+    const heights = valuesOf(e, "scale_height");
+    const scaleHeight = heights.length ? heights.reduce((x, y) => x + y, 0) / heights.length : null;
+    const layers = pressure && scaleHeight ? LAYERS.map(([name, k]) => ({ name, r: R0 + 4 + thick + k * scaleHeight * 0.9 })) : [];
+    const kelvin = valuesOf(e, "temperature");
+    return {
+      pressure,
+      unit,
+      segments,
+      layers,
+      sky: Array.isArray(e["sky_color"]) ? String(e["sky_color"][1]) : null,
+      outer: layers.length ? layers[layers.length - 1].r + 12 : R0 + 4 + thick + 12,
+      scaleHeight,
+      temperature: kelvin.map((k) => `${fmt(k - 273.15, 3)} °C`).join(" … "),
+      handle: pt(CX, CY, R0 + 4 + thick, 135),
+    };
+  });
+
+  protected drag({ at: [x, y] }: Drag): void {
+    const t = clamp(Math.hypot(x - CX, y - CY) - R0 - 4, 6, 110);
+    const kpa = clamp(10 * (10 ** ((t - 18) / 26) - 1), 0.1, 10000);
+    editNumber(this.world, this.entity(), "atmospheric_pressure", this.figure().unit === "atm" ? kpa / KPA_PER_ATM : kpa);
+  }
+}

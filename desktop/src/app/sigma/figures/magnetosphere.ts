@@ -1,0 +1,155 @@
+import { Component, computed, inject, input } from "@angular/core";
+import type { Entity } from "@web/api/types";
+import { formatNumber } from "@web/lib/format";
+import { WorldState } from "../../state/world";
+import { clamp, numberOf, pt } from "../drawing";
+import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
+
+const CX = 400;
+const CY = 320;
+const SHELLS = [0.17, 0.25, 0.38, 0.57, 0.84];
+const DEG = Math.PI / 180;
+
+const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
+
+function rangeOf(entity: Entity, name: string): number[] {
+  const value = entity[name];
+  const raw = value && typeof value === "object" && "value" in value ? value.value : value;
+  return Array.isArray(raw) ? raw.filter((v): v is number => typeof v === "number") : typeof raw === "number" ? [raw] : [];
+}
+
+@Component({
+  selector: "sh-magnetosphere-figure",
+  imports: [FigureDefs, FigureDrag],
+  styles: FIGURE_HOST,
+  template: `
+    @let f = figure();
+    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Magnetosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
+      <defs shFigureDefs></defs>
+      @for (line of f.wind; track $index) {
+        <path class="acc" [attr.d]="line.d" opacity="0.8" />
+        <path class="accfill" [attr.d]="line.arrow" />
+      }
+      @if (f.standoff !== null) {
+        <path [attr.d]="f.shock" class="dim dash" />
+        <path [attr.d]="f.pause" class="ln15" />
+        @for (d of f.lines; track $index) { <path [attr.d]="d" fill="none" stroke="var(--m-magnetosphere)" stroke-width="1.2" /> }
+      }
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="paper" />
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="ln15" />
+      <path [attr.d]="f.night" class="inkfill" opacity="0.8" />
+      @for (mark of f.ovals; track $index) { <path [attr.d]="mark" class="acc" stroke-width="3" /> }
+      <path class="ln dash" [attr.d]="f.axis" />
+      <circle class="handle" [attr.cx]="f.axisTop[0]" [attr.cy]="f.axisTop[1]" r="8" (pointerdown)="fig.grab($event, 'offset')" />
+      <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
+      <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26">pole offset</text>
+      @if (f.standoff !== null) {
+        <path class="dim" [attr.d]="f.pauseLeader" />
+        <text class="note" [attr.x]="f.pauseLabel[0]" [attr.y]="f.pauseLabel[1]" text-anchor="end">magnetopause · {{ fmt(f.standoff) }} R⊕</text>
+        @if (f.bow !== null) {
+          <path class="dim" [attr.d]="f.shockLeader" />
+          <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]" text-anchor="end">bow shock · {{ fmt(f.bow) }} R⊕</text>
+        }
+        @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end">tail · {{ fmt(f.tail) }} R⊕ →</text> }
+        <path class="ln" [attr.d]="f.scaleBar" />
+        <text [attr.x]="f.scaleEnd + 8" y="604">5 R⊕</text>
+      } @else {
+        <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 60" text-anchor="middle">{{ f.shielded === false ? "no shield · the wind reaches the surface" : "no standoff · the star has no wind data" }}</text>
+      }
+      <text class="note" x="24" y="50">stellar wind{{ f.wind_kms !== null ? " · " + fmt(f.wind_kms) + " km/s" : "" }}{{ f.pressure !== null ? " · " + fmt(f.pressure) + " nPa" : "" }} →</text>
+      @if (f.ovalText) { <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 30" text-anchor="middle">aurora · {{ f.ovalText }}</text> }
+      <text class="from" x="24" y="620">field lines illustrative · standoff, bow shock and ovals from the model</text>
+    </svg>
+  `,
+})
+export class MagnetosphereFigure {
+  private readonly world = inject(WorldState);
+  readonly entity = input.required<Entity>();
+  protected readonly CX = CX;
+  protected readonly CY = CY;
+  protected readonly fmt = fmt;
+
+  protected readonly figure = computed(() => {
+    const e = this.entity();
+    const byId = this.world.byId();
+    const body = byId.get(String(e["parent_moon_or_planet"]));
+    const star = body ? byId.get(String(body["parent_star"] ?? "")) : undefined;
+    const standoff = numberOf(e, "magnetopause_standoff");
+    const bow = numberOf(e, "bow_shock_distance");
+    const offset = numberOf(e, "magnetic_pole_offset") ?? 0;
+    const scale = standoff ? clamp(200 / standoff, 4, 22) : 18;
+    const pr = Math.max(scale, 6);
+    const mp = (standoff ?? 0) * scale;
+    const bs = (bow ?? (standoff ?? 0) * 1.32) * scale;
+    const axisAngle = -90 + offset;
+    const axisTop = pt(CX, CY, pr + 60, axisAngle);
+    const lines = standoff
+      ? SHELLS.map((share) => share * standoff).flatMap((shell) =>
+          [-1, 1].map((side) => {
+            let d = "";
+            for (let th = 6; th <= 174; th += 4) {
+              const rr = shell * Math.sin(th * DEG) ** 2;
+              let x = side * rr * Math.sin(th * DEG);
+              const y = -rr * Math.cos(th * DEG);
+              x *= side < 0 ? Math.min(1, (standoff * 0.92) / (shell + 0.01)) : 1 + 0.12 * shell;
+              const [rx, ry] = rotate(x * scale, y * scale, offset);
+              d += `${d ? "L" : "M"}${CX + rx} ${CY + ry}`;
+            }
+            return d;
+          }),
+        )
+      : [];
+    const wind = Array.from({ length: 7 }, (_, i) => {
+      const y = CY - 250 + (i * 500) / 6;
+      const reach = standoff ? CX - bs + ((y - CY) / (1.9 * bs)) ** 2 * (560 + bs) - 12 : CX - pr - 10;
+      return {
+        d: `M20 ${y}L${Math.min(reach, 620)} ${y}`,
+        arrow: `M${Math.min(120 + (i % 2) * 60, reach - 24)} ${y - 3.5}l8 3.5-8 3.5z`,
+      };
+    });
+    const ovals = rangeOf(e, "auroral_oval");
+    const ovalMarks = ovals.length
+      ? [-1, 1].map((pole) => {
+          const from = pt(CX, CY, pr, axisAngle + (pole < 0 ? 180 : 0) - (90 - ovals[ovals.length - 1]));
+          const to = pt(CX, CY, pr, axisAngle + (pole < 0 ? 180 : 0) + (90 - ovals[ovals.length - 1]));
+          return `M${from.join(" ")}A${pr} ${pr} 0 0 1 ${to.join(" ")}`;
+        })
+      : [];
+    const pressure = numberOf(e, "stellar_wind_pressure");
+    const windSpeed = star ? numberOf(star, "wind_velocity") : null;
+    return {
+      standoff,
+      bow,
+      tail: numberOf(e, "magnetotail_length"),
+      shielded: e["shielded"],
+      offset,
+      pr,
+      lines,
+      wind,
+      wind_kms: windSpeed === null ? null : windSpeed / 1000,
+      pressure: pressure === null ? null : pressure * 1e9,
+      pause: `M${CX + 560} ${CY - mp * 1.7}C${CX - mp * 0.4} ${CY - mp * 1.6} ${CX - mp * 1.02} ${CY - mp * 0.9} ${CX - mp} ${CY}S${CX - mp * 0.4} ${CY + mp * 1.6} ${CX + 560} ${CY + mp * 1.7}`,
+      shock: `M${CX + 560} ${CY - bs * 1.9}C${CX - bs * 0.45} ${CY - bs * 1.75} ${CX - bs * 1.02} ${CY - bs * 0.9} ${CX - bs} ${CY}S${CX - bs * 0.45} ${CY + bs * 1.75} ${CX + 560} ${CY + bs * 1.9}`,
+      pauseLeader: `M${CX - mp} ${CY - 8}L${CX - mp - 30} ${CY - 120}`,
+      pauseLabel: [CX - mp - 36, CY - 115],
+      shockLeader: `M${CX - bs} ${CY + 30}L${CX - bs - 40} ${CY + 150}`,
+      shockLabel: [CX - bs - 46, CY + 155],
+      night: `M${CX} ${CY - pr}a${pr} ${pr} 0 0 1 0 ${2 * pr}z`,
+      ovals: ovalMarks,
+      ovalText: ovals.length ? `${ovals.map((v) => fmt(v, 3)).join(" – ")}° from the equator` : "",
+      axis: `M${pt(CX, CY, pr + 40, axisAngle + 180).join(" ")}L${axisTop.join(" ")}`,
+      axisTop,
+      scaleBar: `M440 600h${scale * 5}M440 595v10M${440 + scale * 5} 595v10`,
+      scaleEnd: 440 + scale * 5,
+    };
+  });
+
+  protected drag({ at: [x, y] }: Drag): void {
+    editNumber(this.world, this.entity(), "magnetic_pole_offset", clamp((Math.atan2(x - CX, CY - y) * 180) / Math.PI, 0, 90));
+  }
+}
+
+function rotate(x: number, y: number, degrees: number): [number, number] {
+  const [c, s] = [Math.cos(degrees * DEG), Math.sin(degrees * DEG)];
+  return [x * c - y * s, x * s + y * c];
+}

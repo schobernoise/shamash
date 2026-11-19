@@ -21,6 +21,8 @@ The project is early-stage and under active restructuring — expect stub method
 
 ## Status (2026-10-19)
 
+**Released as 2026.10.0 (2026-11-19)**: one map.yml per body, variants, climate maps, convection wells, lenses and the form schema, on shamash-orogen 0.6.0 and naturedynamics 1.5; the README's release notes list it. The paragraph below is the state of 2026.6.0.
+
 Released as 2026.6.0 (2026-10-20): generated plates and the `Tectonics` model, world editing (`set`, `delete`, `solve`, `new --empty`), hydrology, erosion with an AOI, sand seas, cities, roads, sea lanes, objects and night lights (`map networks`), `build.sh` replacing `setup.sh`, and (2026-10-20) running terrain, erosion, hydrology, deserts and networks inside one area (see **Areas**). shamash-gui drives all of it. Its CLAUDE.md (`../gui/CLAUDE.md`) holds the handoff, with the open items and the Windows build checklist. It requires naturedynamics 1.4 and shamash-orogen 0.3, released the same day: core imports orogen modules that 0.2.0 lacks. Ask before every tag, push and publish.
 
 ## Setup and commands

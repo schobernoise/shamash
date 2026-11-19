@@ -157,6 +157,31 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.10.0
+
+- [x] One `map.yml` per body, in the body's folder, with the body's Inkscape
+  template in `<id>/inkscape/` and its QGIS project in `<id>/qgis/`; a
+  project's world is always its `world.yml`. Older projects convert the
+  first time they are read
+- [x] Numbered variants per map step: terrain, climate, erosion, hydrology,
+  deserts and networks write into `<id>/<step>/v<n>/`, `--new-variant`
+  branches, `map choose` and `map variants` pick and list them, and each
+  variant records which upstream variants it was made from
+- [x] The climate grids as map images (Köppen, mean temperature,
+  precipitation)
+- [x] Convection wells placed by hand in `map.yml` steer the generated
+  plates; the reconstruction's frames can be listed and read
+- [x] Lenses: insolation by latitude over the year, and a biosphere's light
+  and leaf spectra (`sh.services.lenses`)
+- [x] The entity schema carries what a form needs: spans, choices, presets,
+  parent types, reference bodies, the main sequence and reference stars
+- [x] Auroral ovals around the magnetic poles; the frost line, the asteroid
+  and Kuiper belts and months per year from the spreadsheet; a star's age
+  drives its luminosity
+- [x] `map build --steps` and `sh.utils.parse_record`, for builds run as
+  jobs by shamash-server
+- [x] Needs naturedynamics 1.5 and shamash-orogen 0.6.0
+
 ### 2026.9.0
 
 - [x] `map build` replaces `build.sh` and `export.sh`: one Python build

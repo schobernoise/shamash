@@ -250,6 +250,18 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
             ) from error
 
 
+def states(name: str, body_id: str) -> Dict[str, Any]:
+    directory, entry = _body(name, body_id)
+    with _project_world(directory):
+        found = sh.services.pipeline.states(directory, body_id, entry)
+    return {
+        "states": [
+            {"step": state.step.name, "state": state.state, "reason": state.reason}
+            for state in found
+        ]
+    }
+
+
 def variants(name: str, body_id: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
     known = sh.services.variants

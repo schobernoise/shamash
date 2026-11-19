@@ -1018,6 +1018,17 @@ async def project_vector(project: str, body: str, layer: str) -> Response:
 
 
 @v1.get(
+    "/projects/{project}/bodies/{body}/states",
+    tags=["projects"],
+    summary="The state of each map step of a body",
+    responses=_PROJECT_ERRORS,
+)
+async def body_states(project: str, body: str) -> dict:
+    """Per step, in build order: built, stale, ready, blocked or off, with core's reason."""
+    return await run_in_threadpool(srv.projects.states, project, body)
+
+
+@v1.get(
     "/projects/{project}/bodies/{body}/variants",
     tags=["projects"],
     summary="A body's variants",

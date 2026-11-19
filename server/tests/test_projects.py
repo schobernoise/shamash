@@ -172,6 +172,17 @@ class Projects(unittest.TestCase):
         )
         self.assertEqual(written.status_code, 404)
 
+    def test_states_follow_core_in_build_order(self):
+        states = self.client.get("/v1/projects/earth/bodies/earth/states").json()["states"]
+        self.assertEqual([s["step"] for s in states], list(sh.services.pipeline.STEPS))
+        by_step = {s["step"]: s for s in states}
+        self.assertEqual(by_step["tectonics"]["state"], "blocked")
+        self.assertIn("no plates drawn", by_step["tectonics"]["reason"])
+        self.assertEqual(by_step["erosion"]["state"], "off")
+        self.assertEqual(
+            self.client.get("/v1/projects/earth/bodies/nobody/states").status_code, 404
+        )
+
     def test_a_variant_is_listed_chosen_and_a_missing_one_is_404(self):
         variants = "/v1/projects/earth/bodies/earth/variants"
         for number in (1, 2):

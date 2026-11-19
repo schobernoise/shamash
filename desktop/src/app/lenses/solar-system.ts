@@ -3,7 +3,9 @@ import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { bodyColor, habitableZone } from "@src/lib/colors";
 import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
-import { SpecTable, type SpecRow } from "../micro/spec-table";
+import { Field } from "../sigma/field";
+import { Readout } from "../sigma/readout";
+import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 
 const W = 1000;
@@ -16,11 +18,10 @@ const MOON_RADIUS_PX = 26;
 const LEADER_PX = 22;
 const SPEEDS = [0, 0.25, 1, 4];
 
-const DETAIL_KEYS: Record<string, string[]> = {
-  Star: ["star_class", "temperature", "radius", "mass", "luminosity", "habitable_zone"],
-  Planet: ["radius", "mass", "surface_gravity", "surface_temperature", "habitability"],
-  Moon: ["radius", "mass", "escape_velocity", "stable", "habitability"],
-};
+const STAR_INPUTS = ["mass", "current_age"];
+const STAR_OUTPUTS = ["luminosity", "habitable_zone", "frost_line", "asteroid_belt", "kuiper_belt", "star_class"];
+const ORBIT_INPUTS = ["semi_major_axis", "eccentricity", "inclination", "longitude_of_periapsis", "raan"];
+const ORBIT_OUTPUTS = ["orbital_period", "perihelion_distance", "aphelion_distance", "v_periapsis", "v_apoapsis"];
 
 interface Body {
   entity: Entity;
@@ -45,6 +46,12 @@ function scalar(entity: Entity | undefined, key: string): number | null {
   return typeof value === "number" ? value : null;
 }
 
+function pair(entity: Entity | undefined, key: string): [number, number] | null {
+  const value = entity?.[key];
+  const raw = isQuantity(value) ? value.value : null;
+  return Array.isArray(raw) && typeof raw[0] === "number" && typeof raw[1] === "number" ? [raw[0], raw[1]] : null;
+}
+
 function ticksFor(widest: number, px: number, unit: string): Tick[] {
   const major = 10 ** Math.floor(Math.log10(widest));
   const minor = major / 10;
@@ -58,7 +65,7 @@ function ticksFor(widest: number, px: number, unit: string): Tick[] {
 
 @Component({
   selector: "sh-solar-system",
-  imports: [SpecTable],
+  imports: [Field, Readout],
   templateUrl: "./solar-system.html",
   styleUrl: "./solar-system.css",
 })
@@ -75,6 +82,13 @@ export class SolarSystemLens {
 
   protected readonly star = computed(() => this.world.entities().find((e) => e.type === "Star"));
   protected readonly zone = computed(() => habitableZone(this.star()));
+  protected readonly frostLine = computed(() => scalar(this.star(), "frost_line"));
+  protected readonly belts = computed(() =>
+    (["asteroid_belt", "kuiper_belt"] as const).flatMap((key) => {
+      const span = pair(this.star(), key);
+      return span ? [{ key, label: labelOf(key), span }] : [];
+    }),
+  );
   protected readonly starClass = computed(() => formatValue(this.star()?.["star_class"]));
 
   private readonly layout = computed(() => {
@@ -85,7 +99,7 @@ export class SolarSystemLens {
     const planets = entities.filter((e) => e.type === "Planet");
     const moons = entities.filter((e) => e.type === "Moon");
 
-    let widest = this.zone()?.[1] ?? 0;
+    let widest = Math.max(this.zone()?.[1] ?? 0, this.frostLine() ?? 0, ...this.belts().map((b) => b.span[1]));
     for (const planet of planets) {
       const orbit = orbitOf(planet);
       widest = Math.max(widest, scalar(orbit, "aphelion_distance") ?? scalar(orbit, "semi_major_axis") ?? 0);
@@ -144,17 +158,24 @@ export class SolarSystemLens {
     return at;
   });
 
-  protected readonly details = computed<SpecRow[]>(() => {
-    const entity = this.world.selected();
-    if (!entity) return [];
-    const unavailable = entity._unavailable ?? {};
-    return [
-      [entity.type, entity.id],
-      ...(DETAIL_KEYS[entity.type] ?? []).map((key): SpecRow => [
-        labelOf(key),
-        unavailable[key] ? "unavailable" : `${formatValue(entity[key])} ${unitOf(entity[key])}`.trim(),
-      ]),
-    ];
+  protected readonly starInputs = computed(() => {
+    const star = this.star();
+    return star ? inputRows(star, this.world.draftEntity(star.id), this.world.errorKeys()).filter((row) => STAR_INPUTS.includes(row.name)) : [];
+  });
+  protected readonly starOutputs = computed(() => {
+    const star = this.star();
+    return star ? outputRows(star).filter((row) => STAR_OUTPUTS.includes(row.name)) : [];
+  });
+  protected readonly orbit = computed(() => {
+    const body = this.world.selected();
+    const orbit = body && body.type !== "Star" ? this.world.byId().get(String(body["parent_orbit"])) : undefined;
+    if (!body || !orbit) return null;
+    return {
+      body,
+      orbit,
+      inputs: inputRows(orbit, this.world.draftEntity(orbit.id), this.world.errorKeys()).filter((row) => ORBIT_INPUTS.includes(row.name)),
+      outputs: outputRows(orbit).filter((row) => ORBIT_OUTPUTS.includes(row.name)),
+    };
   });
 
   constructor() {
@@ -180,6 +201,9 @@ export class SolarSystemLens {
     const value = orbit?.semi_major_axis;
     return value === undefined ? "" : `${formatValue(value)} ${unitOf(value)}`;
   }
+
+  protected readonly fmt = (value: number) => formatNumber(value, 3);
+  protected readonly frostUnit = computed(() => unitOf(this.star()?.["frost_line"]));
 
   protected zoneLabel(zone: [number, number]): string {
     return `${formatNumber(zone[0])}–${formatNumber(zone[1])} ${unitOf(this.star()?.habitable_zone)}`;

@@ -1,4 +1,5 @@
-<div class="canvas">
+<div class="params lensview">
+<div class="figure">
   <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet">
     <defs>
       <pattern id="crosshairs" width="100" height="100" patternUnits="userSpaceOnUse">
@@ -17,6 +18,16 @@
         <text x="-250" y="-36" class="micro-text">habitable zone</text>
         <text x="-250" y="-14" class="micro-text dim">{{ zoneLabel(zone) }}</text>
       </g>
+    }
+
+    @for (belt of belts(); track belt.key) {
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="(belt.span[0] + belt.span[1]) / 2 * px()" class="belt"
+              [attr.stroke-width]="(belt.span[1] - belt.span[0]) * px()" />
+      <text [attr.x]="CX + 4" [attr.y]="CY - belt.span[1] * px() - 6" class="micro-text dim">{{ belt.label }}</text>
+    }
+    @if (frostLine(); as frost) {
+      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="frost * px()" class="frost" />
+      <text [attr.x]="CX + frost * px() * 0.7071 + 6" [attr.y]="CY + frost * px() * 0.7071 + 14" class="micro-text dim">frost line · {{ fmt(frost) }} {{ frostUnit() }}</text>
     }
 
     @for (body of planets(); track body.entity.id) {
@@ -65,18 +76,39 @@
       }
     </g>
   </svg>
-</div>
-
-<aside>
-  <sh-spec-table [rows]="details()" />
-  <div class="speeds">
+  <div class="fig-caption">
     @for (value of SPEEDS; track value) {
       <button class="sh-chip" [attr.aria-pressed]="speed() === value" (click)="speed.set(value)">
         {{ value === 0 ? "pause" : value + "×" }}
       </button>
     }
+    <span class="sh-micro">orbits, zone, frost line and belts to scale · body sizes, moon orbits and time are not</span>
   </div>
-  <p class="sh-micro">
-    orbits, zone and scale bar to scale · body sizes, moon orbits and time are not · sweep schematic
-  </p>
-</aside>
+</div>
+
+<section class="panel">
+  <div class="eyebrow sh-micro">System lens · Solar system</div>
+  <h1 class="obj-name star">{{ star()?.["name"] || star()?.id }}</h1>
+  <div style="height: 22px"></div>
+  <div class="cols">
+    <div class="col">
+      <h2>Descriptive</h2>
+      <span class="sh-micro group">Star · {{ star()?.id }}</span>
+      @for (row of starInputs(); track row.name) { <sh-field [row]="row" /> }
+      @if (orbit(); as o) {
+        <span class="sh-micro group">Orbit · {{ o.orbit.id }}, {{ o.body.id }}</span>
+        @for (row of o.inputs; track row.name) { <sh-field [row]="row" /> }
+      } @else {
+        <p class="hint">Pick a planet or moon in the drawing to edit its orbit.</p>
+      }
+    </div>
+    <div class="col dep">
+      <h2>Dependent</h2>
+      @for (row of starOutputs(); track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+      @if (orbit(); as o) {
+        @for (row of o.outputs; track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+      }
+    </div>
+  </div>
+</section>
+</div>

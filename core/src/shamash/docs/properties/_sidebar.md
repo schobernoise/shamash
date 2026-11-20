@@ -1,5 +1,15 @@
 - [Home](/)
 
+- Galaxy
+  - [description](/properties/Galaxy/description.md)
+  - [mass](/properties/Galaxy/mass.md)
+  - [name](/properties/Galaxy/name.md)
+  - [x](/properties/Galaxy/x.md)
+  - [y](/properties/Galaxy/y.md)
+  - [z](/properties/Galaxy/z.md)
+  - [distance_from_home](/properties/Galaxy/distance_from_home.md)
+  - [solar_systems](/properties/Galaxy/solar_systems.md)
+
 - Star
   - [current_age](/properties/Star/current_age.md)
   - [description](/properties/Star/description.md)
@@ -7,6 +17,7 @@
   - [mass_loss_rate](/properties/Star/mass_loss_rate.md)
   - [name](/properties/Star/name.md)
   - [orbits](/properties/Star/orbits.md)
+  - [parent_galaxy](/properties/Star/parent_galaxy.md)
   - [planets](/properties/Star/planets.md)
   - [position](/properties/Star/position.md)
   - [wind_velocity](/properties/Star/wind_velocity.md)

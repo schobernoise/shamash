@@ -73,11 +73,12 @@ class CreateService:
     @staticmethod
     def _parent(cls, parent_id):
         fields = sh.utils.parent_fields(cls)
-        if not fields:
+        required = [f.name for f in fields if f.name in sh.utils.required_fields(cls)]
+        if not fields or not (parent_id or required):
             return None
         if not parent_id:
             raise sh.core.exceptions.MissingRequiredFieldError(
-                cls.__name__, "", [f.name for f in fields]
+                cls.__name__, "", required
             )
         return sh.god.summons(parent_id)
 

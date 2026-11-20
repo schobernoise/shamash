@@ -69,6 +69,14 @@ class Star(sh.models.Object):
         },
     )
 
+    parent_galaxy: str | None = field(
+        default=None,
+        metadata={
+            "parent_needs": ("solar_systems",),
+            "description": "Id of the Galaxy this star is in. Optional -- a "
+            "world without a stellar neighbourhood leaves it out.",
+        },
+    )
     planets: list[str] = field(
         default_factory=list,
         metadata={

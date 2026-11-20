@@ -1,0 +1,58 @@
+# The Local Group's largest galaxies, galactocentric x, y, z in kpc: x points
+# from the Sun through the Galactic centre (the Sun at x = -8.5 kpc, as
+# McConnachie 2012 adopts), y towards l = 90°, z towards the north Galactic pole.
+# Positions from l, b and the heliocentric distance of McConnachie 2012, Table 2;
+# stellar masses from its Table 4 unless noted. McConnachie 2012, AJ 144, 4,
+# https://doi.org/10.1088/0004-6256/144/1/4
+entities:
+  - type: Galaxy
+    id: milky_way
+    name: Milky Way
+    # Licquia & Newman 2015, https://doi.org/10.1088/0004-637X/806/1/96
+    mass: {value: 6.08e+10, unit: MSol}
+    x: {value: 0.0, unit: kpc}
+    y: {value: 0.0, unit: kpc}
+    z: {value: 0.0, unit: kpc}
+  - type: Galaxy
+    id: lmc
+    name: Large Magellanic Cloud
+    mass: {value: 1.5e+9, unit: MSol}
+    x: {value: -0.7, unit: kpc}
+    y: {value: -42.1, unit: kpc}
+    z: {value: -27.7, unit: kpc}
+  - type: Galaxy
+    id: smc
+    name: Small Magellanic Cloud
+    mass: {value: 4.6e+8, unit: MSol}
+    x: {value: 16.3, unit: kpc}
+    y: {value: -38.5, unit: kpc}
+    z: {value: -44.7, unit: kpc}
+  - type: Galaxy
+    id: m31
+    name: Andromeda (M31)
+    # the low end of Tamm et al. 2012's 1.0-1.5e11, https://doi.org/10.1051/0004-6361/201220065
+    mass: {value: 1.0e+11, unit: MSol}
+    x: {value: -385.6, unit: kpc}
+    y: {value: 622.7, unit: kpc}
+    z: {value: -288.2, unit: kpc}
+  - type: Galaxy
+    id: m33
+    name: Triangulum (M33)
+    mass: {value: 2.9e+9, unit: MSol}
+    x: {value: -485.2, unit: kpc}
+    y: {value: 500.6, unit: kpc}
+    z: {value: -420.3, unit: kpc}
+  - type: Galaxy
+    id: ngc_6822
+    name: NGC 6822
+    mass: {value: 1.0e+8, unit: MSol}
+    x: {value: 384.9, unit: kpc}
+    y: {value: 186.8, unit: kpc}
+    z: {value: -144.9, unit: kpc}
+  - type: Galaxy
+    id: ic_1613
+    name: IC 1613
+    mass: {value: 1.0e+8, unit: MSol}
+    x: {value: -245.2, unit: kpc}
+    y: {value: 285.2, unit: kpc}
+    z: {value: -657.8, unit: kpc}

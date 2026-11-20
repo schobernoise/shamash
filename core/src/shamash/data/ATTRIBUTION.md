@@ -15,3 +15,12 @@ sources, downsampled; none of them is shamash's own work.
 
 Heights are 8-bit greys in 80 m steps: Earth over −11200..+9200 m, sea level
 on grey 140; the Moon over −9200..+11200 m, its datum (1737.4 km) on grey 115.
+
+## The Local Group
+
+`local_group.yml` holds the positions of seven Local Group galaxies, converted
+from the Galactic longitude, latitude and heliocentric distance in Table 2 of
+McConnachie 2012 (AJ 144, 4, doi:10.1088/0004-6256/144/1/4), and their stellar
+masses from its Table 4. The Milky Way's mass is from Licquia & Newman 2015
+(doi:10.1088/0004-637X/806/1/96), Andromeda's from Tamm et al. 2012
+(doi:10.1051/0004-6361/201220065).

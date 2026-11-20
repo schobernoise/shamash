@@ -12,6 +12,7 @@ _EXPORTS = {
     "Moon": ("shamash.models.stellar.moon", "Moon"),
     "Orbit": ("shamash.models.stellar.orbit", "Orbit"),
     "Planet": ("shamash.models.stellar.planet", "Planet"),
+    "Galaxy": ("shamash.models.stellar.galaxy", "Galaxy"),
     "Star": ("shamash.models.stellar.star", "Star"),
     "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
     "Biosphere": ("shamash.models.planetary.biosphere", "Biosphere"),
@@ -20,6 +21,7 @@ _EXPORTS = {
 }
 
 _ENTITY_TYPE_NAMES = (
+    "Galaxy",
     "Star",
     "Planet",
     "Orbit",
@@ -50,6 +52,7 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:
     from shamash.models.existence import Concept, Metaphysical, Object, Physical
     from shamash.models.habitability import Habitable
+    from shamash.models.stellar.galaxy import Galaxy
     from shamash.models.stellar.moon import Moon
     from shamash.models.stellar.orbit import Orbit
     from shamash.models.stellar.planet import Planet
@@ -66,6 +69,7 @@ from shamash.models.god import god  # noqa: E402
 __all__ = [
     "god",
     "ENTITY_TYPES",
+    "Galaxy",
     "Star",
     "Planet",
     "Moon",

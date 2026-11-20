@@ -72,6 +72,47 @@ class Previews(unittest.TestCase):
         self.assertFalse(shown["dem"].preview)
         self.assertEqual(shown["dem"].path, real / "dem_8bit.png")
 
-    def test_only_tectonics_terrain_and_climate_preview(self):
-        with computed(), self.assertRaisesRegex(ValueError, "no preview for hydrology"):
-            previews.preview(self.project, "earth", "hydrology")
+    def test_erosion_does_not_preview(self):
+        with computed(), self.assertRaisesRegex(ValueError, "no preview for erosion"):
+            previews.preview(self.project, "earth", "erosion")
+
+    def test_a_step_previews_only_what_it_reads(self):
+        self.assertEqual(
+            previews.chain("networks"),
+            ["tectonics", "terrain", "climate", "hydrology", "networks"],
+        )
+        self.assertEqual(
+            previews.chain("deserts"), ["tectonics", "terrain", "climate", "deserts"]
+        )
+
+    def test_a_texture_preview_runs_its_chain_at_the_preview_width_and_touches_nothing_else(
+        self,
+    ):
+        before = hashes(self.project)
+        with computed():
+            ran = previews.preview(self.project, "earth", "texture")
+        self.assertEqual(
+            ran, ["tectonics", "terrain", "climate", "hydrology", "texture"]
+        )
+        self.assertEqual(hashes(self.project), before)
+        texture = previews.folder(self.project, "earth", "texture") / "texture.png"
+        water = previews.folder(self.project, "earth", "hydrology") / "water.png"
+        for path in (texture, water):
+            self.assertEqual(
+                sh.services.cartography.png_size(path),
+                (previews.PREVIEW_WIDTH, previews.PREVIEW_WIDTH // 2),
+            )
+        shown = self.layers()
+        self.assertTrue(shown["texture"].preview)
+        self.assertEqual(shown["texture"].path, texture)
+        climate = sh.services.climate.output(self.project, "earth")
+        climate_preview = (
+            previews.folder(self.project, "earth", "climate") / climate.name
+        )
+        made = climate_preview.stat().st_mtime_ns
+        with computed():
+            self.assertEqual(
+                previews.preview(self.project, "earth", "deserts"), ["deserts"]
+            )
+        self.assertEqual(climate_preview.stat().st_mtime_ns, made)
+        self.assertEqual(hashes(self.project), before)

@@ -7,7 +7,17 @@ import orogen
 import shamash as sh
 
 PREVIEW_RESOLUTION = {"tectonics": 5.0, "terrain": 1.0, "climate": 5.0}
-STEPS = tuple(PREVIEW_RESOLUTION)
+PREVIEW_WIDTH = 2000
+NEEDS = {
+    "tectonics": (),
+    "terrain": ("tectonics",),
+    "climate": ("terrain",),
+    "hydrology": ("climate",),
+    "deserts": ("climate",),
+    "networks": ("climate", "hydrology"),
+    "texture": ("climate", "hydrology"),
+}
+STEPS = tuple(NEEDS)
 FOLDER = "preview"
 
 _previewing: ContextVar[frozenset] = ContextVar("previewing", default=frozenset())
@@ -21,6 +31,16 @@ def folder(directory: Path, body_id: str, step: str) -> Path:
     return directory / body_id / step / FOLDER
 
 
+def chain(step: str) -> list:
+    needed, waiting = set(), [step]
+    while waiting:
+        current = waiting.pop()
+        if current not in needed:
+            needed.add(current)
+            waiting.extend(NEEDS[current])
+    return [name for name in STEPS if name in needed]
+
+
 def preview(directory: Path, body_id: str, step: str) -> list:
     if step not in STEPS:
         raise ValueError(
@@ -30,17 +50,21 @@ def preview(directory: Path, body_id: str, step: str) -> list:
     ran = []
     token = _previewing.set(frozenset())
     try:
-        for current in STEPS[: STEPS.index(step) + 1]:
+        for current in chain(step):
             if current != step and _built(directory, body_id, entry, current):
                 continue
             _previewing.set(_previewing.get() | {current})
             if current != step and _built(directory, body_id, entry, current):
                 continue
             sh.logger.info(
-                "%s: previewing %s at %g deg",
+                "%s: previewing %s %s",
                 body_id,
                 current,
-                PREVIEW_RESOLUTION[current],
+                (
+                    "at {:g} deg".format(PREVIEW_RESOLUTION[current])
+                    if current in PREVIEW_RESOLUTION
+                    else "{} px wide".format(PREVIEW_WIDTH)
+                ),
             )
             RUNS[current](directory, body_id, entry)
             ran.append(current)
@@ -54,7 +78,7 @@ def _built(directory: Path, body_id: str, entry: dict, step: str) -> bool:
         return sh.services.tectonics.reconstruction(directory, body_id) is not None
     if step == "terrain":
         return sh.services.terrain.current_dem(directory, body_id, entry).is_file()
-    return sh.services.climate.output(directory, body_id).is_file()
+    return getattr(sh.services, step).output(directory, body_id).is_file()
 
 
 def _tectonics(directory: Path, body_id: str, entry: dict) -> None:
@@ -102,4 +126,50 @@ def _climate(directory: Path, body_id: str, entry: dict) -> None:
     sh.services.ClimateService()._build_body(directory, body_id, entry, dem)
 
 
-RUNS = {"tectonics": _tectonics, "terrain": _terrain, "climate": _climate}
+def _inputs(directory: Path, body_id: str, entry: dict, step: str) -> tuple:
+    reason = sh.services.climate.climate_missing(directory, body_id, entry)
+    if reason:
+        raise sh.core.exceptions.MapProjectError(
+            str(folder(directory, body_id, step)), reason
+        )
+    return (
+        sh.services.terrain.current_dem(directory, body_id, entry),
+        sh.services.climate.climate_directory(directory, body_id),
+    )
+
+
+def _hydrology(directory: Path, body_id: str, entry: dict) -> None:
+    dem, climate = _inputs(directory, body_id, entry, "hydrology")
+    sh.services.HydrologyService()._build_body(
+        directory, body_id, dict(entry, width=PREVIEW_WIDTH), dem, climate
+    )
+
+
+def _deserts(directory: Path, body_id: str, entry: dict) -> None:
+    dem, climate = _inputs(directory, body_id, entry, "deserts")
+    sh.services.DesertService()._build_body(directory, body_id, dem, climate)
+
+
+def _networks(directory: Path, body_id: str, entry: dict) -> None:
+    dem, climate = _inputs(directory, body_id, entry, "networks")
+    sh.services.NetworkService()._build_body(
+        directory, body_id, dict(entry, width=PREVIEW_WIDTH), dem, climate
+    )
+
+
+def _texture(directory: Path, body_id: str, entry: dict) -> None:
+    _inputs(directory, body_id, entry, "texture")
+    sh.services.TextureService()._build_body(
+        directory, body_id, dict(entry, width=PREVIEW_WIDTH)
+    )
+
+
+RUNS = {
+    "tectonics": _tectonics,
+    "terrain": _terrain,
+    "climate": _climate,
+    "hydrology": _hydrology,
+    "deserts": _deserts,
+    "networks": _networks,
+    "texture": _texture,
+}

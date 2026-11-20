@@ -35,7 +35,7 @@ import { SheetState } from "../state/sheets";
 import { WatchState } from "../state/watch";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
 
-const PREVIEWED = ["tectonics", "terrain", "climate"];
+const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const STATE_STEP: Record<string, string> = { painted: "export" };
 const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
 const COMMANDS: Record<string, string> = {

@@ -83,7 +83,8 @@ class HydrologyService:
             summary["terminal_lakes"],
             summary["salt_flats"],
         )
-        self._link(directory, body_id, entry["width"])
+        if not sh.services.previews.previewed("hydrology"):
+            self._link(directory, body_id, entry["width"])
 
     def _link(self, directory, body_id, width) -> None:
         path = sh.services.cartography.template_path(directory, body_id)

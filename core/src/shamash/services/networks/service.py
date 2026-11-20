@@ -167,7 +167,8 @@ class NetworkService:
                 given["objects"][kind]["count"],
             )
         orogen.lights.build(out, entry["width"], sh.god.summons(body_id).radius)
-        self._link_lights(directory, body_id, entry["width"])
+        if not sh.services.previews.previewed("networks"):
+            self._link_lights(directory, body_id, entry["width"])
 
     def _link_lights(self, directory, body_id, width) -> None:
         path = sh.services.cartography.template_path(directory, body_id)

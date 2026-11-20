@@ -21,6 +21,7 @@ from orogen import (
     reconstruction,
     seafloor,
     settlements,
+    texture,
 )
 from orogen.grid import AREA_TAPER, Grid, read_png16
 
@@ -85,14 +86,12 @@ def run_climate(args, grid, crs):
     print(json.dumps(summary))
 
 
-def tuning(pairs) -> dict:
+def tuning(pairs, known=climate.TUNING) -> dict:
     out = {}
     for pair in pairs or ():
         key, _, value = pair.partition("=")
-        if key not in climate.TUNING:
-            raise SystemExit(
-                "--set takes {}, not {!r}".format(", ".join(climate.TUNING), key)
-            )
+        if key not in known:
+            raise SystemExit("--set takes {}, not {!r}".format(", ".join(known), key))
         try:
             out[key] = float(value)
         except ValueError:
@@ -229,6 +228,24 @@ def run_lights(args, grid, crs):
     print(json.dumps(lights.build(args.phase, args.map_width, planet["radius"])))
 
 
+def run_texture(args, grid, crs):
+    if args.planet is None:
+        raise SystemExit(
+            "texture needs --planet, the climate/planet.json beside the climate it reads"
+        )
+    summary = texture.build(
+        read_png16(args.phase, *args.range),
+        args.range,
+        args.planet.parent,
+        args.water,
+        args.map_width,
+        json.loads(args.planet.read_text(encoding="utf-8")),
+        tuning(args.set, texture.SETTINGS),
+        args.out,
+    )
+    print(json.dumps(summary))
+
+
 def run_plates(args, grid, crs):
     if args.planet is None:
         raise SystemExit("plates needs --planet, the plates.json shamash-core writes")
@@ -251,6 +268,7 @@ VERBS = {
     "settlements": run_settlements,
     "networks": run_networks,
     "lights": run_lights,
+    "texture": run_texture,
     "plates": run_plates,
     "seafloor": run_seafloor,
     "history": run_history,
@@ -315,15 +333,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         "--set",
         action="append",
         metavar="KEY=VALUE",
-        help="climate: one of {}, overriding its calibrated default".format(
-            ", ".join(climate.TUNING)
-        ),
+        help="climate: one of {}, overriding its calibrated default; texture: one "
+        "of {}".format(", ".join(climate.TUNING), ", ".join(texture.SETTINGS)),
     )
     parser.add_argument(
         "--map-width",
         type=int,
         default=10000,
         help="hydrology: px of the map water.png is drawn for",
+    )
+    parser.add_argument(
+        "--water", type=Path, help="texture: hydrology's water.png, at the map's width"
     )
     parser.add_argument(
         "--river-discharge",

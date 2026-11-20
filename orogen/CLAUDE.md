@@ -834,6 +834,18 @@ exactly the old code path. Two meanings, decided with Fabian:
 The CLI's `--aoi` now reaches dem, hydrology and deserts too; settlements reads
 `area` from input.json, which core writes only when an area is set.
 
+## Texture (2026-11-20, `texture.py`)
+
+The brief's Texture layer: "experimental and not based on real science", a colour map in shades of green, yellow, brown and blue, which shamash-core links under what is painted in map.svg and map.psd. **Everything here is heuristic**, chosen by eye; nothing is cited because nothing is measured.
+
+- **Ground**: a colour per Köppen class (`GROUND`, ours: rainforest deep green, savanna olive, hot desert sand, cold desert pale sand, steppe ochre, temperate greens, mediterranean olive, boreal dark greens by the class's last letter, tundra grey-brown, ice white), made on the climate grid, sea cells filled from their land neighbours (`filled`, 8 passes) and upsampled bilinearly, so the 1° grid shows as soft bands, not blocks. Above `ROCK_FROM` 1500 m land turns to `ROCK`, fully at 3500 m, except where the ground is ice (`ICE_RED`). The sea, where the height is ≤ 0 m (the project's rule), runs from `SHALLOW_SEA` to `DEEP_SEA` over 0–4000 m; ridges show as light lines.
+- **Relief shading**: a Lambertian hillshade on the DEM grid (east step shortened by cos latitude, held at 0.05), the sun at `azimuth` and 45° altitude, `VERTICAL_EXAGGERATION` 20 (at 11 km cells real slopes shade almost flat), normalised so flat ground is 1; land only.
+- **Noise**: two pairs of seeded value-noise lattices (cells of 64 and 16 px) give brightness (±`noise` · 0.2) and a pull toward `DRY_TINT` on land; `numpy.random.default_rng(seed)`, so a seed repeats byte for byte.
+- **Water**: hydrology's water.png alpha in `LAKE` blue on land; a water.png of another size than the map is refused.
+- **Saturation**: mixed with its luma by `saturation` / 0.8 (the palette as designed at the default).
+- `SETTINGS` (`seed`, `noise`, `shading`, `azimuth`, `saturation`) are shamash-core's map.yml `texture` section; `orogen texture DEM OUT --planet climate/planet.json --water water.png --map-width W --set key=value` runs it alone. Writes texture.png (opaque RGBA, the map's width) and texture.json (settings, seconds).
+- **Timing**: ea-test at 10 000 px 17.7 s, 1000 px 0.2 s, in 256-row chunks.
+
 ## Checked against Artifexian's rules (2026-11-05, `scripts/check_rules.py`)
 
 Step 1 of the plan built from Artifexian's *Worldbuilder's Log*

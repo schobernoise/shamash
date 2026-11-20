@@ -302,6 +302,14 @@ class CreateAndDelete(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return {e["id"]: e for e in response.json()["world"]["entities"]}
 
+    def test_the_local_group_puts_sol_in_the_milky_way(self):
+        world = self.entities(self.post("/v1/world:local-group"))
+        galaxies = [e for e in world.values() if e["type"] == "Galaxy"]
+        self.assertEqual(len(galaxies), 7)
+        self.assertEqual(world["sol"]["parent_galaxy"], "milky_way")
+        self.assertEqual(world["m31"]["distance_from_home"]["unit"], "kpc")
+        self.assertIn("x", world["m31"]["_spans"])
+
     def test_a_planet_is_created_as_the_cli_would(self):
         created = self.entities(
             self.post(

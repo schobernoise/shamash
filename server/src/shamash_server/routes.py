@@ -276,6 +276,14 @@ def _create_entity(
         return _serialize(loader, media_type, spans=True)
 
 
+def _add_local_group(data: Dict[str, Any], media_type: str) -> str:
+    with sh.god.scope():
+        loader = sh.services.Worldloader(diagnostics=True)
+        loader.load_data(data)
+        sh.services.neighbourhood.add_local_group()
+        return _serialize(loader, media_type, spans=True)
+
+
 def _delete_entity(
     data: Dict[str, Any], media_type: str, entity_id: str, cascade: bool
 ) -> str:
@@ -352,6 +360,30 @@ async def create_entity(
         _pairs(values, "set"),
         _pairs(answers, "answer"),
     )
+    return Response(content=text, media_type=media_out)
+
+
+@v1.post(
+    "/world:local-group",
+    summary="Add the Local Group to a world",
+    response_class=Response,
+    responses={
+        200: {
+            "model": srv.schemas.WorldEnvelope,
+            "content": _WORLD_CONTENT,
+            "description": "The submitted world with every Local Group galaxy "
+            "whose id is free, and every star without a galaxy in the Milky "
+            "Way, computed with diagnostics and spans.",
+        },
+        **_ERRORS,
+    },
+    openapi_extra=_WORLD_BODY,
+)
+async def add_local_group(request: Request) -> Response:
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    text = await run_in_threadpool(_add_local_group, data, media_out)
     return Response(content=text, media_type=media_out)
 
 

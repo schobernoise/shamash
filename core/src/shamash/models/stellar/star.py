@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import shamash as sh
 from naturedynamics import constants as nd_constants
 from naturedynamics.astrophysics import (
+    galactic,
     orbital,
     photometry,
     planetary,
@@ -75,6 +76,38 @@ class Star(sh.models.Object):
             "parent_needs": ("solar_systems",),
             "description": "Id of the Galaxy this star is in. Optional -- a "
             "world without a stellar neighbourhood leaves it out.",
+        },
+    )
+    galactic_radius: float | None = field(
+        default=None,
+        metadata={
+            # out to the edge of the Milky Way's star-forming disc (unverified)
+            "plausible": sh.utils.span(0, 50, sh.utils.units.LengthUnit.KPC),
+            "si_unit": sh.utils.units.LengthUnit.M,
+            "export_unit": sh.utils.units.LengthUnit.KPC,
+            "description": "How far the star is from its galaxy's centre, "
+            "in the disc's plane. The Sun: 8.178 kpc.",
+        },
+    )
+    galactic_azimuth: float | None = field(
+        default=None,
+        metadata={
+            "plausible": sh.utils.span(0, 360, sh.utils.units.AngleUnit.DEG),
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "The star's direction from its galaxy's centre, "
+            "from the galaxy's x axis. The Sun: 180°.",
+        },
+    )
+    galactic_height: float | None = field(
+        default=None,
+        metadata={
+            # thick-disc stars reach ~1 kpc: Bland-Hawthorn & Gerhard 2016, https://doi.org/10.1146/annurev-astro-081915-023441
+            "plausible": sh.utils.span(-2000, 2000, sh.utils.units.LengthUnit.PC),
+            "si_unit": sh.utils.units.LengthUnit.M,
+            "export_unit": sh.utils.units.LengthUnit.PC,
+            "description": "How far the star is above its galaxy's mid-plane. "
+            "The Sun: 20.8 pc.",
         },
     )
     planets: list[str] = field(
@@ -287,6 +320,62 @@ class Star(sh.models.Object):
                 self._id, ["a planet of at least 10 Earth masses"], kind="a gas giant"
             )
         return orbits
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.KPC,
+        description="Straight-line distance to the centre of the star's galaxy.",
+    )
+    def galactic_centre_distance(self) -> float:
+        radius, height = self._galactic_place("galactic_radius", "galactic_height")
+        return math.hypot(radius, height)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.TimeUnit.S,
+        export_unit=sh.utils.units.TimeUnit.MYR,
+        description="How long the star takes to orbit its galaxy's centre, "
+        "at the rotation speed the galaxy's mass gives.",
+    )
+    def galactic_year(self) -> float:
+        (radius,) = self._galactic_place("galactic_radius")
+        speed = galactic.baryonic_tully_fisher_velocity(self.galaxy().mass)
+        return galactic.circular_orbit_period(radius, speed)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.SurfaceDensityUnit.KG_M2,
+        export_unit=sh.utils.units.SurfaceDensityUnit.MSOL_PC2,
+        description="Mass of stars per area of the galaxy's disc where the "
+        "star is, from an exponential disc.",
+    )
+    def local_stellar_surface_density(self) -> float:
+        (radius,) = self._galactic_place("galactic_radius")
+        galaxy = self.galaxy()
+        if galaxy.scale_length is None:
+            raise sh.core.exceptions.MissingModelDataError(
+                galaxy._id, ["scale_length"], kind="a disc"
+            )
+        return galactic.exponential_disc_surface_density(
+            galaxy.mass, galaxy.scale_length, radius
+        )
+
+    def galaxy(self):
+        if self.parent_galaxy is None:
+            raise sh.core.exceptions.MissingModelDataError(
+                self._id, ["parent_galaxy"], kind="a galaxy"
+            )
+        return sh.god.summons(self.parent_galaxy)
+
+    def _galactic_place(self, *names) -> tuple:
+        self.galaxy()
+        missing = [name for name in names if getattr(self, name) is None]
+        if missing:
+            raise sh.core.exceptions.MissingModelDataError(
+                self._id, missing, kind="a place in its galaxy"
+            )
+        return tuple(getattr(self, name) for name in names)
 
     @staticmethod
     def _belt(orbit, resonances) -> tuple[float, float]:

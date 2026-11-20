@@ -280,8 +280,12 @@ def coerce(field, answer, context):
         return loader.resolve_value(answer, field, context)
     if field.type is dict:
         return dict(_species(part, context) for part in answer.split(",") if part)
+    if field.type is int:
+        if not answer.strip().lstrip("-").isdigit():
+            raise sh.core.exceptions.InvalidValueError(*context, answer)
+        return loader.resolve_value(int(answer), field, context)
     if not _is_numeric(field):
-        return answer
+        return loader.resolve_value(answer, field, context)
     number, sep, symbol = answer.partition(":")
     try:
         number = float(number)

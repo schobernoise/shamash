@@ -2,11 +2,18 @@
 # from the Sun through the Galactic centre (the Sun at x = -8.5 kpc, as
 # McConnachie 2012 adopts), y towards l = 90°, z towards the north Galactic pole.
 # Positions from l, b and the heliocentric distance of McConnachie 2012, Table 2;
-# stellar masses from its Table 4 unless noted. McConnachie 2012, AJ 144, 4,
+# stellar masses from its Table 4 and Hubble types from its Table 1 unless noted
+# (dIrr read as Irr). McConnachie 2012, AJ 144, 4,
 # https://doi.org/10.1088/0004-6256/144/1/4
 entities:
   - type: Galaxy
     id: milky_way
+    morphology: SBbc
+    # Bland-Hawthorn & Gerhard 2016, https://doi.org/10.1146/annurev-astro-081915-023441,
+    # as cited by later papers; the review's own table not read
+    scale_length: {value: 2.6, unit: kpc}
+    # often drawn with four arms, debated (unverified)
+    spiral_arms: 4
     name: Milky Way
     # Licquia & Newman 2015, https://doi.org/10.1088/0004-637X/806/1/96
     mass: {value: 6.08e+10, unit: MSol}
@@ -15,6 +22,7 @@ entities:
     z: {value: 0.0, unit: kpc}
   - type: Galaxy
     id: lmc
+    morphology: Irr
     name: Large Magellanic Cloud
     mass: {value: 1.5e+9, unit: MSol}
     x: {value: -0.7, unit: kpc}
@@ -22,6 +30,7 @@ entities:
     z: {value: -27.7, unit: kpc}
   - type: Galaxy
     id: smc
+    morphology: Irr
     name: Small Magellanic Cloud
     mass: {value: 4.6e+8, unit: MSol}
     x: {value: 16.3, unit: kpc}
@@ -29,6 +38,7 @@ entities:
     z: {value: -44.7, unit: kpc}
   - type: Galaxy
     id: m31
+    morphology: Sb
     name: Andromeda (M31)
     # the low end of Tamm et al. 2012's 1.0-1.5e11, https://doi.org/10.1051/0004-6361/201220065
     mass: {value: 1.0e+11, unit: MSol}
@@ -37,6 +47,7 @@ entities:
     z: {value: -288.2, unit: kpc}
   - type: Galaxy
     id: m33
+    morphology: Sc
     name: Triangulum (M33)
     mass: {value: 2.9e+9, unit: MSol}
     x: {value: -485.2, unit: kpc}
@@ -44,6 +55,7 @@ entities:
     z: {value: -420.3, unit: kpc}
   - type: Galaxy
     id: ngc_6822
+    morphology: Irr
     name: NGC 6822
     mass: {value: 1.0e+8, unit: MSol}
     x: {value: 384.9, unit: kpc}
@@ -51,6 +63,7 @@ entities:
     z: {value: -144.9, unit: kpc}
   - type: Galaxy
     id: ic_1613
+    morphology: Irr
     name: IC 1613
     mass: {value: 1.0e+8, unit: MSol}
     x: {value: -245.2, unit: kpc}

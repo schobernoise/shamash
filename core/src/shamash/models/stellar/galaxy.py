@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 import shamash as sh
 
 KPC = sh.utils.units.LengthUnit.KPC
+SPIRALS = ("Sa", "Sab", "Sb", "Sbc", "Sc", "Scd", "Sd")
+HUBBLE_TYPES = ("E", "S0", *SPIRALS, *("SB" + t[1:] for t in SPIRALS), "Irr")
 
 
 def coordinate(axis: str):
@@ -33,6 +35,35 @@ class Galaxy(sh.models.Metaphysical, sh.models.Physical):
             "description": "The mass of the galaxy's stars, in solar masses. "
             "The Milky Way holds about 6e10 M☉.",
         }
+    )
+    morphology: str = field(
+        default="Sbc",
+        metadata={
+            "choices": tuple((kind, kind) for kind in HUBBLE_TYPES),
+            "description": "The galaxy's Hubble type: E elliptical, S0 "
+            "lenticular, Sa to Sd spirals from tightly to loosely wound, SB "
+            "the same with a bar, Irr irregular.",
+        },
+    )
+    spiral_arms: int = field(
+        default=2,
+        metadata={
+            "plausible": (1, 6, "linear"),
+            "description": "How many spiral arms the galaxy has. Only a "
+            "spiral's drawing uses it.",
+        },
+    )
+    scale_length: float | None = field(
+        default=None,
+        metadata={
+            # the Milky Way's 2.6 kpc sits mid-range (Bland-Hawthorn & Gerhard 2016, https://doi.org/10.1146/annurev-astro-081915-023441); the ends unverified
+            "plausible": sh.utils.span(0.3, 20, KPC, "log"),
+            "si_unit": sh.utils.units.LengthUnit.M,
+            "export_unit": KPC,
+            "description": "The radius over which the disc's stars thin out "
+            "by a factor of e. The Milky Way: 2.6 kpc. Optional -- only the "
+            "surface density at a star needs it.",
+        },
     )
     x: float = coordinate("x")
     y: float = coordinate("y")

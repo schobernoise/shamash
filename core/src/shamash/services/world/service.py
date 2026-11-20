@@ -113,6 +113,7 @@ class Worldloader:
         si_unit = units[0] if units else None
 
         if not (isinstance(value, dict) and "value" in value and "unit" in value):
+            self._check_choice(value, field, context)
             self._check_number(value, si_unit, context)
             self._check_bounds(value, field, context)
             return value
@@ -130,6 +131,14 @@ class Worldloader:
         resolved = sh.utils.units.to_si(value["value"], unit)
         self._check_bounds(resolved, field, context)
         return resolved
+
+    @staticmethod
+    def _check_choice(value, field, context) -> None:
+        choices = None if field is None else sh.utils.field_choices(field)
+        if choices is not None and value not in [key for key, _ in choices]:
+            raise sh.core.exceptions.InvalidChoiceError(
+                *context, value, [key for key, _ in choices]
+            )
 
     @staticmethod
     def _check_number(value, si_unit, context) -> None:

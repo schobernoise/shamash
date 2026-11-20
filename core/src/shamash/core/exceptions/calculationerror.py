@@ -127,6 +127,33 @@ class InvalidValueError(InvalidWorldDataError):
         )
 
 
+class InvalidChoiceError(InvalidWorldDataError):
+    def __init__(
+        self,
+        entity_type: str,
+        entity_id: str,
+        field_name: str,
+        value: Any,
+        choices: list,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(
+            message="{} '{}' field '{}': {!r} is not one of {}.".format(
+                entity_type, entity_id, field_name, value, ", ".join(choices)
+            ),
+            error_code="INVALID_CHOICE",
+            status_code=sh.utils.enums.ErrorCategory.CALCULATION + 8,
+            details={
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "field": field_name,
+                "value": value if isinstance(value, (str, int, float)) else repr(value),
+                "choices": choices,
+                **(details or {}),
+            },
+        )
+
+
 class ValueOutOfRangeError(InvalidWorldDataError):
     def __init__(
         self,

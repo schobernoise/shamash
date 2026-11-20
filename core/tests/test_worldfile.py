@@ -64,8 +64,14 @@ class RoundTrips(unittest.TestCase):
                 for entry in loader.to_dict()["world"]["entities"]
                 for name in entry.get("_unavailable", {})
             }
+        no_galaxy = {
+            "galactic_centre_distance",
+            "galactic_year",
+            "local_stellar_surface_density",
+        }
         self.assertEqual(
-            unavailable, {"true_anomaly", "brightness", "asteroid_belt", "kuiper_belt"}
+            unavailable,
+            {"true_anomaly", "brightness", "asteroid_belt", "kuiper_belt", *no_galaxy},
         )
 
 

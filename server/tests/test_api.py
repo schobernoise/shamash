@@ -309,6 +309,7 @@ class CreateAndDelete(unittest.TestCase):
         self.assertEqual(world["sol"]["parent_galaxy"], "milky_way")
         self.assertEqual(world["m31"]["distance_from_home"]["unit"], "kpc")
         self.assertIn("x", world["m31"]["_spans"])
+        self.assertEqual(world["sol"]["galactic_year"]["unit"], "Myr")
 
     def test_a_planet_is_created_as_the_cli_would(self):
         created = self.entities(

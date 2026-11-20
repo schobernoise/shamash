@@ -1105,6 +1105,23 @@ async def body_wells(project: str, body: str) -> dict:
 
 
 @v1.put(
+    "/projects/{project}/bodies/{body}/painter",
+    tags=["projects"],
+    summary="Choose what a body is painted in",
+    responses={
+        **_PROJECT_ERRORS,
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "Neither inkscape nor photoshop (SETTING_REJECTED).",
+        },
+    },
+)
+async def choose_painter(project: str, body: str, given: srv.schemas.Painter) -> dict:
+    """Write painter to the body's map.yml; the next refresh writes its map.psd, the export reads it."""
+    return {"painter": await run_in_threadpool(srv.projects.set_painter, project, body, given.painter)}
+
+
+@v1.put(
     "/projects/{project}/bodies/{body}/wells",
     tags=["projects"],
     summary="Replace the convection wells",

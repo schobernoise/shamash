@@ -120,6 +120,7 @@ def describe(name: str) -> Dict[str, Any]:
                 "name": sh.god.summons(body_id).name or body_id,
                 "radius_m": sh.god.summons(body_id).radius,
                 "grid": entry["grid"],
+                "painter": sh.services.photoshop.painter(entry),
                 "layers": [
                     _layer_summary(directory, layer)
                     for layer in sh.services.cartography.map_layers(
@@ -338,6 +339,18 @@ def set_wells(name: str, body_id: str, given: list) -> List[Dict[str, Any]]:
                 "wells", _relative(error.message)
             ) from error
     return wells(name, body_id)
+
+
+def set_painter(name: str, body_id: str, painter: str) -> str:
+    directory, _ = _body(name, body_id)
+    with _writes:
+        try:
+            sh.services.cartography.set_body_painter(directory, body_id, painter)
+        except sh.core.exceptions.MapProjectError as error:
+            raise srv.errors.SettingRejectedError(
+                "painter", _relative(error.message)
+            ) from error
+    return painter
 
 
 def frames(name: str, body_id: str) -> Dict[str, Any]:

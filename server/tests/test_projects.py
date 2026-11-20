@@ -217,6 +217,16 @@ class Projects(unittest.TestCase):
                 )
                 self.assertNotIn(str(self.root), refused.json()["error"]["message"])
 
+    def test_the_painter_is_written_to_map_yml_and_described(self):
+        url = "/v1/projects/earth/bodies/earth/painter"
+        self.assertEqual(self.client.put(url, json={"painter": "photoshop"}).json(), {"painter": "photoshop"})
+        self.assertIn("painter: photoshop", (self.root / "earth" / "earth" / "map.yml").read_text())
+        described = self.client.get("/v1/projects/earth").json()["bodies"]
+        self.assertEqual([body["painter"] for body in described if body["id"] == "earth"], ["photoshop"])
+        refused = self.client.put(url, json={"painter": "gimp"})
+        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "SETTING_REJECTED"))
+        self.assertNotIn(str(self.root), refused.json()["error"]["message"])
+
     def test_wells_are_written_to_map_yml_and_refused_when_wrong(self):
         wells = "/v1/projects/earth/bodies/earth/wells"
         self.assertEqual(self.client.get(wells).json(), {"wells": []})

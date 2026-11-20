@@ -169,6 +169,12 @@ class Wells(BaseModel):
     wells: List[Well]
 
 
+class Painter(BaseModel):
+    """What a body is painted in: its map.svg or its map.psd."""
+
+    painter: str = Field(description="inkscape or photoshop.")
+
+
 class SettingValues(BaseModel):
     """Numbers to set in one section of a body's map.yml; the rest stays."""
 

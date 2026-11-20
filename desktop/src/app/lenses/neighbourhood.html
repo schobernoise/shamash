@@ -25,7 +25,7 @@
 </div>
 
 <section class="panel">
-  <div class="eyebrow sh-micro">System lens · Stellar neighbourhood</div>
+  <div class="eyebrow sh-micro">System lens · <span class="lens-name">Stellar neighborhood</span></div>
   @if (selected(); as galaxy) {
     <h1 class="obj-name">{{ nameOf(galaxy) }}</h1>
     <div style="height: 22px"></div>
@@ -52,10 +52,10 @@
       <button class="sh-button" (click)="run(addGalaxy())">Add galaxy</button>
       <button class="sh-button" (click)="run(remove(galaxy))">Delete {{ nameOf(galaxy) }}</button>
     </div>
-    <p class="hint">Every solar system of this world shares this neighbourhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed.</p>
+    <p class="hint">Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed.</p>
   } @else {
-    <h1 class="obj-name">No neighbourhood</h1>
-    <p class="hint">This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbours where McConnachie 2012 places them.</p>
+    <h1 class="obj-name">No neighborhood</h1>
+    <p class="hint">This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them.</p>
     <div class="actions">
       <button class="sh-button go" (click)="run(world.addLocalGroup())">Add the Local Group</button>
     </div>

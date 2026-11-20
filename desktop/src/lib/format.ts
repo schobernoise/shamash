@@ -46,8 +46,10 @@ export function unitOf(value: EntityValue | undefined): string {
   return isQuantity(value) ? value.unit : "";
 }
 
+const AMERICAN: Record<string, string> = { centre: "center", colour: "color" };
+
 export function labelOf(name: string): string {
-  return name.replace(/_/g, " ");
+  return name.split("_").map((word) => AMERICAN[word] ?? word).join(" ");
 }
 
 export function formatPercent(n: number): string {

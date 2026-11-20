@@ -17,7 +17,7 @@ function curve(wavelengths: number[], values: number[], scale: number): string {
   imports: [FigureDefs],
   styles: FIGURE_HOST,
   template: `
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Plant colour drawing">
+    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Plant color drawing">
       <defs shFigureDefs></defs>
       @if (view(); as v) {
         <path class="ln" [attr.d]="'M' + X0 + ' ' + Y1 + 'H' + X1 + 'M' + X0 + ' ' + Y1 + 'V' + Y0" />

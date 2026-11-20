@@ -5,11 +5,11 @@ const frame = (inner: string, sun?: [number, number, number]) =>
 
 const tile = (inner: string) => `<svg viewBox="0 0 34 46" aria-hidden="true">${inner}<circle class="sun" cx="25" cy="9" r="3.6"/></svg>`;
 
-export const LOGO = '<svg viewBox="0 0 44 24" width="44" height="24" aria-hidden="true"><path d="M4 15c4-8 9-9 14-4s10 4 14-3 6-3 8 0"/></svg>';
+export const LOGO = '<svg viewBox="0 0 44 24" width="44" height="24" aria-hidden="true"><path d="M4 10C7 14 10 16 14 15S24 6 30 6S37 10 40 12.5"/><circle cx="28.5" cy="16.5" r="2.6"/></svg>';
 
 export const MODE_GLYPH = {
   sigma: '<svg viewBox="0 0 16 18" aria-hidden="true"><path d="M13 3H3l6 6-6 6h10"/></svg>',
-  phi: '<svg viewBox="0 0 16 18" aria-hidden="true"><ellipse cx="8" cy="9" rx="5.2" ry="4.2"/><path d="M8 1.5v15"/></svg>',
+  phi: '<svg viewBox="0 0 16 18" aria-hidden="true"><path d="M5 4.5C2.6 6.4 2.8 11 7 11.4 11.4 11.8 13.6 8.6 13 6 12.4 3.4 9.6 3 8.8 5.2 8 7.4 8 11 8 16.5"/></svg>',
 };
 
 export const PICTO: Record<string, string> = {

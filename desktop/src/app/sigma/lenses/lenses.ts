@@ -45,7 +45,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
     const atmosphere = companion("Atmosphere");
     lenses.push({
       key: "plant-colour",
-      name: "Plant colour",
+      name: "Plant color",
       glyph: "plant-colour",
       entities: atmosphere ? [biosphere, atmosphere] : [biosphere],
       fields: {

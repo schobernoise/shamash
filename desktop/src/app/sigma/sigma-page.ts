@@ -98,7 +98,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
         </div>
 
         <section class="panel">
-          <div class="eyebrow sh-micro">{{ word(o.kind) }} · {{ lens() ? "Lens · " + lens()!.name : morph()?.name }}</div>
+          <div class="eyebrow sh-micro">{{ word(o.kind) }} · @if (lens(); as l) {Lens · <span class="lens-name">{{ l.name }}</span>} @else {{{ morph()?.name }}}</div>
           <h1 class="obj-name" [class.star]="o.kind === 'star'">{{ o.name }}</h1>
           @if (morph()?.key === "foundation" && (!lens() || lens()!.key === "main-sequence")) {
             <sh-mass-strip [entity]="o.entity" />

@@ -1,5 +1,6 @@
 import { Injectable, computed, linkedSignal, resource, signal } from "@angular/core";
 import {
+  addLocalGroup,
   ApiError,
   computeWorld,
   computeWorldAsYaml,
@@ -108,6 +109,12 @@ export class WorldState {
     this.replace(envelope);
     const made = envelope.world.entities.filter((e) => !before.has(e.id));
     this.selectedId.set((made.find((e) => e.type === params.type) ?? made[0])?.id ?? null);
+  }
+
+  async addLocalGroup(): Promise<void> {
+    const draft = this.draft();
+    if (!draft) throw new Error("no world loaded");
+    this.replace(await addLocalGroup(draft));
   }
 
   async remove(id: string, cascade = false): Promise<void> {

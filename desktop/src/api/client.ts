@@ -177,6 +177,10 @@ export function createEntity(envelope: Envelope, params: CreateEntityParams): Pr
   return postWorld("/v1/world:create", q, envelope);
 }
 
+export function addLocalGroup(envelope: Envelope): Promise<Envelope> {
+  return postWorld("/v1/world:local-group", new URLSearchParams(), envelope);
+}
+
 export function deleteEntity(envelope: Envelope, id: string, cascade = false): Promise<Envelope> {
   return postWorld("/v1/world:delete", new URLSearchParams({ id, cascade: String(cascade) }), envelope);
 }

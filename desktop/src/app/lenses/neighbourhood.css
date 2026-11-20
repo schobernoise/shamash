@@ -1,0 +1,46 @@
+.galaxy {
+  stroke: var(--ink);
+  stroke-width: 1;
+  fill: var(--surface-raised);
+}
+
+.galaxy.home {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  fill: var(--accent);
+  fill-opacity: 0.2;
+}
+
+.galaxy.selected {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.note {
+  font-family: var(--font-note);
+  font-style: italic;
+  font-size: 18px;
+  fill: var(--ink-dim);
+}
+
+h2.group {
+  margin: 28px 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.list li.chosen span:first-child {
+  color: var(--accent-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.blocked {
+  color: var(--warn);
+  margin-top: 12px;
+}

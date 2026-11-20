@@ -274,6 +274,123 @@ export const ENTITY_SCHEMA = {
     ],
     "references": []
   },
+  "Galaxy": {
+    "fields": [
+      {
+        "name": "mass",
+        "required": true,
+        "description": "The mass of the galaxy's stars, in solar masses. The Milky Way holds about 6e10 M☉.",
+        "dimension": "mass",
+        "si_unit": "kg",
+        "export_unit": "MSol",
+        "span": {
+          "low": 300,
+          "high": 10000000000000,
+          "scale": "log",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "name",
+        "required": false,
+        "description": "A human-readable label, shown alongside the id in the app. Optional -- the id is what other entities actually reference.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "description",
+        "required": false,
+        "description": "Free-text notes about this entity. Not read by any calculation.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "x",
+        "required": false,
+        "description": "The galaxy's x coordinate in the stellar neighbourhood, in kpc. The Local Group's Milky Way sits at the origin.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": {
+          "low": -1500.0000000000002,
+          "high": 1500.0000000000002,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "y",
+        "required": false,
+        "description": "The galaxy's y coordinate in the stellar neighbourhood, in kpc. The Local Group's Milky Way sits at the origin.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": {
+          "low": -1500.0000000000002,
+          "high": 1500.0000000000002,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "z",
+        "required": false,
+        "description": "The galaxy's z coordinate in the stellar neighbourhood, in kpc. The Local Group's Milky Way sits at the origin.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": {
+          "low": -1500.0000000000002,
+          "high": 1500.0000000000002,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      }
+    ],
+    "computed": [
+      {
+        "name": "distance_from_home",
+        "description": "Straight-line distance to the galaxy the world's solar systems are in.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "solar_systems",
+        "description": "Ids of the Stars whose parent_galaxy is this galaxy.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "band": null
+      }
+    ],
+    "references": []
+  },
   "Magnetosphere": {
     "fields": [
       {
@@ -902,6 +1019,7 @@ export const ENTITY_SCHEMA = {
         "choices": null,
         "presets": null,
         "parents": [
+          "Galaxy",
           "Moon",
           "Planet",
           "Star"
@@ -1629,6 +1747,20 @@ export const ENTITY_SCHEMA = {
         "parents": null
       },
       {
+        "name": "parent_galaxy",
+        "required": false,
+        "description": "Id of the Galaxy this star is in. Optional -- a world without a stellar neighbourhood leaves it out.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": [
+          "Galaxy"
+        ]
+      },
+      {
         "name": "planets",
         "required": false,
         "description": "Ids of the Planets orbiting this star. Informational only -- a Planet finds its own star via parent_star, not the other way around, so this list is never consulted by any calculation.",
@@ -1988,7 +2120,7 @@ export const ENTITY_SCHEMA = {
 export type EntityType = keyof typeof ENTITY_SCHEMA;
 
 /** Every loadable type, in a stable order for tab and menu rendering. */
-export const ENTITY_TYPES = ["Atmosphere", "Biosphere", "Magnetosphere", "Moon", "Orbit", "Planet", "Star", "Tectonics"] as const;
+export const ENTITY_TYPES = ["Atmosphere", "Biosphere", "Galaxy", "Magnetosphere", "Moon", "Orbit", "Planet", "Star", "Tectonics"] as const;
 
 /** The names a request may set on this type. */
 export type FieldName<T extends EntityType> =

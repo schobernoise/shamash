@@ -23,7 +23,7 @@ interface Placement {
 
 const SIZES = { star: 16, planet: 11, moon: 6 };
 const SYSTEM_LENSES = [
-  { id: "neighborhood", name: "Stellar neighbourhood", ready: false },
+  { id: "neighborhood", name: "Stellar neighbourhood", ready: true },
   { id: "galaxy", name: "Galaxy", ready: false },
   { id: "system", name: "Solar system", ready: true },
   { id: "matrix", name: "Matrix", ready: true },

@@ -266,7 +266,7 @@ class EntityForm(QWidget):
                 for widget in bank.add(field.name, unit, edit, span):
                     info.attach(widget, carried)
                 continue
-            slider = control(edit, field, span, unit)
+            slider = control(edit, field, span, unit, whole=field.type is int)
             info.attach(edit, carried)
             if slider:
                 info.attach(slider, edit.property(info.PROPERTY))

@@ -311,6 +311,23 @@ class CreateAndDelete(unittest.TestCase):
         self.assertIn("x", world["m31"]["_spans"])
         self.assertEqual(world["sol"]["galactic_year"]["unit"], "Myr")
 
+    def test_a_star_created_on_a_galaxy_is_a_second_solar_system(self):
+        grouped = self.post("/v1/world:local-group").json()
+        response = self.client.post(
+            "/v1/world:create",
+            json={"world": grouped["world"]},
+            params={
+                "type": "Star",
+                "parent": "milky_way",
+                "id": "b",
+                "set": ["mass=0.8:MSol", "current_age=3:Gyr"],
+            },
+        )
+        world = self.entities(response)
+        self.assertEqual(world["b"]["parent_galaxy"], "milky_way")
+        self.assertEqual(world["milky_way"]["solar_systems"], ["sol", "b"])
+        self.assertNotIn("galactic_year", world["b"])
+
     def test_a_planet_is_created_as_the_cli_would(self):
         created = self.entities(
             self.post(

@@ -209,6 +209,17 @@ class SettingRejectedError(sh.core.exceptions.AppError):
         )
 
 
+class PhaseRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, phase: str, reason: str) -> None:
+        super().__init__(
+            message=reason,
+            error_code="PHASE_REJECTED",
+            status_code=PROJECTS + 12,
+            details={"phase": phase},
+            log_level=logging.DEBUG,
+        )
+
+
 class InvalidLensError(sh.core.exceptions.AppError):
     def __init__(self, lens: str, entity_id: str, reason: str) -> None:
         super().__init__(
@@ -324,6 +335,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     FeatureRejectedError: 422,
     VariantNotFoundError: 404,
     SettingRejectedError: 422,
+    PhaseRejectedError: 422,
     JobRunningError: 409,
     JobNotFoundError: 404,
     JobNotRunningError: 409,

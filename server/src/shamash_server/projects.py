@@ -345,15 +345,43 @@ def frames(name: str, body_id: str) -> Dict[str, Any]:
     return sh.services.tectonics.frames(directory, body_id)
 
 
-def frame(name: str, body_id: str, time: int, layer: str) -> Path:
+def frame(
+    name: str, body_id: str, time: int, layer: str, phase: str | None = None
+) -> Path:
     directory, _ = _body(name, body_id)
     latest = sh.services.tectonics.frames_phase(directory, body_id)
-    path = latest / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
-    if layer not in ("plates", "continents") or not path.is_file():
+    known = {p.name: p for p in sh.services.tectonics.phases(directory, body_id)}
+    known[latest.name] = latest
+    folder = known.get(phase or latest.name)
+    path = folder and folder / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
+    if layer not in ("plates", "continents") or not path or not path.is_file():
         raise srv.errors.LayerNotFoundError(
-            name, body_id, "{} at {} Ma".format(layer, time), "frame"
+            name,
+            body_id,
+            "{} at {} Ma of {}".format(layer, time, phase or latest.name),
+            "frame",
         )
     return path
+
+
+def remove_phase(name: str, body_id: str, phase: str) -> Dict[str, Any]:
+    directory, _ = _body(name, body_id)
+    latest = sh.services.tectonics.phases(directory, body_id)[-1].name
+    if phase != latest:
+        raise srv.errors.PhaseRejectedError(
+            phase, "only the latest phase, {}, can be removed".format(latest)
+        )
+    active = srv.jobs.running()
+    if active:
+        raise srv.errors.JobRunningError(active.id)
+    with _writes:
+        try:
+            sh.services.tectonics.remove_latest_phase(directory, body_id)
+        except sh.core.exceptions.MapProjectError as error:
+            raise srv.errors.PhaseRejectedError(
+                phase, _relative(error.message)
+            ) from error
+    return frames(name, body_id)
 
 
 def _body(name: str, body_id: str) -> tuple:

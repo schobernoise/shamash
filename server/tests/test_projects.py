@@ -231,17 +231,56 @@ class Projects(unittest.TestCase):
 
     def test_frames_list_the_reconstruction_and_serve_its_files(self):
         frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
-        self.assertEqual(self.client.get(frames).json(), {"phase": "phase-1", "times": [], "preview": False})
-        reconstructed = self.root / "earth" / "earth" / "tectonics" / "phase-1" / "reconstructed"
-        reconstructed.mkdir(parents=True)
-        for t in (0, 10):
-            (reconstructed / "plates_{}Ma.geojson".format(t)).write_text('{"type": "FeatureCollection", "features": []}')
+        self.assertEqual(
+            self.client.get(frames).json(),
+            {
+                "phase": "phase-1",
+                "times": [],
+                "preview": False,
+                "phases": [{"phase": "phase-1", "duration": None, "offset": 0.0, "times": []}],
+            },
+        )
+        self.reconstruct(1, 10)
         self.assertEqual(self.client.get(frames).json()["times"], [0, 10])
         served = self.client.get(frames + "/10/plates")
         self.assertEqual((served.status_code, served.json()["type"]), (200, "FeatureCollection"))
         for missing in ("/20/plates", "/10/continents", "/10/secrets"):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
+
+    def reconstruct(self, number, duration):
+        phase = self.root / "earth" / "earth" / "tectonics" / "phase-{}".format(number)
+        for folder in ("reconstructed", "gplates", "next"):
+            (phase / folder).mkdir(parents=True, exist_ok=True)
+        for t in (0, duration):
+            (phase / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text(
+                '{"type": "FeatureCollection", "features": [], "phase": %d}' % number
+            )
+        (phase / "next" / "plates.geojson").write_text("{}")
+        (phase / "gplates" / "tectonics.json").write_text('{"duration": %d}' % duration)
+
+    def test_an_earlier_phase_is_served_by_name_and_the_latest_can_be_removed(self):
+        frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
+        phases = "/v1/projects/earth/bodies/earth/tectonics/phases/"
+        self.reconstruct(1, 200)
+        self.reconstruct(2, 50)
+        listed = self.client.get(frames).json()["phases"]
+        self.assertEqual([(p["phase"], p["offset"]) for p in listed], [("phase-1", 50.0), ("phase-2", 0.0)])
+        self.assertEqual(self.client.get(frames + "/200/plates?phase=phase-1").json()["phase"], 1)
+        self.assertEqual(self.client.get(frames + "/50/plates").json()["phase"], 2)
+        for missing in ("/200/plates", "/200/plates?phase=phase-3", "/200/plates?phase=..%2Fphase-1"):
+            with self.subTest(url=missing):
+                self.assertEqual(self.client.get(frames + missing).status_code, 404)
+        refused = self.client.delete(phases + "phase-1")
+        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "PHASE_REJECTED"))
+        removed = self.client.delete(phases + "phase-2")
+        self.assertEqual(removed.status_code, 200, removed.text)
+        self.assertEqual([p["phase"] for p in removed.json()["phases"]], ["phase-1"])
+        self.assertTrue((self.root / "earth" / "earth" / "tectonics" / "phase-2.removed").is_dir())
+        first = self.client.delete(phases + "phase-1")
+        self.assertEqual((first.status_code, first.json()["error"]["code"]), (422, "PHASE_REJECTED"))
+        self.assertIn("first phase cannot be removed", first.json()["error"]["message"])
+        self.assertNotIn(str(self.root), first.json()["error"]["message"])
 
     def test_a_project_outside_the_root_is_never_opened(self):
         (self.root.parent / "earth").mkdir()

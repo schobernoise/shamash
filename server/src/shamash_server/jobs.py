@@ -101,10 +101,15 @@ def running() -> Job | None:
 
 
 def start(
-    steps: List[str] | None, new_variant: bool = False, plates: bool = False
+    steps: List[str] | None,
+    new_variant: bool = False,
+    plates: bool = False,
+    next_phase: bool = False,
 ) -> Job:
     directory = srv.projects.open_project()
-    if plates:
+    if next_phase:
+        command, chosen = [cli(), "map", "next-phase", str(directory)], ["next-phase"]
+    elif plates:
         command, chosen = [cli(), "map", "plates", str(directory), "--overwrite"], [
             "plates"
         ]

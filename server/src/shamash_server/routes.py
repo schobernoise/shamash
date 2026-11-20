@@ -1140,12 +1140,41 @@ async def tectonic_frames(project: str, body: str) -> dict:
     response_class=FileResponse,
     responses=_PROJECT_ERRORS,
 )
-async def tectonic_frame(project: str, body: str, time: int, layer: str) -> FileResponse:
+async def tectonic_frame(
+    project: str,
+    body: str,
+    time: int,
+    layer: str,
+    phase: str | None = Query(
+        None, description="A phase as frames lists it, phase-2; left out: the latest."
+    ),
+) -> FileResponse:
     """The plates or continents of that moment as GeoJSON."""
     return FileResponse(
-        await run_in_threadpool(srv.projects.frame, project, body, time, layer),
+        await run_in_threadpool(srv.projects.frame, project, body, time, layer, phase),
         media_type=_GEOJSON,
     )
+
+
+@v1.delete(
+    "/projects/{project}/bodies/{body}/tectonics/phases/{phase}",
+    tags=["projects"],
+    summary="Remove the latest tectonics phase",
+    responses={
+        **_PROJECT_ERRORS,
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A job is running (JOB_RUNNING).",
+        },
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "Not the latest phase, or the first one (PHASE_REJECTED).",
+        },
+    },
+)
+async def remove_phase(project: str, body: str, phase: str) -> dict:
+    """Keep it as phase-N.removed; the phase before becomes the latest. Answers the frames as they are now."""
+    return await run_in_threadpool(srv.projects.remove_phase, project, body, phase)
 
 
 @v1.get(
@@ -1422,7 +1451,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.new_variant, asked.plates
+        srv.jobs.start, asked.steps, asked.new_variant, asked.plates, asked.next_phase
     )
     return job.describe()
 

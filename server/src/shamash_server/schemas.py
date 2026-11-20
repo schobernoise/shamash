@@ -134,6 +134,12 @@ class JobRequest(BaseModel):
         "phase-1's plates generated anew from the convection and its wells; a "
         "drawn plates.gpkg is kept as plates.gpkg.bak. steps is ignored.",
     )
+    next_phase: bool = Field(
+        default=False,
+        description="Run `shamash map next-phase <dir>` instead of a build: every "
+        "body's latest reconstructed phase starts the next one from its present. "
+        "steps is ignored.",
+    )
     new_variant: bool = Field(
         default=False,
         description="Run the one step given as `shamash map <step> --new-variant`: "

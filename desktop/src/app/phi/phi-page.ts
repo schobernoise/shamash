@@ -9,6 +9,7 @@ import {
   listProjects,
   frameUrl,
   readFrames,
+  writePainter,
   removePhase,
   readPreviews,
   readSettings,
@@ -104,7 +105,7 @@ const COLOUR_TOKEN: Record<string, string> = {
               <span class="sh-micro faint">none built yet</span>
             }
           } @else {
-            <span class="sh-micro">{{ current().id === "painted" ? "Painted in Inkscape, exported by Build" : "Tectonics has phases, not variants" }}</span>
+            <span class="sh-micro">{{ current().id === "painted" ? "Painted in " + (body()?.painter === "photoshop" ? "Photoshop" : "Inkscape") + ", exported by Build" : "Tectonics has phases, not variants" }}</span>
           }
         </div>
         <div class="mapframe">
@@ -271,7 +272,8 @@ const COLOUR_TOKEN: Record<string, string> = {
           <span class="sh-micro">Assemble</span>
           <button class="sh-button" (click)="assembling.set('qgis')">QGIS project <span class="sh-micro">{{ body()?.id }}.qgz</span></button>
           <button class="sh-button" (click)="assembling.set('blender')">Blender scene <span class="sh-micro">all bodies</span></button>
-          <button class="sh-button" (click)="assembling.set('inkscape')">Inkscape <span class="sh-micro">map.svg</span></button>
+          <button class="sh-button" (click)="assembling.set('inkscape')">Inkscape <span class="sh-micro">map.svg{{ body()?.painter === "inkscape" ? " · paints" : "" }}</span></button>
+          <button class="sh-button" (click)="assembling.set('photoshop')">Photoshop <span class="sh-micro">map.psd{{ body()?.painter === "photoshop" ? " · paints" : "" }}</span></button>
         </div>
 
         <div class="group">
@@ -307,8 +309,25 @@ const COLOUR_TOKEN: Record<string, string> = {
               @if (bridge) { <button class="sh-button" (click)="openFile('blender/scene.blend')">Open</button> }
             </div>
           }
+          @case ("photoshop") {
+            <h2>Photoshop</h2>
+            <div class="row-buttons">
+              @for (p of PAINTERS; track p) { <button class="sh-chip" [attr.aria-pressed]="body()?.painter === p" (click)="choosePainter(p)">paint in {{ p }}</button> }
+            </div>
+            <p class="hint">Paint {{ body()?.id }}/photoshop/map.psd. shamash's layers end in "(shamash)" and are redrawn by Write: the DEM, water and night lights. A layer named height, water, night or clouds, or starting with one of them, is that channel, exported even when hidden; everything else visible is the map, except layers starting with "guide". Export reads the saved file into the PNGs the Painted layer, QGIS and Blender read.</p>
+            @if (body()?.painter === "photoshop") {
+              <div class="row-buttons">
+                <button class="sh-button" [disabled]="!!jobs.refusal()" (click)="assemble(['refresh'])">Write map.psd</button>
+                @if (bridge) { <button class="sh-button" (click)="openFile(body()!.id + '/photoshop/map.psd')">Open map.psd</button> }
+                <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['export', 'georeference'])">Export the PNGs</button>
+              </div>
+            }
+          }
           @case ("inkscape") {
             <h2>Inkscape</h2>
+            <div class="row-buttons">
+              @for (p of PAINTERS; track p) { <button class="sh-chip" [attr.aria-pressed]="body()?.painter === p" (click)="choosePainter(p)">paint in {{ p }}</button> }
+            </div>
             <p class="hint">Paint {{ body()?.id }}/inkscape/map.svg; Export writes its PNGs, which the Painted layer, QGIS and Blender read. Open uses the app your desktop gives .svg files, which may be a browser.</p>
             <div class="row-buttons">
               @if (bridge) { <button class="sh-button" (click)="openFile(body()!.id + '/inkscape/map.svg')">Open map.svg</button> }
@@ -411,7 +430,8 @@ export class PhiPage {
   protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
   private lastJob: "plates" | "next-phase" | "other" = "other";
-  protected readonly assembling = signal<"qgis" | "blender" | "inkscape" | null>(null);
+  protected readonly assembling = signal<"qgis" | "blender" | "inkscape" | "photoshop" | null>(null);
+  protected readonly PAINTERS = ["inkscape", "photoshop"];
   protected readonly opened = signal<string | null>(null);
   protected readonly sheets = inject(SheetState);
   protected readonly bridge = desktop;
@@ -786,6 +806,12 @@ export class PhiPage {
   protected assemble(steps: string[]): void {
     this.opened.set(null);
     this.jobs.start(steps);
+  }
+
+  protected choosePainter(painter: string): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.run(writePainter(project.name, body.id, painter).then(() => this.load()));
   }
 
   protected openFile(relative: string): void {

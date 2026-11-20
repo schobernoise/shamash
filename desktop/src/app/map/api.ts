@@ -18,6 +18,7 @@ export interface BodyInfo {
   name: string;
   radius_m: number;
   grid: { major: number; minor: number };
+  painter: "inkscape" | "photoshop";
   layers: LayerInfo[];
 }
 
@@ -123,6 +124,11 @@ export async function readPreviews(): Promise<Preview[]> {
 
 export async function readWells(project: string, body: string): Promise<Well[]> {
   return (await request<{ wells: Well[] }>(`${bodyUrl(project, body)}/wells`)).body.wells;
+}
+
+export async function writePainter(project: string, body: string, painter: string): Promise<void> {
+  const init = { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ painter }) };
+  await request<{ painter: string }>(`${bodyUrl(project, body)}/painter`, init);
 }
 
 export async function writeWells(project: string, body: string, wells: Well[]): Promise<Well[]> {

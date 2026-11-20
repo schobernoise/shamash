@@ -195,6 +195,13 @@ Finishes milestone B. Decided with Fabian: results open with **the system's defa
 - **Deleted**: `pages/files.ts`, `pages/build.ts`, their routes and keys, `styles/micro.css`, the legacy token block.
 - **Verified 2026-11-19 on Linux**, Electron under Xvfb over CDP, real clicks, on copies of ea-test: Köppen, temperature and precipitation drawn on the map; "Assemble ea.qgz" rewrote `ea/qgis/ea.qgz`, "Assemble scene.blend" rewrote `blender/scene.blend` (both jobs succeeded); "Export the PNGs" succeeded and correctly exported nothing (the template was older than its PNGs); the bridge refused `../../../etc/passwd` and a missing file; after a slider edit and a line appended to world.yml on disk, Save showed the conflict and "Overwrite with mine" removed the outside line and cleared "unsaved"; "Build everything" reached 3/14 and Cancel ended it as cancelled; started without a project, the app opened the project sheet; Σ, the Solar system lens and the project sheet (Day) by screenshot. **Not verified**: `shell.openPath` actually opening QGIS, Blender or Inkscape (it would start real apps under Xvfb), and the folder dialogs.
 
+## The Texture layer (2026-11-20)
+
+The brief's "New Layer Type: Texture" (core's CLAUDE.md, *The Texture layer*). φ's stack has **Texture** between Networks and Painted (`STACK` in `phi/layers.ts`), with variants, its map.yml settings (seed, noise, shading, azimuth, saturation) and the `texture` raster as its lens; Generate and Rebuild are the existing variant jobs. The Painted caption says it is painted over the texture.
+
+- **Verified 2026-11-20 on Linux**, Electron under Xvfb over CDP, on a copy of ea-test with two texture variants: the stack read Texture `✓`, chips v1 and v2 with v2 chosen, the five settings; saturation 0.3 typed in the panel landed in map.yml; **Generate v3** ran as a job and chose v3; the `texture` lens drew the muted v3 texture. Screenshot.
+- **A raster lens appears only after the next map interaction in this harness**: a click on the `texture`, `koppen` or Painted `map` lens sets the basemap (the lens is pressed) but OpenLayers requests the image only when the map next renders for another reason (a wheel zoom, a navigation); `map.render()` after adding the layer did not change that. Older than this layer; a real window, where the pointer moves over the map, may not show it. Not investigated further.
+
 ## Photoshop in Assemble (2026-11-20)
 
 The brief's "submenu for blender and photoshop/inkscape". A body paints in Inkscape or in Photoshop (core's `painter` in map.yml; core's CLAUDE.md, *Photoshop as the painting surface*).

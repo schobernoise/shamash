@@ -105,7 +105,7 @@ const COLOUR_TOKEN: Record<string, string> = {
               <span class="sh-micro faint">none built yet</span>
             }
           } @else {
-            <span class="sh-micro">{{ current().id === "painted" ? "Painted in " + (body()?.painter === "photoshop" ? "Photoshop" : "Inkscape") + ", exported by Build" : "Tectonics has phases, not variants" }}</span>
+            <span class="sh-micro">{{ current().id === "painted" ? "Painted in " + (body()?.painter === "photoshop" ? "Photoshop" : "Inkscape") + " over the texture, exported by Build" : "Tectonics has phases, not variants" }}</span>
           }
         </div>
         <div class="mapframe">

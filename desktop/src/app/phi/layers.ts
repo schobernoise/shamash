@@ -15,6 +15,7 @@ export const STACK: StackLayer[] = [
   { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes"], variants: true },
   { id: "deserts", name: "Deserts", lenses: ["ergs", "crests"], variants: true },
   { id: "networks", name: "Networks", lenses: ["roads", "cities", "suitability", "fixed-cities"], variants: true },
+  { id: "texture", name: "Texture", lenses: ["texture"], variants: true },
   { id: "painted", name: "Painted", lenses: ["map", "height", "water", "night", "clouds"], variants: false },
 ];
 

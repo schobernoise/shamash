@@ -169,11 +169,9 @@ def build(
     shade = hillshade(heights, planet["radius"], chosen["azimuth"])
     water = read_rgba(water_png) if water_png and Path(water_png).is_file() else None
     if water is not None and water.shape[:2] != (height, width):
-        raise ValueError(
-            "{}: is {}x{}, the map is {}x{}".format(
-                water_png, water.shape[1], water.shape[0], width, height
-            )
-        )
+        rows = numpy.arange(height) * water.shape[0] // height
+        cols = numpy.arange(width) * water.shape[1] // width
+        water = water[rows][:, cols]
     lattices = value_noise(int(chosen["seed"]), width, height)
     image = numpy.empty((height, width, 4), numpy.uint8)
     image[..., 3] = 255

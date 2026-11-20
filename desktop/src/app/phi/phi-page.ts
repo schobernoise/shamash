@@ -301,7 +301,7 @@ const COLOUR_TOKEN: Record<string, string> = {
           }
           @case ("blender") {
             <h2>Blender scene</h2>
-            <p class="hint">The solar system as one scene: every mapped body with its exported maps, into blender/scene.blend.</p>
+            <p class="hint">One solar-system scene per star first (orbits, habitable zone, frost line and belts, distances as square roots), then the orbit and observer scenes of the mapped planet, into blender/scene.blend.</p>
             <div class="row-buttons">
               <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['blender-inputs', 'blender'])">Assemble scene.blend</button>
               @if (bridge) { <button class="sh-button" (click)="openFile('blender/scene.blend')">Open</button> }

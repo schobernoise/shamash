@@ -11,6 +11,13 @@
       @for (dot of dots(); track $index) {
         <circle [attr.cx]="dot.x" [attr.cy]="dot.y" [attr.r]="dot.r" [attr.opacity]="dot.o" class="star-dot" />
       }
+      @for (o of others(); track o.id) {
+        <g class="other" (click)="activate(o.id)">
+          <circle [attr.cx]="o.x" [attr.cy]="o.y" r="9" class="hit" />
+          <circle [attr.cx]="o.x" [attr.cy]="o.y" r="4" class="other-dot" />
+          <text [attr.x]="o.x + 8" [attr.y]="o.y - 8" class="micro-text dim">{{ o.name }}</text>
+        </g>
+      }
       @if (marker(); as m) {
         <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="m.r" class="orbit-line" />
         <polyline [attr.points]="m.x + ',' + m.y + ' ' + (m.x + 26) + ',' + (m.y - 26) + ' ' + (m.x + 150) + ',' + (m.y - 26)" class="leader" />
@@ -60,7 +67,7 @@
     </div>
     <p class="hint note-end">
       {{ marker() ? "Drag the solar system to move it in its galaxy." : "Type a galactic radius and azimuth to place " + (star()?.id ?? "the solar system") + " in its galaxy." }}
-      A solar system's galaxy can't be changed yet, and entering another galaxy isn't designed yet.
+      Click another solar system to make it the active one. A solar system's galaxy can't be changed yet, and entering another galaxy isn't designed yet.
     </p>
   } @else {
     <h1 class="obj-name">No galaxy</h1>

@@ -112,12 +112,15 @@ export class GalaxyLens {
   protected readonly CY = CY;
   protected readonly ARMS = ARMS;
 
-  protected readonly galaxy = computed(() =>
-    this.world.entities().find((e) => e.type === "Galaxy" && Array.isArray(e["solar_systems"]) && e["solar_systems"].length > 0),
+  protected readonly galaxy = computed(
+    () =>
+      this.world.byId().get(String(this.world.activeStar()?.["parent_galaxy"])) ??
+      this.world.entities().find((e) => e.type === "Galaxy" && this.systemsOf(e).length > 0),
   );
   protected readonly star = computed(() => {
-    const systems = this.galaxy()?.["solar_systems"];
-    return Array.isArray(systems) ? this.world.byId().get(String(systems[0])) : undefined;
+    const active = this.world.activeStar();
+    const systems = this.systemsOf(this.galaxy());
+    return active && systems.includes(active.id) ? active : this.world.byId().get(systems[0] ?? "");
   });
 
   protected readonly scaleLength = computed(() => first(this.galaxy(), "scale_length"));
@@ -158,6 +161,18 @@ export class GalaxyLens {
     return { r, x: CX + r * Math.cos(angle), y: CY - r * Math.sin(angle) };
   });
 
+  protected readonly others = computed(() =>
+    this.systemsOf(this.galaxy()).flatMap((id) => {
+      const star = this.world.byId().get(id);
+      const radius = first(star, "galactic_radius");
+      const azimuth = first(star, "galactic_azimuth");
+      if (!star || star === this.star() || radius === null || azimuth === null) return [];
+      const angle = (azimuth * Math.PI) / 180;
+      const r = radius * this.px();
+      return [{ id, name: this.nameOf(star), x: CX + r * Math.cos(angle), y: CY - r * Math.sin(angle) }];
+    }),
+  );
+
   protected readonly galaxyInputs = computed(() => this.rowsOf(this.galaxy(), GALAXY_INPUTS));
   protected readonly starInputs = computed(() => this.rowsOf(this.star(), STAR_INPUTS));
   protected readonly outputs = computed(() => {
@@ -171,6 +186,15 @@ export class GalaxyLens {
 
   private rowsOf(entity: Entity | undefined, names: string[]) {
     return entity ? inputRows(entity, this.world.draftEntity(entity.id), this.world.errorKeys()).filter((row) => names.includes(row.name)) : [];
+  }
+
+  private systemsOf(galaxy: Entity | undefined): string[] {
+    const systems = galaxy?.["solar_systems"];
+    return Array.isArray(systems) ? systems.map(String) : [];
+  }
+
+  protected activate(id: string): void {
+    this.world.systemId.set(id);
   }
 
   protected nameOf(entity: Entity | undefined): string {

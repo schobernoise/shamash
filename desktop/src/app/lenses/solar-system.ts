@@ -4,6 +4,7 @@ import { isQuantity } from "@src/api/types";
 import { bodyColor, habitableZone } from "@src/lib/colors";
 import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { Field } from "../sigma/field";
+import { starOf } from "../sigma/model";
 import { Readout } from "../sigma/readout";
 import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
@@ -80,7 +81,7 @@ export class SolarSystemLens {
   protected readonly speed = signal(1);
   private readonly clock = signal(0);
 
-  protected readonly star = computed(() => this.world.entities().find((e) => e.type === "Star"));
+  protected readonly star = this.world.activeStar;
   protected readonly zone = computed(() => habitableZone(this.star()));
   protected readonly frostLine = computed(() => scalar(this.star(), "frost_line"));
   protected readonly belts = computed(() =>
@@ -96,8 +97,8 @@ export class SolarSystemLens {
     const byId = this.world.byId();
     const orbitOf = (body: Entity) =>
       typeof body.parent_orbit === "string" ? byId.get(body.parent_orbit) : undefined;
-    const planets = entities.filter((e) => e.type === "Planet");
-    const moons = entities.filter((e) => e.type === "Moon");
+    const planets = entities.filter((e) => e.type === "Planet" && e["parent_star"] === this.star()?.id);
+    const moons = entities.filter((e) => e.type === "Moon" && planets.some((p) => p.id === e["parent_planet"]));
 
     let widest = Math.max(this.zone()?.[1] ?? 0, this.frostLine() ?? 0, ...this.belts().map((b) => b.span[1]));
     for (const planet of planets) {
@@ -169,7 +170,7 @@ export class SolarSystemLens {
   protected readonly orbit = computed(() => {
     const body = this.world.selected();
     const orbit = body && body.type !== "Star" ? this.world.byId().get(String(body["parent_orbit"])) : undefined;
-    if (!body || !orbit) return null;
+    if (!body || !orbit || starOf(this.world.entities(), body) !== this.star()) return null;
     return {
       body,
       orbit,

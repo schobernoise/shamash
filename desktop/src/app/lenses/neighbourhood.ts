@@ -64,7 +64,9 @@ export class NeighbourhoodLens {
   protected readonly blocked = signal<string | null>(null);
 
   protected readonly galaxies = computed(() => this.world.entities().filter((e) => e.type === "Galaxy"));
-  protected readonly home = computed(() => this.galaxies().find(isHome));
+  protected readonly home = computed(() =>
+    this.galaxies().find((e) => e.id === this.world.activeStar()?.["parent_galaxy"]) ?? this.galaxies().find(isHome),
+  );
   protected readonly selected = computed((): Entity | undefined => {
     const chosen = this.world.selected();
     return chosen?.type === "Galaxy" ? chosen : (this.home() ?? this.galaxies()[0]);

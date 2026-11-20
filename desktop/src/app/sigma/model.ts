@@ -28,12 +28,20 @@ const KINDS: Record<string, Kind> = { Star: "star", Planet: "planet", Moon: "moo
 
 export const nameOf = (entity: Entity): string => (typeof entity.name === "string" && entity.name) || entity.id;
 
-export function stellarObjects(entities: Entity[]): StellarObject[] {
+export function stellarObjects(entities: Entity[], starId?: string): StellarObject[] {
   const of = (type: string, link: string, parent: string) => entities.filter((e) => e.type === type && e[link] === parent);
   return entities
-    .filter((e) => e.type === "Star")
+    .filter((e) => e.type === "Star" && (starId === undefined || e.id === starId))
     .flatMap((star) => [star, ...of("Planet", "parent_star", star.id).flatMap((planet) => [planet, ...of("Moon", "parent_planet", planet.id)])])
     .map((entity) => ({ entity, kind: KINDS[entity.type], name: nameOf(entity), morphs: morphsOf(entities, entity) }));
+}
+
+export function starOf(entities: Entity[], body: Entity | undefined): Entity | undefined {
+  const find = (id: unknown) => entities.find((e) => e.id === id);
+  if (body?.type === "Star") return body;
+  if (body?.type === "Planet") return find(body["parent_star"]);
+  if (body?.type === "Moon") return find(find(body["parent_planet"])?.["parent_star"]);
+  return undefined;
 }
 
 export function morphsOf(entities: Entity[], body: Entity): Morph[] {

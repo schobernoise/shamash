@@ -31,6 +31,7 @@ export function toDraft(envelope: Envelope): Envelope {
 export class WorldState {
   readonly draft = signal<Envelope | null>(null);
   readonly selectedId = signal<string | null>(null);
+  readonly systemId = signal<string | null>(null);
   readonly failure = signal<Error | null>(null);
 
   private readonly settled = signal<Envelope | null>(null);
@@ -63,6 +64,8 @@ export class WorldState {
   readonly entities = computed(() => this.snapshot()?.world.entities ?? []);
   readonly byId = computed(() => new Map(this.entities().map((e) => [e.id, e])));
   readonly selected = computed(() => this.byId().get(this.selectedId() ?? ""));
+  readonly stars = computed(() => this.entities().filter((e) => e.type === "Star"));
+  readonly activeStar = computed((): Entity | undefined => this.stars().find((e) => e.id === this.systemId()) ?? this.stars()[0]);
   private readonly seedEntities = computed(() =>
     this.seedWorld.hasValue() ? toDraft(this.seedWorld.value()).world.entities : [],
   );

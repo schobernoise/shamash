@@ -9,6 +9,24 @@
   fill: none;
 }
 
+.other {
+  cursor: pointer;
+}
+
+.other .hit {
+  fill: transparent;
+}
+
+.other-dot {
+  fill: var(--ground);
+  stroke: var(--ink-dim);
+  stroke-width: 1.5;
+}
+
+.other:hover .other-dot {
+  stroke: var(--accent);
+}
+
 .handle {
   fill: var(--accent);
   stroke: var(--ground);

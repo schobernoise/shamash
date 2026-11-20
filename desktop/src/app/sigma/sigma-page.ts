@@ -198,8 +198,8 @@ export class SigmaPage {
 
   constructor() {
     effect(() => {
-      const first = stellarObjects(this.world.entities())[0];
-      if (!this.body() && first) this.router.navigate(["/sigma", first.entity.id, "foundation"], { replaceUrl: true });
+      const star = this.world.activeStar();
+      if (!this.body() && star) this.router.navigate(["/sigma", star.id, "foundation"], { replaceUrl: true });
     });
   }
 
@@ -227,8 +227,8 @@ export class SigmaPage {
       await this.world.remove(target.id, cascade);
       this.blocked.set(null);
       if (target.id === o.entity.id) {
-        const first = stellarObjects(this.world.entities())[0];
-        this.router.navigate(first ? ["/sigma", first.entity.id, "foundation"] : ["/sigma"]);
+        const star = this.world.activeStar();
+        this.router.navigate(star ? ["/sigma", star.id, "foundation"] : ["/sigma"]);
       } else {
         this.router.navigate(["/sigma", o.entity.id, "foundation"]);
       }

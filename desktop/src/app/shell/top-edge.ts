@@ -1,8 +1,9 @@
-import { Component, DestroyRef, ElementRef, computed, inject, resource, signal } from "@angular/core";
+import { Component, DestroyRef, ElementRef, computed, effect, inject, resource, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
-import { stellarObjects, type StellarObject } from "../sigma/model";
+import type { Entity } from "@src/api/types";
+import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
 import { lastPhiRoute, rememberPhiRoute } from "../state/preferences";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
@@ -45,6 +46,7 @@ async function fetchHealth(): Promise<Health> {
         <button class="sh-logo" aria-label="Menu" [attr.aria-expanded]="menu() === 'main'" [innerHTML]="glyph.logo" (click)="toggle('main')"></button>
         @if (menu() === "main") {
           <div class="sh-menu" role="menu">
+            <p class="about sh-micro">World · {{ world.draft()?.world?.name || "unnamed" }}</p>
             @if (bridge) {
               <button role="menuitem" (click)="act(project.open())">Open world…</button>
               <button role="menuitem" (click)="act(project.create())">New world…</button>
@@ -74,7 +76,16 @@ async function fetchHealth(): Promise<Health> {
       </div>
 
       <div class="chooser-anchor">
-        <span class="sh-chooser" aria-label="Solar system">{{ world.draft()?.world?.name || "no world" }}</span>
+        <button class="sh-chooser" aria-label="Solar system" [attr.aria-expanded]="menu() === 'chooser'" [disabled]="!world.draft()" (click)="toggle('chooser')">{{ star() ? nameOf(star()!) : "no star" }}</button>
+        @if (menu() === "chooser") {
+          <div class="sh-menu" role="menu">
+            @for (s of world.stars(); track s.id) {
+              <button role="menuitem" [attr.aria-checked]="s.id === star()?.id" (click)="pickSystem(s)">{{ nameOf(s) }} <span class="sub">{{ countOf(s) }} {{ countOf(s) === 1 ? "object" : "objects" }}</span></button>
+            }
+            @if (world.stars().length) { <hr /> }
+            <button role="menuitem" (click)="newSystem()">New solar system…</button>
+          </div>
+        }
         @if (project.dirty()) { <span class="unsaved sh-micro" [title]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
       </div>
 
@@ -93,7 +104,7 @@ async function fetchHealth(): Promise<Health> {
             }
           </span>
         }
-        <button class="add-body" title="Add a star, planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
+        <button class="add-body" title="Add a planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
       </nav>
 
       <div class="spacer"></div>
@@ -115,12 +126,14 @@ async function fetchHealth(): Promise<Health> {
 
     @if (placing(); as p) {
       <div class="sheet body-sheet">
-        <h2>New stellar object</h2>
-        <div class="choices">
-          @for (option of placements(); track option.label) {
-            <button class="sh-chip" [attr.aria-pressed]="option.label === p.label" (click)="placing.set(option)">{{ option.label }}</button>
-          }
-        </div>
+        <h2>{{ p.type === "Star" ? "New solar system" : "New stellar object" }}</h2>
+        @if (p.type !== "Star") {
+          <div class="choices">
+            @for (option of placements(); track option.label) {
+              <button class="sh-chip" [attr.aria-pressed]="option.label === p.label" (click)="placing.set(option)">{{ option.label }}</button>
+            }
+          </div>
+        }
         @for (option of [p]; track option.label) {
           <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" (closed)="placed()" />
         }
@@ -137,11 +150,11 @@ async function fetchHealth(): Promise<Health> {
     .add-body:hover { color: var(--accent-ink); border-color: var(--accent); }
     .picto { display: contents; }
     .unsaved { color: var(--warn); margin-left: 8px; }
-    .sh-chooser { cursor: default; }
-    .sh-chooser::after { display: none; }
+    .sh-chooser:disabled { cursor: default; opacity: 0.4; }
+    .sh-menu button[aria-checked="true"] { color: var(--accent-ink); }
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
-    .body-sheet { top: 76px; left: 120px; right: auto; position: absolute; }
+    .body-sheet { top: 76px; left: 120px; right: auto; position: absolute; max-height: calc(100vh - 100px); }
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   `,
 })
@@ -153,7 +166,7 @@ export class TopEdge {
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
-  protected readonly menu = signal<"main" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | null>(null);
   protected readonly about = signal(false);
   protected readonly placing = signal<Placement | null>(null);
   protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
@@ -176,7 +189,9 @@ export class TopEdge {
   protected readonly mode = computed(() => (this.url().startsWith("/phi") ? "phi" : "sigma"));
   protected readonly bodyId = computed(() => /^\/(?:sigma|phi)\/(?!lens\/)([^/]+)/.exec(this.url())?.[1] ?? null);
   protected readonly lensId = computed(() => /^\/sigma\/lens\/([^/]+)/.exec(this.url())?.[1] ?? null);
-  protected readonly objects = computed(() => stellarObjects(this.world.entities()));
+  protected readonly star = this.world.activeStar;
+  protected readonly nameOf = nameOf;
+  protected readonly objects = computed(() => stellarObjects(this.world.entities(), this.star()?.id));
   protected readonly groups = computed(() => {
     const groups: StellarObject[][] = [];
     for (const o of this.objects()) {
@@ -187,12 +202,10 @@ export class TopEdge {
   });
   protected readonly placements = computed<Placement[]>(() => {
     const selected = this.objects().find((o) => o.entity.id === this.bodyId());
-    const star = this.objects().find((o) => o.kind === "star" && (selected?.kind !== "star" || o === selected));
+    const star = this.star();
     const options: Placement[] = [];
-    const host = selected?.kind === "star" ? selected : star;
-    if (host) options.push({ label: `Planet of ${host.name}`, type: "Planet", parent: host.entity.id, parentType: "Star" });
+    if (star) options.push({ label: `Planet of ${nameOf(star)}`, type: "Planet", parent: star.id, parentType: "Star" });
     if (selected?.kind === "planet") options.push({ label: `Moon of ${selected.name}`, type: "Moon", parent: selected.entity.id, parentType: "Planet" });
-    options.push({ label: "Star", type: "Star", parent: null, parentType: null });
     return options;
   });
 
@@ -208,18 +221,45 @@ export class TopEdge {
       this.menu.set(null);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+    effect(() => {
+      const star = starOf(this.world.entities(), this.world.byId().get(this.bodyId() ?? ""));
+      if (star) untracked(() => this.world.systemId.set(star.id));
+    });
+  }
+
+  protected countOf(star: Entity): number {
+    return stellarObjects(this.world.entities(), star.id).length;
+  }
+
+  protected pickSystem(star: Entity): void {
+    this.menu.set(null);
+    this.world.systemId.set(star.id);
+    if (this.lensId()) return;
+    if (this.mode() === "sigma") {
+      this.router.navigate(["/sigma", star.id, "foundation"]);
+      return;
+    }
+    const mapped = stellarObjects(this.world.entities(), star.id).find((o) => o.kind !== "star");
+    if (mapped) this.pick(mapped);
+  }
+
+  protected newSystem(): void {
+    this.menu.set(null);
+    const galaxy = this.star()?.["parent_galaxy"];
+    const parent = typeof galaxy === "string" && galaxy ? galaxy : null;
+    this.placing.set({ label: "Solar system", type: "Star", parent, parentType: parent ? "Galaxy" : null });
   }
 
   protected size(o: StellarObject): number {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main"): void {
+  protected toggle(menu: "main" | "chooser"): void {
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor")) this.menu.set(null);
   }
 
   protected act(action: Promise<unknown>): void {

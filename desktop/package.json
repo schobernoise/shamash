@@ -54,6 +54,7 @@
     "linux": {
       "target": "AppImage",
       "category": "Science",
+    "icon": "packaging/icon.png",
       "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
     }
   }

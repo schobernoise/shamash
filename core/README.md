@@ -139,8 +139,9 @@ git push codeberg main core-v2026.1.1         # publish
 ```
 
 Each package of the monorepo tags its releases with its own prefix
-(`core-v`, `orogen-v`, `server-v`); a plain `v` tag is a release of the
-executables (shamash-gui). Core's tags were `v2026.x` before the monorepo.
+(`core-v`, `orogen-v`, `server-v`, `desktop-v`); a plain `v` tag was a
+release of the executables of shamash-gui, discontinued on 2026-11-20.
+Core's tags were `v2026.x` before the monorepo.
 
 Tags go to **both** remotes; commits go to `origin` until they are released.
 Then the same commit goes to PyPI:
@@ -156,6 +157,25 @@ So `git tag` is the list of releases, each heading below names one, and the
 version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
+
+### 2026.11.0
+
+- [x] Galaxies: `Galaxy` entities with a place in kpc, the Local Group from
+  McConnachie 2012, a star's place in its galaxy (radius, azimuth, height)
+  with its galactic year (baryonic Tully–Fisher), the stellar surface
+  density there and its distance to the centre
+- [x] Several solar systems per world; a star created on a galaxy joins it
+- [x] A value outside a field's choices is refused on load, and an int
+  field takes only whole numbers
+- [x] Tectonics phases listed with their age offsets, the latest one
+  removable
+- [x] A solar-system scene per star leads the Blender file; the orbit and
+  observer scenes follow when exactly one planet is mapped
+- [x] Photoshop as a painting surface: `<id>/photoshop/map.psd`, written and
+  exported by shamash, chosen per body with `painter` in `map.yml`
+- [x] The texture step (`map texture`), a colour map under the painting
+- [x] Previews for hydrology, deserts, networks and texture
+- [x] Needs naturedynamics 1.6 and shamash-orogen 0.7.0
 
 ### 2026.10.0
 

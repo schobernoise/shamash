@@ -39,18 +39,51 @@ def frames_phase(directory: Path, body_id: str) -> Path:
     return phases(directory, body_id)[-1]
 
 
-def frames(directory: Path, body_id: str) -> dict:
-    latest = frames_phase(directory, body_id)
-    times = sorted(
+def frame_times(phase: Path) -> list:
+    return sorted(
         int(path.name[len("plates_") : -len("Ma.geojson")])
-        for path in (latest / "reconstructed").glob("plates_*Ma.geojson")
+        for path in (phase / "reconstructed").glob("plates_*Ma.geojson")
         if path.name[len("plates_") : -len("Ma.geojson")].isdigit()
     )
+
+
+def frames(directory: Path, body_id: str) -> dict:
+    latest = frames_phase(directory, body_id)
+    preview = latest.parent.name == sh.services.previews.FOLDER
+    listed, offset = [], 0.0
+    for phase in reversed([latest] if preview else phases(directory, body_id)):
+        times = frame_times(phase)
+        duration = reconstructed_duration(phase) if times else None
+        listed.append(
+            {"phase": phase.name, "duration": duration, "offset": offset, "times": times}
+        )
+        offset += duration or 0.0
     return {
         "phase": latest.name,
-        "times": times,
-        "preview": latest.parent.name == sh.services.previews.FOLDER,
+        "times": frame_times(latest),
+        "preview": preview,
+        "phases": listed[::-1],
     }
+
+
+def reconstructed_duration(phase: Path) -> float:
+    record = phase / "gplates" / "tectonics.json"
+    return float(json.loads(record.read_text(encoding="utf-8"))["duration"])
+
+
+def remove_latest_phase(directory: Path, body_id: str) -> Path:
+    found = phases(directory, body_id)
+    if len(found) < 2:
+        raise sh.core.exceptions.MapProjectError(
+            str(found[-1]),
+            "the first phase cannot be removed; regenerate or redraw its plates instead",
+        )
+    removed = found[-1].with_name(found[-1].name + ".removed")
+    if removed.exists():
+        shutil.rmtree(removed)
+    found[-1].rename(removed)
+    sh.logger.info("%s: removed %s, kept as %s", body_id, found[-1].name, removed.name)
+    return removed
 
 
 def wells_of(entry: dict) -> list:

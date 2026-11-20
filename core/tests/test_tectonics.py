@@ -618,16 +618,54 @@ class Generate(SeedProject, unittest.TestCase):
                 with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "wells is a list"):
                     sh.services.cartography.set_body_wells(self.project, "earth", wells)
 
+    def reconstructed(self, number, duration, times):
+        for folder in ("reconstructed", "gplates", "next"):
+            (self.phase(number) / folder).mkdir(parents=True, exist_ok=True)
+        for t in times:
+            (self.phase(number) / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text("{}")
+        (self.phase(number) / "next" / "plates.geojson").write_text("{}")
+        (self.phase(number) / "gplates" / "tectonics.json").write_text(
+            json.dumps({"duration": duration})
+        )
+
     def test_the_frames_are_the_reconstructed_times_in_order(self):
-        reconstructed = self.phase() / "reconstructed"
-        reconstructed.mkdir(parents=True, exist_ok=True)
-        for t in (100, 0, 10):
-            (reconstructed / "plates_{}Ma.geojson".format(t)).write_text("{}")
-        (reconstructed / "continents_0Ma.geojson").write_text("{}")
+        self.reconstructed(1, 100, (100, 0, 10))
+        (self.phase() / "reconstructed" / "continents_0Ma.geojson").write_text("{}")
         self.assertEqual(
             sh.services.tectonics.frames(self.project, "earth"),
-            {"phase": "phase-1", "times": [0, 10, 100], "preview": False},
+            {
+                "phase": "phase-1",
+                "times": [0, 10, 100],
+                "preview": False,
+                "phases": [
+                    {"phase": "phase-1", "duration": 100.0, "offset": 0.0, "times": [0, 10, 100]}
+                ],
+            },
         )
+
+    def test_an_earlier_phase_is_as_old_as_the_later_phases_last(self):
+        self.reconstructed(1, 200, (0, 100, 200))
+        self.reconstructed(2, 50, (0, 50))
+        self.reconstructed(3, 30, (0, 30))
+        (self.phase(4) / "seed").mkdir(parents=True)
+        listed = sh.services.tectonics.frames(self.project, "earth")["phases"]
+        self.assertEqual(
+            [(p["phase"], p["duration"], p["offset"]) for p in listed],
+            [("phase-1", 200.0, 80.0), ("phase-2", 50.0, 30.0), ("phase-3", 30.0, 0.0), ("phase-4", None, 0.0)],
+        )
+
+    def test_removing_the_latest_phase_brings_back_the_one_before(self):
+        self.reconstructed(1, 200, (0, 200))
+        self.reconstructed(2, 50, (0, 50))
+        removed = sh.services.tectonics.remove_latest_phase(self.project, "earth")
+        self.assertEqual(removed, self.phase(1).with_name("phase-2.removed"))
+        self.assertTrue((removed / "gplates" / "tectonics.json").is_file())
+        frames = sh.services.tectonics.frames(self.project, "earth")
+        self.assertEqual((frames["phase"], frames["times"]), ("phase-1", [0, 200]))
+        self.assertEqual([p["phase"] for p in frames["phases"]], ["phase-1"])
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "first phase cannot be removed"):
+            sh.services.tectonics.remove_latest_phase(self.project, "earth")
+        self.assertTrue(self.phase(1).is_dir())
 
     def test_map_tectonics_reads_the_seed_without_qgis(self):
         self.generate()

@@ -36,7 +36,6 @@ function curve(wavelengths: number[], values: number[], scale: number): string {
         }
         <rect x="80" y="470" width="60" height="60" [style.fill]="v.colour" class="ln" />
         <text class="note" x="156" y="494">leaves · {{ v.colour }}</text>
-        <text class="note" x="156" y="520">light above the air (dashed) and below it, photons, leaves</text>
         <text class="from" x="80" y="560">curves scaled to the top of the atmosphere; reflectance 0 – 1</text>
       } @else {
         <text class="note" x="320" y="320" text-anchor="middle">computing the light…</text>

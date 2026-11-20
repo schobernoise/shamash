@@ -88,25 +88,26 @@
 
 <section class="panel">
   <div class="eyebrow sh-micro">System lens · <span class="lens-name">Solar system</span></div>
-  <h1 class="obj-name star">{{ star()?.["name"] || star()?.id }}</h1>
+  <h1 class="obj-name star">
+    @if (star(); as s) { <sh-editable [entityId]="s.id" field="name" [value]="text(s, 'name')" [placeholder]="s.id" /> }
+    <sh-info text="Pick a planet or moon in the drawing to edit its orbit." />
+  </h1>
   <div style="height: 22px"></div>
   <div class="cols">
     <div class="col">
       <h2>Descriptive</h2>
       <span class="sh-micro group">Star · {{ star()?.id }}</span>
-      @for (row of starInputs(); track row.name) { <sh-field [row]="row" /> }
+      <sh-cards [rows]="starInputs()" type="Star" />
       @if (orbit(); as o) {
         <span class="sh-micro group">Orbit · {{ o.orbit.id }}, {{ o.body.id }}</span>
-        @for (row of o.inputs; track row.name) { <sh-field [row]="row" /> }
-      } @else {
-        <p class="hint">Pick a planet or moon in the drawing to edit its orbit.</p>
+        <sh-cards [rows]="o.inputs" type="Orbit" />
       }
     </div>
     <div class="col dep">
       <h2>Dependent</h2>
-      @for (row of starOutputs(); track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+      <sh-cards [rows]="starOutputs()" type="Star" [dependent]="true" />
       @if (orbit(); as o) {
-        @for (row of o.outputs; track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+        <sh-cards [rows]="o.outputs" type="Orbit" [dependent]="true" />
       }
     </div>
   </div>

@@ -62,7 +62,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'pressure')" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end">pressure</text>
       }
-      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620">scale height · {{ fmt(f.scaleHeight) }} km · layers illustrative</text> }
+      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620">scale height · {{ fmt(f.scaleHeight) }} km</text> }
     </svg>
   `,
 })

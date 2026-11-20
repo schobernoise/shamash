@@ -1,9 +1,10 @@
+import { Info } from "../shell/info";
+import { Cards } from "../sigma/cards";
+import { Editable } from "../sigma/editable";
 import { Component, computed, inject, signal } from "@angular/core";
 import { ApiError } from "@src/api/client";
 import type { Entity } from "@src/api/types";
 import { formatValue, unitOf } from "@src/lib/format";
-import { Field } from "../sigma/field";
-import { Readout } from "../sigma/readout";
 import { inputRows, numbersOf, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 
@@ -18,7 +19,7 @@ const Z_PX = 120;
 const LABEL_CLEARANCE_PX = 44;
 const NEW_GALAXY_OFFSET_KPC = 500;
 
-const INPUTS = ["name", "mass", "x", "y", "z"];
+const INPUTS = ["mass", "x", "y", "z"];
 const OUTPUTS = ["distance_from_home", "solar_systems"];
 
 interface Placed {
@@ -53,11 +54,16 @@ function isHome(entity: Entity): boolean {
 
 @Component({
   selector: "sh-neighbourhood",
-  imports: [Field, Readout],
+  imports: [Cards, Editable, Info],
   templateUrl: "./neighbourhood.html",
   styleUrls: ["./solar-system.css", "./neighbourhood.css"],
 })
 export class NeighbourhoodLens {
+  protected text(entity: Entity, field: string): string {
+    const value = (this.world.draftEntity(entity.id) ?? entity)[field];
+    return typeof value === "string" ? value : "";
+  }
+
   protected readonly world = inject(WorldState);
   protected readonly W = W;
   protected readonly H = H;

@@ -36,7 +36,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
       <text class="note" x="24" [attr.y]="BASE - R - 34">{{ f.degree }} convection cells</text>
       <text class="big" [attr.x]="CX" [attr.y]="BASE + 40" text-anchor="middle">{{ f.regime }}</text>
       <text [attr.x]="CX" [attr.y]="BASE + 60" text-anchor="middle">plates · {{ fmt(f.speed) }} mm/yr · heat flux {{ fmt(f.flux) }} mW/m² · radiogenic {{ fmt(f.radiogenic) }} pW/kg</text>
-      @if (f.mantleDepth !== null) { <text class="from" [attr.x]="CX" [attr.y]="BASE + 84" text-anchor="middle">mantle {{ fmt(f.mantleDepth) }} km deep · cells illustrative, their number from the model</text> }
+      @if (f.mantleDepth !== null) { <text class="from" [attr.x]="CX" [attr.y]="BASE + 84" text-anchor="middle">mantle {{ fmt(f.mantleDepth) }} km</text> }
     </svg>
   `,
 })

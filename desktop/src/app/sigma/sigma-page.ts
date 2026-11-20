@@ -18,17 +18,18 @@ import { lensesOf } from "./lenses/lenses";
 import { PlantColourFigure } from "./lenses/plant-colour";
 import { SeasonsFigure } from "./lenses/seasons";
 import { TidesFigure } from "./lenses/tides";
-import { Field } from "./field";
+import { Cards } from "./cards";
+import { Editable } from "./editable";
+import { HEADER_FIELDS } from "./groups";
 import { MassStrip } from "./mass-strip";
 import { MORPH_TYPES, addableTypes, stellarObjects } from "./model";
-import { Readout } from "./readout";
-import { inputRows, outputRows } from "./rows";
+import { inputRows, numbersOf, outputRows } from "./rows";
 
 const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [Grid, AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, Readout, SeasonsFigure, TectonicsFigure, TidesFigure],
+  imports: [Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, TectonicsFigure, TidesFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
@@ -99,7 +100,20 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
         <section class="panel">
           <div class="eyebrow sh-micro">{{ word(o.kind) }} · @if (lens(); as l) {Lens · <span class="lens-name">{{ l.name }}</span>} @else {{{ morph()?.name }}}</div>
-          <h1 class="obj-name" [class.star]="o.kind === 'star'">{{ o.name }}</h1>
+          <h1 class="obj-name" [class.star]="o.kind === 'star'">
+            @if (head().id === o.entity.id) {
+              <sh-editable [entityId]="o.entity.id" field="name" [value]="text(o.entity.id, 'name')" [placeholder]="o.entity.id" />
+            } @else {
+              {{ o.name }}
+            }
+          </h1>
+          <div class="head-lines">
+            <span class="sh-pill position" title="position">{{ position() }}</span>
+            @if (head().id !== o.entity.id) {
+              <sh-editable class="line name" [entityId]="head().id" field="name" [value]="text(head().id, 'name')" [placeholder]="head().id" />
+            }
+            <sh-editable class="line" [entityId]="head().id" field="description" [value]="text(head().id, 'description')" placeholder="Add a description" />
+          </div>
           @if (morph()?.key === "foundation" && (!lens() || lens()!.key === "main-sequence")) {
             <sh-mass-strip [entity]="o.entity" />
           } @else {
@@ -108,7 +122,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
           @if (blocked(); as message) {
             <p class="hint blocked">{{ message }}</p>
             <div class="tools">
-              <button class="sh-button" (click)="remove(true)">Remove with dependents</button>
+              <button class="sh-button danger" (click)="remove(true)">Remove with dependents</button>
               <button class="sh-button" (click)="blocked.set(null)">Keep</button>
             </div>
           }
@@ -117,16 +131,19 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               <h2>Descriptive</h2>
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
-                @for (row of group.rows; track row.name) { <sh-field [row]="row" /> }
+                <sh-cards [rows]="group.rows" [type]="group.type" />
               }
             </div>
             <div class="col dep">
               <h2>Dependent</h2>
-              @for (row of outputs(); track row.entityId + row.name) { <sh-readout [row]="row" [lead]="row === lead()" /> }
+              @for (group of outputGroups(); track group.id) {
+                @if (outputGroups().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
+                <sh-cards [rows]="group.rows" [type]="group.type" [dependent]="true" [lead]="lead()" />
+              }
               @if (!outputs().length) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
             </div>
           </div>
-          <p class="remove"><button class="sh-button" (click)="remove(false)">Remove {{ morph()?.key === "foundation" ? o.name : morph()?.name }}</button></p>
+          <p class="remove"><button class="sh-button danger" (click)="remove(false)">Remove {{ morph()?.key === "foundation" ? o.name : morph()?.name }}</button></p>
         </section>
       </div>
     } @else if (body()) {
@@ -185,14 +202,29 @@ export class SigmaPage {
       id: entity.id,
       type: entity.type,
       rows: inputRows(entity, this.world.draftEntity(entity.id), this.world.errorKeys()).filter(
-        (row) => !l?.fields || l.fields.inputs[i].includes(row.name),
+        (row) => !HEADER_FIELDS.includes(row.name) && (!l?.fields || l.fields.inputs[i].includes(row.name)),
       ),
     }));
   });
-  protected readonly outputs = computed(() => {
+  protected readonly outputGroups = computed(() => {
     const l = this.lens();
-    if (l?.fields) return l.entities.flatMap((entity, i) => outputRows(entity).filter((row) => l.fields!.outputs[i].includes(row.name)));
-    return (l ? this.object()!.morphs[0].entities : this.morph()?.entities ?? []).flatMap(outputRows);
+    const entities = l?.fields ? l.entities : (l ? this.object()!.morphs[0].entities : this.morph()?.entities ?? []);
+    return entities
+      .map((entity, i) => ({
+        id: entity.id,
+        type: entity.type,
+        rows: outputRows(entity).filter((row) => !l?.fields || l.fields.outputs[i].includes(row.name)),
+      }))
+      .filter((group) => group.rows.length);
+  });
+  protected readonly outputs = computed(() => this.outputGroups().flatMap((group) => group.rows));
+  protected readonly head = computed(() => {
+    const o = this.object()!;
+    return this.lens() || this.morph()?.key === "foundation" ? o.entity : (this.morph()?.entities[0] ?? o.entity);
+  });
+  protected readonly position = computed(() => {
+    const numbers = numbersOf(this.object()?.entity["position"]);
+    return numbers.length ? numbers.map((n) => Number(n.toPrecision(4))).join(", ") : "—";
   });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 
@@ -206,6 +238,11 @@ export class SigmaPage {
   protected setStarMass(mass: number): void {
     const star = this.object()?.entity;
     if (star) editNumber(this.world, star, "mass", mass);
+  }
+
+  protected text(id: string, field: string): string {
+    const value = (this.world.draftEntity(id) ?? this.world.entities().find((e) => e.id === id))?.[field];
+    return typeof value === "string" ? value : "";
   }
 
   protected word(kind: keyof typeof WORDS): string {

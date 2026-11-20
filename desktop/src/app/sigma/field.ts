@@ -17,7 +17,7 @@ const STEPS = 1000;
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <output><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><small>{{ r.unit }}</small></output>
+          <output class="sh-pill"><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><small>{{ r.unit }}</small></output>
         }
       </header>
       @switch (r.editor) {
@@ -56,7 +56,7 @@ const STEPS = 1000;
           </div>
         }
         @default {
-          <span class="fixed">{{ r.shown }}</span>
+          <span class="sh-pill">{{ r.shown }}</span>
         }
       }
       @if (r.span && r.numbers.length && slider() === null) {
@@ -67,15 +67,16 @@ const STEPS = 1000;
   styles: `
     header label { flex: 1; }
     output { white-space: nowrap; }
-    .number { all: unset; width: 13ch; text-align: right; font-variant-numeric: tabular-nums; }
+    output.sh-pill { color: var(--on-ink); font-size: 13px; }
+    .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; }
     .number:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-    .text, select { font: inherit; color: var(--ink); background: var(--surface-raised); border: none; border-radius: var(--radius-cell); padding: 6px 8px; box-shadow: var(--shadow-raise); }
+    .text, select { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: var(--radius-pill); padding: 5px 12px; }
+    select option { color: var(--ink); background: var(--surface-raised); }
     .invalid .sh-micro { color: var(--bad); }
     .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
     .record input { font: inherit; color: var(--ink); background: none; border: none; border-bottom: var(--hairline) solid var(--hair-strong); width: 100%; }
     .remove { all: unset; cursor: pointer; color: var(--ink-dim); padding: 0 4px; }
     .remove:hover { color: var(--accent-ink); }
-    .fixed { color: var(--ink-dim); }
   `,
 })
 export class Field {

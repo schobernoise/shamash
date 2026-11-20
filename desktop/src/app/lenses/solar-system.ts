@@ -1,11 +1,12 @@
+import { Info } from "../shell/info";
+import { Cards } from "../sigma/cards";
+import { Editable } from "../sigma/editable";
 import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { bodyColor, habitableZone } from "@src/lib/colors";
 import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
-import { Field } from "../sigma/field";
 import { starOf } from "../sigma/model";
-import { Readout } from "../sigma/readout";
 import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 
@@ -66,11 +67,16 @@ function ticksFor(widest: number, px: number, unit: string): Tick[] {
 
 @Component({
   selector: "sh-solar-system",
-  imports: [Field, Readout],
+  imports: [Cards, Editable, Info],
   templateUrl: "./solar-system.html",
   styleUrl: "./solar-system.css",
 })
 export class SolarSystemLens {
+  protected text(entity: Entity, field: string): string {
+    const value = (this.world.draftEntity(entity.id) ?? entity)[field];
+    return typeof value === "string" ? value : "";
+  }
+
   protected readonly world = inject(WorldState);
   protected readonly W = W;
   protected readonly H = H;

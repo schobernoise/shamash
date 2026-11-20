@@ -1,9 +1,10 @@
+import { Info } from "../shell/info";
+import { Cards } from "../sigma/cards";
+import { Editable } from "../sigma/editable";
 import { Component, computed, inject } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatValue, unitOf } from "@src/lib/format";
-import { Field } from "../sigma/field";
 import { FigureDrag, editNumber, type Drag } from "../sigma/figures/frame";
-import { Readout } from "../sigma/readout";
 import { inputRows, numbersOf, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 
@@ -25,7 +26,7 @@ const ARM_WIDTH_KPC = 0.35;
 const BAR_ANGLE = (25 * Math.PI) / 180;
 const BULGE_SHARE: Record<string, number> = { a: 0.35, ab: 0.3, b: 0.25, bc: 0.2, c: 0.12, cd: 0.08, d: 0.05 };
 
-const GALAXY_INPUTS = ["name", "morphology", "scale_length", "mass"];
+const GALAXY_INPUTS = ["morphology", "scale_length", "mass"];
 const STAR_INPUTS = ["galactic_radius", "galactic_azimuth", "galactic_height"];
 const OUTPUTS = ["galactic_year", "local_stellar_surface_density", "galactic_centre_distance"];
 
@@ -100,11 +101,21 @@ function sample(id: string, morphology: string, arms: number, scale: number): [n
 
 @Component({
   selector: "sh-galaxy",
-  imports: [Field, Readout, FigureDrag],
+  imports: [Cards, Editable, Info, FigureDrag],
   templateUrl: "./galaxy.html",
   styleUrls: ["./solar-system.css", "./neighbourhood.css", "./galaxy.css"],
 })
 export class GalaxyLens {
+  protected text(entity: Entity, field: string): string {
+    const value = (this.world.draftEntity(entity.id) ?? entity)[field];
+    return typeof value === "string" ? value : "";
+  }
+
+  protected readonly help = computed(() =>
+    (this.marker() ? "Drag the solar system to move it in its galaxy." : `Type a galactic radius and azimuth to place ${this.star()?.id ?? "the solar system"} in its galaxy.`) +
+    " Click another solar system to make it the active one. A solar system's galaxy can't be changed yet, and entering another galaxy isn't designed yet.",
+  );
+
   protected readonly world = inject(WorldState);
   protected readonly W = W;
   protected readonly H = H;

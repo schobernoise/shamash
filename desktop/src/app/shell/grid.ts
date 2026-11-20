@@ -26,7 +26,12 @@ export class Grid {
     style.setProperty("--sel-y", `${cell.offsetTop}px`);
     style.setProperty("--sel-w", `${cell.offsetWidth}px`);
     style.setProperty("--sel-h", `${cell.offsetHeight}px`);
-    if (!this.placed) requestAnimationFrame(() => this.host.classList.remove("settling"));
+    if (!this.placed) this.applyWithoutTransition();
     this.placed = true;
+  }
+
+  private applyWithoutTransition(): void {
+    void getComputedStyle(this.host, "::after").transform;
+    this.host.classList.remove("settling");
   }
 }

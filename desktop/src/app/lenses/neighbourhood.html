@@ -20,23 +20,23 @@
     <text [attr.x]="corner()[0]" [attr.y]="corner()[1] + 24" text-anchor="middle" class="micro-text dim">grid 300 kpc · ±{{ extent() }} kpc</text>
   </svg>
   <div class="fig-caption">
-    <span class="sh-micro">positions and heights to scale · galaxy sizes by stellar mass, not to scale · solid stems above the plane, dashed below</span>
+    <span class="sh-micro">galaxy sizes by stellar mass</span>
   </div>
 </div>
 
 <section class="panel">
   <div class="eyebrow sh-micro">System lens · <span class="lens-name">Stellar neighborhood</span></div>
   @if (selected(); as galaxy) {
-    <h1 class="obj-name">{{ nameOf(galaxy) }}</h1>
+    <h1 class="obj-name"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><sh-info text="Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed." /></h1>
     <div style="height: 22px"></div>
     <div class="cols">
       <div class="col">
         <h2>Descriptive</h2>
-        @for (row of inputs(); track row.name) { <sh-field [row]="row" /> }
+        <sh-cards [rows]="inputs()" type="Galaxy" />
       </div>
       <div class="col dep">
         <h2>Dependent</h2>
-        @for (row of outputs(); track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+        <sh-cards [rows]="outputs()" type="Galaxy" [dependent]="true" />
       </div>
     </div>
     <h2 class="group">Galaxies</h2>
@@ -50,12 +50,10 @@
     }
     <div class="actions">
       <button class="sh-button" (click)="run(addGalaxy())">Add galaxy</button>
-      <button class="sh-button" (click)="run(remove(galaxy))">Delete {{ nameOf(galaxy) }}</button>
+      <button class="sh-button danger" (click)="run(remove(galaxy))">Delete {{ nameOf(galaxy) }}</button>
     </div>
-    <p class="hint">Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed.</p>
   } @else {
-    <h1 class="obj-name">No neighborhood</h1>
-    <p class="hint">This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them.</p>
+    <h1 class="obj-name">No neighborhood<sh-info text="This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them." /></h1>
     <div class="actions">
       <button class="sh-button go" (click)="run(world.addLocalGroup())">Add the Local Group</button>
     </div>

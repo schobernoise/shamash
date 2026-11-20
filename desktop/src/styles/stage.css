@@ -97,7 +97,10 @@ sh-root {
 .cols .col { display: grid; align-content: start; gap: 20px; min-width: 0; }
 .cols .col:first-child { padding-right: 24px; }
 .cols .col.dep { padding-left: 24px; border-left: var(--hairline) solid var(--hair); }
-.col h2 { margin: 0 0 -4px; font-size: 15px; font-weight: 500; }
+.col h2 { margin: 0 0 -8px; font-size: 12px; font-weight: 500; color: var(--ink-dim); }
+.head-lines { display: grid; justify-items: start; gap: 6px; margin: 10px 0 4px; font-size: 13px; color: var(--ink-dim); }
+.head-lines .name { color: var(--ink); font-size: 15px; }
+.obj-name sh-editable { display: inline; }
 .col .locked { opacity: 0.8; }
 .col .locked .sh-micro::after { content: " · locked"; color: var(--ink-faint); }
 .col select { font: inherit; color: var(--ink); background: var(--surface-raised); border: none; border-radius: var(--radius-cell); padding: 6px 8px; box-shadow: var(--shadow-raise); }

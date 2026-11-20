@@ -58,7 +58,6 @@ function rangeOf(entity: Entity, name: string): number[] {
       }
       <text class="note" x="24" y="50">stellar wind{{ f.wind_kms !== null ? " · " + fmt(f.wind_kms) + " km/s" : "" }}{{ f.pressure !== null ? " · " + fmt(f.pressure) + " nPa" : "" }} →</text>
       @if (f.ovalText) { <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 30" text-anchor="middle">aurora · {{ f.ovalText }}</text> }
-      <text class="from" x="24" y="620">field lines illustrative · standoff, bow shock and ovals from the model</text>
     </svg>
   `,
 })

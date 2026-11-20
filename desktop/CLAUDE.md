@@ -273,7 +273,8 @@ Fabian chose **electron-builder** (26.18.1, pinned), a **Linux AppImage** first,
 - **`build-in-container.sh` excluded every folder named `build` or `dist`**, which dropped core's `shamash/services/build` from the frozen app (`No module named 'shamash.services.build'` on the first job). The two excludes are anchored to the package root now (`--anchored --exclude=./build --exclude=./dist --no-anchored`).
 - **External programs need the host's library path, twice.** PyInstaller's bootloader puts `_internal` on `LD_LIBRARY_PATH`, and Inkscape then loaded the bundled `libstdc++` and died. Core's `BuildService` now defaults to `host_environment()` (gui's `launchers.host_environment`, moved to where the programs are started), and the server starts a job with it as well: a frozen child of a frozen parent finds the parent's `_internal` in `LD_LIBRARY_PATH_ORIG` and would restore exactly that.
 - **Verified 2026-11-13 on Linux**, on the unpacked build in a scratch folder: the frozen server found `shamash` beside itself and ran refresh + terrain, then export + georeference with the system's Inkscape (map.png and map.pgw written). The AppImage itself and the app starting that server were not run.
-- **Not yet**: an icon (Electron's default), a Windows installer, signing, auto-update, .deb/AUR.
+- **The icon** (2026-11-20) is the top edge's sine logo in the accent orange (#f07a2a) on the Night ground (#141516), a rounded square: `packaging/icon.svg` is the source, `packaging/icon.png` (512 px, `magick -background none icon.svg -resize 512x512 icon.png`) is what `build.linux.icon` names; the AppImage carries it as `.DirIcon` and in `usr/share/icons/hicolor/512x512`.
+- **Not yet**: `desktopName` (electron-builder warns that window managers may not link the running window to the .desktop entry), a Windows installer, signing, auto-update, .deb/AUR.
 
 ## Style
 

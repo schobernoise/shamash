@@ -40,7 +40,7 @@ def exported(directory: Path, body_id: str) -> list:
 
 
 def needs_export(directory: Path, body_id: str) -> bool:
-    drawn = sh.services.cartography.template_path(directory, body_id).stat().st_mtime
+    drawn = sh.services.cartography.painting_path(directory, body_id).stat().st_mtime
     return any(not png.is_file() or png.stat().st_mtime < drawn for png in exported(directory, body_id))
 
 
@@ -66,7 +66,7 @@ def current(outputs: list, directory: Path, manifest: dict, own: list) -> bool:
 def export_commands(directory: Path, manifest: dict, inkscape: str) -> list:
     commands = []
     for body_id, body in manifest["bodies"].items():
-        if not needs_export(directory, body_id):
+        if sh.services.photoshop.painter(body) == "photoshop" or not needs_export(directory, body_id):
             continue
         grey = sh.services.cartography.snapped_elevation(body_id, body["elevation"])[1]
         svg = sh.services.cartography.template_path(directory, body_id).relative_to(directory).as_posix()
@@ -110,7 +110,7 @@ class BuildService:
             ("hydrology", "route rivers and lakes", sh.services.HydrologyService().build),
             ("deserts", "find sand seas", sh.services.DesertService().build),
             ("networks", "place cities and roads", sh.services.NetworkService().build),
-            ("export", "export the PNGs from Inkscape", self.export),
+            ("export", "export the PNGs from Inkscape or Photoshop", self.export),
             ("georeference", "georeference the PNGs", cartography.georeference_exports),
             ("qgis-inputs", "write the QGIS inputs", cartography.write_qgis),
             ("qgis", "build the QGIS projects", lambda d: self.qgis(d, incremental)),
@@ -138,8 +138,21 @@ class BuildService:
 
     def export(self, directory: Path) -> None:
         manifest = sh.services.cartography.read_manifest(directory)
-        commands = export_commands(directory, manifest, self.program("INKSCAPE"))
-        if not commands:
+        photoshop = [b for b, body in manifest["bodies"].items() if sh.services.photoshop.painter(body) == "photoshop"]
+        for body_id in photoshop:
+            if not sh.services.photoshop.psd_path(directory, body_id).is_file():
+                sh.logger.warning("%s paints in Photoshop but has no map.psd yet: run the refresh step", body_id)
+        painted = [
+            body_id
+            for body_id in photoshop
+            if sh.services.photoshop.psd_path(directory, body_id).is_file() and needs_export(directory, body_id)
+        ]
+        for body_id in painted:
+            for path in sh.services.photoshop.export(directory, body_id, manifest["bodies"][body_id]):
+                sh.logger.info("Exported %s", path.relative_to(directory).as_posix())
+        inkscape = any(sh.services.photoshop.painter(b) == "inkscape" for b in manifest["bodies"].values())
+        commands = export_commands(directory, manifest, self.program("INKSCAPE")) if inkscape else []
+        if not commands and not painted:
             sh.logger.info("every map is exported already")
         for command in commands:
             self.run(command, directory, self.env)

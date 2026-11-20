@@ -35,7 +35,7 @@ def drawing(directory: Path, body_id: str) -> Path:
 
 
 def svg(directory: Path, body_id: str) -> Path:
-    return sh.services.cartography.template_path(directory, body_id)
+    return sh.services.cartography.painting_path(directory, body_id)
 
 
 def png(directory: Path, body_id: str) -> Path:

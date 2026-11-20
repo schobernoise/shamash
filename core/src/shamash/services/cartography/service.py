@@ -374,6 +374,8 @@ class CartographyService:
                     path,
                     " (added {})".format(", ".join(added)) if added else "",
                 )
+            if sh.services.photoshop.painter(body) == "photoshop":
+                sh.services.photoshop.template(directory, body_id, body)
         for body_id in manifest["bodies"]:
             for path in sh.services.climate.write_maps(
                 sh.services.climate.climate_directory(directory, body_id)
@@ -1147,6 +1149,13 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
         raise sh.core.exceptions.MapProjectError(str(path), "ocean must be true or false")
     _check_variants(path, body.get("variants", {}))
     _check_wells(path, body.get("wells", []))
+    if body.get("painter", "inkscape") not in sh.services.photoshop.PAINTERS:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "painter is {} (got {!r})".format(
+                " or ".join(sh.services.photoshop.PAINTERS), body["painter"]
+            ),
+        )
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
     _check_placement(path, body_id, body, "tectonics", TECTONICS)
@@ -1301,6 +1310,28 @@ def set_body_variant(directory: Path, body_id: str, step: str, number: int) -> N
     body["variants"][step] = number
     _write_body(path, body_id, round_trip, body)
     sh.logger.info("Chose %s v%d in %s", step, number, path)
+
+
+def set_body_painter(directory: Path, body_id: str, painter: str) -> None:
+    if body_id not in read_manifest(directory)["bodies"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(directory),
+            "maps no body {!r} (no {})".format(body_id, manifest_path(directory, body_id)),
+        )
+    path = manifest_path(directory, body_id)
+    round_trip = _round_trip()
+    body = round_trip.load(path.read_text(encoding="utf-8"))
+    body["painter"] = painter
+    checked_body(path, body_id, dict(body))
+    _write_body(path, body_id, round_trip, body)
+    sh.logger.info("%s paints in %s now", body_id, painter)
+
+
+def painting_path(directory: Path, body_id: str) -> Path:
+    entry = read_body(manifest_path(directory, body_id), body_id)
+    if sh.services.photoshop.painter(entry) == "photoshop":
+        return sh.services.photoshop.psd_path(directory, body_id)
+    return template_path(directory, body_id)
 
 
 def set_body_wells(directory: Path, body_id: str, wells: list) -> None:

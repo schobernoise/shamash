@@ -9,6 +9,7 @@ import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
+import { Grid } from "./grid";
 
 interface Health {
   version: string;
@@ -38,7 +39,7 @@ async function fetchHealth(): Promise<Health> {
 
 @Component({
   selector: "sh-top-edge",
-  imports: [CreateForm],
+  imports: [CreateForm, Grid],
   host: { "(document:pointermove)": "near($event)", "(document:click)": "closeMenus($event)" },
   template: `
     <div class="top">
@@ -109,7 +110,7 @@ async function fetchHealth(): Promise<Health> {
 
       <div class="spacer"></div>
 
-      <div class="sh-capsule lenses" [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
+      <div class="lenses" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
         @for (lens of lenses; track lens.id) {
           <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready"
                   [title]="lens.ready ? lens.name : lens.name + ': not in the model yet'" (click)="go(['/sigma', 'lens', lens.id])">
@@ -118,7 +119,7 @@ async function fetchHealth(): Promise<Health> {
         }
       </div>
 
-      <div class="sh-mode" role="group" aria-label="Mode">
+      <div class="sh-mode" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" title="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>

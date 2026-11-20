@@ -152,14 +152,15 @@
 }
 
 .sh-body .disc {
+  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--ink);
-  transition: box-shadow var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+  border: 1.5px solid var(--ink);
+  transition: border-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
-.sh-body.star .disc { background: var(--star); }
+.sh-body.star .disc { border-color: var(--star); }
 .sh-body.ringed .disc { background: none; border: 1.5px solid var(--ink); box-sizing: border-box; }
-.sh-body[aria-pressed="true"] .disc { box-shadow: 0 0 0 3px var(--ground), 0 0 0 4.5px var(--accent); }
+.sh-body[aria-pressed="true"] .disc { border-color: var(--accent); }
 .sh-body.off { cursor: default; }
 .sh-body.off .disc { opacity: 0.28; }
 
@@ -234,11 +235,6 @@
   pointer-events: none;
 }
 
-.sh-mode {
-  display: inline-flex;
-  border: var(--hairline) solid var(--hair-strong);
-  border-radius: var(--radius-cell);
-}
 
 .sh-mode button {
   all: unset;
@@ -252,17 +248,12 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.sh-mode button + button { border-left: var(--hairline) solid var(--hair-strong); }
-.sh-mode button[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sh-mode button[aria-pressed="true"] { color: var(--accent); }
 .sh-mode button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 .sh-mode svg { width: 16px; height: 18px; }
 .sh-mode path, .sh-mode ellipse { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.sh-rail {
-  display: grid;
-  gap: 3px;
-  width: 52px;
-}
+.sh-rail { width: 52px; }
 
 .sh-tile {
   all: unset;
@@ -277,8 +268,19 @@
 }
 
 .sh-rail .sh-tile:first-child { border-radius: var(--radius-cell) var(--radius-cell) 0 0; }
-.sh-rail .sh-tile:nth-last-child(2) { border-radius: 0 0 var(--radius-cell) var(--radius-cell); }
-.sh-tile[aria-pressed="true"] { transform: translateX(8px); border-radius: var(--radius-cell) !important; }
+.sh-rail .sh-tile:last-child { border-radius: 0 0 var(--radius-cell) var(--radius-cell); }
+.sh-rail .sh-tile .sun { display: none; }
+.sh-rail .sh-tile:not(.add)::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tile-color, var(--ink-faint));
+  box-shadow: 0 0 0 2px var(--ground);
+}
 .sh-tile svg { width: 34px; height: 46px; }
 .sh-tile .ink { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
 .sh-tile .sun { fill: var(--tile-color, var(--ink-faint)); }
@@ -297,11 +299,8 @@
 
 .sh-tile.add {
   height: 34px;
-  margin-top: 6px;
   background: none;
   color: var(--ink-dim);
-  border: var(--hairline) dashed var(--hair-strong);
-  border-radius: var(--radius-cell) !important;
   font-size: 20px;
   font-weight: 300;
 }
@@ -563,6 +562,8 @@
 }
 
 .sh-grid.settling::after { transition: none; }
+.sh-grid > .sh-cell { border-radius: 0; }
+.sh-grid > .sh-cell[aria-pressed="true"] { background: none; box-shadow: none; }
 
 .sh-pill {
   display: inline-flex;

@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
+import { Grid } from "../shell/grid";
 import { ApiError } from "@src/api/client";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
@@ -27,7 +28,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, Readout, SeasonsFigure, TectonicsFigure, TidesFigure],
+  imports: [Grid, AtmosphereFigure, BiosphereFigure, CreateForm, Field, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, Readout, SeasonsFigure, TectonicsFigure, TidesFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
@@ -36,10 +37,10 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <button [attr.aria-pressed]="!lens()" title="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
             <button [attr.aria-pressed]="!!lens()" [disabled]="!lenses().length" [title]="lenses().length ? 'Lenses' : 'No lens for this object'"
                     (click)="router.navigate(['/sigma', o.entity.id, lenses()[0].key])"></button>
+            <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
-          <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           @if (lens()) {
-            <div class="sh-rail" role="group" aria-label="Object lenses">
+            <div class="sh-rail vertical" shGrid role="group" aria-label="Object lenses">
               @for (l of lenses(); track l.key) {
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
@@ -47,10 +48,9 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
                   <span [innerHTML]="tiles[l.glyph]"></span><span class="name sh-micro">{{ l.name }}</span>
                 </button>
               }
-              <span></span>
             </div>
           } @else {
-          <div class="sh-rail" role="group" aria-label="Morphological objects">
+          <div class="sh-rail vertical" shGrid role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"

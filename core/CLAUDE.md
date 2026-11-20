@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 shamash is a toolbox for building a physically-modelled world (stars, planets, moons, atmospheres) for worldbuilding purposes. Calculations are speculative but grounded in real physics. Artifexian's *The WorldSmith 8.00* spreadsheet is the design reference this codebase is progressively porting into Python.
 
-**This directory is shamash-core: the engine and the `shamash` CLI, published to PyPI as `shamash-core`** (import name and command are both still `shamash`). It was split on 2026-10-06 from a single `shamash` repo into sibling repos, which came back together on 2026-10-21 as the subdirectories of the `shamash` monorepo (`~/Dev/projects/shamash`), each with its own CLAUDE.md; the root CLAUDE.md has the layout. Besides `../orogen` and `../gui`:
+**This directory is shamash-core: the engine and the `shamash` CLI, published to PyPI as `shamash-core`** (import name and command are both still `shamash`). It was split on 2026-10-06 from a single `shamash` repo into sibling repos, which came back together on 2026-10-21 as the subdirectories of the `shamash` monorepo (`~/Dev/projects/shamash`), each with its own CLAUDE.md; the root CLAUDE.md has the layout. Besides `../orogen` and `../desktop` (`../gui` until its removal on 2026-11-20):
 
 - `../server` (shamash-server) — the FastAPI layer that used to be `src/shamash/api/`, pinned to an exact `shamash-core` version, and since 2026-10-20 also the React frontend that used to be `frontend/` (then the shamash-web repo), in its `web/`; one image serves both.
 - `worldbuilding-experiments` — the marimo notebooks, private.
@@ -23,7 +23,7 @@ The project is early-stage and under active restructuring — expect stub method
 
 **Released as 2026.10.0 (2026-11-19)**: one map.yml per body, variants, climate maps, convection wells, lenses and the form schema, on shamash-orogen 0.6.0 and naturedynamics 1.5; the README's release notes list it. The paragraph below is the state of 2026.6.0.
 
-Released as 2026.6.0 (2026-10-20): generated plates and the `Tectonics` model, world editing (`set`, `delete`, `solve`, `new --empty`), hydrology, erosion with an AOI, sand seas, cities, roads, sea lanes, objects and night lights (`map networks`), `build.sh` replacing `setup.sh`, and (2026-10-20) running terrain, erosion, hydrology, deserts and networks inside one area (see **Areas**). shamash-gui drives all of it. Its CLAUDE.md (`../gui/CLAUDE.md`) holds the handoff, with the open items and the Windows build checklist. It requires naturedynamics 1.4 and shamash-orogen 0.3, released the same day: core imports orogen modules that 0.2.0 lacks. Ask before every tag, push and publish.
+Released as 2026.6.0 (2026-10-20): generated plates and the `Tectonics` model, world editing (`set`, `delete`, `solve`, `new --empty`), hydrology, erosion with an AOI, sand seas, cities, roads, sea lanes, objects and night lights (`map networks`), `build.sh` replacing `setup.sh`, and (2026-10-20) running terrain, erosion, hydrology, deserts and networks inside one area (see **Areas**). shamash-gui drove all of it until it was discontinued and removed on 2026-11-20 (its CLAUDE.md is in `git log -- gui`); desktop/ is the frontend now. It requires naturedynamics 1.4 and shamash-orogen 0.3, released the same day: core imports orogen modules that 0.2.0 lacks. Ask before every tag, push and publish.
 
 ## Setup and commands
 

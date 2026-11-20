@@ -21,12 +21,12 @@ So you should use this tool as a basis to argue why is something where, but not 
 | ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`core/`](core)     | [shamash-core](https://pypi.org/project/shamash-core/)                        | the engine and the `shamash` CLI                              |
 | [`orogen/`](orogen) | [shamash-orogen](https://pypi.org/project/shamash-orogen/)                    | terrain, climate, hydrology and network algorithms core calls |
-| [`gui/`](gui)       | executables on [Releases](https://codeberg.org/schobernoise/shamash/releases) | the window that drives core                                   |
-| [`server/`](server) | Docker image                                                                  | the HTTP API and its browser UI                               |
+| [`server/`](server) | Docker image                                                                  | the HTTP API, serving desktop's interface in a browser        |
+| [`desktop/`](desktop) | AppImage on [Releases](https://codeberg.org/schobernoise/shamash/releases)  | the app: Σ for the world's parameters, φ for its maps         |
 
 The physics formulas live in [naturedynamics](https://codeberg.org/schobernoise/naturedynamics), a forked and greatly extended physics library.
 
 
 ## Releases
 
-Tags name the package they release: `core-v2026.6.0`, `orogen-v0.3.0`, `server-v2026.3.0`, `web-v2026.3.1`. A plain `v` tag, such as `v0.1.0`, is a release of the executables, attached to the [Releases](https://codeberg.org/schobernoise/shamash/releases) page. 
+Tags name the package they release: `core-v2026.6.0`, `orogen-v0.3.0`, `server-v2026.3.0`, `desktop-v0.1.0`, `web-v2026.3.1`. A plain `v` tag, `v0.1.0` to `v0.3.0`, released the executables of the discontinued `gui/` (removed on 2026-11-20; its history is in git). 

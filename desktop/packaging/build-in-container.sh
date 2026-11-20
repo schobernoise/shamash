@@ -12,7 +12,7 @@ copy_source() {
 }
 
 copy_source /src/naturedynamics naturedynamics
-for package in orogen core server desktop gui; do
+for package in orogen core server desktop; do
     copy_source "/src/shamash/$package" "shamash/$package"
 done
 
@@ -27,7 +27,7 @@ uv pip install -q --python /build/venv/bin/python \
 PACKAGING=/build/src/shamash/desktop/packaging
 /build/venv/bin/pyinstaller --noconfirm --log-level WARN --distpath "$PACKAGING" --workpath /build/work \
     "$PACKAGING/shamash-server.spec"
-/build/venv/bin/python /build/src/shamash/gui/packaging/collect_licences.py "$PACKAGING/server/licenses/python"
+/build/venv/bin/python $PACKAGING/collect_licences.py "$PACKAGING/server/licenses/python"
 
 cd /build/src/shamash/desktop
 npm ci --no-audit --no-fund

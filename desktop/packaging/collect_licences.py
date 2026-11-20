@@ -4,7 +4,6 @@ from importlib import metadata
 from pathlib import Path
 
 BUILD_ONLY = {"altgraph", "packaging", "pip", "pyinstaller", "pyinstaller-hooks-contrib", "setuptools"}
-COVERED_BY_THIRD_PARTY = {"pyside6-essentials", "shiboken6"}
 LICENCE_WORDS = ("licen", "copying", "notice", "authors")
 
 
@@ -28,8 +27,7 @@ def collect(out: Path) -> None:
             continue
         files = licence_files(dist)
         if not files:
-            if name not in COVERED_BY_THIRD_PARTY:
-                missing.append(name)
+            missing.append(name)
             continue
         folder = out / "{}-{}".format(name, dist.version)
         for path in files:

@@ -8,7 +8,7 @@ import yaml
 
 import shamash as sh
 
-STEPS = ("terrain", "climate", "erosion", "hydrology", "deserts", "networks")
+STEPS = ("terrain", "climate", "erosion", "hydrology", "deserts", "networks", "texture")
 UPSTREAM = {
     "terrain": (),
     "climate": ("terrain", "erosion"),
@@ -16,6 +16,7 @@ UPSTREAM = {
     "hydrology": ("terrain", "erosion", "climate"),
     "deserts": ("terrain", "erosion", "climate"),
     "networks": ("terrain", "erosion", "climate", "hydrology"),
+    "texture": ("terrain", "erosion", "climate", "hydrology"),
 }
 DRAWINGS = {"networks": "cities.gpkg", "erosion": "aoi.gpkg"}
 RECORD = "variant.yml"
@@ -140,6 +141,18 @@ def relink(directory: Path, body_id: str) -> None:
         ),
     )
     document = sh.services.svg.read(template)
+    texture = sh.services.texture.output(directory, body_id)
+    base = next(
+        (g for g in document.getroot() if g.get("id") == sh.services.cartography.service.TEXTURE_LAYER),
+        None,
+    )
+    if base is not None and texture.is_file():
+        sh.services.svg.put_image(
+            base,
+            sh.services.cartography.service.TEXTURE_IMAGE,
+            href(directory, body_id, texture),
+            entry["width"],
+        )
     for name, image_id, path in targets:
         channel = sh.services.svg.channel(document, name)
         if channel is not None and path.is_file():

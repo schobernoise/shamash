@@ -20,6 +20,7 @@ GENERATED = (
     ("crests", "deserts", "crests.geojson", "vector"),
     ("roads", "networks", "roads.geojson", "vector"),
     ("cities", "networks", "cities.geojson", "vector"),
+    ("texture", "texture", "texture.png", "raster"),
     ("koppen", "climate", "koppen.png", "raster"),
     ("temperature", "climate", "temperature_mean_c.png", "raster"),
     ("precipitation", "climate", "precipitation_mm.png", "raster"),

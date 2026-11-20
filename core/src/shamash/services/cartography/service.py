@@ -51,6 +51,9 @@ HYDROLOGY = PLACEMENTS["hydrology"]
 DESERTS = PLACEMENTS["deserts"]
 EROSION = PLACEMENTS["erosion"]
 NETWORKS = PLACEMENTS["networks"]
+TEXTURE = PLACEMENTS["texture"]
+TEXTURE_LAYER = "shamash-texture"
+TEXTURE_IMAGE = "shamash-texture-image"
 
 WHOLE_CELL_RESOLUTIONS = tuple(n / 100 for n in range(1, 501) if 18000 % n == 0)
 
@@ -311,6 +314,7 @@ class CartographyService:
                 "erosion": dict(EROSION),
                 "deserts": dict(DESERTS),
                 "networks": dict(NETWORKS),
+                "texture": dict(TEXTURE),
                 "objects": {},
             }
             for body_id, body_width in widths.items()
@@ -368,6 +372,9 @@ class CartographyService:
                 body_id, body["width"], body["grid"]["major"], body["grid"]["minor"], directory
             ):
                 sh.services.svg.put_layer(document, layer)
+            texture = self._texture(directory, body_id, body["width"])
+            if texture is not None:
+                sh.services.svg.put_layer(document, texture, index=0)
             if sh.services.svg.write(document, path, backup=path.with_name("map.svg.bak")):
                 sh.logger.info(
                     "Refreshed %s%s",
@@ -571,6 +578,16 @@ class CartographyService:
             )
             layer.append(sublayer)
         return layer if len(layer) else None
+
+    def _texture(self, directory: Path, body_id: str, width: int):
+        path = sh.services.texture.output(directory, body_id)
+        if not path.is_file():
+            return None
+        layer = sh.services.svg.base_layer(TEXTURE_LAYER, "shamash: texture")
+        sh.services.svg.image(
+            layer, TEXTURE_IMAGE, sh.services.variants.href(directory, body_id, path), width
+        )
+        return layer
 
     def _deserts(self, directory: Path, body_id: str, width: int):
         found = sh.services.deserts.deserts_directory(directory, body_id)
@@ -1165,6 +1182,7 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
     _check_placement(path, body_id, body, "erosion", EROSION)
     _check_placement(path, body_id, body, "deserts", DESERTS)
     _check_placement(path, body_id, body, "networks", NETWORKS)
+    _check_placement(path, body_id, body, "texture", TEXTURE)
     for section in AREA_SECTIONS:
         fid = placement(body, section, PLACEMENTS[section])["area"]
         if fid < 0 or fid != int(fid):

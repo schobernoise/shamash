@@ -15,7 +15,7 @@ from tests.worlds import quiet_logging
 
 GOLDEN = Path(__file__).parent / "data" / "export_earth.sh"
 ORDER = [
-    "tectonics", "refresh", "terrain", "climate", "erosion", "hydrology", "deserts", "networks",
+    "tectonics", "refresh", "terrain", "climate", "erosion", "hydrology", "deserts", "networks", "texture",
     "export", "georeference", "qgis-inputs", "qgis", "blender-inputs", "blender",
 ]
 

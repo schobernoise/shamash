@@ -225,11 +225,18 @@ def track(points, width: int) -> str:
     return " ".join(parts)
 
 
+def base_layer(layer_id: str, label: str) -> ET.Element:
+    layer = owned_layer(layer_id, label)
+    layer.set(_q(SHAMASH, "base"), "true")
+    return layer
+
+
 def generated_layers(tree: ET.ElementTree) -> list:
     return [
         g.get("id")
         for g in tree.getroot()
-        if g.get(_q(SHAMASH, "owner")) == "shamash" or g.get(_q(SHAMASH, "channel"))
+        if (g.get(_q(SHAMASH, "owner")) == "shamash" and not g.get(_q(SHAMASH, "base")))
+        or g.get(_q(SHAMASH, "channel"))
     ]
 
 
@@ -241,17 +248,20 @@ def read(path: Path) -> ET.ElementTree:
     return ET.parse(path, parser=parser)
 
 
-def put_layer(tree: ET.ElementTree, layer: ET.Element) -> None:
+def put_layer(tree: ET.ElementTree, layer: ET.Element, index: int | None = None) -> None:
     root = tree.getroot()
-    for index, old in enumerate(root):
+    for position, old in enumerate(root):
         if old.get("id") == layer.get("id"):
             styles = {e.get("id"): e.get("style") for e in old.iter()}
             for new in layer.iter(_q(SVG, "g")):
                 if style := styles.get(new.get("id")):
                     new.set("style", style)
-            root[index] = layer
+            root[position] = layer
             return
-    root.append(layer)
+    if index is None:
+        root.append(layer)
+    else:
+        root.insert(index, layer)
 
 
 def link_one_folder_up(tree: ET.ElementTree) -> None:

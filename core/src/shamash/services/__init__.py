@@ -14,6 +14,7 @@ _EXPORTS = {
     "ClimateService": ("shamash.services.climate.service", "ClimateService"),
     "CreateService": ("shamash.services.create.service", "CreateService"),
     "DesertService": ("shamash.services.deserts.service", "DesertService"),
+    "TextureService": ("shamash.services.texture.service", "TextureService"),
     "EditService": ("shamash.services.edit.service", "EditService"),
     "ErosionService": ("shamash.services.erosion.service", "ErosionService"),
     "HydrologyService": ("shamash.services.hydrology.service", "HydrologyService"),
@@ -45,6 +46,7 @@ _EXPORTS = {
     "erosion": ("shamash.services.erosion", None),
     "areas": ("shamash.services.areas", None),
     "deserts": ("shamash.services.deserts", None),
+    "texture": ("shamash.services.texture", None),
     "networks": ("shamash.services.networks", None),
     "variants": ("shamash.services.variants", None),
     "lenses": ("shamash.services.lenses", None),
@@ -96,12 +98,14 @@ if TYPE_CHECKING:
         deserts,
         erosion,
         hydrology,
+        texture,
         networks,
         terrain,
         variants,
     )
     from shamash.services.networks.service import NetworkService
     from shamash.services.deserts.service import DesertService
+    from shamash.services.texture.service import TextureService
     from shamash.services.erosion.service import ErosionService
     from shamash.services.hydrology.service import HydrologyService
     from shamash.services.world.service import Worldloader

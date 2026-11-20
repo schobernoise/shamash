@@ -541,6 +541,26 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     add_variant_argument(deserts)
     add_common_args(deserts, suppress=True)
 
+    texture = actions.add_parser(
+        "texture",
+        help="Paint each body's texture from its climate, heights and water.",
+        description="For each body with a DEM and a climate, run shamash-orogen's "
+        "texture: a colour per Köppen class, rock on high ground, the sea by depth, "
+        "rivers and lakes, relief shading and seeded noise, from map.yml's texture "
+        "settings. Experimental and not based on real science. Writes "
+        "<id>/texture/ and links it under what is painted in map.svg and map.psd.",
+    )
+    texture.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    add_variant_argument(texture)
+    add_common_args(texture, suppress=True)
+
     networks = actions.add_parser(
         "networks",
         help="Place each body's cities by how well their land would feed them.",
@@ -1028,6 +1048,12 @@ MAP_ACTIONS = {
     ),
     "networks": with_new_variant(
         "networks", with_areas(lambda: sh.services.NetworkService())
+    ),
+    "texture": with_new_variant(
+        "texture",
+        in_project_world(
+            lambda directory: sh.services.TextureService().build(directory)
+        ),
     ),
     "plates": lambda args: in_project_world(
         lambda directory: sh.services.TectonicsService().generate(

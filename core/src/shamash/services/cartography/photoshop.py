@@ -68,6 +68,7 @@ def sources(directory: Path, body_id: str, entry: dict) -> list:
     )
     water = sh.services.hydrology.hydrology_directory(directory, body_id) / "water.png"
     night = sh.services.networks.networks_directory(directory, body_id) / "night.png"
+    texture = sh.services.texture.output(directory, body_id)
     return [
         (
             "height dem" + OWNED,
@@ -81,6 +82,12 @@ def sources(directory: Path, body_id: str, entry: dict) -> list:
         ("night lights" + OWNED, False, night, lambda: orogen.grid.read_rgba(night)),
         ("night", False, None, None),
         ("clouds", False, None, None),
+        (
+            "map texture" + OWNED,
+            True,
+            texture,
+            lambda: orogen.grid.read_rgba(texture),
+        ),
         ("map", True, None, None),
         (
             GUIDE + " grid" + OWNED,

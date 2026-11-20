@@ -34,6 +34,7 @@ PAGES = {
     "hydrology": "rivers",
     "deserts": "rivers",
     "networks": "networks",
+    "texture": "worldmap",
     "export": "worldmap",
     "qgis": "worldmap",
     "blender": "worldmap",

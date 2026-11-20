@@ -110,6 +110,7 @@ class BuildService:
             ("hydrology", "route rivers and lakes", sh.services.HydrologyService().build),
             ("deserts", "find sand seas", sh.services.DesertService().build),
             ("networks", "place cities and roads", sh.services.NetworkService().build),
+            ("texture", "paint the texture", sh.services.TextureService().build),
             ("export", "export the PNGs from Inkscape or Photoshop", self.export),
             ("georeference", "georeference the PNGs", cartography.georeference_exports),
             ("qgis-inputs", "write the QGIS inputs", cartography.write_qgis),

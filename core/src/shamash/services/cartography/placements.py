@@ -303,6 +303,38 @@ class Networks:
     area: int = area()
 
 
+@dataclass(frozen=True)
+class Texture:
+    seed: int = setting(
+        0,
+        "Picks the noise that breaks up the texture's colours. Same seed, same "
+        "texture.",
+    )
+    noise: float = setting(
+        0.5,
+        "How much the noise varies brightness and dryness. 0 gives flat colour "
+        "per climate.",
+        domain=sh.utils.span(0, 1),
+    )
+    shading: float = setting(
+        0.6,
+        "How strongly the relief is shaded. 0 draws the land flat.",
+        domain=sh.utils.span(0, 1),
+    )
+    azimuth: float = setting(
+        315.0,
+        "Where the shading's sun stands, clockwise from north. 315 is the "
+        "cartographer's usual light from the northwest.",
+        unit="°",
+        domain=sh.utils.span(0, 360),
+    )
+    saturation: float = setting(
+        0.8,
+        "How vivid the colours are, from grey at 0. 0.8 is the palette as drawn.",
+        domain=sh.utils.span(0, 1),
+    )
+
+
 SECTIONS = {
     "camera": Camera,
     "observer": Observer,
@@ -313,6 +345,7 @@ SECTIONS = {
     "erosion": Erosion,
     "deserts": Deserts,
     "networks": Networks,
+    "texture": Texture,
 }
 
 

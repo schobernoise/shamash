@@ -82,10 +82,18 @@ export interface Well {
   kind: "up" | "down";
 }
 
+export interface PhaseFrames {
+  phase: string;
+  duration: number | null;
+  offset: number;
+  times: number[];
+}
+
 export interface Frames {
   phase: string;
   times: number[];
   preview: boolean;
+  phases: PhaseFrames[];
 }
 
 export interface StepState {
@@ -126,8 +134,12 @@ export async function readFrames(project: string, body: string): Promise<Frames>
   return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
 }
 
-export function frameUrl(project: string, body: string, time: number, layer: "plates" | "continents", version: number): string {
-  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?v=${version}`;
+export function frameUrl(project: string, body: string, phase: string, time: number, layer: "plates" | "continents", version: number): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?phase=${encodeURIComponent(phase)}&v=${version}`;
+}
+
+export async function removePhase(project: string, body: string, phase: string): Promise<Frames> {
+  return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/phases/${encodeURIComponent(phase)}`, { method: "DELETE" })).body;
 }
 
 const JSON_HEADERS = { "Content-Type": "application/json" };

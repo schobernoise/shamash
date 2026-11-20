@@ -9,6 +9,7 @@ import {
   listProjects,
   frameUrl,
   readFrames,
+  removePhase,
   readPreviews,
   readSettings,
   readStates,
@@ -126,15 +127,20 @@ const COLOUR_TOKEN: Record<string, string> = {
         </div>
         @if (layer() === "tectonics") {
           <div class="timeline">
-            <button class="sh-button" [disabled]="!frames().times.length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            @if (frames().times.length) {
-              <input class="sh-slider" type="range" min="0" [max]="frames().times.length - 1" [value]="frameSlot()" (input)="scrub($event.target)" aria-label="Moment" />
-              <span class="sh-micro moment">{{ moment() }} Ma</span>
+            <button class="sh-button" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
+            @if (slots().length) {
+              <div class="track">
+                <input class="sh-slider" type="range" min="0" [max]="slots().length - 1" [value]="frameSlot()" (input)="scrub($event.target)" aria-label="Moment" />
+                @for (start of phaseStarts(); track start.phase) {
+                  <span class="phase-start sh-micro" [style.left.%]="start.at">{{ start.phase }}</span>
+                }
+              </div>
+              <span class="sh-micro moment">{{ moment() }} Ma{{ frames().phases.length > 1 ? " · " + slot()?.phase : "" }}</span>
             } @else {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
             <button class="sh-button go" [disabled]="busy()" (click)="reconstruct()">Reconstruct</button>
-            @if (moment() > 0 && moment() < duration()) {
+            @if (inLatest() && moment() > 0 && moment() < duration()) {
               <button class="sh-button" [disabled]="busy()" (click)="presentAsking.set(true)">Make {{ moment() }} Ma the present</button>
             }
           </div>
@@ -204,23 +210,43 @@ const COLOUR_TOKEN: Record<string, string> = {
 
         @if (layer() === "tectonics") {
           <div class="group">
+            <span class="sh-micro">Phases · {{ frames().phases.length }}</span>
+            <ul class="list">
+              @for (p of frames().phases; track p.phase) {
+                <li><span>{{ p.phase }}{{ p.phase === frames().phase ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}</span></li>
+              }
+            </ul>
+            <div class="row-buttons">
+              <button class="sh-button" [disabled]="busy() || !canStartPhase()" (click)="startPhase()">Start {{ nextPhase() }}</button>
+              @if (frames().phases.length > 1) {
+                @if (!removingPhase()) {
+                  <button class="sh-button" [disabled]="busy()" (click)="removingPhase.set(true)">Remove {{ frames().phase }}</button>
+                } @else {
+                  <button class="sh-button go" (click)="dropPhase()">Remove {{ frames().phase }}</button>
+                  <button class="sh-button" (click)="removingPhase.set(false)">Keep</button>
+                }
+              }
+            </div>
+            <p class="hint">{{ removingPhase() ? frames().phase + " moves to " + frames().phase + ".removed, and " + previousPhase() + " is the latest again. Terrain built from it does not turn stale: rebuild it." : "A new phase starts from " + frames().phase + "'s present and runs map.yml's duration; then it is reconstructed." }}</p>
+          </div>
+          <div class="group">
             <span class="sh-micro">Convection wells · {{ wells().length }}</span>
             <div class="row-buttons">
               <button class="sh-chip" [attr.aria-pressed]="showWells()" (click)="toggleWells()">{{ showWells() ? "hide" : "show" }} on the map</button>
-              <button class="sh-chip" (click)="addWell('up')">+ upwelling</button>
-              <button class="sh-chip" (click)="addWell('down')">+ downwelling</button>
-              <button class="sh-chip" [disabled]="!wells().length" (click)="removeWell()">remove the last</button>
+              <button class="sh-chip" [disabled]="laterPhases()" (click)="addWell('up')">+ upwelling</button>
+              <button class="sh-chip" [disabled]="laterPhases()" (click)="addWell('down')">+ downwelling</button>
+              <button class="sh-chip" [disabled]="!wells().length || laterPhases()" (click)="removeWell()">remove the last</button>
             </div>
             <div class="row-buttons">
               <button class="sh-button" [disabled]="!wellsDirty()" (click)="saveWells()">Save wells</button>
               @if (!confirming()) {
-                <button class="sh-button" [disabled]="busy() || wellsDirty()" (click)="confirming.set(true)">Regenerate plates</button>
+                <button class="sh-button" [disabled]="busy() || wellsDirty() || laterPhases()" (click)="confirming.set(true)">Regenerate plates</button>
               } @else {
                 <button class="sh-button go" (click)="regenerate()">Replace phase-1's plates</button>
                 <button class="sh-button" (click)="confirming.set(false)">Keep</button>
               }
             </div>
-            <p class="hint">{{ confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : built() ? "Drag a well on the map, save, then regenerate the plates to let them follow." : "The preview follows the wells by itself; Regenerate plates builds them at full resolution." }}</p>
+            <p class="hint">{{ laterPhases() ? "Plates are generated for phase-1 only; a later phase exists." : confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : built() ? "Drag a well on the map, save, then regenerate the plates to let them follow." : "The preview follows the wells by itself; Regenerate plates builds them at full resolution." }}</p>
           </div>
         }
 
@@ -322,6 +348,9 @@ const COLOUR_TOKEN: Record<string, string> = {
     .setting input { width: 11ch; font: inherit; text-align: right; color: var(--ink); background: var(--surface-inset); border: none; border-radius: var(--radius-cell); padding: 4px 6px; box-shadow: var(--shadow-press); font-variant-numeric: tabular-nums; }
     .sh-layer .label { align-items: baseline; }
     .moment { min-width: 7ch; text-align: right; }
+    .track { position: relative; padding-bottom: 14px; }
+    .track .sh-slider { width: 100%; }
+    .phase-start { position: absolute; bottom: 0; transform: translateX(-1px); border-left: var(--hairline) solid var(--hair-strong); padding-left: 4px; line-height: 12px; color: var(--ink-faint); white-space: nowrap; }
   `,
 })
 export class PhiPage {
@@ -348,7 +377,25 @@ export class PhiPage {
   protected readonly draft = signal<Record<string, string>>({});
   protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
-  protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false });
+  protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false, phases: [] });
+  protected readonly slots = computed(() =>
+    this.frames()
+      .phases.flatMap((p) => p.times.map((time) => ({ phase: p.phase, time, age: time + p.offset })))
+      .sort((a, b) => b.age - a.age),
+  );
+  protected readonly slot = computed((): { phase: string; time: number; age: number } | undefined => this.slots()[this.frameSlot()]);
+  protected readonly phaseStarts = computed(() => {
+    const slots = this.slots();
+    return slots.flatMap((s, i) =>
+      i > 0 && s.phase !== slots[i - 1].phase ? [{ phase: s.phase, at: (100 * i) / Math.max(1, slots.length - 1) }] : [],
+    );
+  });
+  protected readonly inLatest = computed(() => this.slot()?.phase === this.frames().phase);
+  protected readonly laterPhases = computed(() => this.frames().phases.length > 1);
+  protected readonly nextPhase = computed(() => `phase-${Number(this.frames().phase.replace("phase-", "") || 1) + 1}`);
+  protected readonly previousPhase = computed(() => this.frames().phases.at(-2)?.phase ?? "");
+  protected readonly canStartPhase = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
+  protected readonly removingPhase = signal(false);
   private readonly framesVersion = signal(0);
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
   private previewTimer = 0;
@@ -361,9 +408,9 @@ export class PhiPage {
   protected readonly confirming = signal(false);
   protected readonly presentAsking = signal(false);
   protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
-  protected readonly moment = computed(() => this.frames().times[this.frameSlot()] ?? 0);
+  protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
-  private lastJob: "plates" | "other" = "other";
+  private lastJob: "plates" | "next-phase" | "other" = "other";
   protected readonly assembling = signal<"qgis" | "blender" | "inkscape" | null>(null);
   protected readonly opened = signal<string | null>(null);
   protected readonly sheets = inject(SheetState);
@@ -516,15 +563,9 @@ export class PhiPage {
       if (ready && project && body) untracked(() => (tectonic ? this.loadTectonics(project.name, body.id) : this.leaveTectonics()));
     });
     effect(() => {
-      const [project, body, time, tectonic, ready] = [this.project(), this.body(), this.moment(), this.layer() === "tectonics", this.ready()];
+      const [project, body, slot, tectonic, ready] = [this.project(), this.body(), this.slot(), this.layer() === "tectonics", this.ready()];
       if (!ready || !project || !body) return;
-      untracked(() =>
-        this.editor?.setFrame(
-          tectonic && this.frames().times.length
-            ? { plates: frameUrl(project.name, body.id, time, "plates", this.framesVersion()), continents: frameUrl(project.name, body.id, time, "continents", this.framesVersion()) }
-            : null,
-        ),
-      );
+      untracked(() => this.editor?.setFrame(tectonic && slot ? this.frameOf(project.name, body.id, slot) : null));
     });
     destroyRef.onDestroy(() => clearInterval(this.player));
     effect(() => {
@@ -582,7 +623,7 @@ export class PhiPage {
       return;
     }
     this.playing.set(true);
-    this.player = setInterval(() => this.frameSlot.update((slot) => (slot + 1) % Math.max(1, this.frames().times.length)), 400);
+    this.player = setInterval(() => this.frameSlot.update((slot) => (slot + 1) % Math.max(1, this.slots().length)), 400);
   }
 
   protected scrub(target: EventTarget | null): void {
@@ -590,7 +631,7 @@ export class PhiPage {
   }
 
   protected makePresent(): void {
-    const [project, body, moment, built] = [this.project(), this.body(), this.moment(), this.built()];
+    const [project, body, moment, built] = [this.project(), this.body(), this.slot()?.time ?? 0, this.built()];
     this.presentAsking.set(false);
     if (!project || !body) return;
     const refusal = built ? this.jobs.refusal() : null;
@@ -599,7 +640,7 @@ export class PhiPage {
     this.run(
       changeSettings(project.name, body.id, "tectonics", { duration: this.duration() - moment }).then((settings) => {
         this.settings.set(settings);
-        this.frameSlot.set(0);
+        this.frameSlot.set(Math.max(0, this.slots().length - 1));
         if (!built) return this.requestPreview(body.id, "tectonics");
         this.lastJob = "other";
         void this.jobs.start(["tectonics", "terrain", "climate"]);
@@ -652,9 +693,45 @@ export class PhiPage {
     this.jobs.start(null, false, true);
   }
 
+  protected startPhase(): void {
+    const refusal = this.jobs.refusal();
+    if (refusal) return this.message.set(refusal);
+    this.lastJob = "next-phase";
+    this.jobs.start(null, false, false, true);
+  }
+
+  protected dropPhase(): void {
+    const [project, body] = [this.project(), this.body()];
+    this.removingPhase.set(false);
+    if (!project || !body) return;
+    this.playing.set(false);
+    clearInterval(this.player);
+    this.run(
+      removePhase(project.name, body.id, this.frames().phase).then((frames) => {
+        this.showFrames(frames);
+        this.load();
+      }),
+    );
+  }
+
+  private frameOf(project: string, body: string, slot: { phase: string; time: number }) {
+    return {
+      plates: frameUrl(project, body, slot.phase, slot.time, "plates", this.framesVersion()),
+      continents: frameUrl(project, body, slot.phase, slot.time, "continents", this.framesVersion()),
+    };
+  }
+
+  private showFrames(frames: Frames): void {
+    const count = this.slots().length;
+    this.frames.set(frames);
+    this.framesVersion.set(Date.now());
+    const slots = this.slots().length;
+    this.frameSlot.set(slots !== count ? Math.max(0, slots - 1) : Math.min(this.frameSlot(), Math.max(0, slots - 1)));
+  }
+
   private afterJob(): void {
     const succeeded = this.jobs.job()?.state === "succeeded";
-    if (this.lastJob === "plates" && succeeded) {
+    if ((this.lastJob === "plates" || this.lastJob === "next-phase") && succeeded) {
       this.lastJob = "other";
       this.jobs.start(["tectonics"]);
       return;
@@ -666,9 +743,7 @@ export class PhiPage {
   private loadTectonics(project: string, body: string): void {
     this.run(
       Promise.all([readFrames(project, body), readWells(project, body)]).then(([frames, wells]) => {
-        this.frames.set(frames);
-        this.framesVersion.set(Date.now());
-        this.frameSlot.set(Math.min(this.frameSlot(), Math.max(0, frames.times.length - 1)));
+        this.showFrames(frames);
         this.wells.set(wells);
         this.wellsDirty.set(false);
         this.drawWells();
@@ -845,8 +920,8 @@ export class PhiPage {
     editor.edit(this.editLayer(), this.tool());
     if (this.layer() === "tectonics") {
       this.drawWells();
-      const time = this.moment();
-      if (this.frames().times.length) editor.setFrame({ plates: frameUrl(project.name, body.id, time, "plates", this.framesVersion()), continents: frameUrl(project.name, body.id, time, "continents", this.framesVersion()) });
+      const slot = this.slot();
+      if (slot) editor.setFrame(this.frameOf(project.name, body.id, slot));
     }
   }
 }

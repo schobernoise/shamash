@@ -116,7 +116,7 @@ class Worldloader:
             self._check_choice(value, field, context)
             self._check_number(value, si_unit, context)
             self._check_bounds(value, field, context)
-            return value
+            return self._whole(value, field, context)
 
         symbol = value["unit"]
         try:
@@ -131,6 +131,14 @@ class Worldloader:
         resolved = sh.utils.units.to_si(value["value"], unit)
         self._check_bounds(resolved, field, context)
         return resolved
+
+    @staticmethod
+    def _whole(value, field, context):
+        if field is None or field.type is not int or isinstance(value, int):
+            return value
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        raise sh.core.exceptions.InvalidValueError(*context, value)
 
     @staticmethod
     def _check_choice(value, field, context) -> None:

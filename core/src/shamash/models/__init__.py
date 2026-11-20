@@ -21,7 +21,6 @@ _EXPORTS = {
 }
 
 _ENTITY_TYPE_NAMES = (
-    "Galaxy",
     "Star",
     "Planet",
     "Orbit",
@@ -30,6 +29,7 @@ _ENTITY_TYPE_NAMES = (
     "Biosphere",
     "Magnetosphere",
     "Tectonics",
+    "Galaxy",
 )
 
 

@@ -138,6 +138,22 @@ class Choices(unittest.TestCase):
         with self.assertRaises(sh.core.exceptions.InvalidValueError):
             sh.services.EditService().set_fields("g", {"spiral_arms": "2.5"})
 
+    def test_spiral_arms_load_only_as_a_whole_number(self):
+        for arms, loaded in ((3.0, 3), (4, 4)):
+            with sh.god.scope():
+                galaxy = {
+                    "type": "Galaxy",
+                    "id": "g",
+                    "mass": 1e40,
+                    "spiral_arms": arms,
+                }
+                sh.services.Worldloader().load_data({"world": {"entities": [galaxy]}})
+                self.assertEqual(sh.god.summons("g").spiral_arms, loaded)
+                self.assertIs(type(sh.god.summons("g").spiral_arms), int)
+        galaxy = {"type": "Galaxy", "id": "g", "mass": 1e40, "spiral_arms": 3.5}
+        with self.assertRaises(sh.core.exceptions.InvalidValueError):
+            sh.services.Worldloader().load_data({"world": {"entities": [galaxy]}})
+
 
 if __name__ == "__main__":
     unittest.main()

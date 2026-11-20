@@ -57,11 +57,11 @@ def computed_values(entity) -> list:
     return rows
 
 
-def system() -> dict | None:
+def system(selected=None) -> dict | None:
     stars = list(sh.god.summons_all_of_type(sh.models.Star))
     if not stars:
         return None
-    star, au, earth = stars[0], sh.utils.units.LengthUnit.ASOL, sh.utils.units.LengthUnit.REARTH
+    star, au, earth = star_of(selected) or stars[0], sh.utils.units.LengthUnit.ASOL, sh.utils.units.LengthUnit.REARTH
     planets = []
     for planet_id in star.planets:
         planet = sh.god.summons(planet_id)
@@ -77,13 +77,23 @@ def strips(selected: str | None) -> dict:
     entity = sh.god.world.get(selected)
     planet = planet_of(entity)
     return {
-        "system": system(),
+        "system": system(entity),
         "moons": moon_system(planet) if planet else None,
         "sky": sky(planet) if planet else None,
         "cycles": cycles(planet, entity) if planet else None,
         "view": view_of(entity),
         "selected": selected,
     }
+
+
+def star_of(entity):
+    if isinstance(entity, sh.models.Star):
+        return entity
+    orbited = sh.god.world.get(getattr(entity, "parent_celestial_object", None))
+    if isinstance(orbited, sh.models.Star):
+        return orbited
+    planet = planet_of(entity)
+    return sh.god.world.get(planet.parent_star) if planet else None
 
 
 def planet_of(entity):

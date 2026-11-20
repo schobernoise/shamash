@@ -1,4 +1,6 @@
 import json
+import math
+import random
 import sys
 from pathlib import Path
 
@@ -8,6 +10,15 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 TARGET = HERE / "scene.blend"
+
+GIANT_RING = (0.807, 0.434, 0.069)
+ROCKY_RING = (0.584, 0.558, 0.503)
+ZONE = (0.227, 0.352, 0.109)
+FROST = (0.069, 0.238, 0.539)
+BELT = (0.392, 0.309, 0.212)
+LABEL = (0.8, 0.79, 0.76)
+RING_GLOW = 1.5
+BELT_STONES = 600
 
 
 def material(name):
@@ -514,6 +525,193 @@ def observer(data, spec):
     scene.camera = camera
 
 
+def glowing(name, colour, strength, alpha=1.0):
+    mat, nodes, links = material(name)
+    nodes.remove(nodes["Principled BSDF"])
+    emission = nodes.new("ShaderNodeEmission")
+    emission.inputs["Color"].default_value = (*colour, 1.0)
+    emission.inputs["Strength"].default_value = strength
+    shader = emission.outputs[0]
+    if alpha < 1.0:
+        mix = nodes.new("ShaderNodeMixShader")
+        mix.inputs["Fac"].default_value = alpha
+        links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+        links.new(shader, mix.inputs[2])
+        shader = mix.outputs[0]
+    links.new(shader, nodes["Material Output"].inputs["Surface"])
+    return mat
+
+
+def ring(scene, name, splines, mat, bevel, cyclic):
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = bevel
+    for points in splines:
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(points) - 1)
+        for point, (x, y, z) in zip(spline.points, points):
+            point.co = (x, y, z, 1.0)
+        spline.use_cyclic_u = cyclic
+    curve.materials.append(mat)
+    return place(scene, name, curve)
+
+
+def circle(radius, start=0.0, end=2 * math.pi, points=256):
+    step = (end - start) / points
+    return [
+        (radius * math.cos(start + k * step), radius * math.sin(start + k * step), 0.0)
+        for k in range(points)
+    ]
+
+
+def annulus(scene, name, inner, outer, mat, segments=256):
+    shape = bmesh.new()
+    rings = [
+        [shape.verts.new(point) for point in circle(radius, points=segments)]
+        for radius in (inner, outer)
+    ]
+    for k in range(segments):
+        j = (k + 1) % segments
+        shape.faces.new((rings[0][k], rings[0][j], rings[1][j], rings[1][k]))
+    mesh = bpy.data.meshes.new(name)
+    shape.to_mesh(mesh)
+    shape.free()
+    mesh.materials.append(mat)
+    return place(scene, name, mesh)
+
+
+def belt(scene, name, band, mat, stone):
+    rng = random.Random(name)
+    shape = bmesh.new()
+    for _ in range(BELT_STONES):
+        radius, angle = rng.uniform(*band), rng.uniform(0.0, 2 * math.pi)
+        at = (
+            radius * math.cos(angle),
+            radius * math.sin(angle),
+            rng.gauss(0.0, 0.01 * radius),
+        )
+        bmesh.ops.create_icosphere(
+            shape, subdivisions=1, radius=stone, matrix=Matrix.Translation(at)
+        )
+    mesh = bpy.data.meshes.new(name)
+    shape.to_mesh(mesh)
+    shape.free()
+    mesh.materials.append(mat)
+    return place(scene, name, mesh)
+
+
+def label(scene, name, text, parent, lift, size, camera, mat):
+    font = bpy.data.curves.new(name, "FONT")
+    font.body = text
+    font.size = size
+    font.align_x = "CENTER"
+    font.materials.append(mat)
+    obj = place(scene, name, font)
+    obj.parent = parent
+    obj.location = (0.0, 0.0, lift)
+    facing = obj.constraints.new("TRACK_TO")
+    facing.target = camera
+    facing.track_axis = "TRACK_Z"
+    facing.up_axis = "UP_Y"
+    return obj
+
+
+def planet_surface(planet):
+    mat, nodes, links = material(planet["id"])
+    bsdf = nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Base Color"].default_value = (*[planet["albedo"]] * 3, 1.0)
+    if planet["texture"]:
+        links.new(
+            image(nodes, planet["texture"]).outputs["Color"],
+            bsdf.inputs["Base Color"],
+        )
+    return mat
+
+
+def system(scene, spec):
+    frames = list(range(1, spec["frames"] + 1))
+    configure(
+        scene, spec["frames"], spec["fps"], 0.0, "//render_{}_".format(spec["id"])
+    )
+    camera = cameras(scene, [spec["camera"]], spec["camera"]["clip_end"])[0]
+    scene.camera = camera
+    star = spec["star"]
+    disc = sphere(scene, spec["id"], star["radius"], segments=64)
+    disc.data.materials.append(glowing(spec["id"], star["color"], star["glow"]))
+    disc.visible_shadow = False
+    lamp = place(
+        scene,
+        spec["id"] + " light",
+        bpy.data.lights.new(spec["id"] + " light", "POINT"),
+    )
+    lamp.data.energy = star["energy"]
+    lamp.data.color = star["color"]
+    lamp.data.shadow_soft_size = star["radius"]
+    reach = spec["camera"]["clip_end"] / 24
+    rings = {
+        True: glowing(spec["id"] + " giant orbit", GIANT_RING, RING_GLOW),
+        False: glowing(spec["id"] + " orbit", ROCKY_RING, RING_GLOW),
+    }
+    text = glowing(spec["id"] + " label", LABEL, 1.0)
+    for planet in spec["planets"]:
+        body = sphere(scene, planet["id"], planet["radius"], segments=64)
+        body.data.materials.append(planet_surface(planet))
+        for frame, location in zip(frames, planet["poses"]):
+            body.location = location
+            body.keyframe_insert("location", frame=frame)
+        if len(frames) > 1:
+            linear(body)
+        ring(
+            scene,
+            planet["id"] + " orbit",
+            [planet["orbit"]],
+            rings[planet["giant"]],
+            0.0012 * reach,
+            True,
+        )
+        label(
+            scene,
+            planet["id"] + " label",
+            planet["label"],
+            body,
+            planet["radius"] + 0.02 * reach,
+            0.022 * reach,
+            camera,
+            text,
+        )
+    annulus(
+        scene,
+        spec["id"] + " habitable zone",
+        *spec["zone"],
+        glowing(spec["id"] + " habitable zone", ZONE, 1.0, alpha=0.18),
+    )
+    dashes = [
+        circle(
+            spec["frost_line"], 2 * math.pi * k / 72, 2 * math.pi * (k + 0.5) / 72, 8
+        )
+        for k in range(72)
+    ]
+    ring(
+        scene,
+        spec["id"] + " frost line",
+        dashes,
+        glowing(spec["id"] + " frost line", FROST, RING_GLOW),
+        0.001 * reach,
+        False,
+    )
+    for name, band in zip(("asteroid belt", "kuiper belt"), spec["belts"]):
+        belt(
+            scene,
+            "{} {}".format(spec["id"], name),
+            band,
+            glowing(spec["id"] + " " + name, BELT, 0.6),
+            0.0025 * reach,
+        )
+    scene.world, _ = starfield("space " + spec["id"], spec["starfield_emission"])
+    return scene
+
+
 def build(overwrite):
     if TARGET.exists() and not overwrite:
         raise RuntimeError(
@@ -521,9 +719,23 @@ def build(overwrite):
         )
     data = json.loads((HERE / "scene.json").read_text(encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    unused = [bpy.context.scene]
+
+    def new_scene(name):
+        scene = unused.pop() if unused else bpy.data.scenes.new(name)
+        scene.name = name
+        return scene
+
+    for spec in data["systems"]:
+        system(new_scene(spec["scene"]), spec)
+    if "animation" in data:
+        orbit_scenes(data, new_scene("orbit"))
+    bpy.ops.wm.save_as_mainfile(filepath=str(TARGET), relative_remap=True)
+    print("wrote", TARGET)
+
+
+def orbit_scenes(data, orbit):
     animation = data["animation"]
-    orbit = bpy.context.scene
-    orbit.name = "orbit"
     configure(
         orbit, animation["frames"], animation["fps"], data["exposure"], "//render_"
     )
@@ -538,8 +750,6 @@ def build(overwrite):
     orbit.camera = cameras(orbit, data["cameras"], data["clip_end"])[0]
     for spec in data["observers"]:
         observer(data, spec)
-    bpy.ops.wm.save_as_mainfile(filepath=str(TARGET), relative_remap=True)
-    print("wrote", TARGET)
 
 
 arguments = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []

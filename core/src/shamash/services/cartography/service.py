@@ -1082,9 +1082,10 @@ def mapped_planet(manifest: dict) -> str:
     if len(planets) != 1:
         raise sh.core.exceptions.MapProjectError(
             ", ".join(manifest["bodies"]),
-            "the project maps {} planets ({}); the Blender scene and a command "
-            "without --body need exactly one until the solar-system scene "
-            "exists".format(len(planets), ", ".join(planets) or "none"),
+            "the project maps {} planets ({}); the Blender orbit scene and a "
+            "command without --body need exactly one".format(
+                len(planets), ", ".join(planets) or "none"
+            ),
         )
     return planets[0]
 

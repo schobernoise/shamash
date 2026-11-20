@@ -226,13 +226,125 @@ class Scene(unittest.TestCase):
             scene_service.NIGHT_FRACTION * scene["star"]["irradiance"] / math.pi,
         )
 
-    def test_a_scene_is_built_around_a_planet(self):
+    def test_without_a_mapped_planet_only_the_solar_systems_are_written(self):
         with computed():
             sh.services.CartographyService().init_project(
                 "earth_moon_1", self.tmp / "moon"
             )
-            with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "planet"):
-                sh.services.SceneService().write_blender(self.tmp / "moon")
+            sh.services.SceneService().write_blender(self.tmp / "moon")
+        scene = json.loads((self.tmp / "moon" / "blender" / "scene.json").read_text())
+        self.assertEqual([s["scene"] for s in scene["systems"]], ["solar system Sol"])
+        self.assertNotIn("animation", scene)
+        self.assertNotIn("observers", scene)
+
+
+def with_jupiter() -> dict:
+    data = seed_world()
+    entities = data["world"]["entities"]
+    earth = next(e for e in entities if e["id"] == "earth")
+    orbit = next(e for e in entities if e["id"] == earth["parent_orbit"])
+    jupiter = dict(
+        copy.deepcopy(earth),
+        id="jupiter",
+        name="Jupiter",
+        mass={"value": 317.8, "unit": "MEarth"},
+        density={"value": 1326, "unit": "kg/m³"},
+        parent_orbit="jupiter_orbit",
+        moons=[],
+        orbits=[],
+    )
+    entities += [
+        jupiter,
+        dict(
+            copy.deepcopy(orbit),
+            id="jupiter_orbit",
+            semi_major_axis={"value": 5.2, "unit": "ASol"},
+            eccentricity=0.0489,
+        ),
+    ]
+    return data
+
+
+class SolarSystem(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def system(self, world=None):
+        project = Path(tempfile.mkdtemp(dir=self.tmp))
+        shutil.rmtree(project)
+        with computed(world):
+            sh.services.CartographyService().init_project("earth", project)
+            sh.services.SceneService().write_blender(project)
+        scene = json.loads((project / "blender" / "scene.json").read_text())
+        return scene["systems"][0]
+
+    def planet(self, system, planet_id):
+        return next(p for p in system["planets"] if p["id"] == planet_id)
+
+    def test_distances_are_drawn_as_their_square_roots(self):
+        system = self.system(with_jupiter())
+        unit = scene_service.SYSTEM_UNIT
+        for planet_id, a, e in (("earth", 1.0, 0.0167), ("jupiter", 5.2, 0.0489)):
+            with self.subTest(planet=planet_id):
+                orbit = self.planet(system, planet_id)["orbit"]
+                half = len(orbit) // 2
+                self.assertAlmostEqual(math.hypot(*orbit[0]), unit * math.sqrt(a * (1 - e)), places=4)
+                self.assertAlmostEqual(math.hypot(*orbit[half]), unit * math.sqrt(a * (1 + e)), places=4)
+
+    def test_one_size_factor_and_no_planet_reaches_a_neighbouring_orbit(self):
+        system = self.system(with_jupiter())
+        earth, jupiter = self.planet(system, "earth"), self.planet(system, "jupiter")
+        with computed(with_jupiter()):
+            true_ratio = sh.god.summons("jupiter").radius / sh.god.summons("earth").radius
+        self.assertAlmostEqual(jupiter["radius"] / earth["radius"], true_ratio, places=6)
+        unit = scene_service.SYSTEM_UNIT
+        gap = unit * (math.sqrt(5.2) - 1.0)
+        self.assertLessEqual(earth["radius"] + jupiter["radius"], gap)
+        self.assertAlmostEqual(jupiter["radius"], scene_service.SIZE_SHARE * gap, places=6)
+        self.assertLess(system["star"]["radius"], math.hypot(*earth["orbit"][0]))
+
+    def test_the_loop_is_three_orbits_of_the_innermost_planet(self):
+        system = self.system(with_jupiter())
+        earth = self.planet(system, "earth")["poses"]
+        with computed():
+            year = sh.god.summons("solar_stable_habitable_orbit").orbital_period
+        self.assertAlmostEqual(system["seconds_per_frame"] * system["frames"], 3 * year)
+        third = system["frames"] // 3
+        for a, b in zip(earth[0], earth[third]):
+            self.assertAlmostEqual(a, b, places=6)
+        self.assertGreater(math.dist(earth[0], earth[third // 2]), 5.0)
+
+    def test_the_planets_do_not_start_in_a_line(self):
+        system = self.system(with_jupiter())
+        earth = self.planet(system, "earth")["poses"][0]
+        jupiter = self.planet(system, "jupiter")["poses"][0]
+        cosine = sum(a * b for a, b in zip(earth, jupiter)) / (math.hypot(*earth) * math.hypot(*jupiter))
+        self.assertLess(cosine, 0.5)
+
+    def test_belts_need_a_gas_giant(self):
+        self.assertEqual(self.system()["belts"], [])
+        system = self.system(with_jupiter())
+        with computed(with_jupiter()):
+            asteroid = sh.god.summons("sol").asteroid_belt
+        unit, au = scene_service.SYSTEM_UNIT, 1.495978707e11
+        self.assertEqual(len(system["belts"]), 2)
+        self.assertAlmostEqual(system["belts"][0][0], unit * math.sqrt(asteroid[0] / au))
+        self.assertTrue(self.planet(system, "jupiter")["giant"])
+        self.assertFalse(self.planet(system, "earth")["giant"])
+
+    def test_every_star_gets_its_own_scene(self):
+        data = seed_world()
+        star = next(e for e in data["world"]["entities"] if e["type"] == "Star")
+        data["world"]["entities"].append(dict(copy.deepcopy(star), id="b", name="B", planets=[], orbits=[]))
+        with computed(data):
+            sh.services.CartographyService().init_project("earth", self.tmp / "m")
+            sh.services.SceneService().write_blender(self.tmp / "m")
+        scene = json.loads((self.tmp / "m" / "blender" / "scene.json").read_text())
+        self.assertEqual([s["scene"] for s in scene["systems"]], ["solar system Sol", "solar system B"])
+        lonely = scene["systems"][1]
+        self.assertEqual((lonely["planets"], lonely["frames"], lonely["loop"]), ([], 1, "still"))
+        self.assertIn("animation", scene)
 
 
 def unwrapped(longitudes):

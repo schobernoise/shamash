@@ -14,6 +14,7 @@ _EXPORTS = {
     "Planet": ("shamash.models.stellar.planet", "Planet"),
     "Galaxy": ("shamash.models.stellar.galaxy", "Galaxy"),
     "Star": ("shamash.models.stellar.star", "Star"),
+    "GAS_GIANT_MASS": ("shamash.models.stellar.star", "GAS_GIANT_MASS"),
     "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
     "Biosphere": ("shamash.models.planetary.biosphere", "Biosphere"),
     "Magnetosphere": ("shamash.models.planetary.magnetosphere", "Magnetosphere"),

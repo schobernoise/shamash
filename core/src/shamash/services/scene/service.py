@@ -38,6 +38,16 @@ SKY_SUN_IRRADIANCE = 164.0
 
 STARFIELD_FRACTION = 1e-6
 
+SYSTEM_UNIT = 10.0
+SIZE_SHARE = 0.4
+STAR_SHARE = 0.12
+INNER_ORBITS = 3
+ORBIT_POINTS = 256
+SYSTEM_IRRADIANCE = 5.0
+SYSTEM_STARFIELD = 0.3
+SYSTEM_STAR_GLOW = 20.0
+GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
+
 
 def _srgb_to_linear(rgb_255) -> list:
     return [photometry.srgb_to_linear(channel / 255) for channel in rgb_255]
@@ -95,10 +105,177 @@ def _towards(azimuth_deg: float, elevation_deg: float, distance: float) -> list:
     ]
 
 
+def _drawn(position) -> list:
+    distance = math.sqrt(sum(c * c for c in position))
+    if distance == 0:
+        return [0.0, 0.0, 0.0]
+    scale = _drawn_radius(distance) / distance
+    return [c * scale for c in position]
+
+
+def _drawn_radius(distance: float) -> float:
+    return SYSTEM_UNIT * math.sqrt(distance / constants.ASTRONOMICAL_UNIT)
+
+
+def _orbit_point(orbit, true_anomaly: float) -> list:
+    raan = orbit.raan or 0.0
+    return list(
+        orbital.orbital_position(
+            orbit.semi_major_axis,
+            orbit.eccentricity,
+            orbit.inclination,
+            raan,
+            orbit.longitude_of_periapsis - raan,
+            true_anomaly,
+        )
+    )
+
+
+def _orbit_at(orbit, mean_anomaly: float) -> list:
+    e = orbit.eccentricity
+    eccentric = orbital.eccentric_anomaly(mean_anomaly, e)
+    return _orbit_point(orbit, orbital.true_from_eccentric_anomaly(eccentric, e))
+
+
 class SceneService:
     def write_blender(self, directory: Path) -> None:
         manifest = sh.services.cartography.read_manifest(directory)
-        planet = sh.god.summons(sh.services.cartography.mapped_planet(manifest))
+        scene = {
+            "shamash_core": sh.__version__,
+            "systems": [
+                self._system(directory, star, manifest)
+                for star in sh.god.summons_all_of_type(sh.models.Star)
+            ],
+        }
+        try:
+            planet_id = sh.services.cartography.mapped_planet(manifest)
+        except sh.core.exceptions.MapProjectError as refusal:
+            sh.logger.info("No orbit or observer scenes: %s", refusal.message)
+        else:
+            scene.update(self._orbit_scene(directory, manifest, sh.god.summons(planet_id)))
+        blender = directory / "blender"
+        blender.mkdir(exist_ok=True)
+        sh.utils.write_if_changed(blender / "scene.json", json.dumps(scene) + "\n")
+        script = blender / "build_scene.py"
+        sh.utils.write_if_changed(
+            script,
+            (sh.services.cartography.APPS / "blender" / "build_scene.py").read_text(encoding="utf-8"),
+        )
+        sh.logger.info(
+            "Wrote %s (%d solar systems%s). Build the scene with: "
+            "blender -b --python-exit-code 1 -P %s  (then open %s)",
+            blender / "scene.json",
+            len(scene["systems"]),
+            ", {} in {} frames".format(scene["animation"]["loop"], FRAMES) if "animation" in scene else "",
+            script,
+            blender / "scene.blend",
+        )
+
+    def _system(self, directory: Path, star, manifest) -> dict:
+        planets = sorted(
+            (
+                planet
+                for planet in sh.god.summons_all_of_type(sh.models.Planet)
+                if planet.parent_star == star._id
+            ),
+            key=lambda planet: sh.god.summons(planet.parent_orbit).semi_major_axis,
+        )
+        orbits = [sh.god.summons(planet.parent_orbit) for planet in planets]
+        drawn = [_drawn_radius(orbit.semi_major_axis) for orbit in orbits]
+        gaps = [
+            min(
+                drawn[i] - (drawn[i - 1] if i else 0.0),
+                drawn[i + 1] - drawn[i] if i + 1 < len(drawn) else math.inf,
+            )
+            for i in range(len(drawn))
+        ]
+        size = min(
+            (SIZE_SHARE * gap / planet.radius for gap, planet in zip(gaps, planets)),
+            default=None,
+        )
+        star_radius = (
+            min(size * star.radius, STAR_SHARE * _drawn_radius(orbits[0].perihelion_distance))
+            if planets
+            else 1.0
+        )
+        loop = INNER_ORBITS * orbits[0].orbital_period if planets else 0.0
+        times = [frame * loop / FRAMES for frame in range(FRAMES)] if planets else [0.0]
+
+        def pose(index, t):
+            orbit = orbits[index]
+            mean = index * GOLDEN_ANGLE + 2 * math.pi * t / orbit.orbital_period
+            return _drawn(_orbit_at(orbit, mean))
+
+        def exported(planet):
+            path = directory / planet._id / "map.png"
+            mapped = planet._id in manifest["bodies"]
+            return "../{}/map.png".format(planet._id) if mapped and path.is_file() else None
+
+        belts = []
+        for name in ("asteroid_belt", "kuiper_belt"):
+            try:
+                belts.append([_drawn_radius(r) for r in getattr(star, name)])
+            except sh.core.exceptions.MissingModelDataError:
+                pass
+        zone = [_drawn_radius(r) for r in star.habitable_zone]
+        frost = _drawn_radius(star.frost_line)
+        outer = max(
+            [_drawn_radius(orbit.aphelion_distance) for orbit in orbits]
+            + [zone[1], frost]
+            + [belt[1] for belt in belts]
+        )
+        au = constants.ASTRONOMICAL_UNIT
+        return {
+            "id": star._id,
+            "name": star.name or star._id,
+            "scene": "solar system {}".format(star.name or star._id),
+            "units": "{} Blender units at 1 AU, distances as their square root".format(
+                SYSTEM_UNIT
+            ),
+            "star": {
+                "radius": star_radius,
+                "color": _srgb_to_linear(star.star_color[0]),
+                "glow": SYSTEM_STAR_GLOW,
+                "energy": 4 * math.pi * SYSTEM_IRRADIANCE * SYSTEM_UNIT**2,
+            },
+            "planets": [
+                {
+                    "id": planet._id,
+                    "name": planet.name or planet._id,
+                    "radius": size * planet.radius,
+                    "giant": planet.mass >= sh.models.GAS_GIANT_MASS,
+                    "albedo": planet.albedo_bond,
+                    "texture": exported(planet),
+                    "label": "{} · {:.3g} AU".format(
+                        planet.name or planet._id, orbit.semi_major_axis / au
+                    ),
+                    "orbit": [
+                        _drawn(_orbit_point(orbit, 2 * math.pi * k / ORBIT_POINTS))
+                        for k in range(ORBIT_POINTS)
+                    ],
+                    "poses": [pose(index, t) for t in times],
+                }
+                for index, (planet, orbit) in enumerate(zip(planets, orbits))
+            ],
+            "zone": zone,
+            "frost_line": frost,
+            "belts": belts,
+            "frames": len(times),
+            "fps": FPS,
+            "loop": (
+                "{} orbits of {}".format(INNER_ORBITS, planets[0]._id) if planets else "still"
+            ),
+            "seconds_per_frame": loop / FRAMES,
+            "starfield_emission": SYSTEM_STARFIELD,
+            "camera": {
+                "name": "overview {}".format(star._id),
+                "location": _towards(-60, 30, 3.2 * outer),
+                "lens": 35,
+                "clip_end": 24 * outer,
+            },
+        }
+
+    def _orbit_scene(self, directory: Path, manifest, planet) -> dict:
         star = planet.habitability_star()
         tilt = self.tilt(planet)
         moons = [sh.god.summons(moon_id) for moon_id in planet.moons]
@@ -118,8 +295,7 @@ class SceneService:
         period, loop = self._loop(planet, moons)
         times = [frame * period / FRAMES for frame in range(FRAMES)]
         start = bodies_at(0.0)
-        scene = {
-            "shamash_core": sh.__version__,
+        return {
             "units": "1 Blender unit = the radius of {}".format(planet._id),
             "moment": "vernal equinox of {}".format(planet._id),
             "exposure": math.log2(EXPOSURE_TARGET / white),
@@ -186,23 +362,6 @@ class SceneService:
                 },
             },
         }
-        blender = directory / "blender"
-        blender.mkdir(exist_ok=True)
-        sh.utils.write_if_changed(blender / "scene.json", json.dumps(scene) + "\n")
-        script = blender / "build_scene.py"
-        sh.utils.write_if_changed(
-            script,
-            (sh.services.cartography.APPS / "blender" / "build_scene.py").read_text(encoding="utf-8"),
-        )
-        sh.logger.info(
-            "Wrote %s (%s in %d frames). Build the scene with: "
-            "blender -b --python-exit-code 1 -P %s  (then open %s)",
-            blender / "scene.json",
-            loop,
-            FRAMES,
-            script,
-            blender / "scene.blend",
-        )
 
     def tilt(self, planet) -> float:
         if planet.axial_tilt is None:

@@ -111,6 +111,27 @@ class GalacticPlace(unittest.TestCase):
         with self.assertRaises(sh.core.exceptions.MissingModelDataError):
             self.sol.galactic_centre_distance
 
+    def test_only_the_first_unplaced_star_gets_the_suns_place(self):
+        with sh.god.scope():
+            sh.services.Worldloader().load(sh.services.BaseService.default_world_path())
+            sh.services.CreateService().create(
+                "Star", values={"mass": "1:MSol", "current_age": "1:Gyr"}, entity_id="b"
+            )
+            neighbourhood.add_local_group()
+            self.assertIsNotNone(sh.god.summons("sol").galactic_radius)
+            self.assertEqual(sh.god.summons("b").parent_galaxy, "milky_way")
+            self.assertIsNone(sh.god.summons("b").galactic_radius)
+
+    def test_a_star_created_on_a_galaxy_is_one_of_its_solar_systems(self):
+        sh.services.CreateService().create(
+            "Star",
+            parent_id="milky_way",
+            values={"mass": "1:MSol", "current_age": "1:Gyr"},
+            entity_id="b",
+        )
+        self.assertEqual(sh.god.summons("b").parent_galaxy, "milky_way")
+        self.assertEqual(galaxy("milky_way").solar_systems, ["sol", "b"])
+
     def test_a_star_with_a_place_keeps_it(self):
         with sh.god.scope():
             sh.services.Worldloader().load(sh.services.BaseService.default_world_path())

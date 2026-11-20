@@ -23,10 +23,15 @@ def add_local_group() -> list[str]:
     entries = yaml.safe_load(LOCAL_GROUP.read_text(encoding="utf-8"))["entities"]
     free = [entry for entry in entries if entry["id"] not in sh.god.world]
     sh.services.Worldloader().load_data({"world": {"entities": free}})
-    for star in sh.god.summons_all_of_type(sh.models.Star):
-        if star.parent_galaxy is None:
-            star.parent_galaxy = HOME
-            if star.galactic_radius is None:
-                for name, value in SUN_PLACE.items():
-                    setattr(star, name, value)
+    joining = [
+        star
+        for star in sh.god.summons_all_of_type(sh.models.Star)
+        if star.parent_galaxy is None
+    ]
+    for star in joining:
+        star.parent_galaxy = HOME
+    unplaced = [star for star in joining if star.galactic_radius is None]
+    if unplaced:
+        for name, value in SUN_PLACE.items():
+            setattr(unplaced[0], name, value)
     return [entry["id"] for entry in free]

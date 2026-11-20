@@ -318,6 +318,121 @@ export const ENTITY_SCHEMA = {
         "parents": null
       },
       {
+        "name": "morphology",
+        "required": false,
+        "description": "The galaxy's Hubble type: E elliptical, S0 lenticular, Sa to Sd spirals from tightly to loosely wound, SB the same with a bar, Irr irregular.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "choices": [
+          [
+            "E",
+            "E"
+          ],
+          [
+            "S0",
+            "S0"
+          ],
+          [
+            "Sa",
+            "Sa"
+          ],
+          [
+            "Sab",
+            "Sab"
+          ],
+          [
+            "Sb",
+            "Sb"
+          ],
+          [
+            "Sbc",
+            "Sbc"
+          ],
+          [
+            "Sc",
+            "Sc"
+          ],
+          [
+            "Scd",
+            "Scd"
+          ],
+          [
+            "Sd",
+            "Sd"
+          ],
+          [
+            "SBa",
+            "SBa"
+          ],
+          [
+            "SBab",
+            "SBab"
+          ],
+          [
+            "SBb",
+            "SBb"
+          ],
+          [
+            "SBbc",
+            "SBbc"
+          ],
+          [
+            "SBc",
+            "SBc"
+          ],
+          [
+            "SBcd",
+            "SBcd"
+          ],
+          [
+            "SBd",
+            "SBd"
+          ],
+          [
+            "Irr",
+            "Irr"
+          ]
+        ],
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "spiral_arms",
+        "required": false,
+        "description": "How many spiral arms the galaxy has. Only a spiral's drawing uses it.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": {
+          "low": 1,
+          "high": 6,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "scale_length",
+        "required": false,
+        "description": "The radius over which the disc's stars thin out by a factor of e. The Milky Way: 2.6 kpc. Optional -- only the surface density at a star needs it.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": {
+          "low": 0.3,
+          "high": 20,
+          "scale": "log",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
         "name": "x",
         "required": false,
         "description": "The galaxy's x coordinate in the stellar neighbourhood, in kpc. The Local Group's Milky Way sits at the origin.",
@@ -1761,6 +1876,57 @@ export const ENTITY_SCHEMA = {
         ]
       },
       {
+        "name": "galactic_radius",
+        "required": false,
+        "description": "How far the star is from its galaxy's centre, in the disc's plane. The Sun: 8.178 kpc.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": {
+          "low": 0,
+          "high": 50,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "galactic_azimuth",
+        "required": false,
+        "description": "The star's direction from its galaxy's centre, from the galaxy's x axis. The Sun: 180°.",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg",
+        "span": {
+          "low": 0,
+          "high": 360,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "galactic_height",
+        "required": false,
+        "description": "How far the star is above its galaxy's mid-plane. The Sun: 20.8 pc.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "pc",
+        "span": {
+          "low": -2000,
+          "high": 2000,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
         "name": "planets",
         "required": false,
         "description": "Ids of the Planets orbiting this star. Informational only -- a Planet finds its own star via parent_star, not the other way around, so this list is never consulted by any calculation.",
@@ -1823,6 +1989,24 @@ export const ENTITY_SCHEMA = {
         "band": null
       },
       {
+        "name": "galactic_centre_distance",
+        "description": "Straight-line distance to the centre of the star's galaxy.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "kpc",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "galactic_year",
+        "description": "How long the star takes to orbit its galaxy's centre, at the rotation speed the galaxy's mass gives.",
+        "dimension": "time",
+        "si_unit": "s",
+        "export_unit": "Myr",
+        "span": null,
+        "band": null
+      },
+      {
         "name": "habitable_zone",
         "description": "The distance range (inner, outer) where a planet receives Earth-like levels of stellar heating.",
         "dimension": "length",
@@ -1837,6 +2021,15 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "local_stellar_surface_density",
+        "description": "Mass of stars per area of the galaxy's disc where the star is, from an exponential disc.",
+        "dimension": "surface density",
+        "si_unit": "kg/m²",
+        "export_unit": "MSol/pc²",
         "span": null,
         "band": null
       },

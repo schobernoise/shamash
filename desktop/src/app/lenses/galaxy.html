@@ -1,0 +1,73 @@
+<div class="params lensview">
+<div class="figure">
+  <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet" shFigure #fig="figure" (dragged)="drag($event)">
+    @if (galaxy()) {
+      @for (ring of rings(); track ring.r) {
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="ring.r" class="construction" />
+        <text [attr.x]="CX + ring.r * 0.7071 + 4" [attr.y]="CY + ring.r * 0.7071 + 12" class="micro-text dim">{{ ring.label }}</text>
+      }
+      <line [attr.x1]="CX - 8" [attr.y1]="CY" [attr.x2]="CX + 8" [attr.y2]="CY" class="hair-strong" />
+      <line [attr.x1]="CX" [attr.y1]="CY - 8" [attr.x2]="CX" [attr.y2]="CY + 8" class="hair-strong" />
+      @for (dot of dots(); track $index) {
+        <circle [attr.cx]="dot.x" [attr.cy]="dot.y" [attr.r]="dot.r" [attr.opacity]="dot.o" class="star-dot" />
+      }
+      @if (marker(); as m) {
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="m.r" class="orbit-line" />
+        <polyline [attr.points]="m.x + ',' + m.y + ' ' + (m.x + 26) + ',' + (m.y - 26) + ' ' + (m.x + 150) + ',' + (m.y - 26)" class="leader" />
+        <text [attr.x]="m.x + 28" [attr.y]="m.y - 32" class="micro-text">{{ star()?.id }}</text>
+        <text [attr.x]="m.x + 28" [attr.y]="m.y - 12" class="micro-text dim">year {{ year() }}</text>
+        <circle class="handle" [attr.cx]="m.x" [attr.cy]="m.y" r="8" (pointerdown)="fig.grab($event, 'star')" />
+      }
+    }
+  </svg>
+  <div class="fig-caption">
+    <span class="sh-micro">
+      face-on · radii to scale · stars, bar and arm pitch illustrative
+      @if (galaxy() && scaleLength() === null) { · scale length unset, drawn at 4 kpc }
+    </span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="eyebrow sh-micro">System lens · Galaxy</div>
+  @if (galaxy(); as galaxy) {
+    <h1 class="obj-name">{{ nameOf(galaxy) }}</h1>
+    <div style="height: 22px"></div>
+    <div class="cols">
+      <div class="col">
+        <h2>Descriptive</h2>
+        <span class="sh-micro group">Galaxy · {{ galaxy.id }}</span>
+        @for (row of galaxyInputs(); track row.name) { <sh-field [row]="row" /> }
+        @if (spiral()) {
+          <div class="arms">
+            <span class="sh-micro">Spiral arms</span>
+            <div>
+              @for (n of ARMS; track n) {
+                <button class="sh-chip" [attr.aria-pressed]="arms() === n" (click)="setArms(n)">{{ n }}</button>
+              }
+            </div>
+          </div>
+        }
+        @if (star(); as star) {
+          <span class="sh-micro group">Solar system · {{ star.id }}</span>
+          @for (row of starInputs(); track row.name) { <sh-field [row]="row" /> }
+        }
+      </div>
+      <div class="col dep">
+        <h2>Dependent</h2>
+        @for (row of outputs(); track row.name) { <sh-readout [row]="row" [lead]="false" /> }
+      </div>
+    </div>
+    <p class="hint note-end">
+      {{ marker() ? "Drag the solar system to move it in its galaxy." : "Type a galactic radius and azimuth to place " + (star()?.id ?? "the solar system") + " in its galaxy." }}
+      A solar system's galaxy can't be changed yet, and entering another galaxy isn't designed yet.
+    </p>
+  } @else {
+    <h1 class="obj-name">No galaxy</h1>
+    <p class="hint">None of this world's solar systems is in a galaxy yet. The Local Group puts them into the Milky Way, where the Sun is.</p>
+    <div class="actions">
+      <button class="sh-button go" (click)="run(world.addLocalGroup())">Add the Local Group</button>
+    </div>
+  }
+</section>
+</div>

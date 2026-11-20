@@ -1,0 +1,31 @@
+.star-dot {
+  fill: var(--ink);
+}
+
+.orbit-line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  fill: none;
+}
+
+.handle {
+  fill: var(--accent);
+  stroke: var(--ground);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+.arms {
+  display: grid;
+  gap: 8px;
+}
+
+.arms div {
+  display: flex;
+  gap: 6px;
+}
+
+.note-end {
+  margin-top: 24px;
+}

@@ -437,7 +437,8 @@
 
 .sh-layers {
   position: relative;
-  width: 168px;
+  width: 220px;
+  margin-left: -134px;
 }
 
 .sh-layer {
@@ -445,23 +446,16 @@
   display: block;
   position: relative;
   width: 100%;
-  height: 34px;
-  margin-top: -8px;
-  cursor: pointer;
+  height: 28px;
+  pointer-events: none;
 }
 
-.sh-layer:first-child { margin-top: 0; }
-.sh-layer svg { position: absolute; inset: 0; width: 100%; height: 72px; overflow: visible; pointer-events: none; }
-.sh-layer .plane { fill: var(--surface-raised); stroke: var(--hair-strong); stroke-width: 1; transition: fill var(--dur-fast) var(--ease), transform var(--dur-slow) var(--ease); }
-.sh-layer .hatch { stroke: var(--hair); stroke-width: 1; }
+.sh-layer svg { position: absolute; left: 0; top: 0; width: 220px; height: 110px; overflow: visible; }
+.sh-layer .plane { fill: var(--surface-raised); stroke: var(--hair-strong); stroke-width: 1; pointer-events: visiblePainted; cursor: pointer; transition: fill var(--dur-fast) var(--ease); }
+.sh-layer .hatch { stroke: var(--hair); stroke-width: 1; pointer-events: none; }
 .sh-layer:hover .plane { fill: var(--surface); }
-.sh-layers.sh-slide::after {
-  width: 134px;
-  height: 24px;
-  transform: translate(10px, calc(var(--sel-y, 0px) + 14px)) skewX(-33.69deg);
-  transform-origin: 0 100%;
-  border-radius: 2px;
-}
+.sh-layers .selector { position: absolute; left: 0; top: 0; width: 220px; height: 110px; overflow: visible; z-index: 100; pointer-events: none; transition: transform 200ms ease-out; }
+.sh-layers .selector path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 
 .sh-layer .dot { stroke-width: 1.2; }
 .sh-layer .dot.built { fill: var(--accent); stroke: var(--accent); }
@@ -469,12 +463,10 @@
 .sh-layer .dot.ready { fill: var(--ground); stroke: var(--ink); }
 .sh-layer .dot.off { fill: var(--ground); stroke: var(--ink-faint); }
 .sh-layer .dot.preview { fill: url(#half-accent); stroke: var(--accent); }
-.sh-layer:disabled { cursor: default; }
-.sh-layer:disabled .plane { fill: none; stroke: var(--hair); stroke-dasharray: 3 3; }
 .sh-layer .label {
   position: absolute;
   left: calc(100% + 10px);
-  top: 12px;
+  top: 48px;
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease);
   display: flex;
@@ -671,5 +663,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sh-menu, .sh-toast { animation: none; }
-  .sh-tile, .sh-body .label, .sh-cell .tip, .sh-slide::after { transition: none; }
+  .sh-tile, .sh-body .label, .sh-cell .tip, .sh-slide::after, .sh-layers .selector { transition: none; }
 }

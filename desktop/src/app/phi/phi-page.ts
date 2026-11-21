@@ -65,6 +65,18 @@ const COLOUR_TOKEN: Record<string, string> = {
   ink: "--ink",
 };
 
+function isometricPlane() {
+  const [w, h, step, lines] = [220, 110, 28, 4];
+  const [top, right, bottom, left] = [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
+  const at = (a: number[], b: number[], t: number) => `${a[0] + (b[0] - a[0]) * t} ${a[1] + (b[1] - a[1]) * t}`;
+  const hatch = Array.from({ length: lines - 1 }, (_, k) => (k + 1) / lines)
+    .flatMap((t) => [`M${at(left, top, t)}L${at(bottom, right, t)}`, `M${at(top, right, t)}L${at(left, bottom, t)}`])
+    .join("");
+  return { w, h, step, hatch, outline: `M${top.join(" ")}L${right.join(" ")}L${bottom.join(" ")}L${left.join(" ")}Z` };
+}
+
+const PLANE = isometricPlane();
+
 @Component({
   selector: "sh-phi",
   imports: [Tip, Grid, Info, MapWidth],
@@ -86,16 +98,21 @@ const COLOUR_TOKEN: Record<string, string> = {
     <div class="mapping" [style.display]="missing() ? 'none' : null">
       <div class="stack-wrap">
         <svg class="defs" aria-hidden="true"><defs><linearGradient id="half-accent"><stop offset="0.5" stop-color="var(--accent)" /><stop offset="0.5" stop-color="var(--ground)" /></linearGradient></defs></svg>
-        <div class="sh-layers" shGrid role="group" aria-label="Layers">
-          @for (s of stackTopDown(); track s.layer.id) {
-            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [shTip]="s.title" (click)="pick(s.layer.id)">
-              <svg viewBox="0 0 168 72" aria-hidden="true">
-                <path class="plane" d="M26 14 L160 14 L144 38 L10 38 Z" />
-                @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (44 + k * 30) + ' 16 L' + (30 + k * 30) + ' 36'" /> }
-                <circle [class]="'dot ' + s.dot" cx="157" cy="26" r="3.5" />
+        <div class="sh-layers" role="group" aria-label="Layers" [style.height.px]="PLANE.h + (stackTopDown().length - 1) * PLANE.step">
+          @for (s of stackTopDown(); track s.layer.id; let i = $index) {
+            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [shTip]="s.title" [style.z-index]="stackTopDown().length - i" (click)="pick(s.layer.id)">
+              <svg [attr.viewBox]="'0 0 ' + PLANE.w + ' ' + PLANE.h" aria-hidden="true">
+                <path class="plane" [attr.d]="PLANE.outline" />
+                <path class="hatch" [attr.d]="PLANE.hatch" />
+                <circle [class]="'dot ' + s.dot" [attr.cx]="PLANE.w - 10" [attr.cy]="PLANE.h / 2" r="3.5" />
               </svg>
               <span class="label"><span class="sh-micro">{{ s.layer.name }}</span></span>
             </button>
+          }
+          @if (chosenIndex() >= 0) {
+            <svg class="selector" [attr.viewBox]="'0 0 ' + PLANE.w + ' ' + PLANE.h" aria-hidden="true" [style.transform]="'translateY(' + chosenIndex() * PLANE.step + 'px)'">
+              <path [attr.d]="PLANE.outline" />
+            </svg>
           }
         </div>
       </div>
@@ -375,7 +392,8 @@ export class PhiPage {
   readonly bodyParam = input<string>("", { alias: "body" });
   readonly layerParam = input<string>("tectonics", { alias: "layer" });
   protected readonly VIEWS = VIEWS;
-  protected readonly HATCHES = [0, 1, 2, 3];
+  protected readonly PLANE = PLANE;
+  protected readonly chosenIndex = computed(() => this.stackTopDown().findIndex((s) => s.layer.id === this.layer()));
 
   protected readonly project = signal<ProjectInfo | null>(null);
   protected readonly projects = inject(ProjectState);

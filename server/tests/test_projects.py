@@ -402,17 +402,31 @@ class OpenProject(unittest.TestCase):
         self.assertEqual(refused.status_code, 422)
         self.assertEqual((self.root / "earth" / "world.yml").read_bytes(), before)
 
-    def test_create_writes_the_seed_world_into_an_empty_folder_only(self):
+    def test_create_writes_the_seed_world_and_its_maps_into_an_empty_folder_only(self):
         self.open(self.root / "new")
         self.assertEqual(self.client.get("/v1/project").json()["has_world"], False)
         self.assertEqual(self.client.get("/v1/project/world").json()["error"]["code"], "PROJECT_HAS_NO_WORLD")
-        self.assertEqual(self.client.post("/v1/project:create").status_code, 201)
+        self.assertEqual(self.client.post("/v1/project:create", json={"width": 720}).status_code, 201)
         self.assertEqual(
             (self.root / "new" / "world.yml").read_bytes(),
             sh.services.BaseService.default_world_path().read_bytes(),
         )
+        self.assertEqual(sh.services.cartography.mapped_bodies(self.root / "new"), ["earth", "earth_moon_1"])
+        self.assertEqual(sh.services.cartography.read_manifest(self.root / "new")["bodies"]["earth"]["width"], 720)
         refused = self.client.post("/v1/project:create")
         self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (409, "PROJECT_NOT_EMPTY"))
+
+    def test_create_without_a_width_writes_only_the_world(self):
+        self.open(self.root / "plain")
+        self.assertEqual(self.client.post("/v1/project:create").status_code, 201)
+        self.assertEqual(sorted(p.name for p in (self.root / "plain").iterdir()), ["world.yml"])
+
+    def test_maps_start_on_a_project_that_has_only_its_world(self):
+        self.open(self.root / "bare")
+        (self.root / "bare").mkdir()
+        sh.services.BaseService.new_world(self.root / "bare" / "world.yml")
+        started = self.client.post("/v1/project/maps", json={"width": 720})
+        self.assertEqual((started.status_code, started.json()["bodies"]), (200, ["earth", "earth_moon_1"]))
 
     def test_without_an_open_project_the_routes_are_503(self):
         with mock.patch.object(srv.settings, "project", None):

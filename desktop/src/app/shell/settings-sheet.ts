@@ -2,7 +2,6 @@ import { Tip } from "./tooltip";
 import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
-import { setStartWithSample, startWithSample } from "../state/preferences";
 import { SheetState } from "../state/sheets";
 import { Info } from "./info";
 
@@ -13,7 +12,7 @@ import { Info } from "./info";
     <div class="sheet" role="dialog" aria-label="Settings">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
       <h2>Settings</h2>
-      <h2>Default values<sh-info text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h2>
+      <h3 class="section sh-micro">Default values<sh-info text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h3>
       @for (field of fields(); track field.name) {
         <label class="row" [shTip]="field.description">
           <span class="sh-micro">
@@ -28,11 +27,6 @@ import { Info } from "./info";
         <button class="sh-button" (click)="load()">Revert</button>
       </div>
       @if (message(); as m) { <p class="hint" [class.bad]="m.bad">{{ m.text }}</p> }
-      <h2>Application</h2>
-      <label class="row">
-        <span class="sh-micro">Start with the sample system (Sun, Earth, Moon) when no world is open</span>
-        <input type="checkbox" id="start-with-sample" [checked]="sample()" (change)="setSample($any($event.target).checked)" />
-      </label>
     </div>
   `,
   styles: `
@@ -41,6 +35,7 @@ import { Info } from "./info";
     a { color: inherit; }
     .buttons { display: flex; gap: 8px; }
     .bad { color: var(--bad); }
+    .section { margin: 6px 0 0; font-weight: 600; color: var(--ink-dim); }
   `,
 })
 export class SettingsSheet {
@@ -49,12 +44,6 @@ export class SettingsSheet {
   protected readonly values = signal<Record<string, string>>({});
   protected readonly message = signal<{ text: string; bad: boolean } | null>(null);
   protected readonly label = labelOf;
-  protected readonly sample = signal(startWithSample());
-
-  protected setSample(on: boolean): void {
-    setStartWithSample(on);
-    this.sample.set(startWithSample());
-  }
 
   constructor() {
     this.load();

@@ -120,6 +120,17 @@ class RevisionList(BaseModel):
     revisions: List[RevisionSummary]
 
 
+class NewProject(BaseModel):
+    """How a new project's maps start."""
+
+    width: int | None = Field(
+        default=None,
+        ge=512,
+        description="Pixel width of the planet's map; its moons get 4096. "
+        "Left out or null on project:create: the world only, no maps.",
+    )
+
+
 class JobRequest(BaseModel):
     """Which build steps a job runs."""
 

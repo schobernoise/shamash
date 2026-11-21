@@ -1,5 +1,5 @@
 import { Tip } from "./tooltip";
-import { Component, DestroyRef, ElementRef, computed, effect, inject, resource, signal, untracked } from "@angular/core";
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
@@ -11,11 +11,6 @@ import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
-
-interface Health {
-  version: string;
-  core: string;
-}
 
 interface Placement {
   label: string;
@@ -31,12 +26,6 @@ const SYSTEM_LENSES = [
   { id: "system", name: "Solar system", ready: true },
   { id: "matrix", name: "Matrix", ready: true },
 ];
-
-async function fetchHealth(): Promise<Health> {
-  const response = await fetch("/healthz");
-  if (!response.ok) throw new Error(`/healthz answered ${response.status}`);
-  return response.json();
-}
 
 @Component({
   selector: "sh-top-edge",
@@ -66,10 +55,7 @@ async function fetchHealth(): Promise<Health> {
             <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
             <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>
-            <button role="menuitem" (click)="about.set(!about())">About</button>
-            @if (about()) {
-              <p class="about sh-micro">shamash-server {{ health()?.version ?? "—" }} · core {{ health()?.core ?? "—" }}</p>
-            }
+            <button role="menuitem" (click)="go(['/about'])">About</button>
             <div class="sh-theme-dots" role="group" aria-label="Theme">
               <button class="sh-theme-dot" data-theme-choice="light" aria-label="Day" [attr.aria-pressed]="theme() === 'light'" (click)="setTheme('light')"></button>
               <button class="sh-theme-dot" data-theme-choice="dark" aria-label="Night" [attr.aria-pressed]="theme() === 'dark'" (click)="setTheme('dark')"></button>
@@ -189,14 +175,11 @@ export class TopEdge {
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly SHORT: Record<string, string> = { magnetosphere: "Mag", atmosphere: "Atm", tectonics: "Tect", biosphere: "Bio" };
   protected readonly menu = signal<"main" | "chooser" | null>(null);
-  protected readonly about = signal(false);
   protected readonly placing = signal<Placement | null>(null);
   protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
   private readonly url = signal(this.router.url);
   private lastSigma = "";
   private lastPhi = "";
-  private readonly healthResource = resource({ loader: fetchHealth });
-  protected readonly health = computed(() => (this.healthResource.hasValue() ? this.healthResource.value() : undefined));
 
   protected readonly glyph = (() => {
     const trust = inject(DomSanitizer);

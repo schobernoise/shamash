@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import importlib.metadata
 import math
 from typing import Any, Dict
 
 import yaml
 import shamash as sh
+import shamash.services.cartography.samples as samples
 import shamash_server as srv
 from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+
+DEFAULT_MAP_WIDTH = 10000
 
 router = APIRouter()
 v1 = APIRouter(prefix="/v1", tags=["world"])
@@ -1412,9 +1416,23 @@ async def save_project_world(request: Request) -> Response:
         **_OPEN_PROJECT_ERRORS,
     },
 )
-async def create_project_world() -> Response:
-    """Write a copy of the seed world as world.yml into the empty project folder."""
-    return _written({"etag": await run_in_threadpool(srv.projects.create_world)}, 201)
+async def create_project_world(body: srv.schemas.NewProject | None = None) -> Response:
+    """Start a project in the empty folder: the seed world as world.yml and, with a width, maps for its planet and moons as `shamash map init` writes them."""
+    width = (body or srv.schemas.NewProject()).width
+    return _written({"etag": await run_in_threadpool(srv.projects.create_world, width)}, 201)
+
+
+@v1.post(
+    "/project/maps",
+    tags=["project"],
+    summary="Start the maps of the open project's planet and moons",
+    response_model=dict,
+    responses=_OPEN_PROJECT_ERRORS,
+)
+async def start_project_maps(body: srv.schemas.NewProject | None = None) -> dict:
+    """Run `shamash map init` on the project's own world.yml, for a folder that holds nothing else yet; answers the mapped bodies."""
+    width = (body or srv.schemas.NewProject()).width or DEFAULT_MAP_WIDTH
+    return {"bodies": await run_in_threadpool(srv.projects.start_maps, width)}
 
 
 def _written(written: Dict[str, Any], status: int) -> Response:
@@ -1583,8 +1601,24 @@ def healthz() -> dict:
         "status": "ok",
         "version": srv.settings.version,
         "core": sh.__version__,
+        "orogen": importlib.metadata.version("shamash-orogen"),
+        "naturedynamics": importlib.metadata.version("naturedynamics"),
         "storage": "on" if srv.settings.database_url else "off",
     }
+
+
+@v1.get(
+    "/about/attribution",
+    tags=["meta"],
+    summary="Credits for the sample data",
+    response_class=Response,
+)
+def attribution() -> Response:
+    """Core's ATTRIBUTION.md, the sources and licences of the sample Earth and Moon."""
+    return Response(
+        content=samples.ATTRIBUTION.read_text(encoding="utf-8"),
+        media_type="text/markdown; charset=utf-8",
+    )
 
 
 router.include_router(v1)

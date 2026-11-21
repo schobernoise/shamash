@@ -1,6 +1,7 @@
 import type { Routes } from "@angular/router";
 import { GalaxyLens } from "./lenses/galaxy";
 import { MatrixLens } from "./lenses/matrix";
+import { About } from "./pages/about";
 import { NeighbourhoodLens } from "./lenses/neighbourhood";
 import { SolarSystemLens } from "./lenses/solar-system";
 import { PhiPage } from "./phi/phi-page";
@@ -17,5 +18,6 @@ export const routes: Routes = [
   { path: "phi/:body", redirectTo: "phi/:body/tectonics" },
   { path: "phi", title: "shamash · φ", component: PhiPage },
   { path: "sigma", title: "shamash · Σ", component: SigmaPage },
+  { path: "about", title: "shamash · about", component: About },
   { path: "**", redirectTo: "sigma" },
 ];

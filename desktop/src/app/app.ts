@@ -1,6 +1,8 @@
 import { Component, computed, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
+import { Welcome } from "./pages/welcome";
 import { JobSheet } from "./shell/job-sheet";
+import { NewWorldSheet } from "./shell/new-world-sheet";
 import { ProjectSheet } from "./shell/project-sheet";
 import { SettingsSheet } from "./shell/settings-sheet";
 import { THEME_KEY, TopEdge, applyTheme } from "./shell/top-edge";
@@ -11,15 +13,20 @@ import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [JobSheet, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge],
+  imports: [JobSheet, NewWorldSheet, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
   template: `
+    @if (project.welcome()) {
+      <sh-welcome />
+    } @else {
     <sh-top-edge />
     <main class="stage">
       <router-outlet />
+      @if (project.needsWorld()) { <sh-new-world-sheet /> }
       @if (sheets.open() === "project") { <sh-project-sheet /> }
       @if (sheets.open() === "job") { <sh-job-sheet /> }
       @if (sheets.open() === "settings") { <sh-settings-sheet /> }
     </main>
+    }
     <div class="status sh-micro" [class.bad]="status().tone === 'bad'">{{ status().text }}</div>
   `,
   styles: `
@@ -50,12 +57,7 @@ export class App {
 
   constructor() {
     applyTheme(localStorage.getItem(THEME_KEY) ?? "dark");
-    this.project.start().then(
-      () => {
-        if (desktop && !this.project.info() && !this.world.draft()) this.sheets.open.set("project");
-      },
-      (error: Error) => this.world.failure.set(error),
-    );
+    this.project.start().catch((error: Error) => this.world.failure.set(error));
   }
 
   protected onKey(event: KeyboardEvent): void {

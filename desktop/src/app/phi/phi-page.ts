@@ -31,6 +31,8 @@ import {
 import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
 import { Grid } from "../shell/grid";
+import { MapWidth } from "../shell/new-world-sheet";
+import { ProjectState } from "../state/project";
 import { Info } from "../shell/info";
 import { JobState } from "../state/jobs";
 import { desktop } from "../state/project";
@@ -65,14 +67,20 @@ const COLOUR_TOKEN: Record<string, string> = {
 
 @Component({
   selector: "sh-phi",
-  imports: [Tip, Grid, Info],
+  imports: [Tip, Grid, Info, MapWidth],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
       <div class="no-project">
-        <h2>φ needs a project</h2>
-        <p class="hint">φ maps the bodies of a project folder, and this server has none open.
-          {{ bridge ? "Open a world folder from the logo menu." : "Run the desktop app, or start shamash-server with SHAMASH_PROJECT set to a project folder." }}</p>
+        @if (projects.info()?.has_world) {
+          <h2>No maps yet</h2>
+          <p class="hint">{{ projects.info()?.name }} holds a world but no maps. Start them for its planet and moons.</p>
+          <sh-map-width (done)="load()" />
+        } @else {
+          <h2><span class="phi">φ</span> needs a project</h2>
+          <p class="hint">φ maps the bodies of a project folder, and this server has none open.
+            {{ bridge ? "Open a world folder from the logo menu." : "Run the desktop app, or start shamash-server with SHAMASH_PROJECT set to a project folder." }}</p>
+        }
       </div>
     }
     <div class="mapping" [style.display]="missing() ? 'none' : null">
@@ -326,6 +334,7 @@ const COLOUR_TOKEN: Record<string, string> = {
   styles: `
     :host { display: block; height: 100%; }
     .no-project { max-width: 520px; margin: 18vh auto 0; }
+    .no-project .phi { text-transform: none; }
     .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .olmap { position: absolute; inset: 0; }
     .mapbadge { left: auto; right: 14px; }
@@ -369,6 +378,7 @@ export class PhiPage {
   protected readonly HATCHES = [0, 1, 2, 3];
 
   protected readonly project = signal<ProjectInfo | null>(null);
+  protected readonly projects = inject(ProjectState);
   protected readonly missing = signal(false);
   protected readonly variants = signal<Variants | null>(null);
   protected readonly settings = signal<Settings | null>(null);
@@ -905,7 +915,7 @@ export class PhiPage {
     if (event.key === "Escape" && this.tool() === "draw") this.chooseEdit(this.editing(), "draw");
   }
 
-  private load(): void {
+  protected load(): void {
     this.run(
       listProjects()
         .catch((error: unknown) => {

@@ -28,7 +28,6 @@ import { WorldState } from "../state/world";
         </div>
         <p class="hint">Saving writes world.yml as shamash -p prints it; an import replaces the draft until you save.</p>
       } @else {
-        <p class="hint">No project is open. A project is a folder: its world is world.yml, each body's maps sit in a folder beside it.</p>
         @if (!bridge) {
           <div class="buttons">
             <button class="sh-button" (click)="run(project.loadSample())">Load the seed world</button>

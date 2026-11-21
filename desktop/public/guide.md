@@ -1,0 +1,91 @@
+## Guide
+
+shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape or Photoshop, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
+
+The top bar holds everything: the logo menu (projects, save, settings, build log, docs, About), the solar system you are in, its bodies, the system lenses and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
+
+### 1. A folder and a world
+Without an open project the window starts on the welcome screen:
+
+- **New project…**: choose an empty folder and a map width; shamash writes Sol, Earth and the Moon as an editable `world.yml` and starts their maps
+- **Open project…**: a folder that holds a `world.yml`
+- **Try the sample world**: Sol, Earth and the Moon without a folder, to look around; **Save world as…** in the logo menu keeps it in a folder
+
+The world is saved as `world.yml` in the folder, with **ctrl+s** or **Save** in the logo menu.
+
+### 2. Σ: the objects
+Pick a body in the top bar; hovering it unfolds its objects (magnetosphere, atmosphere, tectonics, biosphere). The column on the left switches between its objects and its lenses, and **+** adds the objects that are missing. Each object has a drawing and a panel: the cards on the left are what you set, the cards on the right what follows from it, and both update as you type. Drag a slider, a handle in the drawing, or step a value with ‹ ›; a precise value is still typed. The name and description are edited in the panel's header. **Remove** deletes the object, and with confirmation everything that hangs off it.
+
+The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value, the stellar neighborhood and the galaxy.
+
+### 3. Maps
+A new project starts its maps at once. A folder that holds only a `world.yml` offers **Start maps** in φ: one `map.yml` and Inkscape template per body, its moons included.
+
+### 4. Plates
+In φ, **Tectonics** comes first. **Regenerate plates** creates phase-1 plates, their motion and continents from the planet's Tectonics, following the convection wells you place on the map; or draw the plates yourself in phase-1's `plates.gpkg`. The timeline plays the reconstruction; **+** under the map starts the next phase from the present one. Terrain, climate, erosion, rivers, sand seas, cities and the texture all start from the plates.
+
+### 5. The layers
+The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Erosion, Hydrology, Deserts, Networks, Texture and Painted. Each layer's settings are in the panel, its lenses under the map, its variants beside them: **+** generates a new variant at the settings' resolution, a click chooses one. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.
+
+### 6. Build everything
+**Build…** in the logo menu runs every step in order, with the progress shown in the build log:
+
+- the tectonics, terrain, climate, erosion, rivers, sand seas, cities and roads, and the texture
+- the PNG export from Inkscape or Photoshop and its georeferencing
+- the QGIS projects and the Blender scene
+
+**Assemble** in φ's panel builds and opens the QGIS project, the Blender scene, and the Inkscape or Photoshop painting on their own. A program already open shows the old state until you reopen it.
+
+### Cities, objects and lights
+Networks places the cities (sizes by Zipf's rule, places by how well the land would feed them), routes roads and sea lanes between them, and places other objects from recipes in `map.yml`, under `objects`:
+
+```yaml
+objects:
+  mines: {count: 30, spacing: 150, weights: {steep: 1, high: 1, city: 0.3}}
+```
+
+A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coast, lake, arid and city (near the cities). A negative weight means "avoid". `spacing` keeps objects of one kind that many km apart. Cities also glow on the night side: their lights go into the night channel, and from there into the export and the Blender scene.
+
+### Indicators
+- **the layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
+- **unsaved**: the world in the window differs from `world.yml`.
+- **build log**: everything shamash reports. Lines with `!` are warnings, red lines are errors.
+
+### Programs
+shamash finds Inkscape, QGIS and Blender in their install folders or on your PATH. `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.
+
+## Sources
+The models cite these at the point of use:
+
+- Barnes, Lehman & Mulla 2014, Priority-Flood: https://doi.org/10.1016/j.cageo.2013.04.024
+- Barnes, Callaghan & Wickert 2021, Fill-Spill-Merge: https://doi.org/10.5194/esurf-9-105-2021
+- O'Callaghan & Mark 1984, D8 flow: https://doi.org/10.1016/S0734-189X(84)80011-0
+- Fairfield & Leymarie 1991, Rho8: https://doi.org/10.1029/90WR02658
+- Strahler 1957, stream order: https://doi.org/10.1029/TR038i006p00913
+- Zhang et al. 2004, the Fu/Budyko curve: https://doi.org/10.1029/2003WR002710
+- Braun & Willett 2013, implicit stream power: https://doi.org/10.1016/j.geomorph.2012.10.008
+- Yuan et al. 2019, erosion with deposition: https://doi.org/10.1029/2018JF004867
+- Davy & Lague 2009, fluvial transport: https://doi.org/10.1029/2008JF001146
+- Hergarten 2021, glacial erosion: https://doi.org/10.5194/esurf-9-937-2021
+- North, Cahalan & Coakley 1981, energy balance climate: https://doi.org/10.1029/RG019i001p00091
+- Held & Hou 1980, the Hadley cell: https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2
+- Hwang & Frierson 2010, moist transport: https://doi.org/10.1029/2010GL045440
+- Alduchov & Eskridge 1996, the Magnus formula: https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2
+- Williams & Kasting 1997, climate on other worlds: https://doi.org/10.1006/icar.1997.5759
+- Stommel 1948, wind-driven ocean gyres: https://doi.org/10.1029/TR029i002p00202
+- Kottek et al. 2006, Köppen-Geiger: https://doi.org/10.1127/0941-2948/2006/0130
+- Beck et al. 2018, the Köppen-Geiger legend: https://doi.org/10.1038/sdata.2018.214
+- Stein & Stein 1992, seafloor depth: https://doi.org/10.1038/359123a0
+- Moresi & Solomatov 1998, plate regimes: https://doi.org/10.1046/j.1365-246X.1998.00521.x
+- McDonough & Sun 1995, radiogenic abundance: https://doi.org/10.1016/0009-2541(94)00140-4
+- Bird 2003, plate sizes: https://doi.org/10.1029/2001GC000252
+- Gurnis 1988, continents over downwellings: https://doi.org/10.1038/332695a0
+- Perlin 2002, gradient noise: https://doi.org/10.1145/566654.566636
+- Kiang et al. 2007, plant colour: https://doi.org/10.1089/ast.2006.0108
+- Rubin & Hunter 1987, dune crests: https://doi.org/10.1126/science.237.4812.276
+- Fryberger & Dean 1979, dune forms and wind regime: https://pubs.usgs.gov/pp/1052/report.pdf
+- Ramankutty et al. 2002, cultivable land: https://doi.org/10.1046/j.1466-822x.2002.00294.x
+- Gabaix 1999, Zipf's law for cities: https://doi.org/10.1162/003355399556133
+- Zipf 1946, the P1 P2 / D hypothesis: https://doi.org/10.2307/2087063
+- Dijkstra 1959, shortest paths: https://doi.org/10.1007/BF01386390
+- Tobler 1993, the hiking function: https://escholarship.org/uc/item/05r820mz

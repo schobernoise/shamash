@@ -2,7 +2,6 @@ import { Injectable, computed, effect, inject, signal, untracked } from "@angula
 import { ApiError } from "@src/api/client";
 import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
-import { startWithSample } from "./preferences";
 import { WatchState } from "./watch";
 import { WorldState } from "./world";
 
@@ -36,6 +35,8 @@ export class ProjectState {
   readonly info = signal<ProjectInfo | null>(null);
   readonly recent = signal<string[]>([]);
   readonly conflict = signal<string | null>(null);
+  readonly welcome = signal(false);
+  readonly needsWorld = signal(false);
   private readonly etag = signal<string | null>(null);
   private readonly saved = signal<Envelope | null>(null);
   private discarding = false;
@@ -64,11 +65,33 @@ export class ProjectState {
     );
     this.info.set(info);
     if (desktop) this.recent.set(await desktop.recentProjects());
-    if (!info) return startWithSample() ? this.loadSample() : undefined;
+    if (!info) return desktop ? this.welcome.set(true) : this.loadSample();
     if (!info.has_world) {
+      if (!sessionStorage.getItem(SAVE_AS)) return this.needsWorld.set(true);
       await request(`${BASE}:create`, { method: "POST" });
       this.info.set({ ...info, has_world: true });
     }
+    await this.opened();
+  }
+
+  async createWorld(width: number): Promise<void> {
+    await request(`${BASE}:create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width }) });
+    this.info.update((info) => info && { ...info, has_world: true, has_map: true });
+    this.needsWorld.set(false);
+    await this.opened();
+  }
+
+  async startMaps(width: number): Promise<void> {
+    await request(`${BASE}/maps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width }) });
+    this.info.update((info) => info && { ...info, has_map: true });
+  }
+
+  async trySample(): Promise<void> {
+    this.welcome.set(false);
+    await this.loadSample();
+  }
+
+  private async opened(): Promise<void> {
     await this.reload();
     await this.takeStashedDraft();
     this.watch.follow();

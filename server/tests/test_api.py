@@ -6,6 +6,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 import shamash as sh
+import shamash.services.cartography.samples as samples
 import shamash_server as srv
 from tests.worlds import computed, quiet_logging, seed_world
 
@@ -169,6 +170,12 @@ class Schema(unittest.TestCase):
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
+        self.assertLessEqual({"core", "orogen", "naturedynamics"}, set(response.json()))
+
+    def test_attribution_is_cores_sample_credits(self):
+        response = self.client.get("/v1/about/attribution")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.text, samples.ATTRIBUTION.read_text(encoding="utf-8"))
 
     def test_the_schema_describes_every_entity_type(self):
         entities = self.client.get("/v1/schema/entities").json()["entities"]

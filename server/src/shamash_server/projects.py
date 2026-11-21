@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import io
 import os
 import re
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -78,14 +79,30 @@ def save_world(if_match: str | None, text: str) -> str:
         return etag(world)
 
 
-def create_world() -> str:
+def create_world(width: int | None) -> str:
     directory = open_project()
     with _writes:
         if directory.exists() and any(directory.iterdir()):
             raise srv.errors.ProjectNotEmptyError(directory.name)
-        directory.mkdir(parents=True, exist_ok=True)
-        sh.services.BaseService.new_world(_world_file(directory))
+        if width is None:
+            directory.mkdir(parents=True, exist_ok=True)
+            sh.services.BaseService.new_world(_world_file(directory))
+            return etag(_world_file(directory))
+        with sh.god.scope(), redirect_stdout(io.StringIO()):
+            sh.services.Worldloader().load(sh.services.BaseService.default_world_path())
+            planet = sh.god.summons_all_of_type(sh.models.Planet)[0]
+            sh.services.CartographyService().init_project(planet._id, directory, width=width)
         return etag(_world_file(directory))
+
+
+def start_maps(width: int) -> List[str]:
+    directory = open_project()
+    world = _world_file(directory)
+    with _writes, sh.god.scope(), redirect_stdout(io.StringIO()):
+        sh.services.Worldloader().load(world)
+        planet = sh.god.summons_all_of_type(sh.models.Planet)[0]
+        sh.services.CartographyService().init_project(planet._id, directory, world_path=world, width=width)
+    return sh.services.cartography.mapped_bodies(directory)
 
 
 def fingerprint() -> Dict[str, Any]:

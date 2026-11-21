@@ -1,3 +1,4 @@
+import type { WorldState } from "../state/world";
 import { fieldsOf, type SpanSpec } from "@src/api/generated/entities";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
@@ -76,4 +77,9 @@ export function meanOf(entity: Entity, name: string): number | null {
 
 export function spanOf(entity: Entity, name: string): SpanSpec | null {
   return entity._spans?.[name] ?? fieldsOf(entity.type).find((f) => f.name === name)?.span ?? null;
+}
+
+export function live(world: WorldState, entity: Entity): Entity {
+  const draft = world.draftEntity(entity.id);
+  return draft ? { ...entity, ...draft } : entity;
 }

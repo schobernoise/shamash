@@ -26,9 +26,6 @@ function between(a: number, b: number, t: number): number {
         (pickedOnCurve)="pick($event)"
         (pickedReference)="pickReference($event)"
       />
-      <p class="sh-micro">
-        click the main sequence or use the arrow keys
-      </p>
     } @else if (sequence.error()) {
       <p class="sh-micro">{{ sequence.error()?.message }}</p>
     }

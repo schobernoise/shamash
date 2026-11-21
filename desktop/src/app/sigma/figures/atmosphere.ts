@@ -3,7 +3,7 @@ import type { Entity } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { clamp, numberOf, pt } from "../drawing";
+import { clamp, live, numberOf, pt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 320;
@@ -75,7 +75,7 @@ export class AtmosphereFigure {
   protected readonly fmt = fmt;
 
   protected readonly figure = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     const pressure = numberOf(e, "atmospheric_pressure");
     const unit = isQuantity(e["atmospheric_pressure"]) ? e["atmospheric_pressure"].unit : "atm";
     const kpa = pressure === null ? 0 : unit === "atm" ? pressure * KPA_PER_ATM : pressure;

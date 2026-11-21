@@ -52,7 +52,7 @@ export function inputRows(entity: Entity, draft: Entity | undefined, errorKeys: 
         description: spec.description,
         invalid: errorKeys.has(`${entity.id}.${spec.name}`),
         span: entity._spans?.[spec.name] ?? spec.span,
-        numbers: numbersOf(entity[spec.name]),
+        numbers: numbersOf(value),
         band: null,
         choices: spec.choices ?? [],
       };

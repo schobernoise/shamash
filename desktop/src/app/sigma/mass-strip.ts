@@ -4,7 +4,7 @@ import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
-import { numberOf, share, spanOf } from "./drawing";
+import { live, numberOf, share, spanOf } from "./drawing";
 
 const x = (t: number) => 8 + t * 984;
 
@@ -43,7 +43,7 @@ export class MassStrip {
   readonly entity = input.required<Entity>();
 
   protected readonly strip = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     const span = spanOf(e, "mass");
     const mass = numberOf(e, "mass");
     if (!span || mass === null || span.scale !== "log") return null;
@@ -60,7 +60,7 @@ export class MassStrip {
   });
 
   protected pick(reference: { mass: number; density?: number }): void {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     for (const [name, value] of [["mass", reference.mass], ["density", reference.density]] as const) {
       const current = e[name];
       if (value !== undefined && isQuantity(current)) this.world.edit(e.id, name, { value, unit: current.unit });

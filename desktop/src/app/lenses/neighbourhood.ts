@@ -16,7 +16,9 @@ const GRID_KPC = 300;
 const EXTENT_MARGIN = 1.15;
 const PLANE_PX = 240;
 const Z_PX = 120;
-const LABEL_CLEARANCE_PX = 44;
+const LABEL_WIDTH_PX = 130;
+const LABEL_HEIGHT_PX = 16;
+const LABEL_SHIFTS = [0, 1, -1, 2, -2, 3, -3];
 const NEW_GALAXY_OFFSET_KPC = 500;
 
 const INPUTS = ["mass", "x", "y", "z"];
@@ -29,7 +31,7 @@ interface Placed {
   lift: number;
   r: number;
   home: boolean;
-  label: boolean;
+  labelY: number;
 }
 
 function kpc(entity: Entity, key: string): number {
@@ -94,16 +96,17 @@ export class NeighbourhoodLens {
   protected readonly corner = computed(() => plane(this.extent(), this.extent(), this.extent()));
 
   protected readonly placed = computed(() => {
-    const selectedId = this.selected()?.id;
     const byWeight = [...this.galaxies()].sort((a, b) => discRadius(b) - discRadius(a));
     const labelled: [number, number][] = [];
     const placed = byWeight.map((entity): Placed => {
       const [x, y] = plane(kpc(entity, "x"), kpc(entity, "y"), this.extent());
       const lift = (kpc(entity, "z") / this.extent()) * Z_PX;
-      const clear = labelled.every(([lx, ly]) => Math.hypot(lx - x, ly - (y - lift)) > LABEL_CLEARANCE_PX);
-      const label = clear || entity.id === selectedId;
-      if (label) labelled.push([x, y - lift]);
-      return { entity, x, y, lift, r: discRadius(entity), home: isHome(entity), label };
+      const r = discRadius(entity);
+      const [lx, ly] = [x + r + 6, y - lift + 5];
+      const free = (dy: number) => labelled.every(([ox, oy]) => Math.abs(ox - lx) > LABEL_WIDTH_PX || Math.abs(oy - (ly + dy)) >= LABEL_HEIGHT_PX);
+      const shift = (LABEL_SHIFTS.find((s) => free(s * LABEL_HEIGHT_PX)) ?? 0) * LABEL_HEIGHT_PX;
+      labelled.push([lx, ly + shift]);
+      return { entity, x, y, lift, r, home: isHome(entity), labelY: ly + shift };
     });
     return placed.sort((a, b) => a.y - b.y);
   });
@@ -127,9 +130,15 @@ export class NeighbourhoodLens {
     return value === undefined ? "" : `${formatValue(value)} ${unitOf(value)}`;
   }
 
-  protected select(entity: Entity): void {
+  protected select(entity: Entity, event?: Event): void {
+    event?.stopPropagation();
     this.blocked.set(null);
     this.world.selectedId.set(entity.id);
+  }
+
+  protected deselect(): void {
+    this.blocked.set(null);
+    this.world.selectedId.set(null);
   }
 
   protected run(action: Promise<void>): void {

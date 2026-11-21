@@ -5,6 +5,7 @@ import { Component, computed, inject } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatValue, unitOf } from "@src/lib/format";
 import { FigureDrag, editNumber, type Drag } from "../sigma/figures/frame";
+import { live } from "../sigma/drawing";
 import { inputRows, numbersOf, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 
@@ -136,8 +137,12 @@ export class GalaxyLens {
 
   protected readonly scaleLength = computed(() => first(this.galaxy(), "scale_length"));
   protected readonly drawnScale = computed(() => this.scaleLength() ?? UNSET_SCALE_KPC);
-  protected readonly radius = computed(() => first(this.star(), "galactic_radius"));
-  protected readonly azimuth = computed(() => first(this.star(), "galactic_azimuth"));
+  private readonly liveStar = computed(() => {
+    const star = this.star();
+    return star && live(this.world, star);
+  });
+  protected readonly radius = computed(() => first(this.liveStar(), "galactic_radius"));
+  protected readonly azimuth = computed(() => first(this.liveStar(), "galactic_azimuth"));
   protected readonly extent = computed(() => {
     const reach = Math.max(DISC_SCALE_LENGTHS * this.drawnScale(), 1.1 * (this.radius() ?? 0));
     return Math.ceil(reach / RING_KPC) * RING_KPC;

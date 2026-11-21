@@ -2,13 +2,20 @@ import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { arcPath, clamp, numberOf, pt } from "../drawing";
+import { arcPath, clamp, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 320;
 const BASE = 470;
 const R = 260;
 const EARTH_RADIUS_KM = 6371;
+const LABEL_FLIP_DEG = 40;
+const WEDGE_HALF_DEG = 7;
+const WEDGES: [string, string, number][] = [
+  ["mantle_viscosity", "mantle viscosity", 220],
+  ["radiogenic_abundance", "radiogenic abundance", 270],
+  ["yield_stress", "yield stress", 320],
+];
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
@@ -30,7 +37,12 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
       }
       <path [attr.d]="f.continents" stroke="var(--m-tectonics)" stroke-width="9" fill="none" stroke-linecap="butt" />
       <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'continents')" />
-      <text class="note" [attr.x]="f.handle[0] + 14" [attr.y]="f.handle[1] - 10"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</text>
+      @for (w of f.wedges; track w.field) {
+        <path [attr.d]="w.d" class="wedge" />
+        <text class="wedge-label" [attr.transform]="w.label" [attr.text-anchor]="w.anchor">{{ w.name }}</text>
+        <circle class="handle" [attr.cx]="w.tip[0]" [attr.cy]="w.tip[1]" r="6" (pointerdown)="fig.grab($event, w.field)" />
+      }
+      <text class="note" [attr.x]="f.handle[0] + (f.flipped ? -14 : 14)" [attr.y]="f.handle[1] - 10" [attr.text-anchor]="f.flipped ? 'end' : 'start'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</text>
       <path class="ln" [attr.d]="'M' + (CX - R - 20) + ' ' + BASE + 'H' + (CX + R + 20)" />
       <path class="dim" [attr.d]="f.cellLeader" />
       <text class="note" x="24" [attr.y]="BASE - R - 34">{{ f.degree }} convection cells</text>
@@ -49,7 +61,7 @@ export class TectonicsFigure {
   protected readonly fmt = fmt;
 
   protected readonly figure = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     const body = this.world.byId().get(String(e["parent_moon_or_planet"]));
     const coreKm = body ? numberOf(body, "core_radius") : null;
     const radius = body ? numberOf(body, "radius") : null;
@@ -75,6 +87,22 @@ export class TectonicsFigure {
       };
     });
     const end = 180 + fraction * 180;
+    const wedgeR = Math.max(coreR, R * 0.4) * 0.92;
+    const wedges = WEDGES.map(([field, name, angle]) => {
+      const span = spanOf(e, field);
+      const value = numberOf(e, field);
+      const length = wedgeR * (span && value !== null ? clamp(share(value, span), 0.06, 1) : 0.06);
+      const [l0, l1] = [pt(CX, BASE, length, angle - WEDGE_HALF_DEG), pt(CX, BASE, length, angle + WEDGE_HALF_DEG)];
+      const right = angle > 270;
+      return {
+        field,
+        name,
+        d: `M${CX} ${BASE}L${l0.join(" ")}A${length} ${length} 0 0 1 ${l1.join(" ")}Z`,
+        tip: pt(CX, BASE, length, angle),
+        label: `translate(${pt(CX, BASE, 14, angle).join(" ")}) rotate(${right ? angle : angle + 180})`,
+        anchor: right ? "start" : "end",
+      };
+    });
     const flux = numberOf(e, "surface_heat_flux");
     const radiogenic = numberOf(e, "radiogenic_heating");
     return {
@@ -89,13 +117,23 @@ export class TectonicsFigure {
       mantle: `M${CX - R} ${BASE}A${R} ${R} 0 0 1 ${CX + R} ${BASE}Z`,
       rim: `M${CX - R} ${BASE}A${R} ${R} 0 0 1 ${CX + R} ${BASE}`,
       core: coreR > 1 ? `M${CX - coreR} ${BASE}A${coreR} ${coreR} 0 0 1 ${CX + coreR} ${BASE}Z` : null,
+      wedges,
+      wedgeR,
+      flipped: end - 180 < LABEL_FLIP_DEG,
       continents: fraction > 0 ? arcPath(CX, BASE, R + 5, 180, end) : "",
       handle: pt(CX, BASE, R + 5, end),
       cellLeader: `M${pt(CX, BASE, ring, 200).join(" ")}L60 ${BASE - R - 28}`,
     };
   });
 
-  protected drag({ at: [x, y] }: Drag): void {
+  protected drag({ handle, at: [x, y] }: Drag): void {
+    const wedge = WEDGES.find(([field]) => field === handle);
+    if (wedge) {
+      const span = spanOf(this.entity(), handle);
+      const wedgeR = this.figure().wedgeR;
+      if (span) editNumber(this.world, this.entity(), handle, Number(valueAt(clamp(Math.hypot(x - CX, y - BASE) / wedgeR, 0, 1), span).toPrecision(4)));
+      return;
+    }
     const angle = (Math.atan2(y - BASE, x - CX) * 180) / Math.PI;
     const turned = angle < 0 ? angle + 360 : angle;
     editNumber(this.world, this.entity(), "continental_fraction", Number(clamp((turned - 180) / 180, 0, 1).toFixed(3)));

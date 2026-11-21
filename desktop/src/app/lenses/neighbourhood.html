@@ -1,20 +1,18 @@
 <div class="params lensview">
 <div class="figure">
-  <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet">
+  <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet" (click)="deselect()">
     @for (line of grid(); track $index) {
       <line [attr.x1]="line.from[0]" [attr.y1]="line.from[1]" [attr.x2]="line.to[0]" [attr.y2]="line.to[1]" class="hair" />
     }
     @for (g of placed(); track g.entity.id) {
-      <g class="body" (click)="select(g.entity)">
+      <g class="body" (click)="select(g.entity, $event)">
         <line [attr.x1]="g.x" [attr.y1]="g.y" [attr.x2]="g.x" [attr.y2]="g.y - g.lift"
               [class.leader]="g.lift >= 0" [class.construction]="g.lift < 0" />
         <ellipse [attr.cx]="g.x" [attr.cy]="g.y" rx="3" ry="1.4" fill="var(--ink)" />
         <ellipse [attr.cx]="g.x" [attr.cy]="g.y - g.lift" [attr.rx]="g.r + 10" [attr.ry]="g.r * 0.35 + 10" fill="transparent" />
         <ellipse [attr.cx]="g.x" [attr.cy]="g.y - g.lift" [attr.rx]="g.r" [attr.ry]="g.r * 0.35"
-                 class="galaxy" [class.home]="g.home" [class.selected]="g.entity.id === selected()?.id" />
-        @if (g.label) {
-          <text [attr.x]="g.x + g.r + 6" [attr.y]="g.y - g.lift + 5" class="note">{{ nameOf(g.entity) }}</text>
-        }
+                 class="galaxy" [class.home]="g.home" [class.selected]="g.entity.id === world.selectedId()" />
+        <text [attr.x]="g.x + g.r + 6" [attr.y]="g.labelY" class="note">{{ nameOf(g.entity) }}</text>
       </g>
     }
     <text [attr.x]="corner()[0]" [attr.y]="corner()[1] + 24" text-anchor="middle" class="micro-text dim">grid 300 kpc · ±{{ extent() }} kpc</text>

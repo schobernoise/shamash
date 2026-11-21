@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { clamp, numberOf, pt } from "../drawing";
+import { clamp, live, numberOf, pt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 400;
@@ -69,7 +69,7 @@ export class MagnetosphereFigure {
   protected readonly fmt = fmt;
 
   protected readonly figure = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     const byId = this.world.byId();
     const body = byId.get(String(e["parent_moon_or_planet"]));
     const star = body ? byId.get(String(body["parent_star"] ?? "")) : undefined;

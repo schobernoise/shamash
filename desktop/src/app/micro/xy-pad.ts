@@ -35,6 +35,7 @@ const TOP = 22;
 const BOTTOM = 34;
 const INNER_W = W - LEFT - RIGHT;
 const INNER_H = H - TOP - BOTTOM;
+const BRACKET_SPACE = 52;
 
 function valueAt(share: number, span: SpanSpec): number {
   return span.scale === "log"
@@ -67,7 +68,7 @@ function tickLabel(value: number, span: SpanSpec): string {
 @Component({
   selector: "sh-xy-pad",
   template: `
-    <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" tabindex="0" (click)="click($event)" (mousemove)="hover($event)"
+    <svg [attr.viewBox]="'0 0 ' + W + ' ' + (H + (bracket() ? BRACKET_SPACE : 0))" tabindex="0" (click)="click($event)" (mousemove)="hover($event)"
          (mouseleave)="info.set('')" (keydown)="key($event)">
       <defs>
         <clipPath id="pad-area"><rect [attr.x]="LEFT" [attr.y]="TOP" [attr.width]="INNER_W" [attr.height]="INNER_H" /></clipPath>
@@ -87,10 +88,6 @@ function tickLabel(value: number, span: SpanSpec): string {
         @if (curvePath()) {
           <path class="curve" [attr.d]="curvePath()" />
           <path class="curve highlight" [attr.d]="highlightPath()" />
-          @if (highlightLabel() && highlightMiddle(); as h) {
-            <line class="leader" [attr.x1]="h.px" [attr.y1]="h.py + 8" [attr.x2]="h.px" [attr.y2]="h.py + 44" />
-            <text class="highlight-label" [attr.x]="h.px" [attr.y]="h.py + 62" text-anchor="middle">{{ highlightLabel() }}</text>
-          }
         }
         @for (ref of placedReferences(); track ref.name) {
           <circle class="reference" [class.hollow]="ref.hollow" [attr.cx]="ref.px" [attr.cy]="ref.py" r="3.2" />
@@ -114,6 +111,12 @@ function tickLabel(value: number, span: SpanSpec): string {
       <text class="axis-title" [attr.x]="LEFT + INNER_W / 2" [attr.y]="H - 4">{{ xLabel() }}</text>
       <text class="axis-title" [attr.x]="12" [attr.y]="TOP + INNER_H / 2"
             [attr.transform]="'rotate(-90 12 ' + (TOP + INNER_H / 2) + ')'">{{ yLabel() }}</text>
+      @if (bracket(); as b) {
+        <line class="drop" [attr.x1]="b.x0" [attr.y1]="b.y0" [attr.x2]="b.x0" [attr.y2]="H + 10" />
+        <line class="drop" [attr.x1]="b.x1" [attr.y1]="b.y1" [attr.x2]="b.x1" [attr.y2]="H + 10" />
+        <path class="bracket" [attr.d]="'M' + b.x0 + ' ' + (H + 10) + 'V' + (H + 18) + 'H' + b.x1 + 'V' + (H + 10) + 'M' + (b.x0 + b.x1) / 2 + ' ' + (H + 18) + 'v6'" />
+        <text class="highlight-label" [attr.x]="(b.x0 + b.x1) / 2" [attr.y]="H + 42" text-anchor="middle">{{ highlightLabel() }}</text>
+      }
       <text class="info" [attr.x]="LEFT + INNER_W - 6" [attr.y]="TOP + INNER_H - 8">{{ info() }}</text>
     </svg>
   `,
@@ -174,6 +177,8 @@ function tickLabel(value: number, span: SpanSpec): string {
       stroke: var(--ink-dim);
       stroke-width: 1.5;
     }
+    .drop { stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 2 3; }
+    .bracket { fill: none; stroke: var(--accent); stroke-width: 1.2; }
     .highlight-label {
       font-family: var(--font-note);
       font-style: italic;
@@ -217,6 +222,7 @@ function tickLabel(value: number, span: SpanSpec): string {
 export class XyPad {
   protected readonly W = W;
   protected readonly H = H;
+  protected readonly BRACKET_SPACE = BRACKET_SPACE;
   protected readonly LEFT = LEFT;
   protected readonly TOP = TOP;
   protected readonly INNER_W = INNER_W;
@@ -266,9 +272,12 @@ export class XyPad {
       .map((p, i, all) => (p.highlight ? `${i && all[i - 1].highlight ? "L" : "M"}${p.px.toFixed(1)},${p.py.toFixed(1)}` : ""))
       .join(""),
   );
-  protected readonly highlightMiddle = computed(() => {
+  protected readonly bracket = computed(() => {
     const lit = this.placedCurve().filter((p) => p.highlight);
-    return lit[Math.floor(lit.length / 2)] ?? null;
+    if (!this.highlightLabel() || !lit.length) return null;
+    const [first, last] = [lit[0], lit[lit.length - 1]];
+    const [left, right] = first.px < last.px ? [first, last] : [last, first];
+    return { x0: left.px, y0: left.py, x1: right.px, y1: right.py };
   });
   protected readonly placedReferences = computed(() =>
     this.references()

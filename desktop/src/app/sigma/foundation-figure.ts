@@ -5,7 +5,7 @@ import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
 import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./figures/frame";
-import { along, arcPath, arcTicks, clamp, lerp, lineTicks, numberOf, pt, sector, share, spanOf, valueAt } from "./drawing";
+import { along, arcPath, arcTicks, clamp, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const MOON_IN_EARTH_RADII = 0.2727;
@@ -14,7 +14,8 @@ const BODY_MASS_ANGLE = 132;
 const BODY = { cx: 320, cy: 330, mass: [...pt(320, 330, 400, BODY_MASS_ANGLE), ...pt(320, 330, 250, BODY_MASS_ANGLE)] as const };
 
 const GLOW_EDGE = 0.72;
-const DENSITY_LABEL_ANGLE = 182.5;
+const LUMINOSITY_LABEL_ANGLE = 204;
+const LUMINOSITY_LABEL_RADIUS = 284;
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
 @Component({
@@ -48,7 +49,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
-        <text class="note" text-anchor="end" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
+        <text class="note" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
@@ -135,7 +136,7 @@ export class FoundationFigure {
   protected readonly nameOf = nameOf;
 
   protected readonly star = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     if (e.type !== "Star") return null;
     const { cx, cy, r } = STAR;
     const colour = Array.isArray(e["star_color"]) ? String(e["star_color"][1]) : "var(--star)";
@@ -180,7 +181,7 @@ export class FoundationFigure {
       lumArc: arcPath(cx, cy, 262, 196, 286),
       lumTicks: arcTicks(cx, cy, 262, 196, 286, 32, 4),
       lumValue: arcPath(cx, cy, 262, 196, lumA),
-      lumLabel: `translate(${pt(cx, cy, 290, 214).join(" ")}) rotate(${214 - 180})`,
+      lumLabel: `translate(${pt(cx, cy, LUMINOSITY_LABEL_RADIUS, LUMINOSITY_LABEL_ANGLE).join(" ")}) rotate(${LUMINOSITY_LABEL_ANGLE + 90})`,
       ageAxis: `M${cx} ${ageBot}L${cx} ${ageTop}M${cx - 5} ${ageBot}L${cx + 5} ${ageBot}M${cx - 5} ${ageTop}L${cx + 5} ${ageTop}`,
       stable: `M${cx + 8} ${ageBot}L${cx + 8} ${Math.max(stableY, ageTop)}`,
       stableLabelY: (ageBot + Math.max(stableY, ageTop)) / 2,
@@ -192,7 +193,7 @@ export class FoundationFigure {
   });
 
   protected readonly body = computed(() => {
-    const e = this.entity();
+    const e = live(this.world, this.entity());
     if (e.type !== "Planet" && e.type !== "Moon") return null;
     const { cx, cy } = BODY;
     const radius = (numberOf(e, "radius") ?? 1) * (e.type === "Moon" ? MOON_IN_EARTH_RADII : 1);
@@ -235,7 +236,7 @@ export class FoundationFigure {
         arc: arcPath(cx, cy, r + 46, 150, 215),
         ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
         at: pt(cx, cy, r + 46, dA),
-        label: `translate(${pt(cx, cy, r + 64, DENSITY_LABEL_ANGLE).join(" ")}) rotate(${DENSITY_LABEL_ANGLE + 90})`,
+        label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${dA + 90})`,
       },
       mass: mt === null ? null : {
         value: mass,

@@ -75,6 +75,11 @@ sh-root {
 .fig text { font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.12em; fill: var(--ink-dim); text-transform: uppercase; }
 .fig text.note { font-family: var(--font-note); font-style: italic; font-size: 14px; letter-spacing: 0; text-transform: none; fill: var(--ink-dim); }
 .fig text .name { font-weight: 700; font-synthesis: weight; }
+.fig .svg-info circle { fill: none; stroke: var(--ink-faint); }
+.fig .svg-info text { font: 600 9px var(--font-ui); fill: var(--ink-dim); }
+.fig .svg-info { cursor: help; }
+.fig .wedge { fill: var(--m-tectonics); fill-opacity: 0.3; stroke: var(--m-tectonics); stroke-width: 1; }
+.fig .wedge-label { font-family: var(--font-micro); font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--ink); }
 svg text { -webkit-user-select: none; user-select: none; }
 .fig text.big { font-family: var(--font-ui); font-size: 15px; letter-spacing: 0; fill: var(--ink); text-transform: none; font-variant-numeric: tabular-nums; }
 .fig text.ink { fill: var(--ink); }

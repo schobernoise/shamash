@@ -119,9 +119,7 @@ sh-root {
   gap: 16px;
 }
 .stack-wrap { padding-top: 40px; padding-left: 8px; display: grid; align-content: start; gap: 18px; }
-.mapcol { min-width: 0; display: grid; grid-template-rows: auto 1fr auto auto; gap: 12px; padding-block: 10px 18px; }
-.variants { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; }
-.variants .sh-micro { margin-right: 4px; }
+.mapcol { min-width: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 12px; padding-block: 10px 18px; }
 .mapframe { position: relative; min-height: 0; display: grid; place-items: center; container-type: size; }
 .mapbox { position: relative; width: min(100cqw, 200cqh); aspect-ratio: 2 / 1; max-width: 100%; border-radius: var(--radius-capsule); overflow: hidden; background: var(--surface-inset); box-shadow: var(--shadow-press); }
 .mapbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -135,14 +133,9 @@ sh-root {
 .mapbadge.preview { color: var(--warn); }
 .building { position: absolute; inset: auto 14px 14px; height: 3px; border-radius: var(--radius-pill); background: var(--surface-glass); overflow: hidden; }
 .building i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1.3s linear; }
-.lensbar { display: flex; justify-content: center; }
-.lensbar .sh-cell { padding: 0 10px; min-width: 40px; }
-.lensbar .sh-cell .tip { top: auto; bottom: calc(100% + 10px); background: var(--ink); color: var(--on-ink); padding: 3px 8px; border-radius: var(--radius-cell); opacity: 0; }
-.lensbar .sh-cell:hover .tip, .lensbar .sh-cell:focus-visible .tip { opacity: 1; }
 .timeline { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
 .timeline svg { width: 100%; height: 40px; overflow: visible; touch-action: none; cursor: ew-resize; }
 .timeline text { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.1em; fill: var(--ink-dim); }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .mpanel { min-width: 0; overflow: auto; padding: 24px 6px 30px 4px; display: grid; align-content: start; gap: 22px; }
 .mpanel h1 { margin: 0; font-size: 30px; line-height: 34px; font-weight: 300; letter-spacing: 0.14em; text-transform: uppercase; }
 .legend { display: grid; gap: 7px; }

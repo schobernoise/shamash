@@ -1,17 +1,18 @@
 import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
-import { desktop } from "../state/project";
 import { setStartWithSample, startWithSample } from "../state/preferences";
 import { SheetState } from "../state/sheets";
+import { Info } from "./info";
 
 @Component({
   selector: "sh-settings-sheet",
+  imports: [Info],
   template: `
     <div class="sheet" role="dialog" aria-label="Settings">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
       <h2>Settings</h2>
-      <p class="hint">Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml.</p>
+      <h2>Default values<sh-info text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h2>
       @for (field of fields(); track field.name) {
         <label class="row" [title]="field.description ?? ''">
           <span class="sh-micro">
@@ -26,17 +27,16 @@ import { SheetState } from "../state/sheets";
         <button class="sh-button" (click)="load()">Revert</button>
       </div>
       @if (message(); as m) { <p class="hint" [class.bad]="m.bad">{{ m.text }}</p> }
-      <h2>This app</h2>
+      <h2>Application</h2>
       <label class="row">
         <span class="sh-micro">Start with the sample system (Sun, Earth, Moon) when no world is open</span>
         <input type="checkbox" id="start-with-sample" [checked]="sample()" (change)="setSample($any($event.target).checked)" />
       </label>
-      <p class="hint">Kept in this {{ bridge ? "app" : "browser" }}; it applies at the next start.</p>
     </div>
   `,
   styles: `
     .sheet { width: min(520px, calc(100% - 24px)); }
-    input[type="text"] { font: inherit; color: var(--ink); background: var(--surface-raised); border: none; border-radius: var(--radius-cell); padding: 4px 6px; width: 10ch; text-align: right; }
+    input[type="text"] { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: var(--radius-pill); padding: 3px 10px; width: 10ch; text-align: right; }
     a { color: inherit; }
     .buttons { display: flex; gap: 8px; }
     .bad { color: var(--bad); }
@@ -48,7 +48,6 @@ export class SettingsSheet {
   protected readonly values = signal<Record<string, string>>({});
   protected readonly message = signal<{ text: string; bad: boolean } | null>(null);
   protected readonly label = labelOf;
-  protected readonly bridge = desktop;
   protected readonly sample = signal(startWithSample());
 
   protected setSample(on: boolean): void {

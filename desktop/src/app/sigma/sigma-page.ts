@@ -41,7 +41,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
           @if (lens()) {
-            <div class="sh-rail vertical" shGrid role="group" aria-label="Object lenses">
+            <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Object lenses">
               @for (l of lenses(); track l.key) {
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
@@ -51,7 +51,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               }
             </div>
           } @else {
-          <div class="sh-rail vertical" shGrid role="group" aria-label="Morphological objects">
+          <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"

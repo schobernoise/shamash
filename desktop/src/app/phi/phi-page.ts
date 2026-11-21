@@ -29,6 +29,8 @@ import {
 } from "../map/api";
 import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
+import { Grid } from "../shell/grid";
+import { Info } from "../shell/info";
 import { JobState } from "../state/jobs";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
@@ -50,7 +52,6 @@ const COMMANDS: Record<string, string> = {
   "map build": "Build… in the logo menu",
   create: "Σ's + on the body",
 };
-const MARKS: Record<string, string> = { built: "✓", stale: "~", ready: "·", blocked: "!", off: "–" };
 const PREVIEW_DEBOUNCE_MS = 800;
 
 const COLOUR_TOKEN: Record<string, string> = {
@@ -63,6 +64,7 @@ const COLOUR_TOKEN: Record<string, string> = {
 
 @Component({
   selector: "sh-phi",
+  imports: [Grid, Info],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -74,40 +76,22 @@ const COLOUR_TOKEN: Record<string, string> = {
     }
     <div class="mapping" [style.display]="missing() ? 'none' : null">
       <div class="stack-wrap">
-        <span class="sh-micro">Layers · {{ body()?.name ?? "—" }}</span>
-        <div class="sh-layers" role="group" aria-label="Layers">
+        <svg class="defs" aria-hidden="true"><defs><linearGradient id="half-accent"><stop offset="0.5" stop-color="var(--accent)" /><stop offset="0.5" stop-color="var(--ground)" /></linearGradient></defs></svg>
+        <div class="sh-layers" shGrid role="group" aria-label="Layers">
           @for (s of stackTopDown(); track s.layer.id) {
             <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [title]="s.title" (click)="pick(s.layer.id)">
               <svg viewBox="0 0 168 72" aria-hidden="true">
-                <path class="plane" d="M30 10 L160 10 L138 50 L8 50 Z" />
-                @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (48 + k * 28) + ' 14 L' + (30 + k * 28) + ' 46'" /> }
+                <path class="plane" d="M26 14 L160 14 L144 38 L10 38 Z" />
+                @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (44 + k * 30) + ' 16 L' + (30 + k * 30) + ' 36'" /> }
+                <circle [class]="'dot ' + s.dot" cx="157" cy="26" r="3.5" />
               </svg>
-              <span class="label">
-                <span class="sh-micro">@if (s.state) {<span [class]="'mark ' + s.state.state" [class.next]="s.next">{{ s.next ? "•" : MARKS[s.state.state] }}</span>}{{ s.layer.name }}</span>
-                <span class="sh-pips">
-                  @for (n of s.numbers; track n) { <i></i> }
-                  @if (s.layer.variants && !s.numbers.length) { <i class="preview"></i> }
-                </span>
-              </span>
+              <span class="label"><span class="sh-micro">{{ s.layer.name }}</span></span>
             </button>
           }
         </div>
-        <p class="hint">Build order runs bottom to top. A layer shows what its step has written for the chosen variant.</p>
       </div>
 
       <div class="mapcol">
-        <div class="variants">
-          @if (current().variants) {
-            <span class="sh-micro">Variants</span>
-            @for (n of numbers(); track n) {
-              <button class="sh-chip" [attr.aria-pressed]="n === chosen()" [disabled]="busy()" (click)="choose(n)">v{{ n }}</button>
-            } @empty {
-              <span class="sh-micro faint">none built yet</span>
-            }
-          } @else {
-            <span class="sh-micro">{{ current().id === "painted" ? "Painted in " + (body()?.painter === "photoshop" ? "Photoshop" : "Inkscape") + " over the texture, exported by Build" : "Tectonics has phases, not variants" }}</span>
-          }
-        </div>
         <div class="mapframe">
           <div class="mapbox">
             <div #map class="olmap"></div>
@@ -116,15 +100,35 @@ const COLOUR_TOKEN: Record<string, string> = {
               <div class="building"><i [style.width.%]="progress()"></i></div>
             }
           </div>
-        </div>
-        <div class="tools">
-          @if (current().variants) {
-            <button class="sh-button go" [disabled]="busy()" (click)="generate(true)">Generate v{{ next() }}</button>
-            @if (numbers().length) {
-              <button class="sh-button" [disabled]="busy()" (click)="generate(false)">Rebuild v{{ chosen() }}</button>
+          <div class="bottombar">
+            @if (current().variants) {
+              <div class="sh-grid" shGrid role="group" aria-label="Variants">
+                @for (n of numbers(); track n) {
+                  <button class="sh-cell" [attr.aria-pressed]="n === chosen()" [disabled]="busy()" (click)="choose(n)">v{{ n }}</button>
+                }
+                <button class="sh-cell" [title]="'Generate v' + next()" [attr.aria-label]="'Generate v' + next()" [disabled]="busy()" (click)="generate(true)">+</button>
+              </div>
+            } @else if (layer() === "tectonics") {
+              <div class="sh-grid" shGrid role="group" aria-label="Phases">
+                @for (p of frames().phases; track p.phase) {
+                  <button class="sh-cell" [attr.aria-pressed]="p.phase === slot()?.phase" (click)="jumpTo(p.phase)">{{ p.phase }}</button>
+                  @if (p.phase === frames().phase && frames().phases.length > 1) {
+                    <button class="sh-cell" [title]="'Remove ' + p.phase" [attr.aria-label]="'Remove ' + p.phase" [disabled]="busy()" (click)="removingPhase.set(true)">×</button>
+                  }
+                }
+                <button class="sh-cell" [title]="'Start ' + nextPhase()" [attr.aria-label]="'Start ' + nextPhase()" [disabled]="busy() || !canStartPhase()" (click)="startPhase()">+</button>
+              </div>
             }
-          }
-          @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
+            @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
+            <span class="spacer"></span>
+            <div class="sh-grid multi" role="group" aria-label="Layer lenses">
+              @for (lens of lenses(); track lens.name) {
+                <button class="sh-cell lens sh-micro" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
+              } @empty {
+                <span class="sh-micro faint pad">nothing to show yet</span>
+              }
+            </div>
+          </div>
         </div>
         @if (layer() === "tectonics") {
           <div class="timeline">
@@ -153,34 +157,22 @@ const COLOUR_TOKEN: Record<string, string> = {
             </div>
           }
         }
-        <div class="lensbar">
-          <div class="sh-capsule" role="group" aria-label="Layer lenses">
-            @for (lens of lenses(); track lens.name) {
-              <button class="sh-cell lens sh-micro" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
-            } @empty {
-              <span class="sh-micro faint pad">nothing to show yet</span>
-            }
-          </div>
-        </div>
       </div>
 
       <aside class="mpanel">
         <div>
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
-          <h1>{{ current().name }}</h1>
+          <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" /> }</h1>
           <button class="sh-micro status" title="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}</button>
         </div>
-        @if (showsPreview()) {
-          <p class="hint">A preview at a coarse resolution, from the current settings. {{ current().variants ? "Generate v" + next() + " builds it at the settings' resolution." : "Regenerate plates builds them at full resolution." }}</p>
-        }
         @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
         @if (layerState(); as st) {
           @if (st.reason && st.state !== "built") { <p class="hint" [class.warn]="st.state === 'stale'" [class.bad]="st.state === 'blocked'">{{ st.state }} · {{ st.reason }}</p> }
         }
 
         @if (editLayer(); as edited) {
-          <div class="group">
-            <span class="sh-micro">Editing {{ edited.name }}</span>
+          <section class="sh-card">
+            <span class="title sh-micro">Editing {{ edited.name }}<sh-info [text]="tool() === 'draw' ? 'Click to place vertices, double-click to finish; Esc restarts.' : 'Click a feature to select it, drag its vertices to move them.'" /></span>
             <div class="row-buttons">
               <button class="sh-chip" [attr.aria-pressed]="tool() === 'select'" (click)="chooseEdit(edited.name, 'select')">select · move</button>
               <button class="sh-chip" [attr.aria-pressed]="tool() === 'draw'" (click)="chooseEdit(edited.name, 'draw')">draw {{ edited.geometry === "POINT" ? "point" : "polygon" }}</button>
@@ -196,42 +188,35 @@ const COLOUR_TOKEN: Record<string, string> = {
                 <button class="sh-button" (click)="saveProperties()">Save</button>
                 <button class="sh-button" (click)="deleteSelected()">Delete</button>
               </div>
-            } @else {
-              <p class="hint">{{ tool() === "draw" ? "Click to place vertices, double-click to finish; Esc restarts." : "Click a feature to select it, drag its vertices to move them." }}</p>
             }
-          </div>
+          </section>
         } @else if (drawings().length) {
-          <div class="group">
-            <span class="sh-micro">Drawings</span>
+          <section class="sh-card">
+            <span class="title sh-micro">Drawings</span>
             <div class="row-buttons">
               @for (d of drawings(); track d.name) { <button class="sh-chip" (click)="chooseEdit(d.name)">edit {{ d.name }}</button> }
             </div>
-          </div>
+          </section>
         }
 
         @if (layer() === "tectonics") {
-          <div class="group">
-            <span class="sh-micro">Phases · {{ frames().phases.length }}</span>
+          <section class="sh-card">
+            <span class="title sh-micro">Phases · {{ frames().phases.length }}<sh-info [text]="phasesHelp()" /></span>
             <ul class="list">
               @for (p of frames().phases; track p.phase) {
                 <li><span>{{ p.phase }}{{ p.phase === frames().phase ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}</span></li>
               }
             </ul>
-            <div class="row-buttons">
-              <button class="sh-button" [disabled]="busy() || !canStartPhase()" (click)="startPhase()">Start {{ nextPhase() }}</button>
-              @if (frames().phases.length > 1) {
-                @if (!removingPhase()) {
-                  <button class="sh-button" [disabled]="busy()" (click)="removingPhase.set(true)">Remove {{ frames().phase }}</button>
-                } @else {
-                  <button class="sh-button go" (click)="dropPhase()">Remove {{ frames().phase }}</button>
-                  <button class="sh-button" (click)="removingPhase.set(false)">Keep</button>
-                }
-              }
-            </div>
-            <p class="hint">{{ removingPhase() ? frames().phase + " moves to " + frames().phase + ".removed, and " + previousPhase() + " is the latest again. Terrain built from it does not turn stale: rebuild it." : "A new phase starts from " + frames().phase + "'s present and runs map.yml's duration; then it is reconstructed." }}</p>
-          </div>
-          <div class="group">
-            <span class="sh-micro">Convection wells · {{ wells().length }}</span>
+            @if (removingPhase() && frames().phases.length > 1) {
+              <p class="hint">{{ frames().phase }} moves to {{ frames().phase }}.removed, and {{ previousPhase() }} is the latest again. Terrain built from it does not turn stale: rebuild it.</p>
+              <div class="row-buttons">
+                <button class="sh-button danger" (click)="dropPhase()">Remove {{ frames().phase }}</button>
+                <button class="sh-button" (click)="removingPhase.set(false)">Keep</button>
+              </div>
+            }
+          </section>
+          <section class="sh-card">
+            <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" /></span>
             <div class="row-buttons">
               <button class="sh-chip" [attr.aria-pressed]="showWells()" (click)="toggleWells()">{{ showWells() ? "hide" : "show" }} on the map</button>
               <button class="sh-chip" [disabled]="laterPhases()" (click)="addWell('up')">+ upwelling</button>
@@ -247,18 +232,18 @@ const COLOUR_TOKEN: Record<string, string> = {
                 <button class="sh-button" (click)="confirming.set(false)">Keep</button>
               }
             </div>
-            <p class="hint">{{ laterPhases() ? "Plates are generated for phase-1 only; a later phase exists." : confirming() ? "A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed." : built() ? "Drag a well on the map, save, then regenerate the plates to let them follow." : "The preview follows the wells by itself; Regenerate plates builds them at full resolution." }}</p>
-          </div>
+            @if (confirming()) { <p class="hint">A drawn plates.gpkg is kept as plates.gpkg.bak; then the plates are reconstructed.</p> }
+          </section>
         }
 
         @if (sectionValues(); as values) {
-          <div class="group">
-            <span class="sh-micro">Settings · {{ current().id }} in map.yml</span>
+          <section class="sh-card">
+            <span class="title sh-micro">Settings</span>
             @for (entry of values; track entry[0]) {
               <label class="setting"><span class="sh-micro">{{ entry[0] }}</span>
                 <input type="number" step="any" [value]="entry[1]" (change)="setSetting(entry[0], $event.target)" /></label>
             }
-          </div>
+          </section>
         }
 
         @if (legend().length) {
@@ -268,13 +253,13 @@ const COLOUR_TOKEN: Record<string, string> = {
           </div>
         }
 
-        <div class="exports">
-          <span class="sh-micro">Assemble</span>
+        <section class="sh-card exports">
+          <span class="title sh-micro">Assemble</span>
           <button class="sh-button" (click)="assembling.set('qgis')">QGIS project <span class="sh-micro">{{ body()?.id }}.qgz</span></button>
           <button class="sh-button" (click)="assembling.set('blender')">Blender scene <span class="sh-micro">all bodies</span></button>
           <button class="sh-button" (click)="assembling.set('inkscape')">Inkscape <span class="sh-micro">map.svg{{ body()?.painter === "inkscape" ? " · paints" : "" }}</span></button>
           <button class="sh-button" (click)="assembling.set('photoshop')">Photoshop <span class="sh-micro">map.psd{{ body()?.painter === "photoshop" ? " · paints" : "" }}</span></button>
-        </div>
+        </section>
 
         <div class="group">
           <span class="sh-micro">View</span>
@@ -291,10 +276,10 @@ const COLOUR_TOKEN: Record<string, string> = {
         <button class="sh-cell close" aria-label="Close" (click)="assembling.set(null)">✕</button>
         @switch (kind) {
           @case ("qgis") {
-            <h2>QGIS project</h2>
-            <p class="hint">Built from the chosen variant of each layer, as map.yml records them, into {{ body()?.id }}/qgis/{{ body()?.id }}.qgz. shamash never talks to QGIS; it reads what you save.</p>
+            <h2>QGIS project<sh-info [text]="qgisHelp()" /></h2>
+            <span class="sh-micro">Variant configuration</span>
             @for (row of chosenRows(); track row.step) {
-              <div class="row"><span>{{ row.step }}</span><span class="sh-micro" [class.warn]="!row.built">{{ row.built ? "v" + row.chosen : "not built" }}</span></div>
+              <div class="row"><span>{{ row.step }}</span><span class="sh-pill" [class.warn]="!row.built">{{ row.built ? "v" + row.chosen : "not built" }}</span></div>
             }
             <div class="row-buttons">
               <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['qgis-inputs', 'qgis'])">Assemble {{ body()?.id }}.qgz</button>
@@ -302,19 +287,17 @@ const COLOUR_TOKEN: Record<string, string> = {
             </div>
           }
           @case ("blender") {
-            <h2>Blender scene</h2>
-            <p class="hint">One solar-system scene per star first (orbits, habitable zone, frost line and belts, distances as square roots), then the orbit and observer scenes of the mapped planet, into blender/scene.blend.</p>
+            <h2>Blender scene<sh-info text="One solar-system scene per star first (orbits, habitable zone, frost line and belts, distances as square roots), then the orbit and observer scenes of the mapped planet, into blender/scene.blend." /></h2>
             <div class="row-buttons">
               <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['blender-inputs', 'blender'])">Assemble scene.blend</button>
               @if (bridge) { <button class="sh-button" (click)="openFile('blender/scene.blend')">Open</button> }
             </div>
           }
           @case ("photoshop") {
-            <h2>Photoshop</h2>
+            <h2>Photoshop<sh-info [text]="photoshopHelp()" /></h2>
             <div class="row-buttons">
               @for (p of PAINTERS; track p) { <button class="sh-chip" [attr.aria-pressed]="body()?.painter === p" (click)="choosePainter(p)">paint in {{ p }}</button> }
             </div>
-            <p class="hint">Paint {{ body()?.id }}/photoshop/map.psd. shamash's layers end in "(shamash)" and are redrawn by Write: the DEM, water and night lights. A layer named height, water, night or clouds, or starting with one of them, is that channel, exported even when hidden; everything else visible is the map, except layers starting with "guide". Export reads the saved file into the PNGs the Painted layer, QGIS and Blender read.</p>
             @if (body()?.painter === "photoshop") {
               <div class="row-buttons">
                 <button class="sh-button" [disabled]="!!jobs.refusal()" (click)="assemble(['refresh'])">Write map.psd</button>
@@ -324,11 +307,10 @@ const COLOUR_TOKEN: Record<string, string> = {
             }
           }
           @case ("inkscape") {
-            <h2>Inkscape</h2>
+            <h2>Inkscape<sh-info [text]="inkscapeHelp()" /></h2>
             <div class="row-buttons">
               @for (p of PAINTERS; track p) { <button class="sh-chip" [attr.aria-pressed]="body()?.painter === p" (click)="choosePainter(p)">paint in {{ p }}</button> }
             </div>
-            <p class="hint">Paint {{ body()?.id }}/inkscape/map.svg; Export writes its PNGs, which the Painted layer, QGIS and Blender read. Open uses the app your desktop gives .svg files, which may be a browser.</p>
             <div class="row-buttons">
               @if (bridge) { <button class="sh-button" (click)="openFile(body()!.id + '/inkscape/map.svg')">Open map.svg</button> }
               <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="assemble(['export', 'georeference'])">Export the PNGs</button>
@@ -346,7 +328,7 @@ const COLOUR_TOKEN: Record<string, string> = {
     .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .olmap { position: absolute; inset: 0; }
     .mapbadge { left: auto; right: 14px; }
-    :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 16px; }
+    :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; }
     :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
     .mapbox { width: 100%; height: 100%; aspect-ratio: auto; }
     .lens { padding: 0 10px; font-size: 10px; }
@@ -354,17 +336,19 @@ const COLOUR_TOKEN: Record<string, string> = {
     .faint { color: var(--ink-faint); }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
-    .mark { display: inline-block; width: 1.4em; color: var(--ink-dim); }
-    .mark.stale { color: var(--warn); }
-    .mark.blocked { color: var(--bad); }
-    .mark.next { color: var(--accent); }
     .bad { color: var(--bad); }
     .status { all: unset; display: block; margin-top: 6px; color: var(--accent-ink); cursor: pointer; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
     .status:hover { text-decoration: underline; }
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .setting input { width: 11ch; font: inherit; text-align: right; color: var(--ink); background: var(--surface-inset); border: none; border-radius: var(--radius-cell); padding: 4px 6px; box-shadow: var(--shadow-press); font-variant-numeric: tabular-nums; }
+    .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-ink); background: var(--ink); border: none; border-radius: var(--radius-pill); padding: 3px 10px; font-variant-numeric: tabular-nums; }
+    .defs { position: absolute; width: 0; height: 0; }
+    .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+    .bottombar > * { pointer-events: auto; }
+    .bottombar .spacer { flex: 1; pointer-events: none; }
+    .bottombar .sh-cell { min-width: 40px; }
+    .sh-pill.warn { color: var(--warn); }
     .sh-layer .label { align-items: baseline; }
     .moment { min-width: 7ch; text-align: right; }
     .track { position: relative; padding-bottom: 14px; }
@@ -455,21 +439,30 @@ export class PhiPage {
   protected readonly numbers = computed(() => this.variants()?.steps[this.layer()]?.numbers ?? []);
   protected readonly chosen = computed(() => this.variants()?.steps[this.layer()]?.chosen ?? 1);
   protected readonly next = computed(() => Math.max(0, ...this.numbers()) + 1);
-  protected readonly MARKS = MARKS;
   protected readonly states = signal<StepState[]>([]);
   protected readonly layerState = computed(() => this.stateOf(this.layer()));
-  private readonly nextLayer = computed(
-    () => STACK.find((layer) => ["stale", "ready", "blocked"].includes(this.stateOf(layer.id)?.state ?? ""))?.id ?? null,
-  );
   protected readonly stackTopDown = computed(() =>
     [...STACK].reverse().map((layer) => {
       const numbers = this.variants()?.steps[layer.id]?.numbers ?? [];
       const state = this.stateOf(layer.id);
       const built = layer.variants ? (numbers.length ? `${numbers.length} variant${numbers.length > 1 ? "s" : ""} built` : "Not built yet") : layer.name;
       const title = state ? `${built} · ${state.state}${state.reason ? ": " + state.reason : ""}` : built;
-      return { layer, numbers, state, title, next: this.nextLayer() === layer.id };
+      return { layer, title, dot: this.dotOf(layer.id, state, numbers.length > 0) };
     }),
   );
+
+  private dotOf(layer: string, state: StepState | undefined, built: boolean): string {
+    if (state?.state === "stale") return "stale";
+    if (state?.state === "off" || state?.state === "blocked") return "off";
+    if (state?.state === "built" || built) return "built";
+    const previewed = layer === "tectonics" ? this.frames().preview : (this.body()?.layers ?? []).some((l) => l.step === layer && l.preview);
+    return previewed ? "preview" : "ready";
+  }
+
+  protected jumpTo(phase: string): void {
+    const slot = this.slots().findIndex((s) => s.phase === phase);
+    if (slot >= 0) this.frameSlot.set(slot);
+  }
 
   private stateOf(layer: string): StepState | undefined {
     const state = this.states().find((s) => s.step === (STATE_STEP[layer] ?? layer));
@@ -480,6 +473,34 @@ export class PhiPage {
     return section ? Object.entries(section) : null;
   });
   protected readonly busy = computed(() => this.jobs.running());
+  protected readonly layerHelp = computed(() =>
+    [
+      this.layer() === "painted" ? `Painted in ${this.body()?.painter === "photoshop" ? "Photoshop" : "Inkscape"} over the texture, exported by Build.` : "",
+      this.showsPreview()
+        ? `A preview at a coarse resolution, from the current settings. ${this.current().variants ? "+ under the map builds it at the settings' resolution." : "Regenerate plates builds them at full resolution."}`
+        : "",
+    ].filter(Boolean).join(" "),
+  );
+  protected readonly phasesHelp = computed(
+    () => `+ under the map starts ${this.nextPhase()} from ${this.frames().phase}'s present; it runs map.yml's duration and is then reconstructed. × removes the latest phase.`,
+  );
+  protected readonly wellsHelp = computed(() =>
+    this.laterPhases()
+      ? "Plates are generated for phase-1 only; a later phase exists."
+      : this.built()
+        ? "Drag a well on the map, save, then regenerate the plates to let them follow."
+        : "The preview follows the wells by itself; Regenerate plates builds them at full resolution.",
+  );
+  protected readonly qgisHelp = computed(
+    () => `Built from the chosen variant of each layer, as map.yml records them, into ${this.body()?.id}/qgis/${this.body()?.id}.qgz. shamash never talks to QGIS; it reads what you save.`,
+  );
+  protected readonly photoshopHelp = computed(
+    () =>
+      `Paint ${this.body()?.id}/photoshop/map.psd. shamash's layers end in "(shamash)" and are redrawn by Write: the DEM, water and night lights. A layer named height, water, night or clouds, or starting with one of them, is that channel, exported even when hidden; everything else visible is the map, except layers starting with "guide". Export reads the saved file into the PNGs the Painted layer, QGIS and Blender read.`,
+  );
+  protected readonly inkscapeHelp = computed(
+    () => `Paint ${this.body()?.id}/inkscape/map.svg; Export writes its PNGs, which the Painted layer, QGIS and Blender read. Open uses the app your desktop gives .svg files, which may be a browser.`,
+  );
   protected readonly progress = computed(() => {
     const step = this.jobs.step();
     return step ? ((step.number - 1) / step.total) * 100 : 5;

@@ -110,7 +110,7 @@ async function fetchHealth(): Promise<Health> {
 
       <div class="spacer"></div>
 
-      <div class="lenses" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
+      <div class="lenses sh-grid" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
         @for (lens of lenses; track lens.id) {
           <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready"
                   [title]="lens.ready ? lens.name : lens.name + ': not in the model yet'" (click)="go(['/sigma', 'lens', lens.id])">
@@ -119,7 +119,7 @@ async function fetchHealth(): Promise<Health> {
         }
       </div>
 
-      <div class="sh-mode" shGrid role="group" aria-label="Mode">
+      <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" title="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>

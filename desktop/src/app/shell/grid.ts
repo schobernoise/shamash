@@ -1,6 +1,6 @@
 import { DestroyRef, Directive, ElementRef, inject } from "@angular/core";
 
-@Directive({ selector: "[shGrid]", host: { class: "sh-grid" } })
+@Directive({ selector: "[shGrid]", host: { class: "sh-slide" } })
 export class Grid {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private placed = false;

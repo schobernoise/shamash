@@ -53,16 +53,16 @@ function valuesOf(entity: Entity, name: string): number[] {
         <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
         <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
         <path class="dim" [attr.d]="s.leader" />
-        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor">{{ s.name }} · {{ fmt(s.share, 3) }} %</text>
+        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
       }
       <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: 30px; font-weight: 300">{{ fmt(f.pressure) }}</text>
       <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
       @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
       @if (f.pressure !== null) {
         <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'pressure')" />
-        <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end">pressure</text>
+        <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
-      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620">scale height · {{ fmt(f.scaleHeight) }} km</text> }
+      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620"><tspan class="name">scale height</tspan> · {{ fmt(f.scaleHeight) }} km</text> }
     </svg>
   `,
 })

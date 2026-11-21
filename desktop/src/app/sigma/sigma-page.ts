@@ -1,3 +1,4 @@
+import { Tip } from "../shell/tooltip";
 import { Component, computed, effect, inject, input, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
@@ -29,14 +30,14 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, TectonicsFigure, TidesFigure],
+  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, TectonicsFigure, TidesFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
         <div class="rail-wrap">
           <div class="rail-switch" role="group" aria-label="Objects or lenses">
-            <button [attr.aria-pressed]="!lens()" title="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
-            <button [attr.aria-pressed]="!!lens()" [disabled]="!lenses().length" [title]="lenses().length ? 'Lenses' : 'No lens for this object'"
+            <button [attr.aria-pressed]="!lens()" shTip="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
+            <button [attr.aria-pressed]="!!lens()" [disabled]="!lenses().length" [shTip]="lenses().length ? 'Lenses' : 'No lens for this object'"
                     (click)="router.navigate(['/sigma', o.entity.id, lenses()[0].key])"></button>
             <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
@@ -60,7 +61,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               </button>
             }
             <button class="sh-tile add" aria-label="Add a morphological object" [disabled]="!addable().length"
-                    [title]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
+                    [shTip]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
           </div>
           }
         </div>
@@ -108,7 +109,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             }
           </h1>
           <div class="head-lines">
-            <span class="sh-pill position" title="position">{{ position() }}</span>
+            <span class="sh-pill position" shTip="coordinates">{{ position() }}</span>
             @if (head().id !== o.entity.id) {
               <sh-editable class="line name" [entityId]="head().id" field="name" [value]="text(head().id, 'name')" [placeholder]="head().id" />
             }

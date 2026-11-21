@@ -30,7 +30,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
       }
       <path [attr.d]="f.continents" stroke="var(--m-tectonics)" stroke-width="9" fill="none" stroke-linecap="butt" />
       <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'continents')" />
-      <text class="note" [attr.x]="f.handle[0] + 14" [attr.y]="f.handle[1] - 10">continents · {{ fmt(f.fraction * 100, 3) }} % of the surface</text>
+      <text class="note" [attr.x]="f.handle[0] + 14" [attr.y]="f.handle[1] - 10"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</text>
       <path class="ln" [attr.d]="'M' + (CX - R - 20) + ' ' + BASE + 'H' + (CX + R + 20)" />
       <path class="dim" [attr.d]="f.cellLeader" />
       <text class="note" x="24" [attr.y]="BASE - R - 34">{{ f.degree }} convection cells</text>

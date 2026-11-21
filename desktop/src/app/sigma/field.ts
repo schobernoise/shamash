@@ -1,3 +1,4 @@
+import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
@@ -10,14 +11,14 @@ const STEPS = 1000;
 
 @Component({
   selector: "sh-field",
-  imports: [Gauge],
+  imports: [Tip, Gauge],
   template: `
     @let r = row();
-    <div class="sh-field" [class.invalid]="r.invalid" [title]="r.description ?? ''">
+    <div class="sh-field" [class.invalid]="r.invalid" [shTip]="r.description">
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <output class="sh-pill"><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><small>{{ r.unit }}</small></output>
+          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
         }
       </header>
       @switch (r.editor) {
@@ -49,10 +50,10 @@ const STEPS = 1000;
             @for (entry of entries(); track entry[0]) {
               <span class="sh-micro">{{ entry[0] }}</span>
               <input type="number" step="any" [value]="entry[1]" (input)="editEntry(entry[0], $event.target)" />
-              <button class="remove" title="remove" (click)="removeEntry(entry[0])">×</button>
+              <button class="remove" shTip="remove" (click)="removeEntry(entry[0])">×</button>
             }
             <input class="species" type="text" placeholder="species" [value]="species()" (input)="species.set($any($event.target).value)" (keydown.enter)="addEntry()" />
-            <button class="remove" title="add" (click)="addEntry()">+</button>
+            <button class="remove" shTip="add" (click)="addEntry()">+</button>
           </div>
         }
         @default {
@@ -68,9 +69,13 @@ const STEPS = 1000;
     header label { flex: 1; }
     output { white-space: nowrap; }
     output.sh-pill { color: var(--on-ink); font-size: 13px; }
-    .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
+    .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
+    .step:hover { opacity: 1; }
+    .step:disabled { visibility: hidden; }
     .number:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-    .text, select { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: var(--radius-pill); padding: 5px 12px; }
+    .text, select { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 5px 12px; }
     select option { color: var(--ink); background: var(--surface-raised); }
     .invalid .sh-micro { color: var(--bad); }
     .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
@@ -111,6 +116,14 @@ export class Field {
 
   protected set(value: EntityValue): void {
     this.world.edit(this.row().entityId, this.row().name, value);
+  }
+
+  protected step(direction: number): void {
+    const n = this.number();
+    if (n === null) return;
+    const [mantissa, exponent] = n.toExponential().split("e");
+    const unit = 10 ** (Number(exponent) - (mantissa.split(".")[1] ?? "").length);
+    this.setNumber(Number((n + direction * unit).toPrecision(12)));
   }
 
   private setNumber(n: number): void {

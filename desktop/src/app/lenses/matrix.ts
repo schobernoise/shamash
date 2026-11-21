@@ -1,3 +1,4 @@
+import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, signal } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
@@ -65,6 +66,7 @@ function compare(a: Row, b: Row, column: Column): number {
 }
 
 @Component({
+  imports: [Tip],
   selector: "sh-matrix-lens",
   template: `
     <div class="toolbar">
@@ -87,7 +89,7 @@ function compare(a: Row, b: Row, column: Column): number {
               <td>{{ row.entity }}</td>
               <td>{{ row.type }}</td>
               <td>
-                @if (described(row)) { <a [href]="'/docs/#/properties/' + row.type + '/' + row.key" target="_blank" [title]="described(row)">{{ label(row.key) }}</a> }
+                @if (described(row)) { <a [href]="'/docs/#/properties/' + row.type + '/' + row.key" target="_blank" [shTip]="described(row)">{{ label(row.key) }}</a> }
                 @else { {{ label(row.key) }} }
               </td>
               <td class="dim">{{ row.source }}</td>

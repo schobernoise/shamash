@@ -1,5 +1,5 @@
-const frame = (inner: string, sun?: [number, number, number]) =>
-  `<svg class="sh-picto" viewBox="0 0 26 30" aria-hidden="true"><rect class="frame" x="0.6" y="0.6" width="24.8" height="28.8" rx="2"/>${inner}${
+const picto = (inner: string, sun?: [number, number, number]) =>
+  `<svg class="sh-picto" viewBox="0 0 26 30" aria-hidden="true">${inner}${
     sun ? `<circle class="sun" cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}"/>` : ""
   }</svg>`;
 
@@ -13,13 +13,13 @@ export const MODE_GLYPH = {
 };
 
 export const PICTO: Record<string, string> = {
-  neighborhood: frame(
+  neighborhood: picto(
     '<ellipse class="ink" cx="7" cy="21" rx="3.2" ry="1.4"/><ellipse class="ink" cx="17" cy="23" rx="2.4" ry="1"/><ellipse class="ink" cx="10" cy="11" rx="2" ry="0.9"/><path class="ink" d="M7 21 10 11M7 21 17 23M10 11 19 8" stroke-dasharray="1.2 1.6"/>',
     [19, 8, 2.6],
   ),
-  galaxy: frame('<path class="ink" d="M13 16c2-1 2-4-1-4s-5 3-4 6 6 5 9 2 3-9-2-11-11 0-11 6"/><path class="ink" d="M13 16c-1 2 1 4 3 3"/>', [13, 16, 1.8]),
-  matrix: frame('<path class="ink" d="M5 9h16M5 14h16M5 19h16M5 24h16M10 6v21"/>'),
-  system: frame(
+  galaxy: picto('<path class="ink" d="M13 16c2-1 2-4-1-4s-5 3-4 6 6 5 9 2 3-9-2-11-11 0-11 6"/><path class="ink" d="M13 16c-1 2 1 4 3 3"/>', [13, 16, 1.8]),
+  matrix: picto('<path class="ink" d="M5 9h16M5 14h16M5 19h16M5 24h16M10 6v21"/>'),
+  system: picto(
     '<ellipse class="ink" cx="13" cy="16" rx="10" ry="5"/><ellipse class="ink" cx="13" cy="16" rx="6" ry="3"/><circle class="solid" cx="21.5" cy="18.4" r="1.2"/>',
     [13, 16, 2],
   ),

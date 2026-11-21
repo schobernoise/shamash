@@ -220,7 +220,6 @@
 .sh-cell:disabled { cursor: default; opacity: 0.35; }
 
 .sh-picto { width: 26px; height: 30px; overflow: visible; }
-.sh-picto .frame { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .sh-picto .ink { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
 .sh-picto .solid { fill: currentColor; }
 .sh-picto .sun { fill: var(--ink-faint); transition: fill var(--dur-fast) var(--ease); }
@@ -267,8 +266,6 @@
   transition: transform var(--dur-fast) var(--ease), border-radius var(--dur-fast) var(--ease);
 }
 
-.sh-rail .sh-tile:first-child { border-radius: var(--radius-cell) var(--radius-cell) 0 0; }
-.sh-rail .sh-tile:last-child { border-radius: 0 0 var(--radius-cell) var(--radius-cell); }
 .sh-rail .sh-tile .sun { display: none; }
 .sh-rail .sh-tile:not(.add)::after {
   content: "";
@@ -570,14 +567,20 @@
   height: var(--sel-h, 0);
   transform: translate(var(--sel-x, 0), var(--sel-y, 0));
   box-shadow: inset 0 0 0 1.5px var(--accent);
-  border-radius: var(--radius-cell);
+  border-radius: var(--sel-radius, 0);
   opacity: var(--sel-on, 0);
   pointer-events: none;
   transition: transform 200ms ease-out, width 200ms ease-out, height 200ms ease-out;
 }
 
 .sh-slide.settling::after { transition: none; }
-.sh-grid > .sh-cell { border-radius: 0; }
+.sh-grid > * { border-radius: 0; }
+.sh-grid > :first-child { border-radius: var(--radius-cell) 0 0 var(--radius-cell); }
+.sh-grid > :last-child { border-radius: 0 var(--radius-cell) var(--radius-cell) 0; }
+.sh-grid > :only-child { border-radius: var(--radius-cell); }
+.sh-grid.vertical > :first-child { border-radius: var(--radius-cell) var(--radius-cell) 0 0; }
+.sh-grid.vertical > :last-child { border-radius: 0 0 var(--radius-cell) var(--radius-cell); }
+.sh-grid.vertical > :only-child { border-radius: var(--radius-cell); }
 .sh-grid > .sh-cell[aria-pressed="true"] { background: none; box-shadow: none; }
 .sh-grid.multi > .sh-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 
@@ -586,7 +589,7 @@
   align-items: baseline;
   gap: 4px;
   padding: 3px 10px;
-  border-radius: var(--radius-pill);
+  border-radius: 3px;
   background: var(--ink);
   color: var(--on-ink);
   font-size: 13px;
@@ -606,7 +609,7 @@
 }
 
 .sh-card + .sh-card { margin-top: 20px; }
-.sh-card > .title { color: var(--ink-dim); }
+.sh-card > .title { color: var(--ink-dim); font-weight: 600; }
 
 .sh-button.danger { background: none; box-shadow: inset 0 0 0 1px var(--m-tectonics); color: var(--m-tectonics); }
 .sh-button.danger:hover { background: var(--m-tectonics); color: var(--on-accent); }
@@ -626,17 +629,27 @@
   cursor: help;
 }
 
+.sh-tip,
+.sh-info .bubble {
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 400 11px/1.4 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+
+.sh-tip { position: fixed; z-index: 100; }
+
 .sh-info .bubble {
   position: absolute;
   top: calc(100% + 8px);
   left: -8px;
-  width: max-content;
-  max-width: 300px;
-  padding: 8px 12px;
-  border-radius: var(--radius-cell);
-  background: var(--ink);
-  color: var(--on-ink);
-  font: 400 12px/1.45 var(--font-ui);
   letter-spacing: normal;
   text-transform: none;
   box-shadow: var(--shadow-float);

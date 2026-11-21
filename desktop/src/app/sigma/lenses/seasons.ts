@@ -53,7 +53,7 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         }
         <circle class="accfill" [attr.cx]="v.peak.x" [attr.cy]="v.peak.y" r="4" />
         <path class="dim" [attr.d]="'M' + v.peak.x + ' ' + v.peak.y + 'L' + v.peak.x + ' ' + (Y0 - 18)" />
-        <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'">most light · {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
+        <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'"><tspan class="name">most light</tspan> · {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
         <defs>
           <linearGradient id="season-legend"><stop offset="0" stop-color="#000" /><stop offset="1" [attr.stop-color]="v.star" /></linearGradient>
         </defs>

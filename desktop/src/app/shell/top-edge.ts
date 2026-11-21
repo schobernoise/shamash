@@ -1,3 +1,4 @@
+import { Tip } from "./tooltip";
 import { Component, DestroyRef, ElementRef, computed, effect, inject, resource, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
@@ -39,7 +40,7 @@ async function fetchHealth(): Promise<Health> {
 
 @Component({
   selector: "sh-top-edge",
-  imports: [CreateForm, Grid],
+  imports: [Tip, CreateForm, Grid],
   host: { "(document:pointermove)": "near($event)", "(document:click)": "closeMenus($event)" },
   template: `
     <div class="top">
@@ -87,7 +88,7 @@ async function fetchHealth(): Promise<Health> {
             <button role="menuitem" (click)="newSystem()">New solar system…</button>
           </div>
         }
-        @if (project.dirty()) { <span class="unsaved sh-micro" [title]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
+        @if (project.dirty()) { <span class="unsaved sh-micro" [shTip]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
       </div>
 
       <nav class="sh-bodies" aria-label="Stellar objects">
@@ -98,30 +99,29 @@ async function fetchHealth(): Promise<Health> {
                       [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
                 <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
                 <span class="morphs">
-                  @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'" [title]="m.name"></i> }
+                  @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'" [shTip]="m.name"></i> }
                 </span>
                 <span class="label sh-micro">{{ o.name }}</span>
               </button>
             }
           </span>
         }
-        <button class="add-body" title="Add a planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
+        <button class="add-body" shTip="Add a planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
       </nav>
 
       <div class="spacer"></div>
 
       <div class="lenses sh-grid" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
         @for (lens of lenses; track lens.id) {
-          <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready"
-                  [title]="lens.ready ? lens.name : lens.name + ': not in the model yet'" (click)="go(['/sigma', 'lens', lens.id])">
+          <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready" (click)="go(['/sigma', 'lens', lens.id])">
             <span class="picto" [innerHTML]="glyph.picto[lens.id]"></span><span class="tip sh-micro">{{ lens.name }}</span>
           </button>
         }
       </div>
 
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
-        <button [attr.aria-pressed]="mode() === 'sigma'" title="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
-        <button [attr.aria-pressed]="mode() === 'phi'" title="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
+        <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
+        <button [attr.aria-pressed]="mode() === 'phi'" aria-label="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>
     </div>
 

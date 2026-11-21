@@ -42,22 +42,22 @@ function rangeOf(entity: Entity, name: string): number[] {
       <path class="ln dash" [attr.d]="f.axis" />
       <circle class="handle" [attr.cx]="f.axisTop[0]" [attr.cy]="f.axisTop[1]" r="8" (pointerdown)="fig.grab($event, 'offset')" />
       <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
-      <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26">magnetic pole offset</text>
+      <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
         <path class="ln" [attr.d]="f.pauseLeader" />
-        <text class="note" [attr.x]="f.pauseLabel[0]" [attr.y]="f.pauseLabel[1]" text-anchor="end">magnetopause standoff<tspan [attr.x]="f.pauseLabel[0]" dy="24">{{ fmt(f.standoff) }} R⊕</tspan></text>
+        <text class="note" [attr.x]="f.pauseLabel[0]" [attr.y]="f.pauseLabel[1]" text-anchor="end"><tspan class="name">magnetopause standoff</tspan><tspan [attr.x]="f.pauseLabel[0]" dy="24">{{ fmt(f.standoff) }} R⊕</tspan></text>
         @if (f.bow !== null) {
           <path class="dim" [attr.d]="f.shockLeader" />
-          <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]" text-anchor="end">bow shock distance<tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
+          <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]" text-anchor="end"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
         }
-        @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end">magnetotail length<tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
+        @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end"><tspan class="name">magnetotail length</tspan><tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
         <path class="ln" [attr.d]="f.scaleBar" />
         <text [attr.x]="f.scaleEnd + 8" y="604">5 R⊕</text>
       } @else {
         <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 60" text-anchor="middle">{{ f.shielded === false ? "no shield · the wind reaches the surface" : "no standoff · the star has no wind data" }}</text>
       }
-      <text class="note" x="24" y="50">{{ f.wind_kms !== null ? "wind velocity · " + fmt(f.wind_kms) + " km/s" : "stellar wind" }}{{ f.pressure !== null ? " · stellar wind pressure · " + fmt(f.pressure) + " nPa" : "" }} →</text>
-      @if (f.ovalText) { <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 30" text-anchor="middle">auroral oval · {{ f.ovalText }}</text> }
+      <text class="note" x="24" y="50">@if (f.wind_kms !== null) {<tspan class="name">wind velocity</tspan> · {{ fmt(f.wind_kms) }} km/s} @else {<tspan class="name">stellar wind</tspan>}@if (f.pressure !== null) { · <tspan class="name">stellar wind pressure</tspan> · {{ fmt(f.pressure) }} nPa} →</text>
+      @if (f.ovalText) { <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 30" text-anchor="middle"><tspan class="name">auroral oval</tspan> · {{ f.ovalText }}</text> }
     </svg>
   `,
 })

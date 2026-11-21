@@ -1,3 +1,4 @@
+import { Tip } from "../../shell/tooltip";
 import { Component, computed, input } from "@angular/core";
 import { clamp, pt } from "../drawing";
 
@@ -6,10 +7,10 @@ const EARTH_R = 8;
 const C = 22;
 
 @Component({
+  imports: [Tip],
   selector: "sh-sun-glyph",
   template: `
-    <svg viewBox="0 0 44 44" width="44" height="44" role="img" [attr.aria-label]="label()">
-      <title>{{ label() }}</title>
+    <svg viewBox="0 0 44 44" width="44" height="44" role="img" [attr.aria-label]="label()" [shTip]="label()">
       <circle class="earth" [attr.cx]="C" [attr.cy]="C" [attr.r]="EARTH_R" />
       <circle class="sun" [attr.cx]="C" [attr.cy]="C" [attr.r]="r()" />
       @for (ray of rays(); track $index) { <path [attr.d]="ray" /> }
@@ -34,5 +35,5 @@ export class SunGlyph {
   protected readonly rays = computed(() =>
     Array.from({ length: 8 }, (_, i) => `M${pt(C, C, this.r() + 2, i * 45).join(" ")}L${pt(C, C, this.r() + 5, i * 45).join(" ")}`),
   );
-  protected readonly label = computed(() => `${this.ratio().toFixed(2)} × Earth's 1361 W/m² (dashed ring)`);
+  protected readonly label = computed(() => `${this.ratio().toFixed(2)} × Earth's 1361 W/m²`);
 }

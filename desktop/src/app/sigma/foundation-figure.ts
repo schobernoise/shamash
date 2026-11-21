@@ -44,26 +44,26 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="S.r" class="ln15" />
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
         <path class="dim" [attr.d]="s.coreLeader" />
-        <text class="note" [attr.x]="S.cx + 196" [attr.y]="S.cy + 215">core · fusion</text>
+        <text class="note" [attr.x]="S.cx + 196" [attr.y]="S.cy + 215"><tspan class="name">core</tspan> · fusion</text>
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
-        <text class="note" text-anchor="end" [attr.transform]="s.lumLabel">luminosity · {{ fmt(s.luminosity) }} L☉</text>
+        <text class="note" text-anchor="end" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
-        <text class="note" [attr.x]="S.cx - 12" [attr.y]="s.ageTop + 6" text-anchor="end">age · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
+        <text class="note" [attr.x]="S.cx - 12" [attr.y]="s.ageTop + 6" text-anchor="end"><tspan class="name">age</tspan> · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
         <circle class="handle" [attr.cx]="S.cx" [attr.cy]="s.ageY" r="8" (pointerdown)="fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 16" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(S.mass)" />
         @for (tick of s.massTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-        <text class="note" [attr.transform]="'translate(' + (S.mass[0] - 6) + ' ' + (S.mass[1] - 26) + ') rotate(-47)'">mass</text>
+        <text class="note" [attr.transform]="'translate(' + (S.mass[0] - 6) + ' ' + (S.mass[1] - 26) + ') rotate(-47)'"><tspan class="name">mass</tspan></text>
         <circle class="handle" [attr.cx]="s.massAt[0]" [attr.cy]="s.massAt[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
         <text class="big" [attr.x]="s.massAt[0] + 16" [attr.y]="s.massAt[1] + 20">{{ fmt(s.mass) }} M☉</text>
         @if (s.wind !== null) {
           <path class="acc" [attr.d]="s.windArcs[0]" />
           <path class="acc" [attr.d]="s.windArcs[1]" />
-          <text class="note" [attr.transform]="s.windLabel">wind · {{ fmt(s.wind) }} km/s</text>
+          <text class="note" [attr.transform]="s.windLabel"><tspan class="name">wind</tspan> · {{ fmt(s.wind) }} km/s</text>
         }
         <text class="note" x="26" y="60">{{ s.starClass }}</text>
       }
@@ -84,11 +84,11 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="ln15" />
         @if (b.cmf !== null) {
           <path class="dim" [attr.d]="b.coreLeader" />
-          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5">core · {{ fmt(b.cmf, 3) }} % of mass</text>
+          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5"><tspan class="name">core</tspan> · {{ fmt(b.cmf, 3) }} % of mass</text>
         }
         @if (b.albedo !== null) {
           <path class="dim" [attr.d]="b.albedoLeader" />
-          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy - b.r * 0.25 + 5">albedo · {{ fmt(b.albedo, 2) }}</text>
+          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy - b.r * 0.25 + 5"><tspan class="name">albedo</tspan> · {{ fmt(b.albedo, 2) }}</text>
         }
         @if (b.axis; as axis) {
           <path class="ln" [attr.d]="axis.line" />
@@ -96,18 +96,18 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="acc" [attr.d]="axis.arc" />
           <circle class="handle" [attr.cx]="axis.top[0]" [attr.cy]="axis.top[1]" r="8" (pointerdown)="fig.grab($event, 'tilt')" />
           <text class="big" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6">{{ fmt(b.tilt) }}°</text>
-          <text class="note" [attr.x]="B.cx + 12" [attr.y]="B.cy - b.r - 82">axial tilt</text>
+          <text class="note" [attr.x]="B.cx + 12" [attr.y]="B.cy - b.r - 82"><tspan class="name">axial tilt</tspan></text>
         }
         @if (b.density; as d) {
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <circle class="handle" [attr.cx]="d.at[0]" [attr.cy]="d.at[1]" r="7" (pointerdown)="fig.grab($event, 'density')" />
-          <text class="note" text-anchor="middle" [attr.transform]="d.label">density · {{ fmt(d.value, 4) }} kg/m³</text>
+          <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> · {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(B.mass)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'">mass</text>
+          <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
           <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }

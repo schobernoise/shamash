@@ -1,3 +1,4 @@
+import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
@@ -64,7 +65,7 @@ const COLOUR_TOKEN: Record<string, string> = {
 
 @Component({
   selector: "sh-phi",
-  imports: [Grid, Info],
+  imports: [Tip, Grid, Info],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -79,7 +80,7 @@ const COLOUR_TOKEN: Record<string, string> = {
         <svg class="defs" aria-hidden="true"><defs><linearGradient id="half-accent"><stop offset="0.5" stop-color="var(--accent)" /><stop offset="0.5" stop-color="var(--ground)" /></linearGradient></defs></svg>
         <div class="sh-layers" shGrid role="group" aria-label="Layers">
           @for (s of stackTopDown(); track s.layer.id) {
-            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [title]="s.title" (click)="pick(s.layer.id)">
+            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [shTip]="s.title" (click)="pick(s.layer.id)">
               <svg viewBox="0 0 168 72" aria-hidden="true">
                 <path class="plane" d="M26 14 L160 14 L144 38 L10 38 Z" />
                 @for (k of HATCHES; track k) { <path class="hatch" [attr.d]="'M' + (44 + k * 30) + ' 16 L' + (30 + k * 30) + ' 36'" /> }
@@ -106,17 +107,17 @@ const COLOUR_TOKEN: Record<string, string> = {
                 @for (n of numbers(); track n) {
                   <button class="sh-cell" [attr.aria-pressed]="n === chosen()" [disabled]="busy()" (click)="choose(n)">v{{ n }}</button>
                 }
-                <button class="sh-cell" [title]="'Generate v' + next()" [attr.aria-label]="'Generate v' + next()" [disabled]="busy()" (click)="generate(true)">+</button>
+                <button class="sh-cell" [shTip]="'Generate v' + next()" [attr.aria-label]="'Generate v' + next()" [disabled]="busy()" (click)="generate(true)">+</button>
               </div>
             } @else if (layer() === "tectonics") {
               <div class="sh-grid" shGrid role="group" aria-label="Phases">
                 @for (p of frames().phases; track p.phase) {
                   <button class="sh-cell" [attr.aria-pressed]="p.phase === slot()?.phase" (click)="jumpTo(p.phase)">{{ p.phase }}</button>
                   @if (p.phase === frames().phase && frames().phases.length > 1) {
-                    <button class="sh-cell" [title]="'Remove ' + p.phase" [attr.aria-label]="'Remove ' + p.phase" [disabled]="busy()" (click)="removingPhase.set(true)">×</button>
+                    <button class="sh-cell" [shTip]="'Remove ' + p.phase" [attr.aria-label]="'Remove ' + p.phase" [disabled]="busy()" (click)="removingPhase.set(true)">×</button>
                   }
                 }
-                <button class="sh-cell" [title]="'Start ' + nextPhase()" [attr.aria-label]="'Start ' + nextPhase()" [disabled]="busy() || !canStartPhase()" (click)="startPhase()">+</button>
+                <button class="sh-cell" [shTip]="'Start ' + nextPhase()" [attr.aria-label]="'Start ' + nextPhase()" [disabled]="busy() || !canStartPhase()" (click)="startPhase()">+</button>
               </div>
             }
             @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
@@ -163,7 +164,7 @@ const COLOUR_TOKEN: Record<string, string> = {
         <div>
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
           <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" /> }</h1>
-          <button class="sh-micro status" title="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}</button>
+          <button class="sh-micro status" shTip="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}</button>
         </div>
         @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
         @if (layerState(); as st) {
@@ -342,7 +343,7 @@ const COLOUR_TOKEN: Record<string, string> = {
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-ink); background: var(--ink); border: none; border-radius: var(--radius-pill); padding: 3px 10px; font-variant-numeric: tabular-nums; }
+    .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
     .defs { position: absolute; width: 0; height: 0; }
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }

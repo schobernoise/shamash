@@ -70,7 +70,9 @@ sh-root {
 .fig .dimfill { fill: var(--ink-dim); }
 .fig .accfill { fill: var(--accent); }
 .fig text { font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.12em; fill: var(--ink-dim); text-transform: uppercase; }
-.fig text.note { font-family: var(--font-note); font-style: italic; font-size: 18px; letter-spacing: 0; text-transform: none; fill: var(--ink-dim); }
+.fig text.note { font-family: var(--font-note); font-style: italic; font-size: 14px; letter-spacing: 0; text-transform: none; fill: var(--ink-dim); }
+.fig text .name { font-weight: 700; font-synthesis: weight; }
+svg text { -webkit-user-select: none; user-select: none; }
 .fig text.big { font-family: var(--font-ui); font-size: 15px; letter-spacing: 0; fill: var(--ink); text-transform: none; font-variant-numeric: tabular-nums; }
 .fig text.ink { fill: var(--ink); }
 .fig .handle { fill: var(--accent); stroke: var(--ground); stroke-width: 2; cursor: grab; }

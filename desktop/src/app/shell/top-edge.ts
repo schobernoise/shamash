@@ -41,9 +41,10 @@ async function fetchHealth(): Promise<Health> {
 @Component({
   selector: "sh-top-edge",
   imports: [Tip, CreateForm, Grid],
-  host: { "(document:pointermove)": "near($event)", "(document:click)": "closeMenus($event)" },
+  host: { "(document:click)": "closeMenus($event)" },
   template: `
-    <div class="top">
+    <div class="top" [class.menu-open]="menu() !== null">
+      <div class="edge-left">
       <div class="menu-anchor">
         <button class="sh-logo" aria-label="Menu" [attr.aria-expanded]="menu() === 'main'" [innerHTML]="glyph.logo" (click)="toggle('main')"></button>
         @if (menu() === "main") {
@@ -90,30 +91,41 @@ async function fetchHealth(): Promise<Health> {
         }
         @if (project.dirty()) { <span class="unsaved sh-micro" [shTip]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
       </div>
+      </div>
 
       <nav class="sh-bodies" aria-label="Stellar objects">
         @for (group of groups(); track group[0].entity.id) {
           <span class="group">
             @for (o of group; track o.entity.id) {
-              <button class="sh-body" [class.star]="o.kind === 'star'" data-near [attr.aria-pressed]="o.entity.id === bodyId()"
-                      [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
-                <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
-                <span class="morphs">
-                  @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'" [shTip]="m.name"></i> }
-                </span>
-                <span class="label sh-micro">{{ o.name }}</span>
-              </button>
+              <span class="body-wrap">
+                <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()"
+                        [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
+                  <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
+                  <span class="morphs">
+                    @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'"></i> }
+                  </span>
+                  <span class="label sh-micro">{{ o.name }}</span>
+                </button>
+                @if (o.morphs.length > 1) {
+                  <span class="unfold" role="menu" [attr.aria-label]="o.name + ' objects'">
+                    @for (m of o.morphs; track m.key) {
+                      @if (m.key !== "foundation") {
+                        <button role="menuitem" class="sh-micro" (click)="openMorph(o, m.key)"><i [style.background]="'var(--' + m.colour + ')'"></i>{{ SHORT[m.key] ?? m.name }}</button>
+                      }
+                    }
+                  </span>
+                }
+              </span>
             }
           </span>
         }
-        <button class="add-body" shTip="Add a planet or moon" data-near [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
+        <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
       </nav>
 
-      <div class="spacer"></div>
-
+      <div class="edge-right">
       <div class="lenses sh-grid" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
         @for (lens of lenses; track lens.id) {
-          <button class="sh-cell" data-near [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready" (click)="go(['/sigma', 'lens', lens.id])">
+          <button class="sh-cell" [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready" (click)="go(['/sigma', 'lens', lens.id])">
             <span class="picto" [innerHTML]="glyph.picto[lens.id]"></span><span class="tip sh-micro">{{ lens.name }}</span>
           </button>
         }
@@ -122,6 +134,7 @@ async function fetchHealth(): Promise<Health> {
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" aria-label="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
+      </div>
       </div>
     </div>
 
@@ -147,8 +160,15 @@ async function fetchHealth(): Promise<Health> {
     .top button, .top .sh-menu, .top a { app-region: no-drag; }
     .group { display: flex; gap: 9px; align-items: flex-start; }
     .sh-bodies { align-items: center; }
-    .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: max(0.35, var(--near, 0)); }
-    .add-body:hover { color: var(--accent-ink); border-color: var(--accent); }
+    .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
+    .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
+    .body-wrap { position: relative; display: grid; justify-items: center; }
+    .unfold { position: absolute; top: calc(100% + 26px); display: grid; gap: 2px; padding: 4px; border-radius: 3px; background: var(--surface-raised); box-shadow: var(--shadow-raise); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 200ms ease-out, transform 200ms ease-out, visibility 200ms; }
+    .body-wrap:hover .unfold { opacity: 1; visibility: visible; transform: none; }
+    .top.menu-open .unfold { display: none; }
+    .unfold button { border: none; background: none; margin: 0; display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; color: var(--ink-dim); }
+    .unfold button:hover { color: var(--accent-ink); background: var(--surface); }
+    .unfold i { width: 5px; height: 5px; border-radius: 50%; }
     .picto { display: contents; }
     .unsaved { color: var(--warn); margin-left: 8px; }
     .sh-chooser:disabled { cursor: default; opacity: 0.4; }
@@ -167,6 +187,7 @@ export class TopEdge {
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
+  protected readonly SHORT: Record<string, string> = { magnetosphere: "Mag", atmosphere: "Atm", tectonics: "Tect", biosphere: "Bio" };
   protected readonly menu = signal<"main" | "chooser" | null>(null);
   protected readonly about = signal(false);
   protected readonly placing = signal<Placement | null>(null);
@@ -310,13 +331,8 @@ export class TopEdge {
     if (made && ["Star", "Planet", "Moon"].includes(made.type)) this.router.navigate(["/sigma", made.id, "foundation"]);
   }
 
-  protected near(event: PointerEvent): void {
-    for (const element of this.host.nativeElement.querySelectorAll("[data-near]") as NodeListOf<HTMLElement>) {
-      const r = element.getBoundingClientRect();
-      const dx = Math.max(r.left - event.clientX, 0, event.clientX - r.right);
-      const dy = Math.max(r.top - event.clientY, 0, event.clientY - r.bottom);
-      element.style.setProperty("--near", Math.min(1, Math.max(0, 1 - (Math.hypot(dx, dy) - 20) / 120)).toFixed(2));
-    }
+  protected openMorph(o: StellarObject, morph: string): void {
+    this.router.navigate(["/sigma", o.entity.id, morph]);
   }
 }
 

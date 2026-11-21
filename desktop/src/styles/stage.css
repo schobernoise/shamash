@@ -19,14 +19,17 @@ sh-root {
 .top {
   position: relative;
   z-index: 20;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 22px;
   min-height: 76px;
   padding-block: 18px 8px;
   padding-inline: 8px;
 }
-.top .spacer { flex: 1; }
+.top .edge-left, .top .edge-right { display: flex; align-items: center; gap: 22px; }
+.top .edge-left { justify-self: start; }
+.top .edge-right { justify-self: end; }
 .top .menu-anchor { position: relative; }
 .top .menu-anchor .sh-menu { top: calc(100% + 10px); left: -4px; }
 .top .chooser-anchor { position: relative; }

@@ -180,12 +180,15 @@
   top: 100%;
   margin-top: 8px;
   white-space: nowrap;
-  opacity: var(--near, 0);
-  transition: opacity var(--dur-slow) var(--ease);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
   pointer-events: none;
 }
 
-.sh-body[aria-pressed="true"] .label { color: var(--accent-ink); }
+.sh-body[aria-pressed="true"] .label { color: var(--accent-ink); opacity: 1; }
+.sh-bodies:hover .sh-body[aria-pressed="true"] .label { opacity: 0; }
+.sh-bodies .body-wrap:hover .sh-body .label { opacity: 1; }
+.top.menu-open .sh-body .label { opacity: 0; }
 
 .sh-capsule {
   display: inline-flex;
@@ -229,10 +232,12 @@
   position: absolute;
   top: calc(100% + 8px);
   white-space: nowrap;
-  opacity: var(--near, 0);
-  transition: opacity var(--dur-slow) var(--ease);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
   pointer-events: none;
 }
+
+.sh-cell:hover .tip { opacity: 1; }
 
 
 .sh-mode button {
@@ -260,8 +265,8 @@
   display: grid;
   place-items: center;
   height: 62px;
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--surface-raised);
+  color: var(--ink);
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease), border-radius var(--dur-fast) var(--ease);
 }

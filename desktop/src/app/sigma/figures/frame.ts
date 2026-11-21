@@ -24,10 +24,13 @@ export class FigureDrag {
     event.preventDefault();
   }
 
-  protected move(event: PointerEvent): void {
-    if (!this.active) return;
+  at(event: PointerEvent): [number, number] {
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.nativeElement.getScreenCTM()!.inverse());
-    this.dragged.emit({ handle: this.active, at: [p.x, p.y] });
+    return [p.x, p.y];
+  }
+
+  protected move(event: PointerEvent): void {
+    if (this.active) this.dragged.emit({ handle: this.active, at: this.at(event) });
   }
 
   protected release(): void {

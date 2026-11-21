@@ -10,7 +10,7 @@ const CX = 320;
 const CY = 330;
 const R0 = 120;
 const KPA_PER_ATM = 101.325;
-const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
+export const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
 const ELEMENTS = new Set(["ar", "he", "ne", "kr", "xe"]);
 const LAYERS: [string, number][] = [
@@ -20,7 +20,7 @@ const LAYERS: [string, number][] = [
 ];
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
-const gasName = (key: string) => {
+export const gasName = (key: string) => {
   if (key === "water_vapor") return "H₂O";
   if (ELEMENTS.has(key)) return key[0].toUpperCase() + key.slice(1);
   return key.toUpperCase().replace(/_(\d)/g, (_, d: string) => SUBSCRIPT[Number(d)]);

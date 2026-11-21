@@ -54,9 +54,14 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         <circle class="accfill" [attr.cx]="v.peak.x" [attr.cy]="v.peak.y" r="4" />
         <path class="dim" [attr.d]="'M' + v.peak.x + ' ' + v.peak.y + 'L' + v.peak.x + ' ' + (Y0 - 18)" />
         <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'">most light · {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
-        <text class="note" [attr.x]="X0" y="500">top of the atmosphere, daily mean · {{ v.tilt === null ? "no axial tilt in the world, drawn with 0°" : "tilt " + fmt(v.tilt, 3) + "°" }}</text>
-        <text class="note" [attr.x]="X0" y="528">{{ v.polarNight ? "black: polar night, the sun never rises" : "no polar night" }}</text>
-        <text class="from" [attr.x]="X0" y="560">Berger (1978) daily insolation, through naturedynamics</text>
+        <defs>
+          <linearGradient id="season-legend"><stop offset="0" stop-color="#000" /><stop offset="1" [attr.stop-color]="v.star" /></linearGradient>
+        </defs>
+        <rect [attr.x]="X0" y="488" [attr.width]="LEGEND_W" height="12" style="fill: url(#season-legend)" class="ln" />
+        <text [attr.x]="X0" y="520">{{ v.polarNight ? "polar night" : "0 W/m²" }}</text>
+        <text [attr.x]="X0 + LEGEND_W" y="520" text-anchor="end">{{ fmt(v.max) }} W/m²</text>
+        @if (v.tilt === null) { <text class="note" [attr.x]="X0" y="552">no axial tilt in the world, drawn with 0°</text> }
+        <a href="https://doi.org/10.1175/1520-0469(1978)035%3C2362:LTVODI%3E2.0.CO;2" target="_blank" rel="noopener"><text class="from link" [attr.x]="X0" y="580">Berger (1978)</text></a>
       } @else {
         <text class="note" x="320" y="320" text-anchor="middle">computing the year…</text>
       }
@@ -69,6 +74,7 @@ export class SeasonsFigure {
   protected readonly X1 = X1;
   protected readonly Y0 = Y0;
   protected readonly Y1 = Y1;
+  protected readonly LEGEND_W = 240;
   protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);
   private readonly data = lensData<Seasons>("seasons", computed(() => this.planet().id));
 
@@ -92,6 +98,7 @@ export class SeasonsFigure {
     return {
       url,
       max,
+      star,
       tilt,
       latitudes,
       marks: MARKS.map(([lon, label]) => ({ x: xOf(nearest(lon)), label })),

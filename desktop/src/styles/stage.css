@@ -107,6 +107,7 @@ sh-root {
 .col .hint, .panel .hint { font-size: 13px; line-height: 19px; color: var(--ink-dim); margin: 0; max-width: 60ch; }
 .from { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none; }
 .from a { color: inherit; }
+.fig .link { fill: var(--accent-ink); text-decoration: underline; cursor: pointer; }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; border-bottom: var(--hairline) solid var(--hair); padding-bottom: 6px; }
 .list li span:last-child { color: var(--ink-dim); }

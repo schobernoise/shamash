@@ -22,12 +22,12 @@ function between(a: number, b: number, t: number): number {
         [bands]="bands()"
         [references]="references()"
         [point]="point()"
+        highlightLabel="life possible"
         (pickedOnCurve)="pick($event)"
         (pickedReference)="pickReference($event)"
       />
       <p class="sh-micro">
-        click the main sequence or use the arrow keys · the highlight is where a star can host Earth-like life
-        · hollow stars are off the main sequence, which the model does not reach
+        click the main sequence or use the arrow keys
       </p>
     } @else if (sequence.error()) {
       <p class="sh-micro">{{ sequence.error()?.message }}</p>

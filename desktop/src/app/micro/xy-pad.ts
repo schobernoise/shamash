@@ -87,6 +87,10 @@ function tickLabel(value: number, span: SpanSpec): string {
         @if (curvePath()) {
           <path class="curve" [attr.d]="curvePath()" />
           <path class="curve highlight" [attr.d]="highlightPath()" />
+          @if (highlightLabel() && highlightMiddle(); as h) {
+            <line class="leader" [attr.x1]="h.px" [attr.y1]="h.py + 8" [attr.x2]="h.px" [attr.y2]="h.py + 44" />
+            <text class="highlight-label" [attr.x]="h.px" [attr.y]="h.py + 62" text-anchor="middle">{{ highlightLabel() }}</text>
+          }
         }
         @for (ref of placedReferences(); track ref.name) {
           <circle class="reference" [class.hollow]="ref.hollow" [attr.cx]="ref.px" [attr.cy]="ref.py" r="3.2" />
@@ -170,6 +174,12 @@ function tickLabel(value: number, span: SpanSpec): string {
       stroke: var(--ink-dim);
       stroke-width: 1.5;
     }
+    .highlight-label {
+      font-family: var(--font-note);
+      font-style: italic;
+      font-size: 18px;
+      fill: var(--ink-dim);
+    }
     .curve.highlight {
       stroke: var(--accent);
       stroke-width: 4;
@@ -221,6 +231,7 @@ export class XyPad {
   readonly bands = input<PadBand[]>([]);
   readonly references = input<PadReference[]>([]);
   readonly point = input<PadPoint | null>(null);
+  readonly highlightLabel = input("");
   readonly describe = input<(x: number, y: number) => string>((x, y) => `${formatNumber(x, 3)} · ${formatNumber(y, 3)}`);
 
   readonly picked = output<PadPoint>();
@@ -255,6 +266,10 @@ export class XyPad {
       .map((p, i, all) => (p.highlight ? `${i && all[i - 1].highlight ? "L" : "M"}${p.px.toFixed(1)},${p.py.toFixed(1)}` : ""))
       .join(""),
   );
+  protected readonly highlightMiddle = computed(() => {
+    const lit = this.placedCurve().filter((p) => p.highlight);
+    return lit[Math.floor(lit.length / 2)] ?? null;
+  });
   protected readonly placedReferences = computed(() =>
     this.references()
       .map(this.placed)

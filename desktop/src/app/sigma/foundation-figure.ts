@@ -10,8 +10,11 @@ import { along, arcPath, arcTicks, clamp, lerp, lineTicks, numberOf, pt, sector,
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const MOON_IN_EARTH_RADII = 0.2727;
 const STAR = { cx: 330, cy: 340, r: 150, mass: [70, 610, 200, 470] as const };
-const BODY = { cx: 320, cy: 330, mass: [60, 620, 200, 500] as const };
+const BODY_MASS_ANGLE = 132;
+const BODY = { cx: 320, cy: 330, mass: [...pt(320, 330, 400, BODY_MASS_ANGLE), ...pt(320, 330, 250, BODY_MASS_ANGLE)] as const };
 
+const GLOW_EDGE = 0.72;
+const DENSITY_LABEL_ANGLE = 182.5;
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
 @Component({
@@ -22,6 +25,13 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
     <svg class="fig" viewBox="0 0 640 640" role="img" [attr.aria-label]="nameOf(entity()) + ' drawing'" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
       @if (star(); as s) {
+        <defs>
+          <radialGradient id="glow">
+            <stop [attr.offset]="GLOW_EDGE" [attr.stop-color]="s.colour" stop-opacity="0.4" />
+            <stop offset="1" [attr.stop-color]="s.colour" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="S.r / GLOW_EDGE" fill="url(#glow)" />
         @for (loop of s.loops; track $index) {
           <path [attr.d]="loop.d" fill="none" [attr.stroke]="s.colour" [attr.stroke-width]="loop.width" stroke-linecap="round" opacity="0.85" />
           <path class="ln" [attr.d]="loop.d" />
@@ -38,7 +48,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
-        <text class="note" [attr.transform]="s.lumLabel">luminosity · {{ fmt(s.luminosity) }} L☉</text>
+        <text class="note" text-anchor="end" [attr.transform]="s.lumLabel">luminosity · {{ fmt(s.luminosity) }} L☉</text>
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
@@ -92,12 +102,12 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <circle class="handle" [attr.cx]="d.at[0]" [attr.cy]="d.at[1]" r="7" (pointerdown)="fig.grab($event, 'density')" />
-          <text class="note" [attr.transform]="d.label">density · {{ fmt(d.value, 4) }} kg/m³</text>
+          <text class="note" text-anchor="middle" [attr.transform]="d.label">density · {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(B.mass)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(-41)'">mass</text>
+          <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'">mass</text>
           <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
@@ -119,6 +129,8 @@ export class FoundationFigure {
   readonly go = output<string>();
   protected readonly S = STAR;
   protected readonly B = BODY;
+  protected readonly GLOW_EDGE = GLOW_EDGE;
+  protected readonly BODY_MASS_ANGLE = BODY_MASS_ANGLE;
   protected readonly fmt = fmt;
   protected readonly nameOf = nameOf;
 
@@ -144,10 +156,10 @@ export class FoundationFigure {
     const t = massSpan ? share(mass, massSpan) : 0.5;
     const [mx0, my0, mx1, my1] = STAR.mass;
     const loops = ([[-38, 1], [128, 0.8], [200, 0.65]] as const).map(([a, s]) => {
-      const [x0, y0] = pt(cx, cy, r, a - 7);
-      const [x1, y1] = pt(cx, cy, r, a + 7);
-      const [qx, qy] = pt(cx, cy, r + 95 * s, a - 18);
-      const [qx2, qy2] = pt(cx, cy, r + 95 * s, a + 18);
+      const [x0, y0] = pt(cx, cy, r, a - 12);
+      const [x1, y1] = pt(cx, cy, r, a + 12);
+      const [qx, qy] = pt(cx, cy, r + 110 * s, a - 10);
+      const [qx2, qy2] = pt(cx, cy, r + 110 * s, a + 10);
       return { d: `M${x0} ${y0}C${qx} ${qy} ${qx2} ${qy2} ${x1} ${y1}`, width: 10 * s };
     });
     return {
@@ -168,7 +180,7 @@ export class FoundationFigure {
       lumArc: arcPath(cx, cy, 262, 196, 286),
       lumTicks: arcTicks(cx, cy, 262, 196, 286, 32, 4),
       lumValue: arcPath(cx, cy, 262, 196, lumA),
-      lumLabel: `translate(${pt(cx, cy, 284, 214).join(" ")}) rotate(-66)`,
+      lumLabel: `translate(${pt(cx, cy, 290, 214).join(" ")}) rotate(${214 - 180})`,
       ageAxis: `M${cx} ${ageBot}L${cx} ${ageTop}M${cx - 5} ${ageBot}L${cx + 5} ${ageBot}M${cx - 5} ${ageTop}L${cx + 5} ${ageTop}`,
       stable: `M${cx + 8} ${ageBot}L${cx + 8} ${Math.max(stableY, ageTop)}`,
       stableLabelY: (ageBot + Math.max(stableY, ageTop)) / 2,
@@ -223,7 +235,7 @@ export class FoundationFigure {
         arc: arcPath(cx, cy, r + 46, 150, 215),
         ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
         at: pt(cx, cy, r + 46, dA),
-        label: `translate(${pt(cx, cy, r + 70, 200).join(" ")}) rotate(-75)`,
+        label: `translate(${pt(cx, cy, r + 64, DENSITY_LABEL_ANGLE).join(" ")}) rotate(${DENSITY_LABEL_ANGLE + 90})`,
       },
       mass: mt === null ? null : {
         value: mass,

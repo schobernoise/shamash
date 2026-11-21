@@ -131,7 +131,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               <h2>Descriptive</h2>
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
-                <sh-cards [rows]="group.rows" [type]="group.type" />
+                <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" />
               }
             </div>
             <div class="col dep">

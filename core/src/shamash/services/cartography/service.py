@@ -267,6 +267,7 @@ class CartographyService:
         moon_width: int = 4096,
         major: float = 30.0,
         minor: float = 10.0,
+        samples_of: dict[str, str] | None = None,
     ) -> None:
         world = directory / WORLD_FILE
         own_world = (
@@ -288,11 +289,16 @@ class CartographyService:
             widths.update({moon: moon_width for moon in body.moons})
         for body_id, body_width in widths.items():
             _check_template(body_id, body_width, major, minor)
-        sample_root = samples.directory() if world_path is None else None
+        sample_names = (
+            {body_id: body_id for body_id in widths}
+            if world_path is None
+            else {body_id: name for body_id, name in (samples_of or {}).items() if body_id in widths}
+        )
+        sample_root = samples.directory() if sample_names else None
         sampled = {
-            body_id: sample_root / body_id
-            for body_id in widths
-            if sample_root is not None and (sample_root / body_id).is_dir()
+            body_id: sample_root / name
+            for body_id, name in sample_names.items()
+            if (sample_root / name).is_dir()
         }
         bodies = {
             body_id: {

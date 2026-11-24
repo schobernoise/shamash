@@ -34,6 +34,29 @@ class EditService:
             else:
                 setattr(entity, name, sh.services.coerce(field, answer, context))
 
+    def rename(self, entity_id: str, new_id: str) -> None:
+        entity = sh.god.summons(entity_id)
+        if new_id in sh.god.world:
+            raise sh.core.exceptions.EntityAlreadyExistsError(
+                new_id, type(sh.god.world[new_id]).__name__, None
+            )
+        backrefs = backref_names()
+        for other in sh.god.world.values():
+            for field in sh.utils.parent_fields(type(other)):
+                if getattr(other, field.name) == entity_id:
+                    setattr(other, field.name, new_id)
+            for name in backrefs:
+                siblings = getattr(other, name, None)
+                if isinstance(siblings, list) and entity_id in siblings:
+                    siblings[siblings.index(entity_id)] = new_id
+        entity._id = new_id
+        renamed = [
+            (new_id if key == entity_id else key, value)
+            for key, value in sh.god.world.items()
+        ]
+        sh.god.world.clear()
+        sh.god.world.update(renamed)
+
     def dependents(self, entity_id: str) -> list:
         return [
             entity._id

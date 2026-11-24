@@ -7,9 +7,8 @@ The top bar holds everything: the logo menu (projects, save, settings, build log
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:
 
-- **New project…**: choose an empty folder and a map width; shamash writes Sol, Earth and the Moon as an editable `world.yml` and starts their maps
+- **New project…**: choose an empty folder, then name the galaxy, solar system, planet and moon and set the map width; shamash writes the Milky Way, Sol, Earth and the Moon under your names as an editable `world.yml` and starts the maps of the planet and its moon from Earth's and the Moon's real elevation
 - **Open project…**: a folder that holds a `world.yml`
-- **Try the sample world**: Sol, Earth and the Moon without a folder, to look around; **Save world as…** in the logo menu keeps it in a folder
 
 The world is saved as `world.yml` in the folder, with **ctrl+s** or **Save** in the logo menu.
 

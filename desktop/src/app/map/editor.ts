@@ -3,6 +3,7 @@ import Feature, { type FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
 import View from "ol/View";
 import { ScaleLine } from "ol/control";
+import { Style } from "ol/style";
 import GeoJSON from "ol/format/GeoJSON";
 import { Point, type Geometry } from "ol/geom";
 import { Draw, Modify, Select, Snap } from "ol/interaction";
@@ -10,13 +11,14 @@ import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer"
 import { addProjection, get as getProjection, transform } from "ol/proj";
 import Projection from "ol/proj/Projection";
 import { register } from "ol/proj/proj4";
-import { ImageStatic, Vector as VectorSource } from "ol/source";
+import { ImageStatic, Vector as VectorSource, type Image as ImageSource } from "ol/source";
 import proj4 from "proj4";
-import { bodyUrl, readVector, writeFeature, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
+import { bodyUrl, layerUrl, readVector, writeFeature, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
+import { globeGraticule, globeRaster } from "./globe";
 import { asLayerGeometry, folded, unwrapped, widestEdge, WIDEST_EDGE_DEGREES } from "./geometry";
 import { editableStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
 
-export const VIEWS = ["equirectangular", "north-polar", "south-polar"] as const;
+export const VIEWS = ["equirectangular", "north-polar", "south-polar", "globe"] as const;
 export type ViewName = (typeof VIEWS)[number];
 export type Tool = "select" | "draw";
 
@@ -26,11 +28,12 @@ export interface EditorEvents {
   selected(feature: Feature | null): void;
   failed(error: Error): void;
   cursor(lonLat: [number, number] | null): void;
+  recentred(lonLat: [number, number]): void;
 }
 
 const PREVIEW_OPACITY = 0.6;
 
-function codesFor(body: BodyInfo): Record<ViewName | "geographic" | "raster", string> {
+function codesFor(body: BodyInfo, centre: [number, number] = [0, 0]): Record<ViewName | "geographic" | "raster", string> {
   const base = `shamash:${body.id}`;
   return {
     geographic: `${base}:geographic`,
@@ -38,7 +41,21 @@ function codesFor(body: BodyInfo): Record<ViewName | "geographic" | "raster", st
     equirectangular: `${base}:geographic`,
     "north-polar": `${base}:north-polar`,
     "south-polar": `${base}:south-polar`,
+    globe: `${base}:globe:${centre[0].toFixed(2)}:${centre[1].toFixed(2)}`,
   };
+}
+
+function registerGlobe(body: BodyInfo, centre: [number, number]): void {
+  const code = codesFor(body, centre).globe;
+  if (getProjection(code)) return;
+  const radius = body.radius_m;
+  proj4.defs(code, `+proj=ortho +lat_0=${centre[1]} +lon_0=${centre[0]} +x_0=0 +y_0=0 +R=${radius} +units=m +no_defs`);
+  addProjection(new Projection({ code, units: "m", extent: [-radius, -radius, radius, radius], worldExtent: WHOLE_GLOBE }));
+  register(proj4);
+}
+
+function degrees(value: number, positive: string, negative: string): string {
+  return `${Math.abs(value)}° ${value > 0 ? positive : value < 0 ? negative : ""}`.trim();
 }
 
 function registerBody(body: BodyInfo): void {
@@ -84,9 +101,10 @@ export class MapEditor {
   private project: ProjectInfo | null = null;
   private body: BodyInfo | null = null;
   private view: ViewName = "equirectangular";
-  private basemap: ImageLayer<ImageStatic> | null = null;
+  private globeCentre: [number, number] = [0, 0];
+  private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
-  private graticule: Graticule | null = null;
+  private graticule: Graticule | VectorLayer<VectorSource> | null = null;
   private editing: LayerInfo | null = null;
   private select: Select | null = null;
   private interactions: (Select | Modify | Draw | Snap)[] = [];
@@ -107,20 +125,23 @@ export class MapEditor {
       this.events.cursor([((((lon + 180) % 360) + 360) % 360) - 180, lat]);
     });
     target.addEventListener("pointerleave", () => this.events.cursor(null));
+    this.map.on("moveend", () => this.reportCentre());
   }
 
-  show(project: ProjectInfo, body: BodyInfo, view: ViewName): void {
+  show(project: ProjectInfo, body: BodyInfo, view: ViewName, centre: [number, number] = [0, 0]): void {
     registerBody(body);
     this.project = project;
     this.body = body;
     this.view = view;
+    this.globeCentre = centre;
+    if (view === "globe") registerGlobe(body, centre);
     this.map.getLayers().clear();
     this.editable.clear();
     this.generated.clear();
     this.basemap = null;
     const code = this.viewCode();
     const extent = getProjection(code)!.getExtent();
-    this.map.setView(new View({ projection: code, extent: view === "equirectangular" ? undefined : extent, showFullExtent: true }));
+    this.map.setView(new View({ projection: code, extent: view === "equirectangular" ? undefined : extent, showFullExtent: true, constrainOnlyCenter: view === "globe", center: view === "globe" ? [0, 0] : undefined }));
     this.keepFitted = true;
     this.map.updateSize();
     this.fitAll();
@@ -136,13 +157,17 @@ export class MapEditor {
     this.basemap = null;
     this.basemapName = name;
     if (!name || !this.project || !this.body) return;
+    const url = this.layerUrl("raster", name);
     this.basemap = new ImageLayer({
-      source: new ImageStatic({
-        url: this.layerUrl("raster", name),
-        projection: codesFor(this.body).raster,
-        imageExtent: WHOLE_GLOBE,
-        interpolate: true,
-      }),
+      source:
+        this.view === "globe"
+          ? globeRaster(url, this.body.radius_m, this.globeCentre, this.viewCode())
+          : new ImageStatic({
+              url,
+              projection: this.view === "equirectangular" ? this.geographic() : codesFor(this.body).raster,
+              imageExtent: WHOLE_GLOBE,
+              interpolate: true,
+            }),
       zIndex: 0,
       opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
     });
@@ -150,9 +175,7 @@ export class MapEditor {
   }
 
   private layerUrl(kind: "raster" | "vector", name: string): string {
-    const layer = this.body!.layers.find((l) => l.name === name);
-    const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
-    return `${bodyUrl(this.project!.name, this.body!.id)}/${kind}/${encodeURIComponent(name)}?${version}`;
+    return layerUrl(this.project!, this.body!, kind, name);
   }
 
   private isPreview(name: string): boolean {
@@ -395,12 +418,20 @@ export class MapEditor {
   private addGraticule(): void {
     if (this.graticule) this.map.removeLayer(this.graticule);
     const grid = this.body?.grid ?? { major: 30, minor: 10 };
+    if (this.view === "globe") {
+      const features = globeGraticule(this.body!.radius_m, this.globeCentre, grid.major);
+      this.graticule = new VectorLayer({ source: new VectorSource({ features }), style: new Style({ stroke: graticuleStroke(this.tokens) }), zIndex: 1 });
+      this.map.addLayer(this.graticule);
+      return;
+    }
     this.graticule = new Graticule({
       strokeStyle: graticuleStroke(this.tokens),
       showLabels: true,
       lonLabelStyle: graticuleLabel(this.tokens),
       latLabelStyle: graticuleLabel(this.tokens),
       intervals: [grid.major, grid.minor],
+      lonLabelFormatter: (lon) => (Math.abs(lon) >= 180 ? "" : degrees(lon, "E", "W")),
+      latLabelFormatter: (lat) => (Math.abs(lat) >= 90 ? "" : degrees(lat, "N", "S")),
       wrapX: this.view === "equirectangular",
       zIndex: 1,
     });
@@ -416,6 +447,16 @@ export class MapEditor {
   }
 
   private viewCode(): string {
-    return codesFor(this.body!)[this.view];
+    return codesFor(this.body!, this.globeCentre)[this.view];
+  }
+
+  private reportCentre(): void {
+    if (this.view !== "globe" || !this.body || this.keepFitted) return;
+    const [x, y] = this.map.getView().getCenter() ?? [0, 0];
+    const distance = Math.hypot(x, y);
+    if (distance < this.body.radius_m * 0.02) return;
+    const inside = Math.min(1, (this.body.radius_m * 0.98) / distance);
+    const [lon, lat] = transform([x * inside, y * inside], this.viewCode(), this.geographic());
+    if (Number.isFinite(lon) && Number.isFinite(lat)) this.events.recentred([Number(lon.toFixed(2)), Number(lat.toFixed(2))]);
   }
 }

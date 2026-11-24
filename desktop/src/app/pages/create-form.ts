@@ -30,6 +30,7 @@ export function childTypes(parentType: string | null): string[] {
   selector: "sh-create-form",
   template: `
     <form (submit)="$event.preventDefault(); submit()">
+      @if (head()) {
       <div class="head">
         <span class="sh-micro">new</span>
         <select (change)="choose($any($event.target).value)">
@@ -39,6 +40,7 @@ export function childTypes(parentType: string | null): string[] {
         </select>
         @if (parent(); as p) { <span class="sh-micro">on {{ p }}</span> }
       </div>
+      }
       <table>
         <tr>
           <th class="sh-micro">id</th>
@@ -69,7 +71,6 @@ export function childTypes(parentType: string | null): string[] {
           </tr>
         }
       </table>
-      <p class="sh-micro hint">values are SI unless given a unit, as in 1.0:MSol; empty fields are left out</p>
       @if (problem()) { <p class="sh-micro bad">{{ problem() }}</p> }
       <div class="actions">
         <button class="sh-chip" type="submit" [disabled]="busy()">create</button>
@@ -142,6 +143,7 @@ export class CreateForm {
   readonly parent = input<string | null>(null);
   readonly parentType = input<string | null>(null);
   readonly only = input<string[] | null>(null);
+  readonly head = input(true);
   readonly closed = output<void>();
 
   protected readonly types = computed(() => this.only() ?? childTypes(this.parentType()));

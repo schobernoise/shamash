@@ -1,5 +1,5 @@
 import { Component, computed, inject, input } from "@angular/core";
-import type { Entity } from "@src/api/types";
+import type { Entity, EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
@@ -18,6 +18,8 @@ const LAYERS: [string, number][] = [
   ["stratosphere", 6],
   ["mesosphere", 10],
 ];
+
+const NITROGEN = "n_2";
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 export const gasName = (key: string) => {
@@ -55,6 +57,9 @@ function valuesOf(entity: Entity, name: string): number[] {
         <path class="dim" [attr.d]="s.leader" />
         <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
       }
+      @for (s of f.segments; track s.name) {
+        @if (s.editable) { <circle class="handle" [attr.cx]="s.handle[0]" [attr.cy]="s.handle[1]" r="6" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
+      }
       <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: 30px; font-weight: 300">{{ fmt(f.pressure) }}</text>
       <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
       @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
@@ -80,10 +85,9 @@ export class AtmosphereFigure {
     const unit = isQuantity(e["atmospheric_pressure"]) ? e["atmospheric_pressure"].unit : "atm";
     const kpa = pressure === null ? 0 : unit === "atm" ? pressure * KPA_PER_ATM : pressure;
     const thick = pressure ? thicknessOf(kpa) : 0;
-    const composition = isPlainRecord(e["full_composition"]) ? (e["full_composition"] as Record<string, number>) : {};
-    const shares = Object.entries(composition)
-      .filter(([, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1]);
+    const named = isPlainRecord(e["atm_composition"]) ? (Object.entries(e["atm_composition"]).filter(([, v]) => typeof v === "number") as [string, number][]) : [];
+    const nitrogen = Math.max(0, 100 - named.reduce((sum, [, v]) => sum + v, 0));
+    const shares = [...named, [NITROGEN, nitrogen] as [string, number]].filter(([, v]) => v > 0);
     const total = shares.reduce((sum, [, v]) => sum + v, 0) || 1;
     const scaled = shares.map(([, v]) => Math.max((v / total) * 360, 4));
     const sum = scaled.reduce((a, b) => a + b, 0) || 1;
@@ -99,8 +103,14 @@ export class AtmosphereFigure {
       const tiny = sweep < 12;
       const right = tiny || Math.cos(mid * (Math.PI / 180)) >= 0;
       const end: [number, number] = tiny ? [CX + 200, 40 + small++ * 26] : pt(CX, CY, ro + 60, mid);
+      const start = a;
       a = a1;
       return {
+        key,
+        start,
+        sweep,
+        editable: key !== NITROGEN,
+        handle: pt(CX, CY, (ri + ro) / 2, a1),
         name: gasName(key),
         share,
         d,
@@ -118,6 +128,7 @@ export class AtmosphereFigure {
       pressure,
       unit,
       segments,
+      nitrogen,
       layers,
       sky: Array.isArray(e["sky_color"]) ? String(e["sky_color"][1]) : null,
       outer: layers.length ? layers[layers.length - 1].r + 12 : R0 + 4 + thick + 12,
@@ -127,9 +138,23 @@ export class AtmosphereFigure {
     };
   });
 
-  protected drag({ at: [x, y] }: Drag): void {
+  protected drag({ handle, at: [x, y] }: Drag): void {
+    if (handle.startsWith("gas:")) {
+      this.dragGas(handle.slice(4), (Math.atan2(y - CY, x - CX) * 180) / Math.PI);
+      return;
+    }
     const t = clamp(Math.hypot(x - CX, y - CY) - R0 - 4, 6, 110);
     const kpa = clamp(10 * (10 ** ((t - 18) / 26) - 1), 0.1, 10000);
     editNumber(this.world, this.entity(), "atmospheric_pressure", this.figure().unit === "atm" ? kpa / KPA_PER_ATM : kpa);
+  }
+
+  private dragGas(key: string, pointer: number): void {
+    const f = this.figure();
+    const segment = f.segments.find((s) => s.key === key);
+    const composition = live(this.world, this.entity())["atm_composition"];
+    if (!segment || !isPlainRecord(composition)) return;
+    const sweep = ((((pointer - segment.start) % 360) + 360) % 360) || 0.5;
+    const share = clamp(segment.share * (sweep / segment.sweep), 0, segment.share + f.nitrogen);
+    this.world.edit(this.entity().id, "atm_composition", { ...composition, [key]: Math.round(share * 100) / 100 } as EntityValue);
   }
 }

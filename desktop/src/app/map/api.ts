@@ -56,6 +56,12 @@ export function bodyUrl(project: string, body: string): string {
   return `${BASE}/${encodeURIComponent(project)}/bodies/${encodeURIComponent(body)}`;
 }
 
+export function layerUrl(project: ProjectInfo, body: BodyInfo, kind: "raster" | "vector", name: string): string {
+  const layer = body.layers.find((l) => l.name === name);
+  const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
+  return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}`;
+}
+
 export async function listProjects(): Promise<{ name: string; bodies: string[] }[]> {
   return (await request<{ projects: { name: string; bodies: string[] }[] }>(BASE)).body.projects;
 }

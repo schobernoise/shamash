@@ -16,6 +16,13 @@ export interface DesktopBridge {
   setTitleBar(color: string, symbolColor: string): void;
 }
 
+export interface WorldNames {
+  galaxy: string;
+  star: string;
+  planet: string;
+  moon: string;
+}
+
 export interface ProjectInfo {
   name: string;
   path: string;
@@ -74,8 +81,8 @@ export class ProjectState {
     await this.opened();
   }
 
-  async createWorld(width: number): Promise<void> {
-    await request(`${BASE}:create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width }) });
+  async createWorld(width: number, names: WorldNames | null = null): Promise<void> {
+    await request(`${BASE}:create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width, names }) });
     this.info.update((info) => info && { ...info, has_world: true, has_map: true });
     this.needsWorld.set(false);
     await this.opened();
@@ -84,11 +91,6 @@ export class ProjectState {
   async startMaps(width: number): Promise<void> {
     await request(`${BASE}/maps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width }) });
     this.info.update((info) => info && { ...info, has_map: true });
-  }
-
-  async trySample(): Promise<void> {
-    this.welcome.set(false);
-    await this.loadSample();
   }
 
   private async opened(): Promise<void> {

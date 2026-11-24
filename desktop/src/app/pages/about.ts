@@ -13,7 +13,7 @@ interface Health {
 
 const REPOSITORY = "https://codeberg.org/schobernoise/shamash";
 const FONTS: [string, string][] = [
-  ["Geist", "fonts/LICENSE-Geist.txt"],
+  ["Space Grotesk", "fonts/LICENSE-SpaceGrotesk.txt"],
   ["Instrument Serif", "fonts/LICENSE-InstrumentSerif.txt"],
   ["IBM Plex Mono", "fonts/LICENSE-IBMPlex.txt"],
 ];

@@ -83,6 +83,7 @@ const SYSTEM_LENSES = [
         @for (group of groups(); track group[0].entity.id) {
           <span class="group">
             @for (o of group; track o.entity.id) {
+              @if (!(mode() === "phi" && o.kind === "star")) {
               <span class="body-wrap">
                 <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()"
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
@@ -102,6 +103,7 @@ const SYSTEM_LENSES = [
                   </span>
                 }
               </span>
+              }
             }
           </span>
         }
@@ -126,16 +128,24 @@ const SYSTEM_LENSES = [
 
     @if (placing(); as p) {
       <div class="sheet body-sheet">
-        <h2>{{ p.type === "Star" ? "New solar system" : "New stellar object" }}</h2>
-        @if (p.type !== "Star") {
-          <div class="choices">
-            @for (option of placements(); track option.label) {
-              <button class="sh-chip" [attr.aria-pressed]="option.label === p.label" (click)="placing.set(option)">{{ option.label }}</button>
+        @if (p.type === "Star") {
+          <h2>New solar system</h2>
+        } @else {
+          <h2 class="new-line">new
+            <select class="pill" aria-label="Type" (change)="placeType($any($event.target).value)">
+              <option value="Planet" [selected]="p.type === 'Planet'">Planet</option>
+              @if (planets().length) { <option value="Moon" [selected]="p.type === 'Moon'">Moon</option> }
+            </select>
+            @if (p.type === "Moon") {
+              of
+              <select class="pill" aria-label="Planet" (change)="placeParent($any($event.target).value)">
+                @for (planet of planets(); track planet.entity.id) { <option [value]="planet.entity.id" [selected]="planet.entity.id === p.parent">{{ planet.name }}</option> }
+              </select>
             }
-          </div>
+          </h2>
         }
-        @for (option of [p]; track option.label) {
-          <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" (closed)="placed()" />
+        @for (option of [p]; track option.type + option.parent) {
+          <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" [head]="p.type === 'Star'" (closed)="placed()" />
         }
       </div>
     }
@@ -144,8 +154,8 @@ const SYSTEM_LENSES = [
     :host { display: block; position: relative; z-index: 20; }
     .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
     .top button, .top .sh-menu, .top a { app-region: no-drag; }
-    .group { display: flex; gap: 9px; align-items: flex-start; }
-    .sh-bodies { align-items: center; }
+    .group { display: flex; gap: 5px; align-items: flex-start; }
+    .sh-bodies { align-items: center; gap: 30px; }
     .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
     .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
     .body-wrap { position: relative; display: grid; justify-items: center; }
@@ -162,7 +172,9 @@ const SYSTEM_LENSES = [
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
     .body-sheet { top: 76px; left: 120px; right: auto; position: absolute; max-height: calc(100vh - 100px); }
-    .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+    .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
+    .pill { font: inherit; font-size: 15px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 8px; }
+    .pill option { color: var(--ink); background: var(--surface-raised); }
   `,
 })
 export class TopEdge {
@@ -205,6 +217,19 @@ export class TopEdge {
     }
     return groups;
   });
+  protected readonly planets = computed(() => this.objects().filter((o) => o.kind === "planet"));
+
+  protected placeType(type: string): void {
+    const star = this.star();
+    if (type === "Planet" && star) this.placing.set({ label: "", type, parent: star.id, parentType: "Star" });
+    const planet = this.planets().find((o) => o.entity.id === this.bodyId()) ?? this.planets()[0];
+    if (type === "Moon" && planet) this.placing.set({ label: "", type, parent: planet.entity.id, parentType: "Planet" });
+  }
+
+  protected placeParent(parent: string): void {
+    this.placing.update((p) => p && { ...p, parent });
+  }
+
   protected readonly placements = computed<Placement[]>(() => {
     const selected = this.objects().find((o) => o.entity.id === this.bodyId());
     const star = this.star();

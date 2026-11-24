@@ -14,8 +14,8 @@ const CX = W / 2;
 const CY = H / 2;
 const GRID_KPC = 300;
 const EXTENT_MARGIN = 1.15;
-const PLANE_PX = 240;
-const Z_PX = 120;
+const PLANE_PX = 180;
+const Z_PX = PLANE_PX * 0.933;
 const LABEL_WIDTH_PX = 130;
 const LABEL_HEIGHT_PX = 16;
 const LABEL_SHIFTS = [0, 1, -1, 2, -2, 3, -3];
@@ -28,7 +28,7 @@ interface Placed {
   entity: Entity;
   x: number;
   y: number;
-  lift: number;
+  footY: number;
   r: number;
   home: boolean;
   labelY: number;
@@ -38,10 +38,24 @@ function kpc(entity: Entity, key: string): number {
   return numbersOf(entity[key])[0] ?? 0;
 }
 
-function plane(x: number, y: number, extent: number): [number, number] {
-  const u = x / extent;
-  const v = y / extent;
-  return [CX + (u - v) * PLANE_PX * 0.86, CY + (u + v) * PLANE_PX * 0.36];
+function projected(x: number, y: number, z: number, extent: number): [number, number] {
+  const [u, v, w] = [x / extent, y / extent, z / extent];
+  return [CX + (u - v) * PLANE_PX * 0.86, CY + (u + v) * PLANE_PX * 0.36 - w * Z_PX];
+}
+
+function boxEdges(extent: number): { from: [number, number]; to: [number, number]; hidden: boolean }[] {
+  const corners = [-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c) => [a, b, c])));
+  const hiddenCorner = (corner: number[]) => corner.every((sign) => sign < 0);
+  return corners.flatMap((from, i) =>
+    corners
+      .slice(i + 1)
+      .filter((to) => from.filter((sign, axis) => sign !== to[axis]).length === 1)
+      .map((to) => ({
+        from: projected(from[0] * extent, from[1] * extent, from[2] * extent, extent),
+        to: projected(to[0] * extent, to[1] * extent, to[2] * extent, extent),
+        hidden: hiddenCorner(from) || hiddenCorner(to),
+      })),
+  );
 }
 
 function discRadius(entity: Entity): number {
@@ -87,28 +101,30 @@ export class NeighbourhoodLens {
   protected readonly grid = computed(() => {
     const extent = this.extent();
     const lines: { from: [number, number]; to: [number, number] }[] = [];
-    for (let k = -extent; k <= extent; k += GRID_KPC) {
-      lines.push({ from: plane(k, -extent, extent), to: plane(k, extent, extent) });
-      lines.push({ from: plane(-extent, k, extent), to: plane(extent, k, extent) });
+    for (let k = -extent + GRID_KPC; k < extent; k += GRID_KPC) {
+      lines.push({ from: projected(k, -extent, -extent, extent), to: projected(k, extent, -extent, extent) });
+      lines.push({ from: projected(-extent, k, -extent, extent), to: projected(extent, k, -extent, extent) });
     }
     return lines;
   });
-  protected readonly corner = computed(() => plane(this.extent(), this.extent(), this.extent()));
+  protected readonly edges = computed(() => boxEdges(this.extent()));
+  protected readonly corner = computed(() => projected(this.extent(), this.extent(), -this.extent(), this.extent()));
 
   protected readonly placed = computed(() => {
     const byWeight = [...this.galaxies()].sort((a, b) => discRadius(b) - discRadius(a));
     const labelled: [number, number][] = [];
     const placed = byWeight.map((entity): Placed => {
-      const [x, y] = plane(kpc(entity, "x"), kpc(entity, "y"), this.extent());
-      const lift = (kpc(entity, "z") / this.extent()) * Z_PX;
+      const extent = this.extent();
+      const [x, y] = projected(kpc(entity, "x"), kpc(entity, "y"), kpc(entity, "z"), extent);
+      const footY = projected(kpc(entity, "x"), kpc(entity, "y"), -extent, extent)[1];
       const r = discRadius(entity);
-      const [lx, ly] = [x + r + 6, y - lift + 5];
+      const [lx, ly] = [x + r + 6, y + 5];
       const free = (dy: number) => labelled.every(([ox, oy]) => Math.abs(ox - lx) > LABEL_WIDTH_PX || Math.abs(oy - (ly + dy)) >= LABEL_HEIGHT_PX);
       const shift = (LABEL_SHIFTS.find((s) => free(s * LABEL_HEIGHT_PX)) ?? 0) * LABEL_HEIGHT_PX;
       labelled.push([lx, ly + shift]);
-      return { entity, x, y, lift, r, home: isHome(entity), labelY: ly + shift };
+      return { entity, x, y, footY, r, home: isHome(entity), labelY: ly + shift };
     });
-    return placed.sort((a, b) => a.y - b.y);
+    return placed.sort((a, b) => a.footY - b.footY);
   });
 
   protected readonly inputs = computed(() => {

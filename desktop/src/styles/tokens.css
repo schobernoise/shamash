@@ -1,20 +1,20 @@
 @font-face {
-  font-family: Geist;
-  src: url("/fonts/Geist-Light.woff2") format("woff2");
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Light.woff2") format("woff2");
   font-weight: 300;
   font-display: block;
 }
 
 @font-face {
-  font-family: Geist;
-  src: url("/fonts/Geist-Regular.woff2") format("woff2");
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: block;
 }
 
 @font-face {
-  font-family: Geist;
-  src: url("/fonts/Geist-Medium.woff2") format("woff2");
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Medium.woff2") format("woff2");
   font-weight: 500;
   font-display: block;
 }

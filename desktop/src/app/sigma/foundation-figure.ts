@@ -15,6 +15,7 @@ const BODY = { cx: 320, cy: 330, mass: [...pt(320, 330, 400, BODY_MASS_ANGLE), .
 
 const GLOW_EDGE = 0.72;
 const LUMINOSITY_LABEL_ANGLE = 204;
+const RADIUS_ANGLE = 200;
 const LUMINOSITY_LABEL_RADIUS = 284;
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
@@ -44,6 +45,8 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path [attr.d]="s.core" [attr.fill]="s.colour" class="ln" />
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="S.r" class="ln15" />
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
+        <path class="ln" [attr.d]="s.radiusLine" />
+        <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> · {{ fmt(s.radius) }} R☉</text>
         <path class="dim" [attr.d]="s.coreLeader" />
         <text class="note" [attr.x]="S.cx + 196" [attr.y]="S.cy + 215"><tspan class="name">core</tspan> · fusion</text>
         <path class="ln" [attr.d]="s.lumArc" />
@@ -178,6 +181,9 @@ export class FoundationFigure {
       cut: sector(cx, cy, r, 10, 100),
       core: sector(cx, cy, coreR, 10, 100),
       coreLeader: `M${pt(cx, cy, coreR * 0.7, 55).join(" ")}L${cx + 190} ${cy + 210}`,
+      radius: numberOf(e, "radius"),
+      radiusLine: `M${cx} ${cy}L${pt(cx, cy, r, RADIUS_ANGLE).join(" ")}`,
+      radiusLabel: `translate(${pt(cx, cy, r / 2, RADIUS_ANGLE).join(" ")}) rotate(${RADIUS_ANGLE - 180}) translate(0 -6)`,
       lumArc: arcPath(cx, cy, 262, 196, 286),
       lumTicks: arcTicks(cx, cy, 262, 196, 286, 32, 4),
       lumValue: arcPath(cx, cy, 262, 196, lumA),

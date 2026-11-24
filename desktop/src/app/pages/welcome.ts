@@ -24,7 +24,6 @@ import { WorldState } from "../state/world";
           }
         </section>
       }
-      <button class="sample" (click)="run(project.trySample())">Try the sample world</button>
     </div>
   `,
   styles: `
@@ -40,7 +39,6 @@ import { WorldState } from "../state/world";
     section { display: grid; gap: 4px; width: 100%; }
     .recent { all: unset; cursor: pointer; padding: 4px 0; font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recent:hover { color: var(--accent-ink); }
-    .sample { all: unset; cursor: pointer; font-size: 13px; color: var(--accent-ink); text-decoration: underline; }
   `,
 })
 export class Welcome {

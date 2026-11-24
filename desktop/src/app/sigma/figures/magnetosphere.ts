@@ -44,8 +44,8 @@ function rangeOf(entity: Entity, name: string): number[] {
       <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
-        <path class="ln" [attr.d]="f.pauseLeader" />
-        <text class="note" [attr.x]="f.pauseLabel[0]" [attr.y]="f.pauseLabel[1]" text-anchor="end"><tspan class="name">magnetopause standoff</tspan><tspan [attr.x]="f.pauseLabel[0]" dy="24">{{ fmt(f.standoff) }} R⊕</tspan></text>
+        <path id="pause-label-path" [attr.d]="f.pauseLabelPath" fill="none" />
+        <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         @if (f.bow !== null) {
           <path class="dim" [attr.d]="f.shockLeader" />
           <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]" text-anchor="end"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
@@ -129,8 +129,7 @@ export class MagnetosphereFigure {
       pressure: pressure === null ? null : pressure * 1e9,
       pause: `M${CX + 560} ${CY - mp * 1.7}C${CX - mp * 0.4} ${CY - mp * 1.6} ${CX - mp * 1.02} ${CY - mp * 0.9} ${CX - mp} ${CY}S${CX - mp * 0.4} ${CY + mp * 1.6} ${CX + 560} ${CY + mp * 1.7}`,
       shock: `M${CX + 560} ${CY - bs * 1.9}C${CX - bs * 0.45} ${CY - bs * 1.75} ${CX - bs * 1.02} ${CY - bs * 0.9} ${CX - bs} ${CY}S${CX - bs * 0.45} ${CY + bs * 1.75} ${CX + 560} ${CY + bs * 1.9}`,
-      pauseLeader: `M${CX - mp} ${CY - 8}L${CX - mp - 30} ${CY - 120}`,
-      pauseLabel: [CX - mp - 36, CY - 115],
+      pauseLabelPath: `M${CX - mp} ${CY}C${CX - mp * 1.02} ${CY - mp * 0.9} ${CX - mp * 0.4} ${CY - mp * 1.6} ${CX + 560} ${CY - mp * 1.7}`,
       shockLeader: `M${CX - bs} ${CY + 30}L${CX - bs - 40} ${CY + 150}`,
       shockLabel: [CX - bs - 46, CY + 155],
       night: `M${CX} ${CY - pr}a${pr} ${pr} 0 0 1 0 ${2 * pr}z`,

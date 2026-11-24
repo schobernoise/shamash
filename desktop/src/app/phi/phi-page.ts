@@ -1,5 +1,6 @@
 import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
+import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
 import type Feature from "ol/Feature";
@@ -19,6 +20,7 @@ import {
   readVariants,
   readWells,
   writeWells,
+  layerUrl,
   type BodyInfo,
   type LayerInfo,
   type ProjectInfo,
@@ -65,17 +67,45 @@ const COLOUR_TOKEN: Record<string, string> = {
   ink: "--ink",
 };
 
-function isometricPlane() {
-  const [w, h, step, lines] = [220, 110, 28, 4];
-  const [top, right, bottom, left] = [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
-  const at = (a: number[], b: number[], t: number) => `${a[0] + (b[0] - a[0]) * t} ${a[1] + (b[1] - a[1]) * t}`;
-  const hatch = Array.from({ length: lines - 1 }, (_, k) => (k + 1) / lines)
-    .flatMap((t) => [`M${at(left, top, t)}L${at(bottom, right, t)}`, `M${at(top, right, t)}L${at(left, bottom, t)}`])
-    .join("");
-  return { w, h, step, hatch, outline: `M${top.join(" ")}L${right.join(" ")}L${bottom.join(" ")}L${left.join(" ")}Z` };
+function obliquePlane() {
+  const [side, depth, skew, step, lines] = [200, 52, 60, 64, 4];
+  const at = (u: number, v: number) => `${u * side + v * skew} ${v * depth}`;
+  const fractions = Array.from({ length: lines - 1 }, (_, k) => (k + 1) / lines);
+  const hatch = fractions.flatMap((t) => [`M${at(t, 0)}L${at(t, 1)}`, `M${at(0, t)}L${at(1, t)}`]).join("");
+  return {
+    w: side + skew,
+    h: depth,
+    step,
+    hatch,
+    outline: `M${at(0, 0)}L${at(1, 0)}L${at(1, 1)}L${at(0, 1)}Z`,
+    imageTransform: `matrix(${side} 0 ${skew} ${depth} 0 0)`,
+    dot: [side + skew / 2 - 12, depth / 2],
+  };
 }
 
-const PLANE = isometricPlane();
+const PLANE = obliquePlane();
+const THUMBNAIL_WIDTH = 512;
+
+function thumbnail(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [THUMBNAIL_WIDTH, THUMBNAIL_WIDTH / 2];
+      canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    image.onerror = () => reject(new Error(`could not load ${url}`));
+    image.src = url;
+  });
+}
+
+const VIEW_ICONS: Record<ViewName, string> = {
+  equirectangular: '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1.5" y="4.5" width="15" height="9" rx="1" /></svg>',
+  "north-polar": '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><path d="M9 2v4" /></svg>',
+  "south-polar": '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><path d="M9 12v4" /></svg>',
+  globe: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><ellipse cx="9" cy="9" rx="3" ry="7" /><path d="M2 9h14" /></svg>',
+};
 
 @Component({
   selector: "sh-phi",
@@ -100,13 +130,18 @@ const PLANE = isometricPlane();
         <svg class="defs" aria-hidden="true"><defs><linearGradient id="half-accent"><stop offset="0.5" stop-color="var(--accent)" /><stop offset="0.5" stop-color="var(--ground)" /></linearGradient></defs></svg>
         <div class="sh-layers" role="group" aria-label="Layers" [style.height.px]="PLANE.h + (stackTopDown().length - 1) * PLANE.step">
           @for (s of stackTopDown(); track s.layer.id; let i = $index) {
-            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [shTip]="s.title" [style.z-index]="stackTopDown().length - i" (click)="pick(s.layer.id)">
+            <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [attr.aria-label]="s.title" [style.z-index]="stackTopDown().length - i" (click)="pick(s.layer.id)">
               <svg [attr.viewBox]="'0 0 ' + PLANE.w + ' ' + PLANE.h" aria-hidden="true">
                 <path class="plane" [attr.d]="PLANE.outline" />
-                <path class="hatch" [attr.d]="PLANE.hatch" />
-                <circle [class]="'dot ' + s.dot" [attr.cx]="PLANE.w - 10" [attr.cy]="PLANE.h / 2" r="3.5" />
+                @if (planeImages()[s.layer.id]; as image) {
+                  <image [attr.href]="image" x="0" y="0" width="1" height="1" preserveAspectRatio="none" [attr.transform]="PLANE.imageTransform" />
+                } @else {
+                  <path class="hatch" [attr.d]="PLANE.hatch" />
+                }
+                <path class="rim" [attr.d]="PLANE.outline" />
+                <circle [class]="'dot ' + s.dot" [attr.cx]="PLANE.dot[0]" [attr.cy]="PLANE.dot[1]" r="3.5" />
               </svg>
-              <span class="label"><span class="sh-micro">{{ s.layer.name }}</span></span>
+              <span class="label"><span class="sh-micro">{{ s.layer.name }}</span>@if (s.state) {<span class="sh-micro state">{{ s.state }}</span>}</span>
             </button>
           }
           @if (chosenIndex() >= 0) {
@@ -122,6 +157,7 @@ const PLANE = isometricPlane();
           <div class="mapbox">
             <div #map class="olmap"></div>
             <span class="mapbadge sh-micro">{{ badge() }}</span>
+            <span class="cursor sh-micro">{{ cursorText() }}</span>
             @if (jobs.running()) {
               <div class="building"><i [style.width.%]="progress()"></i></div>
             }
@@ -146,12 +182,16 @@ const PLANE = isometricPlane();
               </div>
             }
             @if (jobs.running()) { <button class="sh-button" (click)="jobs.cancel()">Cancel</button> }
-            <span class="spacer"></span>
             <div class="sh-grid multi" role="group" aria-label="Layer lenses">
               @for (lens of lenses(); track lens.name) {
-                <button class="sh-cell lens sh-micro" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
+                <button class="sh-cell lens" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
               } @empty {
                 <span class="sh-micro faint pad">nothing to show yet</span>
+              }
+            </div>
+            <div class="sh-grid views" shGrid role="group" aria-label="View">
+              @for (v of VIEWS; track v) {
+                <button class="sh-cell" [attr.aria-pressed]="view() === v" [attr.aria-label]="v" [innerHTML]="VIEW_ICONS[v]" (click)="view.set(v)"></button>
               }
             </div>
           </div>
@@ -287,13 +327,6 @@ const PLANE = isometricPlane();
           <button class="sh-button" (click)="assembling.set('photoshop')">Photoshop <span class="sh-micro">map.psd{{ body()?.painter === "photoshop" ? " · paints" : "" }}</span></button>
         </section>
 
-        <div class="group">
-          <span class="sh-micro">View</span>
-          <div class="row-buttons">
-            @for (v of VIEWS; track v) { <button class="sh-chip" [attr.aria-pressed]="view() === v" (click)="view.set(v)">{{ v }}</button> }
-          </div>
-          <span class="sh-micro">{{ cursorText() }}</span>
-        </div>
       </aside>
     </div>
 
@@ -371,10 +404,12 @@ const PLANE = isometricPlane();
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
     .defs { position: absolute; width: 0; height: 0; }
-    .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+    .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
-    .bottombar .spacer { flex: 1; pointer-events: none; }
-    .bottombar .sh-cell { min-width: 40px; }
+    .bottombar .sh-cell { min-width: 40px; padding: 0 9px; font: 600 11px var(--font-ui); }
+    .views .sh-cell { min-width: 34px; }
+    .views ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+    .cursor { position: absolute; right: 14px; bottom: 60px; color: var(--ink-dim); pointer-events: none; }
     .sh-pill.warn { color: var(--warn); }
     .sh-layer .label { align-items: baseline; }
     .moment { min-width: 7ch; text-align: right; }
@@ -401,6 +436,10 @@ export class PhiPage {
   protected readonly variants = signal<Variants | null>(null);
   protected readonly settings = signal<Settings | null>(null);
   protected readonly view = signal<ViewName>("equirectangular");
+  private readonly globeCentre = signal<[number, number]>([0, 0]);
+  protected readonly VIEW_ICONS = Object.fromEntries(
+    Object.entries(VIEW_ICONS).map(([view, svg]) => [view, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
+  ) as Record<ViewName, SafeHtml>;
   protected readonly basemap = signal<string | null>(null);
   protected readonly shown = signal<ReadonlySet<string>>(new Set());
   protected readonly editing = signal<string | null>(null);
@@ -454,7 +493,8 @@ export class PhiPage {
 
   private readonly showKey = computed(() => {
     const [project, body] = [this.project(), this.body()];
-    return project && body ? `${project.name}/${body.id}/${this.view()}` : "";
+    const centre = this.view() === "globe" ? `/${this.globeCentre().join(",")}` : "";
+    return project && body ? `${project.name}/${body.id}/${this.view()}${centre}` : "";
   });
   protected readonly body = computed<BodyInfo | null>(() => {
     const project = this.project();
@@ -470,13 +510,33 @@ export class PhiPage {
   protected readonly next = computed(() => Math.max(0, ...this.numbers()) + 1);
   protected readonly states = signal<StepState[]>([]);
   protected readonly layerState = computed(() => this.stateOf(this.layer()));
+  protected readonly planeImages = signal<Record<string, string>>({});
+  private readonly thumbnails = new Map<string, Promise<string>>();
+
+  private loadPlaneImages(project: ProjectInfo, body: BodyInfo): void {
+    for (const stack of STACK) {
+      const rasters = lensesOf(stack, body.layers).filter((l) => l.kind === "raster");
+      const raster = rasters.find((l) => BASEMAP_PREFERENCE.includes(l.name)) ?? rasters[0];
+      if (!raster) {
+        this.planeImages.update((images) => ({ ...images, [stack.id]: "" }));
+        continue;
+      }
+      const url = layerUrl(project, body, "raster", raster.name);
+      if (!this.thumbnails.has(url)) this.thumbnails.set(url, thumbnail(url));
+      this.thumbnails
+        .get(url)!
+        .then((image) => this.planeImages.update((images) => ({ ...images, [stack.id]: image })))
+        .catch((error: Error) => this.message.set(error.message));
+    }
+  }
+
   protected readonly stackTopDown = computed(() =>
     [...STACK].reverse().map((layer) => {
       const numbers = this.variants()?.steps[layer.id]?.numbers ?? [];
       const state = this.stateOf(layer.id);
       const built = layer.variants ? (numbers.length ? `${numbers.length} variant${numbers.length > 1 ? "s" : ""} built` : "Not built yet") : layer.name;
       const title = state ? `${built} · ${state.state}${state.reason ? ": " + state.reason : ""}` : built;
-      return { layer, title, dot: this.dotOf(layer.id, state, numbers.length > 0) };
+      return { layer, title, state: state?.state ?? "", dot: this.dotOf(layer.id, state, numbers.length > 0) };
     }),
   );
 
@@ -583,6 +643,7 @@ export class PhiPage {
         selected: (feature) => this.select(feature),
         failed: (error) => this.message.set(error.message),
         cursor: (at) => this.cursor.set(at),
+        recentred: (at) => this.globeCentre.set(at),
       });
       const theme = new MutationObserver(() => this.editor?.themeChanged());
       theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -969,6 +1030,7 @@ export class PhiPage {
     const editor = this.editor;
     if (!editor) return;
     editor.refresh(body);
+    this.loadPlaneImages(this.project()!, body);
     const names = new Set(body.layers.map((l) => l.name));
     if (!this.basemap() || !names.has(this.basemap()!)) {
       this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
@@ -981,12 +1043,13 @@ export class PhiPage {
 
   private show(project: ProjectInfo, body: BodyInfo, view: ViewName): void {
     const editor = this.editor!;
-    this.shownKey = `${project.name}/${body.id}/${view}`;
+    this.shownKey = untracked(this.showKey);
+    this.loadPlaneImages(project, body);
     const print = this.watch.fingerprint();
     this.watched = print ? JSON.stringify(print.bodies[body.id] ?? null) : null;
     const names = new Set(body.layers.map((l) => l.name));
     if (!this.basemap() || !names.has(this.basemap()!)) this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
-    editor.show(project, body, view);
+    editor.show(project, body, view, this.globeCentre());
     editor.setBasemap(this.basemap());
     for (const layer of body.layers) {
       const visible = this.shown().has(layer.name);

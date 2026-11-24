@@ -4,6 +4,7 @@ import io
 import os
 import re
 import threading
+import unicodedata
 from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List
@@ -79,20 +80,80 @@ def save_world(if_match: str | None, text: str) -> str:
         return etag(world)
 
 
-def create_world(width: int | None) -> str:
+SEED_IDS = {"galaxy": "milky_way", "star": "sol", "planet": "earth", "moon": "earth_moon_1"}
+SAMPLED_ROLES = ("planet", "moon")
+
+
+def id_from_name(name: str) -> str:
+    folded = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", folded.lower()).strip("_")
+
+
+def renamed_ids(names: Dict[str, str]) -> Dict[str, str]:
+    ids = {role: id_from_name(names[role]) for role in SEED_IDS}
+    unnamed = [role for role, new_id in ids.items() if not new_id]
+    if unnamed:
+        raise srv.errors.NamesRejectedError(
+            "the {} needs a name with a letter or digit".format(" and the ".join(unnamed))
+        )
+    star, planet = ids["star"], ids["planet"]
+    renames = {
+        **{SEED_IDS[role]: new_id for role, new_id in ids.items()},
+        "solar_stable_habitable_orbit": star + "_stable_habitable_orbit",
+        "earth_stable_orbit_1": planet + "_stable_orbit_1",
+        **{"earth_" + part: planet + "_" + part for part in ("atmosphere", "biosphere", "magnetosphere", "tectonics")},
+    }
+    taken = [new_id for new_id in set(renames.values()) if list(renames.values()).count(new_id) > 1]
+    if taken:
+        raise srv.errors.NamesRejectedError(
+            "two names give the same id: {}".format(", ".join(sorted(taken)))
+        )
+    return renames
+
+
+def create_world(width: int | None, names: Dict[str, str] | None = None) -> str:
     directory = open_project()
+    world = _world_file(directory)
+    renames = renamed_ids(names) if names else {}
     with _writes:
         if directory.exists() and any(directory.iterdir()):
             raise srv.errors.ProjectNotEmptyError(directory.name)
-        if width is None:
+        if width is None and names is None:
             directory.mkdir(parents=True, exist_ok=True)
-            sh.services.BaseService.new_world(_world_file(directory))
-            return etag(_world_file(directory))
+            sh.services.BaseService.new_world(world)
+            return etag(world)
         with sh.god.scope(), redirect_stdout(io.StringIO()):
-            sh.services.Worldloader().load(sh.services.BaseService.default_world_path())
-            planet = sh.god.summons_all_of_type(sh.models.Planet)[0]
-            sh.services.CartographyService().init_project(planet._id, directory, width=width)
-        return etag(_world_file(directory))
+            loader = sh.services.Worldloader()
+            loader.load(sh.services.BaseService.default_world_path())
+            if names:
+                _name_world(loader, directory.name, names, renames)
+                directory.mkdir(parents=True, exist_ok=True)
+                loader.export(world)
+            if width is not None:
+                planet = sh.god.summons_all_of_type(sh.models.Planet)[0]
+                sh.services.CartographyService().init_project(
+                    planet._id,
+                    directory,
+                    world_path=world if names else None,
+                    width=width,
+                    samples_of={renames[SEED_IDS[role]]: SEED_IDS[role] for role in SAMPLED_ROLES} if names else None,
+                )
+        return etag(world)
+
+
+def _name_world(loader, world_name: str, names: Dict[str, str], renames: Dict[str, str]) -> None:
+    edit = sh.services.EditService()
+    sh.services.neighbourhood.add_local_group()
+    for galaxy in sh.god.summons_all_of_type(sh.models.Galaxy):
+        if galaxy._id != SEED_IDS["galaxy"]:
+            edit.delete(galaxy._id)
+    for number, old_id in enumerate(renames):
+        edit.rename(old_id, "renaming_{}".format(number))
+    for number, new_id in enumerate(renames.values()):
+        edit.rename("renaming_{}".format(number), new_id)
+    for role, name in names.items():
+        sh.god.summons(renames[SEED_IDS[role]]).name = name
+    loader.world_name = world_name
 
 
 def start_maps(width: int) -> List[str]:

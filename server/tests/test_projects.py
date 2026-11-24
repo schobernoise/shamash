@@ -4,6 +4,8 @@ import os
 import shutil
 import tempfile
 import unittest
+
+import yaml
 from pathlib import Path
 from unittest import mock
 
@@ -415,6 +417,36 @@ class OpenProject(unittest.TestCase):
         self.assertEqual(sh.services.cartography.read_manifest(self.root / "new")["bodies"]["earth"]["width"], 720)
         refused = self.client.post("/v1/project:create")
         self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (409, "PROJECT_NOT_EMPTY"))
+
+    def test_create_with_names_renames_the_seed_and_maps_the_new_ids(self):
+        self.open(self.root / "Mesosania")
+        names = {"galaxy": "Weltenrad", "star": "Šamaš", "planet": "Ea Prime", "moon": "Luna"}
+        created = self.client.post("/v1/project:create", json={"width": 720, "names": names})
+        self.assertEqual(created.status_code, 201)
+        world = yaml.safe_load((self.root / "Mesosania" / "world.yml").read_text(encoding="utf-8"))["world"]
+        entities = {entity["id"]: entity for entity in world["entities"]}
+        self.assertEqual(world["name"], "Mesosania")
+        self.assertEqual(
+            sorted(entities),
+            sorted(["weltenrad", "samas", "ea_prime", "luna", "samas_stable_habitable_orbit", "ea_prime_stable_orbit_1",
+                    "ea_prime_atmosphere", "ea_prime_biosphere", "ea_prime_magnetosphere", "ea_prime_tectonics"]),
+        )
+        self.assertEqual([entities[i]["name"] for i in ("weltenrad", "samas", "ea_prime", "luna")], list(names.values()))
+        self.assertEqual((entities["samas"]["parent_galaxy"], entities["ea_prime"]["parent_star"], entities["luna"]["parent_planet"]), ("weltenrad", "samas", "ea_prime"))
+        self.assertEqual(entities["ea_prime_atmosphere"]["parent_moon_or_planet"], "ea_prime")
+        self.assertEqual(sh.services.cartography.mapped_bodies(self.root / "Mesosania"), ["ea_prime", "luna"])
+        self.assertTrue((self.root / "Mesosania" / "ATTRIBUTION.md").is_file())
+
+    def test_create_refuses_names_without_letters_or_with_one_id(self):
+        self.open(self.root / "clash")
+        for names, words in (
+            ({"galaxy": "Milky Way", "star": "Sol", "planet": "Moon", "moon": "moon"}, "same id: moon"),
+            ({"galaxy": "Milky Way", "star": " ", "planet": "Earth", "moon": "Moon"}, "the star needs a name"),
+        ):
+            refused = self.client.post("/v1/project:create", json={"width": 720, "names": names})
+            self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "NAMES_REJECTED"))
+            self.assertIn(words, refused.json()["error"]["message"])
+        self.assertFalse((self.root / "clash").exists())
 
     def test_create_without_a_width_writes_only_the_world(self):
         self.open(self.root / "plain")

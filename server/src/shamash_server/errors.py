@@ -302,6 +302,16 @@ class UnknownPreviewError(sh.core.exceptions.AppError):
         )
 
 
+class NamesRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            message=reason,
+            error_code="NAMES_REJECTED",
+            status_code=PROJECTS + 13,
+            log_level=logging.DEBUG,
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -336,6 +346,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     VariantNotFoundError: 404,
     SettingRejectedError: 422,
     PhaseRejectedError: 422,
+    NamesRejectedError: 422,
     JobRunningError: 409,
     JobNotFoundError: 404,
     JobNotRunningError: 409,

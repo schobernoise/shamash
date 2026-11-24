@@ -120,9 +120,23 @@ class RevisionList(BaseModel):
     revisions: List[RevisionSummary]
 
 
-class NewProject(BaseModel):
-    """How a new project's maps start."""
+class NewNames(BaseModel):
+    """The names a new world gives the seed's galaxy, star, planet and moon; ids are made from them."""
 
+    galaxy: str
+    star: str
+    planet: str
+    moon: str
+
+
+class NewProject(BaseModel):
+    """How a new project's world and maps start."""
+
+    names: NewNames | None = Field(
+        default=None,
+        description="Rename the seed's Milky Way, Sol, Earth and Moon. Left out: "
+        "the seed world as it is, without a galaxy.",
+    )
     width: int | None = Field(
         default=None,
         ge=512,

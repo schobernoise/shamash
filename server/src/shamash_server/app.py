@@ -129,9 +129,9 @@ def _serve_web(app: FastAPI, root: Path) -> None:
         if path == "docs":
             return RedirectResponse("/docs/")
         file = (root / path).resolve()
-        if file.is_file() and file.is_relative_to(root):
+        if file.is_file() and file.is_relative_to(root) and file != index:
             return FileResponse(file)
-        return FileResponse(index)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

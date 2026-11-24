@@ -1417,9 +1417,10 @@ async def save_project_world(request: Request) -> Response:
     },
 )
 async def create_project_world(body: srv.schemas.NewProject | None = None) -> Response:
-    """Start a project in the empty folder: the seed world as world.yml and, with a width, maps for its planet and moons as `shamash map init` writes them."""
-    width = (body or srv.schemas.NewProject()).width
-    return _written({"etag": await run_in_threadpool(srv.projects.create_world, width)}, 201)
+    """Start a project in the empty folder: the seed world as world.yml, renamed when names are given, and, with a width, maps for its planet and moons as `shamash map init` writes them."""
+    body = body or srv.schemas.NewProject()
+    names = body.names.model_dump() if body.names else None
+    return _written({"etag": await run_in_threadpool(srv.projects.create_world, body.width, names)}, 201)
 
 
 @v1.post(

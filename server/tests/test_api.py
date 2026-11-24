@@ -1,5 +1,7 @@
 import math
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import yaml
@@ -159,6 +161,22 @@ class Failures(unittest.TestCase):
             body = client.get("/v1/world/default").json()
         self.assertNotIn("secret path", str(body))
         self.assertEqual(body["error"]["code"], "INTERNAL_ERROR")
+
+
+class WebApp(unittest.TestCase):
+    def setUp(self):
+        quiet_logging(self)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "docs").mkdir()
+        (root / "index.html").write_text("<html></html>")
+        (root / "main-abc.js").write_text("")
+        self.enterContext(mock.patch.object(srv.settings, "web_root", str(root)))
+        self.client = TestClient(srv.create_app())
+
+    def test_the_page_is_revalidated_and_its_bundles_are_not(self):
+        for path in ("/", "/sigma/earth/foundation", "/index.html"):
+            self.assertEqual(self.client.get(path).headers.get("cache-control"), "no-cache", path)
+        self.assertIsNone(self.client.get("/main-abc.js").headers.get("cache-control"))
 
 
 class Schema(unittest.TestCase):

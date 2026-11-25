@@ -20,7 +20,7 @@ const LIGHT_TEXT = "#f5f4f1";
         <sh-degree-dial [value]="r.numbers[0] ?? null" />
       } @else {
         <span class="line">
-          <span class="value" [class.sh-pill]="!lead() && !r.invalid" [class.unavailable]="r.invalid" [style.background]="swatch()?.background" [style.color]="swatch()?.text">{{ r.shown }}@if (r.unit) {<small>{{ r.unit }}</small>}</span>
+          <span class="value" [class.sh-pill]="!lead() && !r.invalid" [class.unavailable]="r.invalid" [class.swatch]="!!swatch()" [style.background]="swatch()?.background" [style.color]="swatch()?.text">{{ r.shown }}@if (r.unit) {<small>{{ r.unit }}</small>}</span>
           @if (r.name === "main_star_apparent_brightness" && r.numbers.length) { <sh-sun-glyph [values]="r.numbers" /> }
         </span>
       }
@@ -29,7 +29,7 @@ const LIGHT_TEXT = "#f5f4f1";
       }
     </div>
   `,
-  styles: `.unavailable { color: var(--ink-faint); font-size: 13px; } .value.sh-pill { font-size: 13px; } .line { display: flex; align-items: center; gap: 10px; }`,
+  styles: `.unavailable { color: var(--ink-faint); font-size: 13px; } .value.sh-pill { font-size: 13px; } .value.swatch { box-shadow: inset 0 0 0 1px var(--hair); } .line { display: flex; align-items: center; gap: 10px; }`,
 })
 export class Readout {
   readonly row = input.required<Row>();

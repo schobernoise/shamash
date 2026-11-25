@@ -15,7 +15,7 @@ export const INPUT_GROUPS: Record<string, Groups> = {
   ],
   Planet: [
     ["Body", ["mass", "density"]],
-    ["Surface", ["albedo_bond", "greenhouse_effect", "height_observer"]],
+    ["Surface", ["albedo_bond", "height_observer"]],
     ["Rotation", ["rotation_period", "axial_tilt", "subsolar_longitude"]],
     ["Core", ["core_mass_fraction", "core_density", "core_liquid_fraction"]],
     ["Relations", ["parent_star", "parent_orbit", "moons", "orbits"]],
@@ -63,7 +63,7 @@ export const OUTPUT_GROUPS: Record<string, Groups> = {
   Planet: [
     ["Body", ["radius", "gravity", "surface_gravity", "escape_velocity", "mantle_density"]],
     ["Core and field", ["core_mass", "core_radius", "magnetic_moment", "surface_magnetic_field_equatorial", "surface_magnetic_field_polar"]],
-    ["Under the star", ["main_star_apparent_brightness", "main_star_apparent_magnitude", "main_star_apparent_size", "surface_temperature", "tropic_latitude", "polar_circle_latitude"]],
+    ["Under the star", ["main_star_apparent_brightness", "main_star_apparent_magnitude", "main_star_apparent_size", "greenhouse_effect", "surface_temperature", "tropic_latitude", "polar_circle_latitude"]],
     ["Tides", ["main_star_tidal_forces", "max_total_tidal_forces"]],
     ["Habitability", HABITABILITY],
   ],
@@ -78,7 +78,7 @@ export const OUTPUT_GROUPS: Record<string, Groups> = {
     ["Orientation", ["longitude_of_apoapsis"]],
   ],
   Atmosphere: [
-    ["Composition", ["full_composition", "nitrogen", "atm_molar_mass", "specific_gas_constant"]],
+    ["Composition", ["full_composition", "nitrogen", "atm_molar_mass", "specific_gas_constant", "infrared_optical_depth"]],
     ["Conditions", ["temperature", "atmospheric_density", "scale_height", "sound_speed"]],
     ["Sky", ["sky_color"]],
   ],

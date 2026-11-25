@@ -18,7 +18,7 @@ import { Info } from "./info";
         <label class="row" [shTip]="field.description">
           <span class="sh-micro">
             {{ label(field.name) }}
-            @if (field.description) { · <a [href]="'/docs/#/properties/Settings/' + field.name" target="_blank">docs</a> }
+            @if (field.description) { · <a [href]="'/docs/#/properties/Settings/' + field.name" (click)="$event.preventDefault(); sheets.docs('properties/Settings/' + field.name)">docs</a> }
           </span>
           <input type="text" inputmode="decimal" [id]="'setting-' + field.name" [value]="values()[field.name] ?? ''" (input)="edit(field.name, $any($event.target).value)" />
         </label>
@@ -33,7 +33,7 @@ import { Info } from "./info";
   `,
   styles: `
     .sheet { width: min(520px, calc(100% - 24px)); }
-    input[type="text"] { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 10px; width: 10ch; text-align: right; }
+    input[type="text"] { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 10px; width: 10ch; text-align: right; }
     a { color: inherit; }
     .buttons { display: flex; gap: 8px; }
     .bad { color: var(--bad); }

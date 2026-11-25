@@ -36,6 +36,28 @@ const BOTTOM = 34;
 const INNER_W = W - LEFT - RIGHT;
 const INNER_H = H - TOP - BOTTOM;
 const BRACKET_SPACE = 52;
+const WHOLE: Frame = { x: [0, 1], y: [0, 1] };
+const ZOOM_STEP = 1.2;
+const NARROWEST = 0.02;
+const WIDEST = 6;
+const GRAB_RADIUS = 12;
+const CLICK_SLOP = 3;
+const DOUBLE_CLICK_MS = 250;
+
+interface Frame {
+  x: [number, number];
+  y: [number, number];
+}
+
+function zoomed([from, to]: [number, number], at: number, factor: number): [number, number] {
+  const width = Math.min(WIDEST, Math.max(NARROWEST, (to - from) * factor));
+  const scale = width / (to - from);
+  return [at - (at - from) * scale, at + (to - at) * scale];
+}
+
+function visible(span: SpanSpec, [from, to]: [number, number]): SpanSpec {
+  return { ...span, low: valueAt(from, span), high: valueAt(to, span) };
+}
 
 function valueAt(share: number, span: SpanSpec): number {
   return span.scale === "log"
@@ -68,8 +90,9 @@ function tickLabel(value: number, span: SpanSpec): string {
 @Component({
   selector: "sh-xy-pad",
   template: `
-    <svg [attr.viewBox]="'0 0 ' + W + ' ' + (H + (bracket() ? BRACKET_SPACE : 0))" tabindex="0" (click)="click($event)" (mousemove)="hover($event)"
-         (mouseleave)="info.set('')" (keydown)="key($event)">
+    <svg [attr.viewBox]="'0 0 ' + W + ' ' + (H + (bracket() ? BRACKET_SPACE : 0))" tabindex="0" [class]="grabbing() ?? 'idle'"
+         (pointerdown)="press($event)" (pointermove)="move($event)" (pointerup)="release($event)" (pointercancel)="grabbing.set(null)"
+         (dblclick)="reset()" (wheel)="wheel($event)" (mouseleave)="info.set('')" (keydown)="key($event)">
       <defs>
         <clipPath id="pad-area"><rect [attr.x]="LEFT" [attr.y]="TOP" [attr.width]="INNER_W" [attr.height]="INNER_H" /></clipPath>
       </defs>
@@ -130,6 +153,13 @@ function tickLabel(value: number, span: SpanSpec): string {
       max-width: 760px;
       cursor: crosshair;
       outline: none;
+      touch-action: none;
+    }
+    svg.star {
+      cursor: grabbing;
+    }
+    svg.pan {
+      cursor: move;
     }
     svg:focus .frame {
       stroke: var(--accent);
@@ -245,24 +275,43 @@ export class XyPad {
   readonly pickedReference = output<number>();
 
   protected readonly info = signal("");
+  protected readonly grabbing = signal<"star" | "pan" | null>(null);
+  private readonly frame = signal<Frame>(WHOLE);
+  private pressedAt: { x: number; y: number; frame: Frame; moved: boolean } | null = null;
+  private pendingClick: ReturnType<typeof setTimeout> | null = null;
 
   private px(x: number): number {
-    const share = shareOf(x, this.xSpan());
+    const [from, to] = this.frame().x;
+    const share = (shareOf(x, this.xSpan()) - from) / (to - from);
     return LEFT + (this.xReversed() ? 1 - share : share) * INNER_W;
   }
 
   private py(y: number): number {
-    return TOP + (1 - shareOf(y, this.ySpan())) * INNER_H;
+    const [from, to] = this.frame().y;
+    return TOP + (1 - (shareOf(y, this.ySpan()) - from) / (to - from)) * INNER_H;
+  }
+
+  private xShareAt(px: number): number {
+    const [from, to] = this.frame().x;
+    const u = (px - LEFT) / INNER_W;
+    return from + (this.xReversed() ? 1 - u : u) * (to - from);
+  }
+
+  private yShareAt(py: number): number {
+    const [from, to] = this.frame().y;
+    return from + (1 - (py - TOP) / INNER_H) * (to - from);
   }
 
   private placed = <T extends PadPoint>(p: T) => ({ ...p, px: this.px(p.x), py: this.py(p.y) });
 
-  protected readonly xTicks = computed(() =>
-    ticks(this.xSpan()).map((v) => ({ at: this.px(v), label: tickLabel(v, this.xSpan()) })),
-  );
-  protected readonly yTicks = computed(() =>
-    ticks(this.ySpan()).map((v) => ({ at: this.py(v), label: tickLabel(v, this.ySpan()) })),
-  );
+  protected readonly xTicks = computed(() => {
+    const span = visible(this.xSpan(), this.frame().x);
+    return ticks(span).map((v) => ({ at: this.px(v), label: tickLabel(v, span) }));
+  });
+  protected readonly yTicks = computed(() => {
+    const span = visible(this.ySpan(), this.frame().y);
+    return ticks(span).map((v) => ({ at: this.py(v), label: tickLabel(v, span) }));
+  });
   private readonly placedCurve = computed(() => this.curve().map(this.placed));
   protected readonly curvePath = computed(() =>
     this.placedCurve().map((p, i) => `${i ? "L" : "M"}${p.px.toFixed(1)},${p.py.toFixed(1)}`).join(""),
@@ -277,7 +326,10 @@ export class XyPad {
     if (!this.highlightLabel() || !lit.length) return null;
     const [first, last] = [lit[0], lit[lit.length - 1]];
     const [left, right] = first.px < last.px ? [first, last] : [last, first];
-    return { x0: left.px, y0: left.py, x1: right.px, y1: right.py };
+    const inside = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+    const [x0, x1] = [inside(left.px, LEFT, LEFT + INNER_W), inside(right.px, LEFT, LEFT + INNER_W)];
+    if (x1 - x0 < 1) return null;
+    return { x0, y0: inside(left.py, TOP, TOP + INNER_H), x1, y1: inside(right.py, TOP, TOP + INNER_H) };
   });
   protected readonly placedReferences = computed(() =>
     this.references()
@@ -315,8 +367,63 @@ export class XyPad {
     return best;
   }
 
-  protected click(event: MouseEvent): void {
+  protected press(event: PointerEvent): void {
+    if (event.button !== 0) return;
     const { x, y } = this.local(event);
+    const point = this.placedPoint();
+    const onStar = !!point && Math.hypot(point.px - x, point.py - y) <= GRAB_RADIUS;
+    (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+    this.pressedAt = { x, y, frame: this.frame(), moved: false };
+    this.grabbing.set(onStar ? "star" : "pan");
+  }
+
+  protected move(event: PointerEvent): void {
+    const pressed = this.pressedAt;
+    const mode = this.grabbing();
+    if (!pressed || !mode) return this.hover(event);
+    const { x, y } = this.local(event);
+    if (!pressed.moved && Math.hypot(x - pressed.x, y - pressed.y) < CLICK_SLOP) return;
+    pressed.moved = true;
+    if (mode === "star") {
+      const { index, t } = this.nearestOnCurve(x, y);
+      this.pickedOnCurve.emit({ index, t });
+      this.info.set(this.curve()[t < 0.5 ? index : index + 1].label ?? "");
+      return;
+    }
+    const { x: [x0, x1], y: [y0, y1] } = pressed.frame;
+    const dx = ((x - pressed.x) / INNER_W) * (x1 - x0) * (this.xReversed() ? 1 : -1);
+    const dy = ((y - pressed.y) / INNER_H) * (y1 - y0);
+    this.frame.set({ x: [x0 + dx, x1 + dx], y: [y0 + dy, y1 + dy] });
+  }
+
+  protected release(event: PointerEvent): void {
+    const pressed = this.pressedAt;
+    this.pressedAt = null;
+    this.grabbing.set(null);
+    if (!pressed || pressed.moved) return;
+    const at = this.local(event);
+    if (this.pendingClick) clearTimeout(this.pendingClick);
+    this.pendingClick = setTimeout(() => {
+      this.pendingClick = null;
+      this.click(at);
+    }, DOUBLE_CLICK_MS);
+  }
+
+  protected reset(): void {
+    if (this.pendingClick) clearTimeout(this.pendingClick);
+    this.pendingClick = null;
+    this.frame.set(WHOLE);
+  }
+
+  protected wheel(event: WheelEvent): void {
+    event.preventDefault();
+    const { x, y } = this.local(event);
+    const factor = event.deltaY > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+    const frame = this.frame();
+    this.frame.set({ x: zoomed(frame.x, this.xShareAt(x), factor), y: zoomed(frame.y, this.yShareAt(y), factor) });
+  }
+
+  private click({ x, y }: { x: number; y: number }): void {
     const hit = this.placedReferences().findIndex((ref) => !ref.hollow && Math.hypot(ref.px - x, ref.py - y) <= 6);
     if (hit >= 0) {
       this.pickedReference.emit(hit);
@@ -327,10 +434,8 @@ export class XyPad {
       this.pickedOnCurve.emit({ index, t });
       return;
     }
-    const xs = (x - LEFT) / INNER_W;
-    const ys = 1 - (y - TOP) / INNER_H;
-    if (xs < 0 || xs > 1 || ys < 0 || ys > 1) return;
-    this.picked.emit({ x: valueAt(this.xReversed() ? 1 - xs : xs, this.xSpan()), y: valueAt(ys, this.ySpan()) });
+    if (x < LEFT || x > LEFT + INNER_W || y < TOP || y > TOP + INNER_H) return;
+    this.picked.emit({ x: valueAt(this.xShareAt(x), this.xSpan()), y: valueAt(this.yShareAt(y), this.ySpan()) });
   }
 
   protected hover(event: MouseEvent): void {
@@ -340,12 +445,10 @@ export class XyPad {
       this.info.set(this.curve()[t < 0.5 ? index : index + 1].label ?? "");
       return;
     }
-    const xs = (x - LEFT) / INNER_W;
-    const ys = 1 - (y - TOP) / INNER_H;
     this.info.set(
-      xs < 0 || xs > 1 || ys < 0 || ys > 1
+      x < LEFT || x > LEFT + INNER_W || y < TOP || y > TOP + INNER_H
         ? ""
-        : this.describe()(valueAt(this.xReversed() ? 1 - xs : xs, this.xSpan()), valueAt(ys, this.ySpan())),
+        : this.describe()(valueAt(this.xShareAt(x), this.xSpan()), valueAt(this.yShareAt(y), this.ySpan())),
     );
   }
 

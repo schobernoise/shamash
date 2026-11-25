@@ -118,7 +118,9 @@ export class MapEditor {
       if (this.keepFitted) this.fitAll();
     });
     this.resize.observe(target);
-    this.map.on("pointerdrag", () => (this.keepFitted = false));
+    this.map.on("pointerdrag", () => {
+      this.keepFitted = false;
+    });
     target.addEventListener("wheel", () => (this.keepFitted = false), { passive: true });
     this.map.on("pointermove", (event) => {
       const [lon, lat] = transform(event.coordinate, this.viewCode(), this.geographic());

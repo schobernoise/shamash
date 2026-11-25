@@ -1,4 +1,5 @@
 import { Component, computed, inject, resource } from "@angular/core";
+import { SheetState } from "../state/sheets";
 import { DomSanitizer } from "@angular/platform-browser";
 import { markdown } from "@src/lib/markdown";
 import desktopPackage from "../../../package.json";
@@ -46,7 +47,7 @@ async function text(url: string): Promise<string> {
       </section>
       <section class="sh-card">
         <span class="title sh-micro">Links</span>
-        <a href="/docs/" target="_blank" rel="noopener">Documentation of every property</a>
+        <a href="/docs/" (click)="$event.preventDefault(); sheets.docs()">Documentation of every property</a>
         <a [href]="REPOSITORY" target="_blank" rel="noopener">Source code on Codeberg</a>
         <a [href]="REPOSITORY + '/releases'" target="_blank" rel="noopener">Release notes</a>
       </section>
@@ -86,6 +87,7 @@ async function text(url: string): Promise<string> {
   `,
 })
 export class About {
+  protected readonly sheets = inject(SheetState);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO);
   protected readonly desktopVersion = desktopPackage.version;

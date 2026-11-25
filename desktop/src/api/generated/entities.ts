@@ -119,6 +119,15 @@ export const ENTITY_SCHEMA = {
         "band": null
       },
       {
+        "name": "infrared_optical_depth",
+        "description": "Grey infrared optical depth of the column, summed over water vapour and CO2 from their partial pressures, after Pujol & North 2003. Methane and the other gases are left out. Earth: 0.571.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "band": null
+      },
+      {
         "name": "nitrogen",
         "description": "N2 percentage of the atmosphere: whatever atm_composition's other species leave over from 100. Derived, not an input -- nitrogen is conventionally the balance rather than a directly measured share.",
         "dimension": null,
@@ -165,7 +174,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "temperature",
-        "description": "Just the parent body's surface_temperature, resolved here -- composition doesn't affect it. Raises on a Moon parent, which has no surface_temperature to resolve.",
+        "description": "Just the parent body's surface_temperature, resolved here. This atmosphere's pressure and its water vapour and CO2 warm it through the planet's greenhouse_effect. Raises on a Moon parent, which has no surface_temperature to resolve.",
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -1459,24 +1468,6 @@ export const ENTITY_SCHEMA = {
         "parents": null
       },
       {
-        "name": "greenhouse_effect",
-        "required": true,
-        "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = bare blackbody, no greenhouse warming. Earth = 0.615.",
-        "dimension": null,
-        "si_unit": null,
-        "export_unit": null,
-        "units": null,
-        "span": {
-          "low": 0.0098,
-          "high": 1,
-          "scale": "log",
-          "plausible": true
-        },
-        "choices": null,
-        "presets": null,
-        "parents": null
-      },
-      {
         "name": "height_observer",
         "required": true,
         "description": "Eye height of the observer used for horizon_distance -- how far away the horizon appears from standing height. A human at sea level: ~1.7-1.8 m.",
@@ -1723,6 +1714,20 @@ export const ENTITY_SCHEMA = {
         "si_unit": "m/s²",
         "export_unit": "m/s²",
         "span": null,
+        "band": null
+      },
+      {
+        "name": "greenhouse_effect",
+        "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = no atmosphere, a bare blackbody. From the atmosphere's infrared_optical_depth, scaled by one factor fitted so the seed Earth stays at 289 K. Earth = 0.615.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": {
+          "low": 0.0098,
+          "high": 1,
+          "scale": "log",
+          "plausible": true
+        },
         "band": null
       },
       {

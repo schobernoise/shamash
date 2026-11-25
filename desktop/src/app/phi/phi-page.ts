@@ -1,7 +1,7 @@
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
 import { LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from "@angular/core";
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
@@ -14,6 +14,7 @@ import {
   readFrames,
   readPreviews,
   readSettings,
+  readSettingSpecs,
   readSnapshots,
   removeSnapshot,
   type Snapshots,
@@ -370,7 +371,7 @@ const WELL_ICONS = {
           <section class="sh-card">
             <span class="title sh-micro">Settings</span>
             @for (entry of values; track entry[0]) {
-              <label class="setting"><span class="sh-micro">{{ entry[0] }}</span>
+              <label class="setting"><span class="sh-micro">{{ entry[0] }}@if (settingHelp(entry[0]); as help) {<span class="sh-info" tabindex="0" role="note" [attr.aria-label]="help" [shTip]="help">i</span>}</span>
                 <input type="number" step="any" [value]="entry[1]" (change)="setSetting(entry[0], $event.target)" /></label>
             }
           </section>
@@ -448,7 +449,7 @@ const WELL_ICONS = {
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
+    .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
     .defs { position: absolute; width: 0; height: 0; }
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
@@ -484,7 +485,7 @@ const WELL_ICONS = {
     .remove-mark:hover { color: var(--bad); }
     .end-mark { position: absolute; left: 100%; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
-    .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr) 18ch; }
+    .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
     .built-dots { position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; align-items: center; pointer-events: auto; }
     .built-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); cursor: default; }
@@ -719,6 +720,14 @@ export class PhiPage {
   private stateOf(layer: string): StepState | undefined {
     const state = this.states().find((s) => s.step === layer);
     return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
+  }
+  private readonly settingSpecs = resource({ loader: readSettingSpecs });
+  protected settingHelp(key: string): string {
+    const spec = this.settingSpecs.hasValue() ? this.settingSpecs.value()[this.layer()]?.[key] : undefined;
+    if (!spec) return "";
+    const range = spec.span && `${spec.span.low} – ${spec.span.high}${spec.unit ? " " + spec.unit : ""}`;
+    const choices = spec.choices && spec.choices.map(([value, label]) => `${value} ${label}`).join(", ");
+    return [spec.description, choices ?? range ?? (spec.unit ? `in ${spec.unit}` : null)].filter(Boolean).join(" · ");
   }
   protected readonly sectionValues = computed(() => {
     const section = this.settings()?.[this.layer()];

@@ -68,14 +68,14 @@ const STEPS = 1000;
   styles: `
     header label { flex: 1; }
     output { white-space: nowrap; }
-    output.sh-pill { color: var(--on-ink); font-size: 13px; }
+    output.sh-pill { color: var(--on-field); font-size: 13px; }
     .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
     .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
     .step:hover { opacity: 1; }
     .step:disabled { visibility: hidden; }
     .number:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-    .text, select { font: inherit; font-size: 13px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 5px 12px; }
+    .text, select { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 5px 12px; }
     select option { color: var(--ink); background: var(--surface-raised); }
     .invalid .sh-micro { color: var(--bad); }
     .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }

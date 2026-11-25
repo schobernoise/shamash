@@ -54,7 +54,6 @@ const SYSTEM_LENSES = [
             @if (project.info()) { <button role="menuitem" (click)="sheet('job')">Build…</button> }
             <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
-            <button role="menuitem" (click)="openDocs()">Docs <span class="sub">↗</span></button>
             <button role="menuitem" (click)="go(['/about'])">About</button>
             <div class="sh-theme-dots" role="group" aria-label="Theme">
               <button class="sh-theme-dot" data-theme-choice="light" aria-label="Day" [attr.aria-pressed]="theme() === 'light'" (click)="setTheme('light')"></button>
@@ -119,6 +118,10 @@ const SYSTEM_LENSES = [
         }
       </div>
 
+      <div class="sh-mode sh-grid" role="group" aria-label="Docs">
+        <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.docs()"></button>
+      </div>
+
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" aria-label="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
@@ -168,14 +171,14 @@ const SYSTEM_LENSES = [
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
     .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
-    .pill { font: inherit; font-size: 15px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 8px; }
+    .pill { font: inherit; font-size: 15px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 8px; }
     .pill option { color: var(--ink); background: var(--surface-raised); }
   `,
 })
 export class TopEdge {
   protected readonly world = inject(WorldState);
   protected readonly project = inject(ProjectState);
-  private readonly sheets = inject(SheetState);
+  protected readonly sheets = inject(SheetState);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
@@ -194,6 +197,7 @@ export class TopEdge {
       logo: trust.bypassSecurityTrustHtml(LOGO),
       sigma: trust.bypassSecurityTrustHtml(MODE_GLYPH.sigma),
       phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
+      docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
     };
   })();
@@ -309,10 +313,6 @@ export class TopEdge {
   protected sheet(kind: "project" | "job" | "settings"): void {
     this.menu.set(null);
     this.sheets.open.set(kind);
-  }
-
-  protected openDocs(): void {
-    window.open("/docs/", "_blank");
   }
 
   protected setTheme(theme: string): void {

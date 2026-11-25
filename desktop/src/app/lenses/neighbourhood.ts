@@ -48,6 +48,7 @@ function boxEdges(extent: number): { from: [number, number]; to: [number, number
     corners
       .slice(i + 1)
       .filter((to) => from.filter((sign, axis) => sign !== to[axis]).length === 1)
+      .filter((to) => !(from[0] > 0 && from[1] > 0 && to[0] > 0 && to[1] > 0))
       .map((to) => ({
         from: projected(from[0] * extent, from[1] * extent, from[2] * extent, extent),
         to: projected(to[0] * extent, to[1] * extent, to[2] * extent, extent),

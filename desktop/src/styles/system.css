@@ -293,17 +293,11 @@
 }
 
 .sh-rail .sh-tile .sun { display: none; }
-.sh-rail .sh-tile:not(.add)::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--tile-color, var(--ink-faint));
-  box-shadow: 0 0 0 2px var(--ground);
-}
+.sh-rail .sh-tile:not(.add) { height: 69px; }
+.sh-rail.sh-slide::after { z-index: 1; }
+.sh-tile .picture { position: absolute; inset: 0; margin: 0; overflow: hidden; border-radius: inherit; }
+.sh-tile .picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-fast) var(--ease); }
+.sh-tile:hover .picture img { transform: scale(1.08); }
 .sh-tile svg { width: 34px; height: 46px; }
 .sh-tile .ink { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
 .sh-tile .sun { fill: var(--tile-color, var(--ink-faint)); }
@@ -610,8 +604,8 @@
   gap: 4px;
   padding: 3px 10px;
   border-radius: 3px;
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--field);
+  color: var(--on-field);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -625,7 +619,7 @@
   padding: 14px 16px 16px;
   border-radius: var(--radius-capsule);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-raise);
+  box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair);
 }
 
 .sh-card + .sh-card { margin-top: 20px; }

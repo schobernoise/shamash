@@ -3,7 +3,7 @@ html, body { height: 100%; margin: 0; }
 html, body { font-synthesis: none; scrollbar-color: var(--hair-strong) transparent; scrollbar-width: thin; }
 button, input, select { font: inherit; color: inherit; }
 body, .sh-page {
-  background: radial-gradient(ellipse at 50% 45%, var(--ground) 35%, var(--surface-raised) 100%);
+  background: radial-gradient(ellipse at 50% 45%, var(--surface-raised) 35%, var(--ground) 100%);
 }
 body {
   color: var(--ink);

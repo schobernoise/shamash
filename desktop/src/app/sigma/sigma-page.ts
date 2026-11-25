@@ -6,6 +6,8 @@ import { Grid } from "../shell/grid";
 import { ApiError } from "@src/api/client";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
+
+const PICTURES = new Set(["atmosphere", "biosphere", "foundation", "magnetosphere", "main-sequence", "plant-colour", "seasons", "star-foundation", "tectonics"]);
 import { WorldState } from "../state/world";
 import { numberOf } from "./drawing";
 import { AtmosphereFigure } from "./figures/atmosphere";
@@ -23,7 +25,7 @@ import { Cards } from "./cards";
 import { Editable } from "./editable";
 import { HEADER_FIELDS } from "./groups";
 import { MassStrip } from "./mass-strip";
-import { MORPH_TYPES, addableTypes, stellarObjects } from "./model";
+import { MORPH_TYPES, addableTypes, stellarObjects, type StellarObject } from "./model";
 import { inputRows, numbersOf, outputRows } from "./rows";
 
 const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
@@ -47,7 +49,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
                         (click)="router.navigate(['/sigma', o.entity.id, l.key])">
-                  <span [innerHTML]="tiles[l.glyph]"></span><span class="name sh-micro">{{ l.name }}</span>
+                  @if (picture(o, l.key); as src) { <figure class="picture"><img [src]="src" alt="" /></figure> } @else { <span [innerHTML]="tiles[l.glyph]"></span> }<span class="name sh-micro">{{ l.name }}</span>
                 </button>
               }
             </div>
@@ -57,7 +59,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
                       (click)="router.navigate(['/sigma', o.entity.id, m.key])">
-                <span [innerHTML]="tiles[m.key]"></span><span class="name sh-micro">{{ m.name }}</span>
+                @if (picture(o, m.key); as src) { <figure class="picture"><img [src]="src" alt="" /></figure> } @else { <span [innerHTML]="tiles[m.key]"></span> }<span class="name sh-micro">{{ m.name }}</span>
               </button>
             }
             <button class="sh-tile add" aria-label="Add a morphological object" [disabled]="!addable().length"
@@ -178,6 +180,11 @@ export class SigmaPage {
   protected readonly adding = signal(false);
   protected readonly blocked = signal<string | null>(null);
   protected readonly blockedId = signal("");
+  protected picture(o: StellarObject, key: string): string | null {
+    const name = o.kind === "star" && key === "foundation" ? "star-foundation" : key;
+    return PICTURES.has(name) ? `pictograms/${name}.webp` : null;
+  }
+
   protected readonly tiles: Record<string, unknown> = Object.fromEntries(
     Object.entries(TILE).map(([key, svg]) => [key, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
   );

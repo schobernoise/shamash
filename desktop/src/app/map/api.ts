@@ -166,6 +166,17 @@ export function frameUrl(project: string, body: string, phase: string, time: num
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 
+export interface SettingSpec {
+  description: string | null;
+  unit: string | null;
+  span: { low: number; high: number; scale: string; plausible: boolean } | null;
+  choices: [number, string][] | null;
+}
+
+export async function readSettingSpecs(): Promise<Record<string, Record<string, SettingSpec>>> {
+  return (await request<Record<string, Record<string, SettingSpec>>>("/v1/schema/map-settings")).body;
+}
+
 export async function readSettings(project: string, body: string): Promise<Settings> {
   return (await request<Settings>(`${bodyUrl(project, body)}/settings`)).body;
 }

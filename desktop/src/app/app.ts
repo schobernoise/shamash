@@ -1,6 +1,7 @@
 import { Component, computed, inject } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { Welcome } from "./pages/welcome";
+import { DocsSheet } from "./shell/docs-sheet";
 import { JobSheet } from "./shell/job-sheet";
 import { NewWorldSheet } from "./shell/new-world-sheet";
 import { ProjectSheet } from "./shell/project-sheet";
@@ -13,7 +14,7 @@ import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [JobSheet, NewWorldSheet, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
+  imports: [DocsSheet, JobSheet, NewWorldSheet, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
   template: `
     @if (project.welcome()) {
       <sh-welcome />
@@ -25,6 +26,7 @@ import { WorldState } from "./state/world";
       @if (sheets.open() === "project") { <sh-project-sheet /> }
       @if (sheets.open() === "job") { <sh-job-sheet /> }
       @if (sheets.open() === "settings") { <sh-settings-sheet /> }
+      @if (sheets.open() === "docs") { <sh-docs-sheet /> }
     </main>
     }
     <div class="status sh-micro" [class.bad]="status().tone === 'bad'">{{ status().text }}</div>

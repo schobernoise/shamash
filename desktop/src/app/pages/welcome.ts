@@ -17,8 +17,8 @@ import { WorldState } from "../state/world";
         <button class="sh-button" (click)="run(project.open())">Open project…</button>
       </div>
       @if (project.recent().length) {
-        <section>
-          <span class="sh-micro">Recent</span>
+        <section class="sh-card">
+          <span class="title">Recent</span>
           @for (folder of project.recent(); track folder) {
             <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
           }
@@ -36,7 +36,7 @@ import { WorldState } from "../state/world";
     .logo ::ng-deep circle { fill: currentColor; }
     h1 { margin: 0; font-size: 44px; font-weight: 300; letter-spacing: 0.18em; text-transform: uppercase; }
     .actions { display: flex; gap: 10px; }
-    section { display: grid; gap: 4px; width: 100%; }
+    section { gap: 4px; width: 100%; box-sizing: border-box; }
     .recent { all: unset; cursor: pointer; padding: 4px 0; font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recent:hover { color: var(--accent-ink); }
   `,

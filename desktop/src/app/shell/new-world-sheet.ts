@@ -46,7 +46,7 @@ export class MapWidth {
   selector: "sh-new-world-sheet",
   imports: [MapWidth],
   template: `
-    <div class="sheet" role="dialog" aria-label="New project">
+    <div class="sheet bare" role="dialog" aria-label="New project">
       <h2>New project</h2>
       <div class="names">
         <span class="sh-micro">world</span>

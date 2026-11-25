@@ -9,6 +9,9 @@ const CX = 400;
 const CY = 320;
 const SHELLS = [0.17, 0.25, 0.38, 0.57, 0.84];
 const DEG = Math.PI / 180;
+const SHOCK_LABEL_LEFT = 12;
+const SHOCK_LABEL_WIDTH = 150;
+const OVAL_LABEL_DROP = 150;
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
@@ -48,7 +51,7 @@ function rangeOf(entity: Entity, name: string): number[] {
         <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         @if (f.bow !== null) {
           <path class="dim" [attr.d]="f.shockLeader" />
-          <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]" text-anchor="end"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
+          <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
         }
         @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end"><tspan class="name">magnetotail length</tspan><tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
         <path class="ln" [attr.d]="f.scaleBar" />
@@ -57,7 +60,10 @@ function rangeOf(entity: Entity, name: string): number[] {
         <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 60" text-anchor="middle">{{ f.shielded === false ? "no shield · the wind reaches the surface" : "no standoff · the star has no wind data" }}</text>
       }
       <text class="note" x="24" y="50">@if (f.wind_kms !== null) {<tspan class="name">wind velocity</tspan> · {{ fmt(f.wind_kms) }} km/s} @else {<tspan class="name">stellar wind</tspan>}@if (f.pressure !== null) { · <tspan class="name">stellar wind pressure</tspan> · {{ fmt(f.pressure) }} nPa} →</text>
-      @if (f.ovalText) { <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 30" text-anchor="middle"><tspan class="name">auroral oval</tspan> · {{ f.ovalText }}</text> }
+      @if (f.ovalText) {
+        <path class="dim" [attr.d]="f.ovalLeader" />
+        <text class="note" [attr.x]="CX" [attr.y]="CY + OVAL_LABEL_DROP + 18" text-anchor="middle"><tspan class="name">auroral oval</tspan> · {{ f.ovalText }}</text>
+      }
     </svg>
   `,
 })
@@ -66,6 +72,7 @@ export class MagnetosphereFigure {
   readonly entity = input.required<Entity>();
   protected readonly CX = CX;
   protected readonly CY = CY;
+  protected readonly OVAL_LABEL_DROP = OVAL_LABEL_DROP;
   protected readonly fmt = fmt;
 
   protected readonly figure = computed(() => {
@@ -130,8 +137,9 @@ export class MagnetosphereFigure {
       pause: `M${CX + 560} ${CY - mp * 1.7}C${CX - mp * 0.4} ${CY - mp * 1.6} ${CX - mp * 1.02} ${CY - mp * 0.9} ${CX - mp} ${CY}S${CX - mp * 0.4} ${CY + mp * 1.6} ${CX + 560} ${CY + mp * 1.7}`,
       shock: `M${CX + 560} ${CY - bs * 1.9}C${CX - bs * 0.45} ${CY - bs * 1.75} ${CX - bs * 1.02} ${CY - bs * 0.9} ${CX - bs} ${CY}S${CX - bs * 0.45} ${CY + bs * 1.75} ${CX + 560} ${CY + bs * 1.9}`,
       pauseLabelPath: `M${CX - mp} ${CY}C${CX - mp * 1.02} ${CY - mp * 0.9} ${CX - mp * 0.4} ${CY - mp * 1.6} ${CX + 560} ${CY - mp * 1.7}`,
-      shockLeader: `M${CX - bs} ${CY + 30}L${CX - bs - 40} ${CY + 150}`,
-      shockLabel: [CX - bs - 46, CY + 155],
+      shockLeader: `M${CX - bs} ${CY + 30}L${Math.max(SHOCK_LABEL_LEFT, CX - bs - 46 - SHOCK_LABEL_WIDTH) + 20} ${CY + 150}`,
+      shockLabel: [Math.max(SHOCK_LABEL_LEFT, CX - bs - 46 - SHOCK_LABEL_WIDTH), CY + 170],
+      ovalLeader: `M${pt(CX, CY, pr, axisAngle + 180).join(" ")}L${CX} ${CY + OVAL_LABEL_DROP}`,
       night: `M${CX} ${CY - pr}a${pr} ${pr} 0 0 1 0 ${2 * pr}z`,
       ovals: ovalMarks,
       ovalText: ovals.length ? `${ovals.map((v) => fmt(v, 3)).join(" – ")}° from the equator` : "",

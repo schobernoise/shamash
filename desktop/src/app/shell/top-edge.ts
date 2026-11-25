@@ -30,7 +30,7 @@ const SYSTEM_LENSES = [
 @Component({
   selector: "sh-top-edge",
   imports: [Tip, CreateForm, Grid],
-  host: { "(document:click)": "closeMenus($event)" },
+  host: { "(document:click)": "closeMenus($event)", "(document:keydown.escape)": "placing.set(null)" },
   template: `
     <div class="top" [class.menu-open]="menu() !== null">
       <div class="edge-left">
@@ -84,24 +84,20 @@ const SYSTEM_LENSES = [
           <span class="group">
             @for (o of group; track o.entity.id) {
               @if (!(mode() === "phi" && o.kind === "star")) {
-              <span class="body-wrap">
-                <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()"
+              <span class="body-wrap" [class.pressed]="o.entity.id === bodyId()">
+                <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()" [attr.aria-label]="o.name"
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
                   <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
-                  <span class="morphs">
-                    @for (m of o.morphs; track m.key) { <i [style.background]="'var(--' + m.colour + ')'"></i> }
-                  </span>
-                  <span class="label sh-micro">{{ o.name }}</span>
                 </button>
-                @if (o.morphs.length > 1) {
-                  <span class="unfold" role="menu" [attr.aria-label]="o.name + ' objects'">
-                    @for (m of o.morphs; track m.key) {
-                      @if (m.key !== "foundation") {
-                        <button role="menuitem" class="sh-micro" (click)="openMorph(o, m.key)"><i [style.background]="'var(--' + m.colour + ')'"></i>{{ SHORT[m.key] ?? m.name }}</button>
-                      }
-                    }
-                  </span>
-                }
+                <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
+                  @for (m of o.morphs; track m.key) {
+                    <button class="morph" role="menuitem" [attr.aria-label]="m.name" [style.--name-width.px]="(SHORT[m.key] ?? m.name).length * MICRO_CHAR_WIDTH" (click)="openMorph(o, m.key)">
+                      <i [style.background]="'var(--' + m.colour + ')'"></i>
+                      <span class="name sh-micro">{{ SHORT[m.key] ?? m.name }}</span>
+                    </button>
+                  }
+                </span>
+                <span class="label sh-micro">{{ o.name }}</span>
               </span>
               }
             }
@@ -127,7 +123,9 @@ const SYSTEM_LENSES = [
     </div>
 
     @if (placing(); as p) {
-      <div class="sheet body-sheet">
+      <div class="sh-page">
+      <div class="sheet paged body-sheet" role="dialog" aria-label="New body">
+        <button class="sh-cell close" aria-label="Close" (click)="placing.set(null)">✕</button>
         @if (p.type === "Star") {
           <h2>New solar system</h2>
         } @else {
@@ -148,6 +146,7 @@ const SYSTEM_LENSES = [
           <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" [head]="p.type === 'Star'" (closed)="placed()" />
         }
       </div>
+      </div>
     }
   `,
   styles: `
@@ -158,20 +157,12 @@ const SYSTEM_LENSES = [
     .sh-bodies { align-items: center; gap: 30px; }
     .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
     .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
-    .body-wrap { position: relative; display: grid; justify-items: center; }
-    .unfold { position: absolute; top: calc(100% + 26px); display: grid; gap: 2px; padding: 4px; border-radius: 3px; background: var(--surface-raised); box-shadow: var(--shadow-raise); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 200ms ease-out, transform 200ms ease-out, visibility 200ms; }
-    .body-wrap:hover .unfold { opacity: 1; visibility: visible; transform: none; }
-    .top.menu-open .unfold { display: none; }
-    .unfold button { border: none; background: none; margin: 0; display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; color: var(--ink-dim); }
-    .unfold button:hover { color: var(--accent-ink); background: var(--surface); }
-    .unfold i { width: 5px; height: 5px; border-radius: 50%; }
     .picto { display: contents; }
     .unsaved { color: var(--warn); margin-left: 8px; }
     .sh-chooser:disabled { cursor: default; opacity: 0.4; }
     .sh-menu button[aria-checked="true"] { color: var(--accent-ink); }
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
-    .body-sheet { top: 76px; left: 120px; right: auto; position: absolute; max-height: calc(100vh - 100px); }
     .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
     .pill { font: inherit; font-size: 15px; color: var(--on-ink); background: var(--ink); border: none; border-radius: 3px; padding: 3px 8px; }
     .pill option { color: var(--ink); background: var(--surface-raised); }
@@ -185,6 +176,7 @@ export class TopEdge {
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
+  protected readonly MICRO_CHAR_WIDTH = 7;
   protected readonly SHORT: Record<string, string> = { magnetosphere: "Mag", atmosphere: "Atm", tectonics: "Tect", biosphere: "Bio" };
   protected readonly menu = signal<"main" | "chooser" | null>(null);
   protected readonly placing = signal<Placement | null>(null);

@@ -10,6 +10,10 @@ const CX = 320;
 const CY = 330;
 const R0 = 120;
 const KPA_PER_ATM = 101.325;
+const TINY_LABEL_X = 150;
+const TINY_LABEL_STEP_X = 40;
+const TINY_LABEL_TOP = 24;
+const TINY_LABEL_STEP_Y = 44;
 export const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
 const ELEMENTS = new Set(["ar", "he", "ne", "kr", "xe"]);
@@ -102,7 +106,7 @@ export class AtmosphereFigure {
       const from = pt(CX, CY, ro + 8, mid);
       const tiny = sweep < 12;
       const right = tiny || Math.cos(mid * (Math.PI / 180)) >= 0;
-      const end: [number, number] = tiny ? [CX + 200, 40 + small++ * 26] : pt(CX, CY, ro + 60, mid);
+      const end: [number, number] = tiny ? [CX + TINY_LABEL_X + small * TINY_LABEL_STEP_X, TINY_LABEL_TOP + small++ * TINY_LABEL_STEP_Y] : pt(CX, CY, ro + 60, mid);
       const start = a;
       a = a1;
       return {

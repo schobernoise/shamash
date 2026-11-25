@@ -107,6 +107,7 @@ export interface SpanSpec {
 export interface FieldSpec extends UnitSpec {
   name: string;
   required: boolean;
+  units: string[] | null;
   span: SpanSpec | null;
   choices: [string, string][] | null;
   presets: number[] | null;

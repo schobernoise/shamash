@@ -109,7 +109,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             }
           </h1>
           <div class="head-lines">
-            <span class="sh-pill position" shTip="coordinates">{{ position() }}</span>
+            <span class="sh-pill position" shTip="coordinates">{{ position() }}<small>m</small></span>
             @if (head().id !== o.entity.id) {
               <sh-editable class="line name" [entityId]="head().id" field="name" [value]="text(head().id, 'name')" [placeholder]="head().id" />
             }

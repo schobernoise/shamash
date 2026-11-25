@@ -6,7 +6,8 @@ import { WorldState } from "../state/world";
 @Component({
   selector: "sh-project-sheet",
   template: `
-    <div class="sheet" role="dialog" aria-label="Project">
+    <div class="sh-page">
+    <div class="sheet paged" role="dialog" aria-label="Project">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
       <h2>Project</h2>
       @if (project.info(); as info) {
@@ -46,6 +47,7 @@ import { WorldState } from "../state/world";
       }
       @if (problem()) { <p class="hint bad">{{ problem() }}</p> }
     </div>
+    </div>
   `,
   styles: `
     .row .value { font-size: 13px; text-align: right; word-break: break-all; }
@@ -55,6 +57,7 @@ import { WorldState } from "../state/world";
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
   `,
+  host: { "(document:keydown.escape)": "sheets.open.set(null)" },
 })
 export class ProjectSheet {
   protected readonly project = inject(ProjectState);

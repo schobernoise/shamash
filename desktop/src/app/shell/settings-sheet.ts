@@ -9,7 +9,8 @@ import { Info } from "./info";
   selector: "sh-settings-sheet",
   imports: [Tip, Info],
   template: `
-    <div class="sheet" role="dialog" aria-label="Settings">
+    <div class="sh-page">
+    <div class="sheet paged" role="dialog" aria-label="Settings">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
       <h2>Settings</h2>
       <h3 class="section sh-micro">Default values<sh-info text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h3>
@@ -28,6 +29,7 @@ import { Info } from "./info";
       </div>
       @if (message(); as m) { <p class="hint" [class.bad]="m.bad">{{ m.text }}</p> }
     </div>
+    </div>
   `,
   styles: `
     .sheet { width: min(520px, calc(100% - 24px)); }
@@ -37,6 +39,7 @@ import { Info } from "./info";
     .bad { color: var(--bad); }
     .section { margin: 6px 0 0; font-weight: 600; color: var(--ink-dim); }
   `,
+  host: { "(document:keydown.escape)": "sheets.open.set(null)" },
 })
 export class SettingsSheet {
   protected readonly sheets = inject(SheetState);

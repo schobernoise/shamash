@@ -9,7 +9,8 @@ const CX = 320;
 const BASE = 470;
 const R = 260;
 const EARTH_RADIUS_KM = 6371;
-const LABEL_FLIP_DEG = 40;
+const LABEL_GAP = 18;
+const LABEL_EDGE_PERCENT = 15;
 const WEDGE_HALF_DEG = 7;
 const WEDGES: [string, string, number][] = [
   ["mantle_viscosity", "mantle viscosity", 220],
@@ -42,7 +43,8 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <text class="wedge-label" [attr.transform]="w.label" [attr.text-anchor]="w.anchor">{{ w.name }}</text>
         <circle class="handle" [attr.cx]="w.tip[0]" [attr.cy]="w.tip[1]" r="6" (pointerdown)="fig.grab($event, w.field)" />
       }
-      <text class="note" [attr.x]="f.handle[0] + (f.flipped ? -14 : 14)" [attr.y]="f.handle[1] - 10" [attr.text-anchor]="f.flipped ? 'end' : 'start'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</text>
+      <path id="continents-label-path" [attr.d]="f.labelPath" fill="none" />
+      <text class="note" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
       <path class="ln" [attr.d]="'M' + (CX - R - 20) + ' ' + BASE + 'H' + (CX + R + 20)" />
       <path class="dim" [attr.d]="f.cellLeader" />
       <text class="note" x="24" [attr.y]="BASE - R - 34">{{ f.degree }} convection cells</text>
@@ -119,7 +121,8 @@ export class TectonicsFigure {
       core: coreR > 1 ? `M${CX - coreR} ${BASE}A${coreR} ${coreR} 0 0 1 ${CX + coreR} ${BASE}Z` : null,
       wedges,
       wedgeR,
-      flipped: end - 180 < LABEL_FLIP_DEG,
+      labelPath: arcPath(CX, BASE, R + LABEL_GAP, 180, 360),
+      labelOffset: clamp(((end - 180) / 180) * 100, LABEL_EDGE_PERCENT, 100 - LABEL_EDGE_PERCENT),
       continents: fraction > 0 ? arcPath(CX, BASE, R + 5, 180, end) : "",
       handle: pt(CX, BASE, R + 5, end),
       cellLeader: `M${pt(CX, BASE, ring, 200).join(" ")}L60 ${BASE - R - 28}`,

@@ -17,6 +17,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -29,6 +30,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -41,6 +43,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -55,6 +58,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -67,6 +71,14 @@ export const ENTITY_SCHEMA = {
         "dimension": "pressure",
         "si_unit": "Pa",
         "export_unit": "atm",
+        "units": [
+          "Pa",
+          "kPa",
+          "MPa",
+          "GPa",
+          "bar",
+          "atm"
+        ],
         "span": {
           "low": 0.000009869232667160129,
           "high": 90.79694053787318,
@@ -172,6 +184,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -184,6 +197,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -196,6 +210,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -210,6 +225,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": [
           [
@@ -283,6 +299,13 @@ export const ENTITY_SCHEMA = {
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MSol",
+        "units": [
+          "kg",
+          "MMoon",
+          "MEarth",
+          "MJupiter",
+          "MSol"
+        ],
         "span": {
           "low": 300,
           "high": 10000000000000,
@@ -300,6 +323,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -312,6 +336,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -324,6 +349,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": [
           [
@@ -405,6 +431,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 1,
           "high": 6,
@@ -422,6 +449,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": 0.3,
           "high": 20,
@@ -439,6 +478,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": -1500.0000000000002,
           "high": 1500.0000000000002,
@@ -456,6 +507,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": -1500.0000000000002,
           "high": 1500.0000000000002,
@@ -473,6 +536,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": -1500.0000000000002,
           "high": 1500.0000000000002,
@@ -515,6 +590,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -527,6 +603,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -539,6 +616,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -553,6 +631,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 180,
@@ -570,6 +652,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": -180,
           "high": 180,
@@ -684,6 +770,13 @@ export const ENTITY_SCHEMA = {
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MMoon",
+        "units": [
+          "kg",
+          "MMoon",
+          "MEarth",
+          "MJupiter",
+          "MSol"
+        ],
         "span": {
           "low": 5.8567147916099155e-8,
           "high": 2.0157995096703893,
@@ -701,6 +794,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -713,6 +807,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -725,6 +820,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -737,6 +833,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
+        "units": [
+          "kg/m³",
+          "g/cm³"
+        ],
         "span": {
           "low": 400,
           "high": 3530,
@@ -754,6 +854,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0.02,
           "high": 0.81,
@@ -771,6 +872,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0.07,
           "high": 1.375,
@@ -788,6 +890,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": null,
         "choices": null,
         "presets": null,
@@ -800,6 +914,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -814,6 +929,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1025,6 +1141,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1037,6 +1154,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1050,6 +1168,18 @@ export const ENTITY_SCHEMA = {
         "si_unit": "m",
         "export_unit": null,
         "export_unit_is_context_dependent": true,
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": null,
         "choices": null,
         "presets": null,
@@ -1062,6 +1192,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0,
           "high": 0.97,
@@ -1079,6 +1210,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 180,
@@ -1096,6 +1231,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 360,
@@ -1113,6 +1252,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 360,
@@ -1130,6 +1273,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1219,6 +1363,13 @@ export const ENTITY_SCHEMA = {
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MEarth",
+        "units": [
+          "kg",
+          "MMoon",
+          "MEarth",
+          "MJupiter",
+          "MSol"
+        ],
         "span": {
           "low": 0.055,
           "high": 4100,
@@ -1236,6 +1387,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1248,6 +1400,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1260,6 +1413,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1272,6 +1426,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
+        "units": [
+          "kg/m³",
+          "g/cm³"
+        ],
         "span": {
           "low": 40,
           "high": 12600,
@@ -1289,6 +1447,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0.01,
           "high": 0.77,
@@ -1306,6 +1465,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0.0098,
           "high": 1,
@@ -1323,6 +1483,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": null,
         "choices": null,
         "presets": null,
@@ -1335,6 +1507,16 @@ export const ENTITY_SCHEMA = {
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "h",
+        "units": [
+          "s",
+          "min",
+          "h",
+          "day",
+          "year",
+          "kyr",
+          "Myr",
+          "Gyr"
+        ],
         "span": {
           "low": 9.9,
           "high": 5832,
@@ -1352,6 +1534,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 360,
@@ -1369,6 +1555,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 180,
@@ -1386,6 +1576,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0,
           "high": 70,
@@ -1403,6 +1594,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
+        "units": [
+          "kg/m³",
+          "g/cm³"
+        ],
         "span": {
           "low": 6500,
           "high": 13000,
@@ -1420,6 +1615,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0,
           "high": 100,
@@ -1437,6 +1633,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1451,6 +1648,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1465,6 +1663,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1477,6 +1676,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1764,6 +1964,13 @@ export const ENTITY_SCHEMA = {
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MSol",
+        "units": [
+          "kg",
+          "MMoon",
+          "MEarth",
+          "MJupiter",
+          "MSol"
+        ],
         "span": {
           "low": 0.075,
           "high": 150,
@@ -1781,6 +1988,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1793,6 +2001,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1805,6 +2014,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1817,6 +2027,16 @@ export const ENTITY_SCHEMA = {
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "Gyr",
+        "units": [
+          "s",
+          "min",
+          "h",
+          "day",
+          "year",
+          "kyr",
+          "Myr",
+          "Gyr"
+        ],
         "span": {
           "low": 0,
           "high": 13.8,
@@ -1834,6 +2054,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 76000000,
           "high": 12600000000,
@@ -1851,6 +2072,12 @@ export const ENTITY_SCHEMA = {
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
+        "units": [
+          "m/s",
+          "km/h",
+          "km/s",
+          "mm/yr"
+        ],
         "span": {
           "low": 250000,
           "high": 860000,
@@ -1868,6 +2095,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1882,6 +2110,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": 0,
           "high": 50,
@@ -1899,6 +2139,10 @@ export const ENTITY_SCHEMA = {
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
         "span": {
           "low": 0,
           "high": 360,
@@ -1916,6 +2160,18 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "pc",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
         "span": {
           "low": -2000,
           "high": 2000,
@@ -1933,6 +2189,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -1945,6 +2202,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -2132,6 +2390,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -2144,6 +2403,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -2156,6 +2416,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": null,
         "choices": null,
         "presets": null,
@@ -2170,6 +2431,9 @@ export const ENTITY_SCHEMA = {
         "dimension": "identity",
         "si_unit": "Pa·s",
         "export_unit": "Pa·s",
+        "units": [
+          "Pa·s"
+        ],
         "span": {
           "low": 100000000000000000000,
           "high": 1e+23,
@@ -2187,6 +2451,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0.59,
           "high": 2.51,
@@ -2204,6 +2469,14 @@ export const ENTITY_SCHEMA = {
         "dimension": "pressure",
         "si_unit": "Pa",
         "export_unit": "MPa",
+        "units": [
+          "Pa",
+          "kPa",
+          "MPa",
+          "GPa",
+          "bar",
+          "atm"
+        ],
         "span": {
           "low": 10,
           "high": 400,
@@ -2221,6 +2494,7 @@ export const ENTITY_SCHEMA = {
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
+        "units": null,
         "span": {
           "low": 0,
           "high": 1,
@@ -2392,6 +2666,7 @@ export interface SpanSpec {
 export interface FieldSpec extends UnitSpec {
   name: string;
   required: boolean;
+  units: string[] | null;
   span: SpanSpec | null;
   choices: [string, string][] | null;
   presets: number[] | null;

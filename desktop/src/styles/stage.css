@@ -2,8 +2,10 @@
 html, body { height: 100%; margin: 0; }
 html, body { font-synthesis: none; scrollbar-color: var(--hair-strong) transparent; scrollbar-width: thin; }
 button, input, select { font: inherit; color: inherit; }
+body, .sh-page {
+  background: radial-gradient(ellipse at 50% 45%, var(--ground) 35%, var(--surface-raised) 100%);
+}
 body {
-  background: var(--ground);
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 14px;
@@ -118,6 +120,8 @@ svg text { -webkit-user-select: none; user-select: none; }
 .from { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none; }
 .from a { color: inherit; }
 .fig .link { fill: var(--accent-ink); text-decoration: underline; cursor: pointer; }
+.fig .sources-card { fill: var(--surface-raised); stroke: var(--hair); stroke-width: 1; }
+.fig .sources-title { text-transform: uppercase; fill: var(--ink-dim); }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; border-bottom: var(--hairline) solid var(--hair); padding-bottom: 6px; }
 .list li span:last-child { color: var(--ink-dim); }
@@ -173,6 +177,32 @@ svg text { -webkit-user-select: none; user-select: none; }
   gap: 16px;
   animation: sh-drop var(--dur-slow) var(--ease);
 }
+.sh-page {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 64px 16px 40px;
+}
+.sh-page::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 32px; app-region: drag; }
+.sheet.paged, .sheet.bare {
+  position: relative;
+  inset: auto;
+  width: min(640px, 100%);
+  max-height: none;
+  overflow: visible;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
+.sheet.paged .close { position: fixed; right: max(20px, calc(50vw - 320px)); top: 64px; }
+.sheet.bare { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); }
+.sheet .tabs { justify-self: start; }
 .sheet h2 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
 .sheet .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: var(--hairline) solid var(--hair); }
 .sheet .row select { font: inherit; color: var(--ink); background: var(--surface-raised); border: none; border-radius: var(--radius-cell); padding: 4px 6px; }

@@ -11,10 +11,13 @@ const SOLAR_LUMINOSITY_W = 3.828e26;
 const MOON_IN_EARTH_RADII = 0.2727;
 const STAR = { cx: 330, cy: 340, r: 150, mass: [70, 610, 200, 470] as const };
 const BODY_MASS_ANGLE = 132;
-const BODY = { cx: 320, cy: 330, mass: [...pt(320, 330, 400, BODY_MASS_ANGLE), ...pt(320, 330, 250, BODY_MASS_ANGLE)] as const };
+const BODY = { cx: 320, cy: 330 };
+const BODY_MASS_GAP = 80;
+const BODY_MASS_LENGTH = 150;
+const LUMINOSITY_END_ANGLE = 263;
 
 const GLOW_EDGE = 0.72;
-const LUMINOSITY_LABEL_ANGLE = 204;
+const LUMINOSITY_LABEL_ANGLE = (196 + LUMINOSITY_END_ANGLE) / 2;
 const RADIUS_ANGLE = 200;
 const LUMINOSITY_LABEL_RADIUS = 284;
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
@@ -47,16 +50,14 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
         <path class="ln" [attr.d]="s.radiusLine" />
         <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> · {{ fmt(s.radius) }} R☉</text>
-        <path class="dim" [attr.d]="s.coreLeader" />
-        <text class="note" [attr.x]="S.cx + 196" [attr.y]="S.cy + 215"><tspan class="name">core</tspan> · fusion</text>
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
-        <text class="note" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
+        <text class="note" text-anchor="middle" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
-        <text class="note" [attr.x]="S.cx - 12" [attr.y]="s.ageTop + 6" text-anchor="end"><tspan class="name">age</tspan> · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
+        <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan> · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
         <circle class="handle" [attr.cx]="S.cx" [attr.cy]="s.ageY" r="8" (pointerdown)="fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 16" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(S.mass)" />
@@ -109,9 +110,9 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> · {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
-          <path class="ln" [attr.d]="massLine(B.mass)" />
+          <path class="ln" [attr.d]="massLine(m.line)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <text class="note" [attr.transform]="'translate(' + (B.mass[0] - 8) + ' ' + (B.mass[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
+          <text class="note" [attr.transform]="'translate(' + (m.line[0] - 8) + ' ' + (m.line[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
           <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
@@ -155,7 +156,7 @@ export class FoundationFigure {
     const ageY = lerp(ageBot, ageTop, clamp(age / ageHigh, 0, 1));
     const stableY = lerp(ageBot, ageTop, clamp((lifetime ?? ageHigh) / ageHigh, 0, 1));
     const coreR = r * clamp(0.18 + 0.1 * Math.log10(mass + 1), 0.12, 0.45);
-    const lumA = lerp(196, 286, clamp(Math.log(luminosity / 1e-3) / Math.log(1e8), 0, 1));
+    const lumA = lerp(196, LUMINOSITY_END_ANGLE, clamp(Math.log(luminosity / 1e-3) / Math.log(1e8), 0, 1));
     const massSpan = spanOf(e, "mass");
     const t = massSpan ? share(mass, massSpan) : 0.5;
     const [mx0, my0, mx1, my1] = STAR.mass;
@@ -180,12 +181,11 @@ export class FoundationFigure {
       coreR,
       cut: sector(cx, cy, r, 10, 100),
       core: sector(cx, cy, coreR, 10, 100),
-      coreLeader: `M${pt(cx, cy, coreR * 0.7, 55).join(" ")}L${cx + 190} ${cy + 210}`,
       radius: numberOf(e, "radius"),
       radiusLine: `M${cx} ${cy}L${pt(cx, cy, r, RADIUS_ANGLE).join(" ")}`,
       radiusLabel: `translate(${pt(cx, cy, r / 2, RADIUS_ANGLE).join(" ")}) rotate(${RADIUS_ANGLE - 180}) translate(0 -6)`,
-      lumArc: arcPath(cx, cy, 262, 196, 286),
-      lumTicks: arcTicks(cx, cy, 262, 196, 286, 32, 4),
+      lumArc: arcPath(cx, cy, 262, 196, LUMINOSITY_END_ANGLE),
+      lumTicks: arcTicks(cx, cy, 262, 196, LUMINOSITY_END_ANGLE, 24, 4),
       lumValue: arcPath(cx, cy, 262, 196, lumA),
       lumLabel: `translate(${pt(cx, cy, LUMINOSITY_LABEL_RADIUS, LUMINOSITY_LABEL_ANGLE).join(" ")}) rotate(${LUMINOSITY_LABEL_ANGLE + 90})`,
       ageAxis: `M${cx} ${ageBot}L${cx} ${ageTop}M${cx - 5} ${ageBot}L${cx + 5} ${ageBot}M${cx - 5} ${ageTop}L${cx + 5} ${ageTop}`,
@@ -212,7 +212,8 @@ export class FoundationFigure {
     const density = numberOf(e, "density");
     const massSpan = spanOf(e, "mass");
     const mass = numberOf(e, "mass");
-    const [mx0, my0, mx1, my1] = BODY.mass;
+    const line = bodyMassLine(r);
+    const [mx0, my0, mx1, my1] = line;
     const dA = density !== null && densitySpan ? lerp(150, 215, share(density, densitySpan)) : null;
     const mt = mass !== null && massSpan ? share(mass, massSpan) : null;
     const top = pt(cx, cy, r + 70, -90 + (tilt ?? 0));
@@ -245,6 +246,7 @@ export class FoundationFigure {
         label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${dA + 90})`,
       },
       mass: mt === null ? null : {
+        line,
         value: mass,
         unit: isQuantity(e["mass"]) ? e["mass"].unit : "",
         ticks: lineTicks(mx0, my0, mx1, my1, 20, 5),
@@ -268,8 +270,8 @@ export class FoundationFigure {
     const [x, y] = at;
     if (handle === "mass") {
       const span = spanOf(e, "mass");
-      const line = e.type === "Star" ? STAR.mass : BODY.mass;
-      if (span) this.set("mass", valueAt(along(line[0], line[1], line[2], line[3], at), span));
+      const line = e.type === "Star" ? STAR.mass : this.body()?.mass?.line;
+      if (span && line) this.set("mass", valueAt(along(line[0], line[1], line[2], line[3], at), span));
     }
     if (handle === "age") {
       const s = this.star();
@@ -286,4 +288,8 @@ export class FoundationFigure {
   private set(name: string, value: number): void {
     editNumber(this.world, this.entity(), name, value);
   }
+}
+
+function bodyMassLine(r: number): readonly [number, number, number, number] {
+  return [...pt(BODY.cx, BODY.cy, r + BODY_MASS_GAP + BODY_MASS_LENGTH, BODY_MASS_ANGLE), ...pt(BODY.cx, BODY.cy, r + BODY_MASS_GAP, BODY_MASS_ANGLE)];
 }

@@ -24,7 +24,6 @@ class Solving(unittest.TestCase):
 
     def test_the_free_field_moves_on_the_entity_it_belongs_to(self):
         owners = {
-            "greenhouse_effect": "earth",
             "albedo_bond": "earth",
             "semi_major_axis": "solar_stable_habitable_orbit",
             "mass": "sol",
@@ -45,14 +44,14 @@ class Solving(unittest.TestCase):
         self.assertLess(high, 773.15)
         self.assertLess(low, high)
 
-    def test_warmer_needs_less_emissivity(self):
+    def test_warmer_needs_a_darker_surface(self):
         with computed():
             _, _, warm = sh.services.SolveService().solve(
-                "earth", FIFTEEN_C + 10, "greenhouse_effect"
+                "earth", FIFTEEN_C + 10, "albedo_bond"
             )
         with computed():
             _, _, cool = sh.services.SolveService().solve(
-                "earth", FIFTEEN_C - 10, "greenhouse_effect"
+                "earth", FIFTEEN_C - 10, "albedo_bond"
             )
         self.assertLess(warm, cool)
 
@@ -77,7 +76,7 @@ class Verb(unittest.TestCase):
                 "--mean-temperature",
                 "15:C",
                 "--free",
-                "greenhouse_effect",
+                "albedo_bond",
                 "-w",
                 str(self.path),
                 *extra,
@@ -89,7 +88,7 @@ class Verb(unittest.TestCase):
         after = self.path.read_text(encoding="utf-8").splitlines()
         changed = [a for a, b in zip(after, self.original.splitlines()) if a != b]
         self.assertEqual(len(changed), 1)
-        self.assertIn("greenhouse_effect:", changed[0])
+        self.assertIn("albedo_bond:", changed[0])
         with sh.god.scope():
             sh.services.Worldloader().load(self.path)
             mean = sh.services.SolveService.mean_temperature(sh.god.summons("earth"))

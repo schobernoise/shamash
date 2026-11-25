@@ -31,7 +31,6 @@ world:
         value: 5514
         unit: kg/m³
       albedo_bond: 0.306
-      greenhouse_effect: 0.615
       height_observer:
         value: 1.80
         unit: m

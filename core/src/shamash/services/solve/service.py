@@ -9,7 +9,6 @@ ITERATIONS = 200
 
 class SolveService:
     FREE = {
-        "greenhouse_effect": ("planet", (0.05, 1.0)),
         "albedo_bond": ("planet", (0.0, 0.95)),
         "semi_major_axis": ("parent_orbit", (0.1, 10.0)),
         "mass": ("parent_star", (0.25, 4.0)),

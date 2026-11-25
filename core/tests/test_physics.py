@@ -199,7 +199,7 @@ class Habitability(unittest.TestCase):
             (
                 "a crushing atmosphere",
                 {"Atmosphere": {"atmospheric_pressure": {"value": 90, "unit": "atm"}}},
-                0.630957,
+                0.316228,
             ),
         )
         for label, edits, expected in cases:

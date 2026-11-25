@@ -105,6 +105,29 @@ class Atmosphere(sh.models.Metaphysical):
 
     @property
     @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="Grey infrared optical depth of the column, summed over "
+        "water vapour and CO2 from their partial pressures, after Pujol & "
+        "North 2003. Methane and the other gases are left out. Earth: 0.571.",
+    )
+    def infrared_optical_depth(self) -> float:
+        gravity = sh.god.summons(self.parent_moon_or_planet).surface_gravity
+        return sum(
+            atmospheric.grey_optical_depth(
+                absorption,
+                self.atm_composition.get(species, 0.0)
+                / 100.0
+                * self.atmospheric_pressure,
+                nd_constants.MOLAR_MASSES[species],
+                self.atm_molar_mass,
+                gravity,
+            )
+            for species, absorption in nd_constants.GREY_MASS_ABSORPTION.items()
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.IdentityUnit.SPECIFIC_GAS_CONSTANT,
         export_unit=sh.utils.units.IdentityUnit.SPECIFIC_GAS_CONSTANT,
         description="Specific gas constant (R/M), from atm_molar_mass -- "
@@ -119,8 +142,9 @@ class Atmosphere(sh.models.Metaphysical):
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
         description="Just the parent body's surface_temperature, "
-        "resolved here -- composition doesn't affect it. Raises on a "
-        "Moon parent, which has no surface_temperature to resolve.",
+        "resolved here. This atmosphere's pressure and its water vapour "
+        "and CO2 warm it through the planet's greenhouse_effect. Raises on "
+        "a Moon parent, which has no surface_temperature to resolve.",
     )
     def temperature(self) -> tuple[float, float]:
         return sh.god.summons(self.parent_moon_or_planet).surface_temperature

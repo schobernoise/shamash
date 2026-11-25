@@ -171,8 +171,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--free",
         required=True,
         choices=sorted(sh.services.SolveService.FREE),
-        help="the field that moves: the planet's greenhouse_effect or "
-        "albedo_bond, its orbit's semi_major_axis, or its star's mass",
+        help="the field that moves: the planet's albedo_bond, its orbit's "
+        "semi_major_axis, or its star's mass",
     )
     solve_verb.add_argument(
         "--between",

@@ -112,17 +112,15 @@ class Edits(unittest.TestCase):
         for values in (
             {"albedo_bond": "123123"},
             {"albedo_bond": "-0.1"},
-            {"greenhouse_effect": "0"},
-            {"greenhouse_effect": "2"},
         ):
             with self.subTest(values=values):
                 with self.assertRaises(sh.core.exceptions.ValueOutOfRangeError):
                     self.edit(lambda s: s.set_fields("earth", values))
                 self.assertEqual(self.path.read_text(encoding="utf-8"), WRAPPED)
-        changed = self.edit(lambda s: s.set_fields("earth", {"greenhouse_effect": "1"}))
+        changed = self.edit(lambda s: s.set_fields("earth", {"albedo_bond": "1"}))
         self.assertEqual(
             changed,
-            ["-      greenhouse_effect: 0.615", "+      greenhouse_effect: 1.0"],
+            ["-      albedo_bond: 0.306", "+      albedo_bond: 1.0"],
         )
 
     def test_set_refuses_parent_and_unknown_fields(self):

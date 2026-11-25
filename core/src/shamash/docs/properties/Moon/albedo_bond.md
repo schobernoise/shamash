@@ -6,4 +6,4 @@ incoming light reflected across all wavelengths and phase angles, 0
 
 Feeds `brightness`/`absolute_magnitude` (reflected light) — unlike a
 Planet, a Moon has no `surface_temperature` for albedo to feed into
-instead, since it carries no `greenhouse_effect` field.
+instead, since it has no `greenhouse_effect`.

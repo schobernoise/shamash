@@ -4,11 +4,14 @@ from dataclasses import dataclass, field
 import shamash as sh
 from naturedynamics.applications import environmental
 from naturedynamics.astrophysics import (
+    atmospheric,
     magnetism,
     planetary,
     tidal,
 )
 from naturedynamics.electromagnetism import magnetostatics
+
+GREENHOUSE_CALIBRATION = 2.193
 
 
 @dataclass(kw_only=True, repr=False)
@@ -47,18 +50,6 @@ class Planet(sh.models.Object, sh.models.Habitable):
             "description": "Bond albedo: fraction of incoming starlight "
             "reflected, 0 (absorbs everything) to 1 (reflects everything). "
             "Earth = 0.306.",
-        }
-    )
-    greenhouse_effect: float = field(
-        metadata={
-            # Venus, (231.7 K / 737 K)^4: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
-            "plausible": sh.utils.span(0.0098, 1.0, scale="log"),
-            "required": True,
-            "exclusive_minimum": 0.0,
-            "maximum": 1.0,
-            "description": "Effective emissivity for the greenhouse effect "
-            "-- lower is warmer. 1.0 = bare blackbody, no greenhouse "
-            "warming. Earth = 0.615.",
         }
     )
     height_observer: float = field(
@@ -288,6 +279,25 @@ class Planet(sh.models.Object, sh.models.Habitable):
     def main_star_apparent_brightness(self) -> tuple[float, float]:
         star = sh.god.summons(self.parent_star)
         return star.apparent_brightness(self._id)
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        # Venus, (231.7 K / 737 K)^4: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
+        plausible=sh.utils.span(0.0098, 1.0, scale="log"),
+        description="Effective emissivity for the greenhouse effect -- lower "
+        "is warmer. 1.0 = no atmosphere, a bare blackbody. From the "
+        "atmosphere's infrared_optical_depth, scaled by one factor fitted so "
+        "the seed Earth stays at 289 K. Earth = 0.615.",
+    )
+    def greenhouse_effect(self) -> float:
+        atmosphere = self.habitability_atmosphere()
+        if atmosphere is None:
+            return 1.0
+        return atmospheric.grey_emissivity(
+            GREENHOUSE_CALIBRATION * atmosphere.infrared_optical_depth
+        )
 
     @property
     @sh.utils.PropertyMeta(

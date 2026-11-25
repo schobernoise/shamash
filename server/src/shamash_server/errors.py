@@ -187,17 +187,6 @@ class FeatureRejectedError(sh.core.exceptions.AppError):
         )
 
 
-class VariantNotFoundError(sh.core.exceptions.AppError):
-    def __init__(self, step: str, reason: str) -> None:
-        super().__init__(
-            message=reason,
-            error_code="VARIANT_NOT_FOUND",
-            status_code=PROJECTS + 10,
-            details={"step": step},
-            log_level=logging.DEBUG,
-        )
-
-
 class SettingRejectedError(sh.core.exceptions.AppError):
     def __init__(self, section: str, reason: str) -> None:
         super().__init__(
@@ -343,7 +332,6 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     PreconditionRequiredError: 428,
     LayerChangedError: 412,
     FeatureRejectedError: 422,
-    VariantNotFoundError: 404,
     SettingRejectedError: 422,
     PhaseRejectedError: 422,
     NamesRejectedError: 422,

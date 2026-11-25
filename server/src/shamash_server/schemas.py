@@ -165,19 +165,19 @@ class JobRequest(BaseModel):
         "body's latest reconstructed phase starts the next one from its present. "
         "steps is ignored.",
     )
-    new_variant: bool = Field(
-        default=False,
-        description="Run the one step given as `shamash map <step> --new-variant`: "
-        "each body's chosen variant is copied to the next number, chosen, and "
-        "rebuilt there. Only terrain, climate, erosion, hydrology, deserts and "
-        "networks have variants.",
+    export: str | None = Field(
+        default=None,
+        description="Run `shamash map export` of this kind (qgis, blender, inkscape, "
+        "photoshop or png) for body into <project>/exports/<body>-<kind>/ instead of "
+        "a build; steps is ignored.",
     )
-
-
-class VariantChoice(BaseModel):
-    """The variant a body uses from now on."""
-
-    number: int = Field(ge=1, description="As in 2 for v2.")
+    body: str | None = Field(default=None, description="The body to export.")
+    snapshot: int | None = Field(
+        default=None,
+        ge=1,
+        description="Build for this snapshot (the end of phase-N) with `--snapshot N`; "
+        "left out: the latest.",
+    )
 
 
 class Well(BaseModel):

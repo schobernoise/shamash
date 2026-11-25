@@ -1016,9 +1016,14 @@ async def list_projects() -> dict:
     summary="Describe a map project",
     responses=_PROJECT_ERRORS,
 )
-async def describe_project(project: str) -> dict:
+async def describe_project(
+    project: str,
+    snapshot: int | None = Query(
+        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    ),
+) -> dict:
     """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable."""
-    return await run_in_threadpool(srv.projects.describe, project)
+    return await run_in_threadpool(srv.projects.describe, project, snapshot)
 
 
 @v1.get(
@@ -1028,10 +1033,17 @@ async def describe_project(project: str) -> dict:
     response_class=FileResponse,
     responses=_PROJECT_ERRORS,
 )
-async def project_raster(project: str, body: str, layer: str) -> FileResponse:
+async def project_raster(
+    project: str,
+    body: str,
+    layer: str,
+    snapshot: int | None = Query(
+        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    ),
+) -> FileResponse:
     """The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°."""
     return FileResponse(
-        await run_in_threadpool(srv.projects.raster, project, body, layer),
+        await run_in_threadpool(srv.projects.raster, project, body, layer, snapshot),
         headers={"Cache-Control": "no-cache"},
     )
 
@@ -1043,10 +1055,17 @@ async def project_raster(project: str, body: str, layer: str) -> FileResponse:
     response_class=Response,
     responses=_PROJECT_ERRORS,
 )
-async def project_vector(project: str, body: str, layer: str) -> Response:
+async def project_vector(
+    project: str,
+    body: str,
+    layer: str,
+    snapshot: int | None = Query(
+        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    ),
+) -> Response:
     """A FeatureCollection in lon/lat; an editable layer's fids are the feature ids."""
     path, collection, etag = await run_in_threadpool(
-        srv.projects.vector, project, body, layer
+        srv.projects.vector, project, body, layer, snapshot
     )
     if path is not None:
         return FileResponse(path, media_type=_GEOJSON)
@@ -1059,42 +1078,26 @@ async def project_vector(project: str, body: str, layer: str) -> Response:
     summary="The state of each map step of a body",
     responses=_PROJECT_ERRORS,
 )
-async def body_states(project: str, body: str) -> dict:
+async def body_states(
+    project: str,
+    body: str,
+    snapshot: int | None = Query(
+        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    ),
+) -> dict:
     """Per step, in build order: built, stale, ready, blocked or off, with core's reason."""
-    return await run_in_threadpool(srv.projects.states, project, body)
+    return await run_in_threadpool(srv.projects.states, project, body, snapshot)
 
 
 @v1.get(
-    "/projects/{project}/bodies/{body}/variants",
+    "/projects/{project}/bodies/{body}/snapshots",
     tags=["projects"],
-    summary="A body's variants",
+    summary="A body's snapshots and what is built for each",
     responses=_PROJECT_ERRORS,
 )
-async def body_variants(project: str, body: str) -> dict:
-    """Each step's variant numbers, the chosen one and what it was made from, and every mismatch."""
-    return await run_in_threadpool(srv.projects.variants, project, body)
-
-
-@v1.put(
-    "/projects/{project}/bodies/{body}/variants/{step}",
-    tags=["projects"],
-    summary="Choose a variant",
-    responses={
-        **_PROJECT_ERRORS,
-        404: {
-            "model": srv.schemas.ErrorResponse,
-            "description": "No such project, body, step with variants or variant "
-            "(PROJECT_NOT_FOUND, LAYER_NOT_FOUND, VARIANT_NOT_FOUND).",
-        },
-    },
-)
-async def choose_variant(
-    project: str, body: str, step: str, choice: srv.schemas.VariantChoice
-) -> dict:
-    """Save the choice in the body's map.yml and link the chosen variants into its map.svg."""
-    return await run_in_threadpool(
-        srv.projects.choose_variant, project, body, step, choice.number
-    )
+async def body_snapshots(project: str, body: str) -> dict:
+    """Each snapshot (the end of a phase) with the steps built for it, oldest first, and the latest one's number."""
+    return await run_in_threadpool(srv.projects.snapshots, project, body)
 
 
 @v1.get(
@@ -1178,9 +1181,9 @@ async def tectonic_frame(
 
 
 @v1.delete(
-    "/projects/{project}/bodies/{body}/tectonics/phases/{phase}",
+    "/projects/{project}/bodies/{body}/snapshots/{number}",
     tags=["projects"],
-    summary="Remove the latest tectonics phase",
+    summary="Remove the latest snapshot, with its phase and its builds",
     responses={
         **_PROJECT_ERRORS,
         409: {
@@ -1189,13 +1192,13 @@ async def tectonic_frame(
         },
         422: {
             "model": srv.schemas.ErrorResponse,
-            "description": "Not the latest phase, or the first one (PHASE_REJECTED).",
+            "description": "Not the latest snapshot, or the first one (PHASE_REJECTED).",
         },
     },
 )
-async def remove_phase(project: str, body: str, phase: str) -> dict:
-    """Keep it as phase-N.removed; the phase before becomes the latest. Answers the frames as they are now."""
-    return await run_in_threadpool(srv.projects.remove_phase, project, body, phase)
+async def remove_snapshot(project: str, body: str, number: int) -> dict:
+    """Delete it, or keep it as .removed by the keep_removed_snapshots setting; the phase before becomes the latest. Answers the frames as they are now."""
+    return await run_in_threadpool(srv.projects.remove_snapshot, project, body, number)
 
 
 @v1.get(
@@ -1478,8 +1481,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
         },
         422: {
             "model": srv.schemas.ErrorResponse,
-            "description": "A step that is no build step, or with new_variant "
-            "anything but one step that has variants (UNKNOWN_BUILD_STEP).",
+            "description": "A step that is no build step (UNKNOWN_BUILD_STEP).",
         },
         **_OPEN_PROJECT_ERRORS,
     },
@@ -1487,7 +1489,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.new_variant, asked.plates, asked.next_phase
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_phase, asked.export, asked.body
     )
     return job.describe()
 

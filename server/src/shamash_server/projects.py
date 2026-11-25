@@ -189,9 +189,9 @@ def _world_file(directory: Path) -> Path:
     return directory / sh.services.cartography.WORLD_FILE
 
 
-def describe(name: str) -> Dict[str, Any]:
+def describe(name: str, snapshot: int | None = None) -> Dict[str, Any]:
     directory, manifest = _project(name)
-    with _project_world(directory):
+    with _project_world(directory), sh.services.snapshots.chosen(snapshot):
         bodies = [
             {
                 "id": body_id,
@@ -219,15 +219,17 @@ def _shown_planet(manifest: dict) -> str:
         return next(iter(manifest["bodies"]))
 
 
-def raster(name: str, body_id: str, layer_name: str) -> Path:
-    layer = _layer(name, body_id, layer_name)
+def raster(name: str, body_id: str, layer_name: str, snapshot: int | None = None) -> Path:
+    with sh.services.snapshots.chosen(snapshot):
+        layer = _layer(name, body_id, layer_name)
     if layer.kind != "raster":
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "raster")
     return layer.path
 
 
-def vector(name: str, body_id: str, layer_name: str) -> tuple:
-    layer = _layer(name, body_id, layer_name)
+def vector(name: str, body_id: str, layer_name: str, snapshot: int | None = None) -> tuple:
+    with sh.services.snapshots.chosen(snapshot):
+        layer = _layer(name, body_id, layer_name)
     if layer.kind != "vector":
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "vector")
     if not layer.editable:
@@ -329,9 +331,9 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
             ) from error
 
 
-def states(name: str, body_id: str) -> Dict[str, Any]:
+def states(name: str, body_id: str, snapshot: int | None = None) -> Dict[str, Any]:
     directory, entry = _body(name, body_id)
-    with _project_world(directory):
+    with _project_world(directory), sh.services.snapshots.chosen(snapshot):
         found = sh.services.pipeline.states(directory, body_id, entry)
     return {
         "states": [
@@ -341,39 +343,12 @@ def states(name: str, body_id: str) -> Dict[str, Any]:
     }
 
 
-def variants(name: str, body_id: str) -> Dict[str, Any]:
+def snapshots(name: str, body_id: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
-    known = sh.services.variants
     return {
-        "steps": {
-            step: {
-                "numbers": known.numbers(directory, body_id, step),
-                "chosen": known.chosen(directory, body_id, step),
-                "made_from": known.made_from(directory, body_id, step),
-            }
-            for step in known.STEPS
-        },
-        "mismatches": known.mismatches(directory, body_id),
+        "latest": sh.services.snapshots.latest(directory, body_id),
+        "snapshots": sh.services.snapshots.built(directory, body_id),
     }
-
-
-def choose_variant(name: str, body_id: str, step: str, number: int) -> Dict[str, Any]:
-    directory, _ = _body(name, body_id)
-    if step not in sh.services.variants.STEPS:
-        raise srv.errors.VariantNotFoundError(
-            step,
-            "{} has no variants; these steps do: {}".format(
-                step, ", ".join(sh.services.variants.STEPS)
-            ),
-        )
-    with _writes:
-        try:
-            sh.services.variants.choose(directory, body_id, step, number)
-        except sh.core.exceptions.MapProjectError as error:
-            raise srv.errors.VariantNotFoundError(
-                step, _relative(error.message)
-            ) from error
-    return variants(name, body_id)
 
 
 def settings(name: str, body_id: str) -> Dict[str, Dict[str, Any]]:
@@ -455,19 +430,23 @@ def frame(
     return path
 
 
-def remove_phase(name: str, body_id: str, phase: str) -> Dict[str, Any]:
+def remove_snapshot(name: str, body_id: str, number: int) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
-    latest = sh.services.tectonics.phases(directory, body_id)[-1].name
-    if phase != latest:
+    latest = sh.services.tectonics.phases(directory, body_id)[-1]
+    phase = "snapshot-{}".format(number)
+    if number != sh.services.snapshots.number_of(latest):
         raise srv.errors.PhaseRejectedError(
-            phase, "only the latest phase, {}, can be removed".format(latest)
+            phase,
+            "only the latest snapshot, snapshot-{}, can be removed".format(
+                sh.services.snapshots.number_of(latest)
+            ),
         )
     active = srv.jobs.running()
     if active:
         raise srv.errors.JobRunningError(active.id)
     with _writes:
         try:
-            sh.services.tectonics.remove_latest_phase(directory, body_id)
+            sh.services.snapshots.remove_latest(directory, body_id)
         except sh.core.exceptions.MapProjectError as error:
             raise srv.errors.PhaseRejectedError(
                 phase, _relative(error.message)

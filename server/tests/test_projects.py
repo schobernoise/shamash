@@ -185,24 +185,6 @@ class Projects(unittest.TestCase):
             self.client.get("/v1/projects/earth/bodies/nobody/states").status_code, 404
         )
 
-    def test_a_variant_is_listed_chosen_and_a_missing_one_is_404(self):
-        variants = "/v1/projects/earth/bodies/earth/variants"
-        for number in (1, 2):
-            (self.root / "earth" / "earth" / "terrain" / "v{}".format(number)).mkdir(parents=True)
-        terrain = self.client.get(variants).json()["steps"]["terrain"]
-        self.assertEqual((terrain["numbers"], terrain["chosen"]), ([1, 2], 1))
-        chosen = self.client.put(variants + "/terrain", json={"number": 2})
-        self.assertEqual(chosen.json()["steps"]["terrain"]["chosen"], 2)
-        self.assertIn("terrain: 2", (self.root / "earth" / "earth" / "map.yml").read_text())
-        for step, number in (("terrain", 3), ("tectonics", 1)):
-            with self.subTest(step=step):
-                missing = self.client.put(variants + "/" + step, json={"number": number})
-                self.assertEqual(
-                    (missing.status_code, missing.json()["error"]["code"]),
-                    (404, "VARIANT_NOT_FOUND"),
-                )
-                self.assertNotIn(str(self.root), missing.json()["error"]["message"])
-
     def test_settings_read_with_defaults_and_set_like_map_set(self):
         settings = "/v1/projects/earth/bodies/earth/settings"
         terrain = self.client.get(settings).json()["terrain"]
@@ -271,11 +253,14 @@ class Projects(unittest.TestCase):
         (phase / "next" / "plates.geojson").write_text("{}")
         (phase / "gplates" / "tectonics.json").write_text('{"duration": %d}' % duration)
 
-    def test_an_earlier_phase_is_served_by_name_and_the_latest_can_be_removed(self):
+    def test_an_earlier_phase_is_served_by_name_and_the_latest_snapshot_can_be_removed(self):
         frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
-        phases = "/v1/projects/earth/bodies/earth/tectonics/phases/"
+        snapshots = "/v1/projects/earth/bodies/earth/snapshots"
         self.reconstruct(1, 200)
         self.reconstruct(2, 50)
+        built = self.root / "earth" / "earth" / "terrain" / "snapshot-2"
+        built.mkdir(parents=True)
+        (built / "dem.png").write_bytes(b"png")
         listed = self.client.get(frames).json()["phases"]
         self.assertEqual([(p["phase"], p["offset"]) for p in listed], [("phase-1", 50.0), ("phase-2", 0.0)])
         self.assertEqual(self.client.get(frames + "/200/plates?phase=phase-1").json()["phase"], 1)
@@ -283,13 +268,17 @@ class Projects(unittest.TestCase):
         for missing in ("/200/plates", "/200/plates?phase=phase-3", "/200/plates?phase=..%2Fphase-1"):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
-        refused = self.client.delete(phases + "phase-1")
+        summary = self.client.get(snapshots).json()
+        self.assertEqual(summary["latest"], 2)
+        self.assertEqual([(s["snapshot"], s["steps"]) for s in summary["snapshots"]], [(1, []), (2, ["terrain"])])
+        refused = self.client.delete(snapshots + "/1")
         self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "PHASE_REJECTED"))
-        removed = self.client.delete(phases + "phase-2")
+        removed = self.client.delete(snapshots + "/2")
         self.assertEqual(removed.status_code, 200, removed.text)
         self.assertEqual([p["phase"] for p in removed.json()["phases"]], ["phase-1"])
-        self.assertTrue((self.root / "earth" / "earth" / "tectonics" / "phase-2.removed").is_dir())
-        first = self.client.delete(phases + "phase-1")
+        self.assertFalse((self.root / "earth" / "earth" / "tectonics" / "phase-2.removed").exists())
+        self.assertFalse(built.exists())
+        first = self.client.delete(snapshots + "/1")
         self.assertEqual((first.status_code, first.json()["error"]["code"]), (422, "PHASE_REJECTED"))
         self.assertIn("first phase cannot be removed", first.json()["error"]["message"])
         self.assertNotIn(str(self.root), first.json()["error"]["message"])

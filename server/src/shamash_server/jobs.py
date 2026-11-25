@@ -56,6 +56,9 @@ _ids = itertools.count(1)
 _starting = threading.Lock()
 
 
+EXPORTS = "exports"
+
+
 def build_steps() -> List[Dict[str, str]]:
     return [
         {"name": name, "label": label}
@@ -87,36 +90,37 @@ def _build(directory: Path, steps: List[str] | None) -> List[str]:
     )
 
 
-def _new_variant(directory: Path, steps: List[str] | None) -> List[str]:
-    known = list(sh.services.variants.STEPS)
-    if not steps or len(steps) != 1 or steps[0] not in known:
-        raise srv.errors.UnknownBuildStepError(
-            sorted(set(steps or []) - set(known)), known
-        )
-    return [cli(), "map", steps[0], str(directory), "--new-variant"]
-
-
 def running() -> Job | None:
     return next((job for job in _jobs.values() if job.state == RUNNING), None)
 
 
 def start(
     steps: List[str] | None,
-    new_variant: bool = False,
+    snapshot: int | None = None,
     plates: bool = False,
     next_phase: bool = False,
+    export: str | None = None,
+    body: str | None = None,
 ) -> Job:
     directory = srv.projects.open_project()
-    if next_phase:
+    if export:
+        if export not in sh.services.export.KINDS or not body:
+            raise srv.errors.UnknownBuildStepError([export], list(sh.services.export.KINDS))
+        target = directory / EXPORTS / "{}-{}".format(body, export)
+        command = [cli(), "map", "export", str(directory), export, "--to", str(target), "--body", body, "--overwrite"]
+        chosen = ["export"]
+        if snapshot is not None:
+            command += ["--snapshot", str(snapshot)]
+    elif next_phase:
         command, chosen = [cli(), "map", "next-phase", str(directory)], ["next-phase"]
     elif plates:
         command, chosen = [cli(), "map", "plates", str(directory), "--overwrite"], [
             "plates"
         ]
-    elif new_variant:
-        command, chosen = _new_variant(directory, steps), steps
     else:
         command, chosen = _build(directory, _checked(steps)), steps
+        if snapshot is not None:
+            command += ["--snapshot", str(snapshot)]
     with _starting:
         active = running()
         if active:

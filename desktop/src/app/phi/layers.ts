@@ -4,19 +4,18 @@ export interface StackLayer {
   id: string;
   name: string;
   lenses: string[];
-  variants: boolean;
+  perSnapshot: boolean;
 }
 
 export const STACK: StackLayer[] = [
-  { id: "tectonics", name: "Tectonics", lenses: ["flow", "plates", "plate-continents"], variants: false },
-  { id: "terrain", name: "Terrain", lenses: ["dem", "continents", "areas"], variants: true },
-  { id: "climate", name: "Climate", lenses: ["koppen", "temperature", "precipitation", "currents", "winds-summer", "winds-winter"], variants: true },
-  { id: "erosion", name: "Erosion", lenses: ["dem"], variants: true },
-  { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes"], variants: true },
-  { id: "deserts", name: "Deserts", lenses: ["ergs", "crests"], variants: true },
-  { id: "networks", name: "Networks", lenses: ["roads", "cities", "suitability", "fixed-cities"], variants: true },
-  { id: "texture", name: "Texture", lenses: ["texture"], variants: true },
-  { id: "painted", name: "Painted", lenses: ["map", "height", "water", "night", "clouds"], variants: false },
+  { id: "tectonics", name: "Tectonics", lenses: ["flow", "plates", "plate-continents"], perSnapshot: false },
+  { id: "terrain", name: "Terrain", lenses: ["dem", "continents", "areas"], perSnapshot: true },
+  { id: "climate", name: "Climate", lenses: ["koppen", "temperature", "precipitation", "currents", "winds-summer", "winds-winter"], perSnapshot: true },
+  { id: "erosion", name: "Erosion", lenses: ["dem"], perSnapshot: true },
+  { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes"], perSnapshot: true },
+  { id: "deserts", name: "Deserts", lenses: ["ergs", "crests"], perSnapshot: true },
+  { id: "networks", name: "Networks", lenses: ["roads", "cities", "suitability", "fixed-cities"], perSnapshot: true },
+  { id: "texture", name: "Texture", lenses: ["texture"], perSnapshot: true },
 ];
 
 export const BASEMAP_PREFERENCE = ["dem", "height", "map"];

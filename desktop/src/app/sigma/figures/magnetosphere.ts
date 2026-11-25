@@ -1,3 +1,4 @@
+import { Crosshair } from "../handles";
 import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
@@ -23,7 +24,7 @@ function rangeOf(entity: Entity, name: string): number[] {
 
 @Component({
   selector: "sh-magnetosphere-figure",
-  imports: [FigureDefs, FigureDrag],
+  imports: [FigureDefs, FigureDrag, Crosshair],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
@@ -43,7 +44,7 @@ function rangeOf(entity: Entity, name: string): number[] {
       <path [attr.d]="f.night" class="inkfill" opacity="0.8" />
       @for (mark of f.ovals; track $index) { <path [attr.d]="mark" class="acc" stroke-width="3" /> }
       <path class="ln dash" [attr.d]="f.axis" />
-      <circle class="handle" [attr.cx]="f.axisTop[0]" [attr.cy]="f.axisTop[1]" r="8" (pointerdown)="fig.grab($event, 'offset')" />
+      <g shCrosshair [x]="f.axisTop[0]" [y]="f.axisTop[1]" (pointerdown)="fig.grab($event, 'offset')" />
       <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {

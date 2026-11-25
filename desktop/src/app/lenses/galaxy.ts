@@ -1,3 +1,4 @@
+import { Crosshair } from "../sigma/handles";
 import { Info } from "../shell/info";
 import { Cards } from "../sigma/cards";
 import { Editable } from "../sigma/editable";
@@ -102,7 +103,7 @@ function sample(id: string, morphology: string, arms: number, scale: number): [n
 
 @Component({
   selector: "sh-galaxy",
-  imports: [Cards, Editable, Info, FigureDrag],
+  imports: [Cards, Editable, Info, FigureDrag, Crosshair],
   templateUrl: "./galaxy.html",
   styleUrls: ["./solar-system.css", "./neighbourhood.css", "./galaxy.css"],
 })

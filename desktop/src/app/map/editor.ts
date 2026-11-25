@@ -182,9 +182,10 @@ export class MapEditor {
     return this.body?.layers.find((l) => l.name === name)?.preview ?? false;
   }
 
-  refresh(body: BodyInfo): void {
+  refresh(project: ProjectInfo, body: BodyInfo): void {
     if (!this.body || body.id !== this.body.id) return;
     const before = new Map(this.body.layers.map((l) => [l.name, l]));
+    this.project = project;
     this.body = body;
     const changed = (name: string) => {
       const [was, now] = [before.get(name), body.layers.find((l) => l.name === name)];

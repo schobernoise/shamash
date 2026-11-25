@@ -1,3 +1,4 @@
+import { Pin } from "../handles";
 import { Component, computed, inject, input } from "@angular/core";
 import type { Entity, EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
@@ -10,10 +11,8 @@ const CX = 320;
 const CY = 330;
 const R0 = 120;
 const KPA_PER_ATM = 101.325;
-const TINY_LABEL_X = 150;
-const TINY_LABEL_STEP_X = 40;
-const TINY_LABEL_TOP = 24;
-const TINY_LABEL_STEP_Y = 44;
+const TINY_LABEL_GAP = 48;
+const TINY_LABEL_STEP_Y = 24;
 export const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
 const ELEMENTS = new Set(["ar", "he", "ne", "kr", "xe"]);
@@ -41,7 +40,7 @@ function valuesOf(entity: Entity, name: string): number[] {
 
 @Component({
   selector: "sh-atmosphere-figure",
-  imports: [FigureDefs, FigureDrag],
+  imports: [FigureDefs, FigureDrag, Pin],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
@@ -59,16 +58,16 @@ function valuesOf(entity: Entity, name: string): number[] {
         <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
         <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
         <path class="dim" [attr.d]="s.leader" />
-        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
+        <text class="note masked" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
       }
       @for (s of f.segments; track s.name) {
-        @if (s.editable) { <circle class="handle" [attr.cx]="s.handle[0]" [attr.cy]="s.handle[1]" r="6" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
+        @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
       }
       <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: 30px; font-weight: 300">{{ fmt(f.pressure) }}</text>
       <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
       @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
       @if (f.pressure !== null) {
-        <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'pressure')" />
+        <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure')" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
       @if (f.scaleHeight !== null) { <text class="note" x="24" y="620"><tspan class="name">scale height</tspan> · {{ fmt(f.scaleHeight) }} km</text> }
@@ -96,7 +95,7 @@ export class AtmosphereFigure {
     const scaled = shares.map(([, v]) => Math.max((v / total) * 360, 4));
     const sum = scaled.reduce((a, b) => a + b, 0) || 1;
     let a = -90;
-    let small = 0;
+    let lastTinyY = -Infinity;
     const segments = shares.map(([key, share], i) => {
       const sweep = (scaled[i] / sum) * 360;
       const [ri, ro, a1] = [R0 + 4, R0 + 4 + thick, a + sweep];
@@ -106,7 +105,8 @@ export class AtmosphereFigure {
       const from = pt(CX, CY, ro + 8, mid);
       const tiny = sweep < 12;
       const right = tiny || Math.cos(mid * (Math.PI / 180)) >= 0;
-      const end: [number, number] = tiny ? [CX + TINY_LABEL_X + small * TINY_LABEL_STEP_X, TINY_LABEL_TOP + small++ * TINY_LABEL_STEP_Y] : pt(CX, CY, ro + 60, mid);
+      if (tiny) lastTinyY = Math.max(from[1], lastTinyY + TINY_LABEL_STEP_Y);
+      const end: [number, number] = tiny ? [CX + ro + TINY_LABEL_GAP, lastTinyY] : pt(CX, CY, ro + 60, mid);
       const start = a;
       a = a1;
       return {
@@ -115,6 +115,7 @@ export class AtmosphereFigure {
         sweep,
         editable: key !== NITROGEN,
         handle: pt(CX, CY, (ri + ro) / 2, a1),
+        handleAngle: a1,
         name: gasName(key),
         share,
         d,

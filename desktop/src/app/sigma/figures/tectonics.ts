@@ -1,3 +1,4 @@
+import { Pin } from "../handles";
 import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
@@ -22,7 +23,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 
 @Component({
   selector: "sh-tectonics-figure",
-  imports: [FigureDefs, FigureDrag],
+  imports: [FigureDefs, FigureDrag, Pin],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
@@ -37,11 +38,11 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path class="accfill" [attr.d]="cell.arrow" [attr.transform]="cell.arrowRotate" />
       }
       <path [attr.d]="f.continents" stroke="var(--m-tectonics)" stroke-width="9" fill="none" stroke-linecap="butt" />
-      <circle class="handle" [attr.cx]="f.handle[0]" [attr.cy]="f.handle[1]" r="8" (pointerdown)="fig.grab($event, 'continents')" />
+      <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="f.handleAngle" (pointerdown)="fig.grab($event, 'continents')" />
       @for (w of f.wedges; track w.field) {
         <path [attr.d]="w.d" class="wedge" />
         <text class="wedge-label" [attr.transform]="w.label" [attr.text-anchor]="w.anchor">{{ w.name }}</text>
-        <circle class="handle" [attr.cx]="w.tip[0]" [attr.cy]="w.tip[1]" r="6" (pointerdown)="fig.grab($event, w.field)" />
+        <g shPin [x]="w.tip[0]" [y]="w.tip[1]" [normal]="w.angle + 90" (pointerdown)="fig.grab($event, w.field)" />
       }
       <path id="continents-label-path" [attr.d]="f.labelPath" fill="none" />
       <text class="note" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
@@ -101,6 +102,7 @@ export class TectonicsFigure {
         name,
         d: `M${CX} ${BASE}L${l0.join(" ")}A${length} ${length} 0 0 1 ${l1.join(" ")}Z`,
         tip: pt(CX, BASE, length, angle),
+        angle,
         label: `translate(${pt(CX, BASE, 14, angle).join(" ")}) rotate(${right ? angle : angle + 180})`,
         anchor: right ? "start" : "end",
       };
@@ -125,6 +127,7 @@ export class TectonicsFigure {
       labelOffset: clamp(((end - 180) / 180) * 100, LABEL_EDGE_PERCENT, 100 - LABEL_EDGE_PERCENT),
       continents: fraction > 0 ? arcPath(CX, BASE, R + 5, 180, end) : "",
       handle: pt(CX, BASE, R + 5, end),
+      handleAngle: end,
       cellLeader: `M${pt(CX, BASE, ring, 200).join(" ")}L60 ${BASE - R - 28}`,
     };
   });

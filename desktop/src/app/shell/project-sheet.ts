@@ -1,10 +1,13 @@
 import { Component, inject, signal } from "@angular/core";
+import { DomSanitizer } from "@angular/platform-browser";
+import { Tip } from "./tooltip";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 
 @Component({
   selector: "sh-project-sheet",
+  imports: [Tip],
   template: `
     <div class="sh-page">
     <div class="sheet paged" role="dialog" aria-label="Project">
@@ -27,7 +30,6 @@ import { WorldState } from "../state/world";
           <button class="sh-button" [disabled]="!world.draft()" (click)="run(project.exportYaml())">Export .yml</button>
           @if (bridge) { <button class="sh-button" (click)="reveal()">Show folder</button> }
         </div>
-        <p class="hint">Saving writes world.yml as shamash -p prints it; an import replaces the draft until you save.</p>
       } @else {
         @if (!bridge) {
           <div class="buttons">
@@ -37,13 +39,15 @@ import { WorldState } from "../state/world";
         }
       }
       @if (bridge) {
-        <div class="buttons">
-          <button class="sh-button" (click)="run(project.open())">Open project…</button>
-          <button class="sh-button" (click)="run(project.create())">New project…</button>
-        </div>
-        @for (folder of project.recent(); track folder) {
-          <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
-        }
+        <section class="sh-card projects">
+          <div class="sh-grid">
+            <button class="sh-cell" aria-label="Open project…" shTip="Open project…" [innerHTML]="icons.open" (click)="run(project.open())"></button>
+            <button class="sh-cell" aria-label="New project…" shTip="New project…" [innerHTML]="icons.create" (click)="run(project.create())"></button>
+          </div>
+          @for (folder of project.recent(); track folder) {
+            <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
+          }
+        </section>
       }
       @if (problem()) { <p class="hint bad">{{ problem() }}</p> }
     </div>
@@ -56,6 +60,9 @@ import { WorldState } from "../state/world";
     .recent:hover { color: var(--accent-ink); }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
+    .projects { display: grid; gap: 8px; justify-items: start; }
+    .projects .sh-cell { min-width: 38px; }
+    .projects ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
   `,
   host: { "(document:keydown.escape)": "sheets.open.set(null)" },
 })
@@ -65,6 +72,13 @@ export class ProjectSheet {
   protected readonly sheets = inject(SheetState);
   protected readonly bridge = desktop;
   protected readonly problem = signal("");
+  protected readonly icons = (() => {
+    const trust = inject(DomSanitizer);
+    return {
+      open: trust.bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5V14.5h14V6.5H8.5L7 5z" /></svg>'),
+      create: trust.bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5V14.5h14V6.5H8.5L7 5z" /><path d="M9 8.5v4.5M6.75 10.75h4.5" /></svg>'),
+    };
+  })();
 
   protected run(action: Promise<unknown>): void {
     this.problem.set("");

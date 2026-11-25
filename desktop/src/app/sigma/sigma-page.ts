@@ -100,13 +100,14 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
         </div>
 
         <section class="panel">
-          <div class="eyebrow sh-micro">{{ word(o.kind) }} · @if (lens(); as l) {Lens · <span class="lens-name">{{ l.name }}</span>} @else {{{ morph()?.name }}}</div>
-          <h1 class="obj-name" [class.star]="o.kind === 'star'">
+          <div class="eyebrow sh-micro deletable">{{ word(o.kind) }} · @if (lens(); as l) {Lens · <span class="lens-name">{{ l.name }}</span>} @else {{{ morph()?.name }}}@if (!lens() && morph()?.key !== "foundation" && morph()?.entities?.[0]; as target) {<button class="delete" [attr.aria-label]="'Remove ' + morph()?.name" [shTip]="'Remove ' + morph()?.name" (click)="remove(target.id, false)">×</button>}</div>
+          <h1 class="obj-name deletable" [class.star]="o.kind === 'star'">
             @if (head().id === o.entity.id) {
               <sh-editable [entityId]="o.entity.id" field="name" [value]="text(o.entity.id, 'name')" [placeholder]="o.entity.id" />
             } @else {
               {{ o.name }}
             }
+            <button class="delete" [attr.aria-label]="'Remove ' + o.name" [shTip]="'Remove ' + o.name" (click)="remove(o.entity.id, false)">×</button>
           </h1>
           <div class="head-lines">
             <span class="sh-pill position" shTip="coordinates">{{ position() }}<small>m</small></span>
@@ -123,7 +124,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
           @if (blocked(); as message) {
             <p class="hint blocked">{{ message }}</p>
             <div class="tools">
-              <button class="sh-button danger" (click)="remove(true)">Remove with dependents</button>
+              <button class="sh-button danger" (click)="remove(blockedId(), true)">Remove with dependents</button>
               <button class="sh-button" (click)="blocked.set(null)">Keep</button>
             </div>
           }
@@ -144,7 +145,6 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               @if (!outputs().length) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
             </div>
           </div>
-          <p class="remove"><button class="sh-button danger" (click)="remove(false)">Remove {{ morph()?.key === "foundation" ? o.name : morph()?.name }}</button></p>
         </section>
       </div>
     } @else if (body()) {
@@ -161,7 +161,10 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
     .group { margin-top: 6px; }
     .blocked { color: var(--warn); margin-bottom: 10px; }
     .tools { display: flex; gap: 8px; margin-bottom: 22px; }
-    .remove { margin-top: 36px; }
+    .deletable .delete { all: unset; margin-left: 10px; font-size: 14px; line-height: 1; letter-spacing: 0; vertical-align: middle; color: var(--ink-dim); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+    .obj-name.deletable .delete { font-size: 20px; }
+    .deletable:hover .delete, .delete:focus-visible { opacity: 1; }
+    .deletable .delete:hover { color: var(--bad); }
     .missing { padding: 40px; }
     .figure { position: relative; }
     .hr { width: min(100%, 760px); padding: 0 16px; }
@@ -174,6 +177,7 @@ export class SigmaPage {
   readonly morphKey = input<string>("foundation", { alias: "morph" });
   protected readonly adding = signal(false);
   protected readonly blocked = signal<string | null>(null);
+  protected readonly blockedId = signal("");
   protected readonly tiles: Record<string, unknown> = Object.fromEntries(
     Object.entries(TILE).map(([key, svg]) => [key, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
   );
@@ -257,21 +261,23 @@ export class SigmaPage {
     if (key) this.router.navigate(["/sigma", this.body(), key]);
   }
 
-  protected async remove(cascade: boolean): Promise<void> {
-    const target = this.morph()?.entities[0];
+  protected async remove(targetId: string, cascade: boolean): Promise<void> {
     const o = this.object();
-    if (!target || !o) return;
+    if (!targetId || !o) return;
     try {
-      await this.world.remove(target.id, cascade);
+      await this.world.remove(targetId, cascade);
       this.blocked.set(null);
-      if (target.id === o.entity.id) {
+      if (targetId === o.entity.id) {
         const star = this.world.activeStar();
         this.router.navigate(star ? ["/sigma", star.id, "foundation"] : ["/sigma"]);
       } else {
         this.router.navigate(["/sigma", o.entity.id, "foundation"]);
       }
     } catch (error) {
-      if (error instanceof ApiError && error.code === "ENTITY_HAS_DEPENDENTS") this.blocked.set(error.message);
+      if (error instanceof ApiError && error.code === "ENTITY_HAS_DEPENDENTS") {
+        this.blockedId.set(targetId);
+        this.blocked.set(error.message);
+      }
       else this.world.failure.set(error as Error);
     }
   }

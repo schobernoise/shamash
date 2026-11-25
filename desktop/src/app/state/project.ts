@@ -13,6 +13,7 @@ export interface DesktopBridge {
   recentProjects(): Promise<string[]>;
   openRecent(folder: string): Promise<boolean>;
   openInProject(relative: string): Promise<string>;
+  exportFromProject(relative: string): Promise<{ path: string | null; error?: string }>;
   setTitleBar(color: string, symbolColor: string): void;
 }
 

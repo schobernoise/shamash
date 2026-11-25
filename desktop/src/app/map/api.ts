@@ -26,6 +26,7 @@ export interface ProjectInfo {
   name: string;
   planet: string;
   bodies: BodyInfo[];
+  snapshot?: number | null;
 }
 
 export interface GeoFeature {
@@ -59,26 +60,36 @@ export function bodyUrl(project: string, body: string): string {
 export function layerUrl(project: ProjectInfo, body: BodyInfo, kind: "raster" | "vector", name: string): string {
   const layer = body.layers.find((l) => l.name === name);
   const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
-  return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}`;
+  const snapshot = project.snapshot ? `&snapshot=${project.snapshot}` : "";
+  return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}${snapshot}`;
 }
 
 export async function listProjects(): Promise<{ name: string; bodies: string[] }[]> {
   return (await request<{ projects: { name: string; bodies: string[] }[] }>(BASE)).body.projects;
 }
 
-export async function describeProject(project: string): Promise<ProjectInfo> {
-  return (await request<ProjectInfo>(`${BASE}/${encodeURIComponent(project)}`)).body;
+export async function describeProject(project: string, snapshot: number | null = null): Promise<ProjectInfo> {
+  const query = snapshot ? `?snapshot=${snapshot}` : "";
+  return { ...(await request<ProjectInfo>(`${BASE}/${encodeURIComponent(project)}${query}`)).body, snapshot };
 }
 
-export interface StepVariants {
-  numbers: number[];
-  chosen: number;
-  made_from: Record<string, number> | null;
+export interface SnapshotBuilds {
+  snapshot: number;
+  phase: string;
+  steps: string[];
 }
 
-export interface Variants {
-  steps: Record<string, StepVariants>;
-  mismatches: string[];
+export interface Snapshots {
+  latest: number;
+  snapshots: SnapshotBuilds[];
+}
+
+export async function readSnapshots(project: string, body: string): Promise<Snapshots> {
+  return (await request<Snapshots>(`${bodyUrl(project, body)}/snapshots`)).body;
+}
+
+export async function removeSnapshot(project: string, body: string, number: number): Promise<Frames> {
+  return (await request<Frames>(`${bodyUrl(project, body)}/snapshots/${number}`, { method: "DELETE" })).body;
 }
 
 export type Settings = Record<string, Record<string, number>>;
@@ -109,8 +120,9 @@ export interface StepState {
   reason: string | null;
 }
 
-export async function readStates(project: string, body: string): Promise<StepState[]> {
-  return (await request<{ states: StepState[] }>(`${bodyUrl(project, body)}/states`)).body.states;
+export async function readStates(project: string, body: string, snapshot: number | null = null): Promise<StepState[]> {
+  const query = snapshot ? `?snapshot=${snapshot}` : "";
+  return (await request<{ states: StepState[] }>(`${bodyUrl(project, body)}/states${query}`)).body.states;
 }
 
 export interface Preview {
@@ -150,20 +162,9 @@ export function frameUrl(project: string, body: string, phase: string, time: num
   return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?phase=${encodeURIComponent(phase)}&v=${version}`;
 }
 
-export async function removePhase(project: string, body: string, phase: string): Promise<Frames> {
-  return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/phases/${encodeURIComponent(phase)}`, { method: "DELETE" })).body;
-}
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export async function readVariants(project: string, body: string): Promise<Variants> {
-  return (await request<Variants>(`${bodyUrl(project, body)}/variants`)).body;
-}
-
-export async function chooseVariant(project: string, body: string, step: string, number: number): Promise<Variants> {
-  const init = { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ number }) };
-  return (await request<Variants>(`${bodyUrl(project, body)}/variants/${step}`, init)).body;
-}
 
 export async function readSettings(project: string, body: string): Promise<Settings> {
   return (await request<Settings>(`${bodyUrl(project, body)}/settings`)).body;

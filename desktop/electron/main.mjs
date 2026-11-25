@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from "electron";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -173,12 +173,25 @@ async function openInProject(relative) {
   return shell.openPath(target);
 }
 
+async function exportFromProject(relative) {
+  if (!openFolderPath) return { error: "no project is open" };
+  const source = path.resolve(openFolderPath, relative);
+  if (!source.startsWith(openFolderPath + path.sep) || !existsSync(source)) return { error: `${relative} is not an export of this project` };
+  const choice = await dialog.showOpenDialog(window, { title: "Export to", properties: ["openDirectory", "createDirectory"] });
+  if (choice.canceled || !choice.filePaths.length) return { path: null };
+  const target = path.join(choice.filePaths[0], path.basename(source));
+  if (existsSync(target)) return { error: `${target} already exists` };
+  cpSync(source, target, { recursive: true });
+  return { path: target };
+}
+
 function useBridge() {
   ipcMain.handle("project:open", openProject);
   ipcMain.handle("project:new", newProject);
   ipcMain.handle("project:recent", readRecent);
   ipcMain.handle("project:open-recent", (_event, folder) => openFolder(folder));
   ipcMain.handle("project:open-path", (_event, relative) => openInProject(String(relative)));
+  ipcMain.handle("project:export", (_event, relative) => exportFromProject(String(relative)));
   ipcMain.on("title-bar", (_event, color, symbolColor) =>
     window.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT }),
   );

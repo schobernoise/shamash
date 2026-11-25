@@ -2,6 +2,7 @@ import { Info } from "../shell/info";
 import { Cards } from "../sigma/cards";
 import { Editable } from "../sigma/editable";
 import { Component, computed, inject, signal } from "@angular/core";
+import { Tip } from "../shell/tooltip";
 import { ApiError } from "@src/api/client";
 import type { Entity } from "@src/api/types";
 import { formatValue, unitOf } from "@src/lib/format";
@@ -16,9 +17,6 @@ const GRID_KPC = 300;
 const EXTENT_MARGIN = 1.15;
 const PLANE_PX = 180;
 const Z_PX = PLANE_PX * 0.933;
-const LABEL_WIDTH_PX = 130;
-const LABEL_HEIGHT_PX = 16;
-const LABEL_SHIFTS = [0, 1, -1, 2, -2, 3, -3];
 const NEW_GALAXY_OFFSET_KPC = 500;
 
 const INPUTS = ["mass", "x", "y", "z"];
@@ -28,10 +26,10 @@ interface Placed {
   entity: Entity;
   x: number;
   y: number;
-  footY: number;
+  depth: number;
   r: number;
   home: boolean;
-  labelY: number;
+  axes: { from: [number, number]; to: [number, number] }[];
 }
 
 function kpc(entity: Entity, key: string): number {
@@ -58,9 +56,17 @@ function boxEdges(extent: number): { from: [number, number]; to: [number, number
   );
 }
 
-function discRadius(entity: Entity): number {
+function dotRadius(entity: Entity): number {
   const mass = numbersOf(entity["mass"])[0] ?? 1;
-  return Math.max(3, 4 + 5 * Math.log10(mass / 1e7));
+  return Math.min(7, Math.max(2.5, 2.5 + 1.2 * Math.log10(mass / 1e7)));
+}
+
+function coordinateLines(x: number, y: number, z: number, extent: number): Placed["axes"] {
+  return [
+    { from: projected(-extent, y, z, extent), to: projected(extent, y, z, extent) },
+    { from: projected(x, -extent, z, extent), to: projected(x, extent, z, extent) },
+    { from: projected(x, y, -extent, extent), to: projected(x, y, extent, extent) },
+  ];
 }
 
 function isHome(entity: Entity): boolean {
@@ -70,7 +76,7 @@ function isHome(entity: Entity): boolean {
 
 @Component({
   selector: "sh-neighbourhood",
-  imports: [Cards, Editable, Info],
+  imports: [Cards, Editable, Info, Tip],
   templateUrl: "./neighbourhood.html",
   styleUrls: ["./solar-system.css", "./neighbourhood.css"],
 })
@@ -84,6 +90,7 @@ export class NeighbourhoodLens {
   protected readonly W = W;
   protected readonly H = H;
   protected readonly blocked = signal<string | null>(null);
+  protected readonly hovered = signal<string | null>(null);
 
   protected readonly galaxies = computed(() => this.world.entities().filter((e) => e.type === "Galaxy"));
   protected readonly home = computed(() =>
@@ -111,21 +118,16 @@ export class NeighbourhoodLens {
   protected readonly corner = computed(() => projected(this.extent(), this.extent(), -this.extent(), this.extent()));
 
   protected readonly placed = computed(() => {
-    const byWeight = [...this.galaxies()].sort((a, b) => discRadius(b) - discRadius(a));
-    const labelled: [number, number][] = [];
-    const placed = byWeight.map((entity): Placed => {
-      const extent = this.extent();
-      const [x, y] = projected(kpc(entity, "x"), kpc(entity, "y"), kpc(entity, "z"), extent);
-      const footY = projected(kpc(entity, "x"), kpc(entity, "y"), -extent, extent)[1];
-      const r = discRadius(entity);
-      const [lx, ly] = [x + r + 6, y + 5];
-      const free = (dy: number) => labelled.every(([ox, oy]) => Math.abs(ox - lx) > LABEL_WIDTH_PX || Math.abs(oy - (ly + dy)) >= LABEL_HEIGHT_PX);
-      const shift = (LABEL_SHIFTS.find((s) => free(s * LABEL_HEIGHT_PX)) ?? 0) * LABEL_HEIGHT_PX;
-      labelled.push([lx, ly + shift]);
-      return { entity, x, y, footY, r, home: isHome(entity), labelY: ly + shift };
-    });
-    return placed.sort((a, b) => a.footY - b.footY);
+    const extent = this.extent();
+    return this.galaxies()
+      .map((entity): Placed => {
+        const [gx, gy, gz] = [kpc(entity, "x"), kpc(entity, "y"), kpc(entity, "z")];
+        const [x, y] = projected(gx, gy, gz, extent);
+        return { entity, x, y, depth: gx + gy, r: dotRadius(entity), home: isHome(entity), axes: coordinateLines(gx, gy, gz, extent) };
+      })
+      .sort((a, b) => a.depth - b.depth);
   });
+  protected readonly focused = computed(() => this.placed().find((g) => g.entity.id === this.hovered()) ?? null);
 
   protected readonly inputs = computed(() => {
     const galaxy = this.selected();

@@ -85,8 +85,13 @@ sh-root {
 svg text { -webkit-user-select: none; user-select: none; }
 .fig text.big { font-family: var(--font-ui); font-size: 15px; letter-spacing: 0; fill: var(--ink); text-transform: none; font-variant-numeric: tabular-nums; }
 .fig text.ink { fill: var(--ink); }
-.fig .handle { fill: var(--accent); stroke: var(--ground); stroke-width: 2; cursor: grab; }
-.fig .handle:hover { stroke: var(--accent); stroke-opacity: 0.35; stroke-width: 8; }
+.handle { cursor: grab; }
+.handle .hit { fill: transparent; }
+.handle .stem { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.handle .head { fill: var(--accent); stroke: none; }
+.handle .ring { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.handle:hover .stem { stroke-width: 3; }
+.handle:hover .ring { stroke-width: 2.5; }
 .fig .hit { fill: transparent; cursor: pointer; }
 .fig .clickable { cursor: pointer; }
 .fig .clickable:hover .ln, .fig .clickable:hover .ln15 { stroke: var(--accent); }
@@ -120,6 +125,7 @@ svg text { -webkit-user-select: none; user-select: none; }
 .from { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none; }
 .from a { color: inherit; }
 .fig .link { fill: var(--accent-ink); text-decoration: underline; cursor: pointer; }
+.fig .masked { paint-order: stroke; stroke: var(--ground); stroke-width: 6px; stroke-linejoin: round; }
 .fig .sources-card { fill: var(--surface-raised); stroke: var(--hair); stroke-width: 1; }
 .fig .sources-title { text-transform: uppercase; fill: var(--ink-dim); }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

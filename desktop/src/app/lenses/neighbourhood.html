@@ -7,14 +7,19 @@
     @for (edge of edges(); track $index) {
       <line [attr.x1]="edge.from[0]" [attr.y1]="edge.from[1]" [attr.x2]="edge.to[0]" [attr.y2]="edge.to[1]" class="edge" [class.hidden]="edge.hidden" />
     }
+    @if (focused(); as f) {
+      @for (axis of f.axes; track $index) {
+        <line [attr.x1]="axis.from[0]" [attr.y1]="axis.from[1]" [attr.x2]="axis.to[0]" [attr.y2]="axis.to[1]" class="axis" />
+      }
+    }
     @for (g of placed(); track g.entity.id) {
-      <g class="body" (click)="select(g.entity, $event)">
-        <line [attr.x1]="g.x" [attr.y1]="g.y" [attr.x2]="g.x" [attr.y2]="g.footY" class="drop" />
-        <ellipse [attr.cx]="g.x" [attr.cy]="g.footY" rx="3" ry="1.4" fill="var(--ink)" />
-        <ellipse [attr.cx]="g.x" [attr.cy]="g.y" [attr.rx]="g.r + 10" [attr.ry]="g.r * 0.35 + 10" fill="transparent" />
-        <ellipse [attr.cx]="g.x" [attr.cy]="g.y" [attr.rx]="g.r" [attr.ry]="g.r * 0.35"
-                 class="galaxy" [class.home]="g.home" [class.selected]="g.entity.id === world.selectedId()" />
-        <text [attr.x]="g.x + g.r + 6" [attr.y]="g.labelY" class="note">{{ nameOf(g.entity) }}</text>
+      <g class="body" (click)="select(g.entity, $event)" (mouseenter)="hovered.set(g.entity.id)" (mouseleave)="hovered.set(null)">
+        <circle [attr.cx]="g.x" [attr.cy]="g.y" r="12" fill="transparent" />
+        <circle [attr.cx]="g.x" [attr.cy]="g.y" [attr.r]="g.entity.id === hovered() ? g.r + 2 : g.r"
+                class="galaxy" [class.home]="g.home" [class.focused]="g.entity.id === hovered()" [class.selected]="g.entity.id === world.selectedId()" />
+        @if (g.entity.id === hovered()) {
+          <text [attr.x]="g.x + g.r + 10" [attr.y]="g.y + 5" class="note masked">{{ nameOf(g.entity) }}</text>
+        }
       </g>
     }
     <text [attr.x]="corner()[0]" [attr.y]="corner()[1] + 24" text-anchor="middle" class="micro-text dim">grid 300 kpc · ±{{ extent() }} kpc</text>
@@ -27,7 +32,7 @@
 <section class="panel">
   <div class="eyebrow sh-micro">System lens · <span class="lens-name">Stellar neighborhood</span></div>
   @if (selected(); as galaxy) {
-    <h1 class="obj-name"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><sh-info text="Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed." /></h1>
+    <h1 class="obj-name deletable"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><button class="delete" [attr.aria-label]="'Remove ' + nameOf(galaxy)" [shTip]="'Remove ' + nameOf(galaxy)" (click)="run(remove(galaxy))">×</button><sh-info text="Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed." /></h1>
     <div style="height: 22px"></div>
     <div class="cols">
       <div class="col">
@@ -42,7 +47,7 @@
     <h2 class="group">Galaxies</h2>
     <ul class="list">
       @for (g of galaxies(); track g.id) {
-        <li class="body" [class.chosen]="g.id === galaxy.id" (click)="select(g)"><span>{{ nameOf(g) }}</span><span>{{ distanceOf(g) }}</span></li>
+        <li class="body" [class.chosen]="g.id === galaxy.id" [class.focused]="g.id === hovered()" (click)="select(g)" (mouseenter)="hovered.set(g.id)" (mouseleave)="hovered.set(null)"><span>{{ nameOf(g) }}</span><span>{{ distanceOf(g) }}</span></li>
       }
     </ul>
     @if (blocked(); as message) {
@@ -50,7 +55,6 @@
     }
     <div class="actions">
       <button class="sh-button" (click)="run(addGalaxy())">Add galaxy</button>
-      <button class="sh-button danger" (click)="run(remove(galaxy))">Delete {{ nameOf(galaxy) }}</button>
     </div>
   } @else {
     <h1 class="obj-name">No neighborhood<sh-info text="This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them." /></h1>

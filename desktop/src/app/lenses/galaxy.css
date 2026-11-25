@@ -27,12 +27,6 @@
   stroke: var(--accent);
 }
 
-.handle {
-  fill: var(--accent);
-  stroke: var(--ground);
-  stroke-width: 2;
-  cursor: grab;
-}
 
 .arms {
   display: grid;

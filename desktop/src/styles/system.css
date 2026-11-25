@@ -170,36 +170,25 @@
 .body-wrap .morphs {
   display: flex;
   gap: 2px;
-  transition: gap 200ms ease-out;
+  transition: gap 200ms ease-out var(--leave-delay);
 }
 
 .body-wrap .morph {
   all: unset;
-  position: relative;
   display: grid;
-  justify-items: center;
+  place-items: center;
   min-width: 3px;
+  min-height: 3px;
   cursor: pointer;
-  transition: min-width 200ms ease-out;
+  transition: min-width 200ms ease-out var(--leave-delay), min-height 200ms ease-out var(--leave-delay);
 }
 
 .body-wrap .morph i {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  transition: width 200ms ease-out, height 200ms ease-out;
+  transition: width 200ms ease-out var(--leave-delay), height 200ms ease-out var(--leave-delay);
 }
-
-.body-wrap .morph .name {
-  position: absolute;
-  top: calc(100% + 4px);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 200ms ease-out;
-}
-
-.body-wrap .morph:hover .name { color: var(--accent-ink); }
 
 .body-wrap .label {
   position: absolute;
@@ -207,18 +196,20 @@
   margin-top: 8px;
   white-space: nowrap;
   opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease), transform 200ms ease-out;
+  transition: opacity var(--dur-fast) var(--ease) var(--leave-delay), transform 200ms ease-out var(--leave-delay);
   pointer-events: none;
 }
 
+.sh-bodies { --leave-delay: 400ms; }
+.sh-bodies .body-wrap:hover { --leave-delay: 0ms; }
 .body-wrap.pressed .label { color: var(--accent-ink); opacity: 1; }
 .sh-bodies:hover .body-wrap.pressed .label { opacity: 0; }
-.sh-bodies .body-wrap:hover .label { opacity: 1; transform: translateY(16px); }
+.sh-bodies .body-wrap:hover .label, .sh-bodies .body-wrap.pressed:hover .label { opacity: 1; transform: translateY(6px); }
 .sh-bodies .body-wrap:hover .morphs { gap: 10px; }
-.sh-bodies .body-wrap:hover .morph { min-width: var(--name-width, 30px); }
+.sh-bodies .body-wrap:hover .morph { min-width: 14px; min-height: 14px; }
 .sh-bodies .body-wrap:hover .morph i { width: 7px; height: 7px; }
-.sh-bodies .body-wrap:hover .morph .name { opacity: 1; pointer-events: auto; }
-.top.menu-open .body-wrap .label, .top.menu-open .body-wrap .morph .name { opacity: 0; }
+.sh-bodies .body-wrap .morph:hover i { width: 10px; height: 10px; }
+.top.menu-open .body-wrap .label { opacity: 0; }
 
 .sh-capsule {
   display: inline-flex;
@@ -392,23 +383,31 @@
   background: var(--accent);
 }
 
+.sh-slider { --pin-stem: 2px; }
+.sh-slider:hover { --pin-stem: 3px; }
+
 .sh-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-raise), inset 0 0 0 5.5px var(--surface-raised), inset 0 0 0 9px var(--accent);
+  width: 10px;
+  height: 20px;
+  margin-top: -10px;
+  border: none;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 50% 3px, var(--accent) 2.6px, transparent 3.2px),
+    linear-gradient(to right, transparent calc(5px - var(--pin-stem) / 2), var(--accent) 0, var(--accent) calc(5px + var(--pin-stem) / 2), transparent 0) 0 4px / 100% 16px no-repeat;
+  box-shadow: none;
 }
 
 .sh-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+  width: 10px;
+  height: 20px;
   border: none;
-  border-radius: 50%;
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-raise), inset 0 0 0 5.5px var(--surface-raised), inset 0 0 0 9px var(--accent);
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 50% 3px, var(--accent) 2.6px, transparent 3.2px),
+    linear-gradient(to right, transparent calc(5px - var(--pin-stem) / 2), var(--accent) 0, var(--accent) calc(5px + var(--pin-stem) / 2), transparent 0) 0 4px / 100% 16px no-repeat;
+  box-shadow: none;
 }
 
 .sh-slider:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-pill); }
@@ -490,7 +489,7 @@
 .sh-layer .state-word { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--ink-dim); opacity: 0; transition: opacity var(--dur-fast) var(--ease); pointer-events: none; }
 .sh-layer .dot-hit:hover .state-word { opacity: 1; }
 .sh-layer:hover .plane { fill: var(--surface); }
-.sh-layers .selector { position: absolute; left: 0; top: 0; width: 260px; height: 52px; overflow: visible; z-index: 20; pointer-events: none; transition: transform 200ms ease-out; }
+.sh-layers .selector { position: absolute; left: 0; top: 0; width: 260px; height: 52px; overflow: visible; z-index: 15; pointer-events: none; transition: transform 200ms ease-out; }
 .sh-layers .selector path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
 
 .sh-layer .dot { stroke-width: 1.2; }
@@ -499,23 +498,11 @@
 .sh-layer .dot.ready { fill: var(--ground); stroke: var(--ink); }
 .sh-layer .dot.off { fill: var(--ground); stroke: var(--ink-faint); }
 .sh-layer .dot.preview { fill: url(#half-accent); stroke: var(--accent); }
-.sh-layer .label {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 18px;
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.sh-layer:hover .label,
-.sh-layer:focus-visible .label,
-.sh-layer[aria-pressed="true"] .label { opacity: 1; }
-.sh-layer[aria-pressed="true"] .label .sh-micro { color: var(--accent-ink); font-weight: 400; }
-.sh-layer:disabled .label .sh-micro { color: var(--ink-faint); }
+.sh-layer .plane-name { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--ink); paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.sh-layer:hover .plane-name,
+.sh-layer:focus-visible .plane-name,
+.sh-layer[aria-pressed="true"] .plane-name { opacity: 1; }
+.sh-layer[aria-pressed="true"] .plane-name { fill: var(--accent-ink); }
 
 
 .sh-chip {

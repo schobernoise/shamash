@@ -114,9 +114,9 @@ export function childTypes(parentType: string | null): string[] {
         }
       </table>
       @if (problem()) { <p class="sh-micro bad">{{ problem() }}</p> }
-      <div class="actions">
-        <button class="sh-chip" type="submit" [disabled]="busy()">create</button>
-        <button class="sh-chip" type="button" (click)="closed.emit()">cancel</button>
+      <div class="actions sh-grid">
+        <button class="sh-cell" type="submit" aria-label="create" shTip="create" [disabled]="busy()">✓</button>
+        <button class="sh-cell" type="button" aria-label="cancel" shTip="cancel" (click)="closed.emit()">✕</button>
       </div>
     </form>
   `,
@@ -202,8 +202,12 @@ export function childTypes(parentType: string | null): string[] {
       letter-spacing: 0;
     }
     .actions {
-      display: flex;
-      gap: 8px;
+      display: inline-flex;
+      margin-top: 18px;
+    }
+    .actions .sh-cell {
+      min-width: 38px;
+      font-size: 15px;
     }
   `,
 })

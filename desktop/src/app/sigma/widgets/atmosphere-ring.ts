@@ -1,3 +1,4 @@
+import { Pin } from "../handles";
 import { Component, computed, inject, input } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord } from "@src/api/types";
@@ -22,13 +23,13 @@ const arc = (from: number, to: number) => {
 
 @Component({
   selector: "sh-atmosphere-ring",
-  imports: [FigureDrag],
+  imports: [FigureDrag, Pin],
   template: `
     <div class="ring">
       <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Atmosphere composition" shFigure #fig="figure" (dragged)="drag($event)">
         @for (s of segments(); track s.key) { <path [attr.d]="s.d" [style.fill]="s.fill" /> }
         @for (s of segments(); track s.key) {
-          @if (s.key !== NITROGEN) { <circle class="handle" [attr.cx]="s.handle[0]" [attr.cy]="s.handle[1]" r="5" (pointerdown)="fig.grab($event, s.key)" /> }
+          @if (s.key !== NITROGEN) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, s.key)" /> }
         }
       </svg>
       <ul>
@@ -41,7 +42,6 @@ const arc = (from: number, to: number) => {
   styles: `
     .ring { display: flex; align-items: center; gap: 16px; }
     svg { flex: none; touch-action: none; }
-    .handle { fill: var(--ground); stroke: var(--accent); stroke-width: 1.5; cursor: grab; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
     li { display: flex; align-items: center; gap: 8px; }
     li i { width: 8px; height: 8px; border-radius: 50%; }
@@ -74,6 +74,7 @@ export class AtmosphereRing {
         fill: `var(--${COLOURS[key] ?? "ink-faint"})`,
         d: arc(from, from + share),
         handle: pt(C, C, R, -90 + (from + share) * 3.6),
+        handleAngle: -90 + (from + share) * 3.6,
       };
     });
   });

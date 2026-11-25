@@ -87,17 +87,21 @@ const SYSTEM_LENSES = [
               <span class="body-wrap" [class.pressed]="o.entity.id === bodyId()">
                 <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()" [attr.aria-label]="o.name"
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
-                  <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)"></span>
+                  <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
                 </button>
-                <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
-                  @for (m of o.morphs; track m.key) {
-                    <button class="morph" role="menuitem" [attr.aria-label]="m.name" [style.--name-width.px]="(SHORT[m.key] ?? m.name).length * MICRO_CHAR_WIDTH" (click)="openMorph(o, m.key)">
-                      <i [style.background]="'var(--' + m.colour + ')'"></i>
-                      <span class="name sh-micro">{{ SHORT[m.key] ?? m.name }}</span>
-                    </button>
-                  }
-                </span>
-                <span class="label sh-micro">{{ o.name }}</span>
+                @if (mode() !== "phi") {
+                  <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
+                    @for (m of o.morphs; track m.key) {
+                      @if (m.key !== "foundation") {
+                        <button class="morph" role="menuitem" [attr.aria-label]="m.name" (click)="openMorph(o, m.key)"
+                                (mouseenter)="hoveredMorph.set(o.entity.id + '/' + m.name)" (mouseleave)="hoveredMorph.set(null)">
+                          <i [style.background]="'var(--' + m.colour + ')'"></i>
+                        </button>
+                      }
+                    }
+                  </span>
+                }
+                <span class="label sh-micro">{{ labelOf(o) }}</span>
               </span>
               }
             }
@@ -176,8 +180,7 @@ export class TopEdge {
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
-  protected readonly MICRO_CHAR_WIDTH = 7;
-  protected readonly SHORT: Record<string, string> = { magnetosphere: "Mag", atmosphere: "Atm", tectonics: "Tect", biosphere: "Bio" };
+  protected readonly hoveredMorph = signal<string | null>(null);
   protected readonly menu = signal<"main" | "chooser" | null>(null);
   protected readonly placing = signal<Placement | null>(null);
   protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
@@ -270,6 +273,16 @@ export class TopEdge {
     const galaxy = this.star()?.["parent_galaxy"];
     const parent = typeof galaxy === "string" && galaxy ? galaxy : null;
     this.placing.set({ label: "Solar system", type: "Star", parent, parentType: parent ? "Galaxy" : null });
+  }
+
+  protected starColour(o: StellarObject): string {
+    const colour = o.entity["star_color"];
+    return Array.isArray(colour) ? String(colour[1]) : "var(--star)";
+  }
+
+  protected labelOf(o: StellarObject): string {
+    const hovered = this.hoveredMorph();
+    return hovered?.startsWith(o.entity.id + "/") ? hovered.slice(o.entity.id.length + 1) : o.name;
   }
 
   protected size(o: StellarObject): number {

@@ -1,3 +1,4 @@
+import { Pin } from "./handles";
 import { Component, computed, inject, input, output } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
@@ -15,6 +16,9 @@ const BODY = { cx: 320, cy: 330 };
 const BODY_MASS_GAP = 80;
 const BODY_MASS_LENGTH = 150;
 const LUMINOSITY_END_ANGLE = 263;
+const LOOP_FOOT_DEG = 6;
+const LOOP_BODY_DEG = 11;
+const LOOP_HEIGHT = 122;
 
 const GLOW_EDGE = 0.72;
 const LUMINOSITY_LABEL_ANGLE = (196 + LUMINOSITY_END_ANGLE) / 2;
@@ -24,7 +28,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 
 @Component({
   selector: "sh-foundation-figure",
-  imports: [FigureDefs, FigureDrag],
+  imports: [FigureDefs, FigureDrag, Pin],
   styles: FIGURE_HOST,
   template: `
     <svg class="fig" viewBox="0 0 640 640" role="img" [attr.aria-label]="nameOf(entity()) + ' drawing'" shFigure #fig="figure" (dragged)="drag($event)">
@@ -58,12 +62,12 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
         <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan> · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
-        <circle class="handle" [attr.cx]="S.cx" [attr.cy]="s.ageY" r="8" (pointerdown)="fig.grab($event, 'age')" />
-        <text class="big" [attr.x]="S.cx - 16" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
+        <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" (pointerdown)="fig.grab($event, 'age')" />
+        <text class="big" [attr.x]="S.cx - 26" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(S.mass)" />
         @for (tick of s.massTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <text class="note" [attr.transform]="'translate(' + (S.mass[0] - 6) + ' ' + (S.mass[1] - 26) + ') rotate(-47)'"><tspan class="name">mass</tspan></text>
-        <circle class="handle" [attr.cx]="s.massAt[0]" [attr.cy]="s.massAt[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
+        <g shPin [x]="s.massAt[0]" [y]="s.massAt[1]" [normal]="STAR_MASS_NORMAL" (pointerdown)="fig.grab($event, 'mass')" />
         <text class="big" [attr.x]="s.massAt[0] + 16" [attr.y]="s.massAt[1] + 20">{{ fmt(s.mass) }} M☉</text>
         @if (s.wind !== null) {
           <path class="acc" [attr.d]="s.windArcs[0]" />
@@ -99,21 +103,21 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="ln" [attr.d]="axis.line" />
           <path class="dim dash" [attr.d]="axis.normal" />
           <path class="acc" [attr.d]="axis.arc" />
-          <circle class="handle" [attr.cx]="axis.top[0]" [attr.cy]="axis.top[1]" r="8" (pointerdown)="fig.grab($event, 'tilt')" />
+          <g shPin [x]="axis.top[0]" [y]="axis.top[1]" [normal]="b.tilt - 90" (pointerdown)="fig.grab($event, 'tilt')" />
           <text class="big" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6">{{ fmt(b.tilt) }}°</text>
           <text class="note" [attr.x]="B.cx + 12" [attr.y]="B.cy - b.r - 82"><tspan class="name">axial tilt</tspan></text>
         }
         @if (b.density; as d) {
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <circle class="handle" [attr.cx]="d.at[0]" [attr.cy]="d.at[1]" r="7" (pointerdown)="fig.grab($event, 'density')" />
+          <g shPin [x]="d.at[0]" [y]="d.at[1]" [normal]="d.angle" (pointerdown)="fig.grab($event, 'density')" />
           <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> · {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(m.line)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <text class="note" [attr.transform]="'translate(' + (m.line[0] - 8) + ' ' + (m.line[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
-          <circle class="handle" [attr.cx]="m.at[0]" [attr.cy]="m.at[1]" r="8" (pointerdown)="fig.grab($event, 'mass')" />
+          <g shPin [x]="m.at[0]" [y]="m.at[1]" [normal]="BODY_MASS_ANGLE + 90" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
         @for (other of b.others; track other.id) {
@@ -136,6 +140,7 @@ export class FoundationFigure {
   protected readonly B = BODY;
   protected readonly GLOW_EDGE = GLOW_EDGE;
   protected readonly BODY_MASS_ANGLE = BODY_MASS_ANGLE;
+  protected readonly STAR_MASS_NORMAL = (Math.atan2(STAR.mass[3] - STAR.mass[1], STAR.mass[2] - STAR.mass[0]) * 180) / Math.PI - 90;
   protected readonly fmt = fmt;
   protected readonly nameOf = nameOf;
 
@@ -160,11 +165,11 @@ export class FoundationFigure {
     const massSpan = spanOf(e, "mass");
     const t = massSpan ? share(mass, massSpan) : 0.5;
     const [mx0, my0, mx1, my1] = STAR.mass;
-    const loops = ([[-38, 1], [128, 0.8], [200, 0.65]] as const).map(([a, s]) => {
-      const [x0, y0] = pt(cx, cy, r, a - 12);
-      const [x1, y1] = pt(cx, cy, r, a + 12);
-      const [qx, qy] = pt(cx, cy, r + 110 * s, a - 10);
-      const [qx2, qy2] = pt(cx, cy, r + 110 * s, a + 10);
+    const loops = ([[-38, 1], [100, 0.8], [200, 0.65]] as const).map(([a, s]) => {
+      const [x0, y0] = pt(cx, cy, r, a - LOOP_FOOT_DEG);
+      const [x1, y1] = pt(cx, cy, r, a + LOOP_FOOT_DEG);
+      const [qx, qy] = pt(cx, cy, r + LOOP_HEIGHT * s, a - LOOP_BODY_DEG);
+      const [qx2, qy2] = pt(cx, cy, r + LOOP_HEIGHT * s, a + LOOP_BODY_DEG);
       return { d: `M${x0} ${y0}C${qx} ${qy} ${qx2} ${qy2} ${x1} ${y1}`, width: 10 * s };
     });
     return {
@@ -243,6 +248,7 @@ export class FoundationFigure {
         arc: arcPath(cx, cy, r + 46, 150, 215),
         ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
         at: pt(cx, cy, r + 46, dA),
+        angle: dA,
         label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${dA + 90})`,
       },
       mass: mt === null ? null : {

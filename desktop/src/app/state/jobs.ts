@@ -33,11 +33,11 @@ export class JobState {
     );
   }
 
-  start(steps: string[] | null, newVariant = false, plates = false, nextPhase = false): void {
+  start(steps: string[] | null, snapshot: number | null = null, plates = false, nextPhase = false, exportKind: string | null = null, body: string | null = null): void {
     const asked = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ steps, new_variant: newVariant, plates, next_phase: nextPhase }),
+      body: JSON.stringify({ steps, snapshot, plates, next_phase: nextPhase, export: exportKind, body }),
     };
     this.report(request<Job>(BASE, asked).then(({ body }) => this.follow(body)));
   }

@@ -23,7 +23,7 @@
         <polyline [attr.points]="m.x + ',' + m.y + ' ' + (m.x + 26) + ',' + (m.y - 26) + ' ' + (m.x + 150) + ',' + (m.y - 26)" class="leader" />
         <text [attr.x]="m.x + 28" [attr.y]="m.y - 32" class="micro-text">{{ star()?.id }}</text>
         <text [attr.x]="m.x + 28" [attr.y]="m.y - 12" class="micro-text dim">year {{ year() }}</text>
-        <circle class="handle" [attr.cx]="m.x" [attr.cy]="m.y" r="8" (pointerdown)="fig.grab($event, 'star')" />
+        <g shCrosshair [x]="m.x" [y]="m.y" (pointerdown)="fig.grab($event, 'star')" />
       }
     }
   </svg>

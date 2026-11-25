@@ -305,7 +305,6 @@ class CreateAndDelete(unittest.TestCase):
         "mass=0.107:MEarth",
         "density=3934",
         "albedo_bond=0.25",
-        "greenhouse_effect=0.9",
         "height_observer=1.8",
         "rotation_period=24.6:h",
         "subsolar_longitude=0",

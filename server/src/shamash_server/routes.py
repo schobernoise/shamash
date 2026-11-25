@@ -1449,6 +1449,17 @@ def _written(written: Dict[str, Any], status: int) -> Response:
 
 
 @v1.get(
+    "/schema/map-settings",
+    tags=["meta"],
+    summary="What each map.yml setting means",
+    response_model=dict,
+)
+def map_settings_schema() -> dict:
+    """Per section and key: description, stored unit, span and choices."""
+    return srv.projects.setting_specs()
+
+
+@v1.get(
     "/schema/build-steps",
     tags=["jobs"],
     summary="The steps a job can run",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import io
 import os
 import re
@@ -518,4 +519,28 @@ def _collection(features: list) -> Dict[str, Any]:
             }
             for f in features
         ],
+    }
+
+
+def setting_specs() -> dict:
+    return {
+        section: {
+            field.name: _setting_spec(field) for field in dataclasses.fields(placement)
+        }
+        for section, placement in sh.services.cartography.SECTIONS.items()
+    }
+
+
+def _setting_spec(field: dataclasses.Field) -> dict:
+    span = sh.utils.field_span(field)
+    choices = sh.utils.field_choices(field)
+    return {
+        "description": sh.utils.field_description(field),
+        "unit": sh.utils.field_stored_unit(field),
+        "span": (
+            None
+            if span is None
+            else dict(zip(("low", "high", "scale", "plausible"), span))
+        ),
+        "choices": None if choices is None else [list(choice) for choice in choices],
     }

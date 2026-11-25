@@ -197,4 +197,5 @@
   - [default_first_moon_orbit_radius](/properties/Settings/default_first_moon_orbit_radius.md)
   - [default_laplace_resonance_ratio](/properties/Settings/default_laplace_resonance_ratio.md)
   - [default_moon_orbit_slots](/properties/Settings/default_moon_orbit_slots.md)
+  - [keep_removed_snapshots](/properties/Settings/keep_removed_snapshots.md)
 

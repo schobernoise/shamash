@@ -10,7 +10,7 @@ import shamash as sh
 
 
 def texture_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "texture")
+    return sh.services.snapshots.folder(directory, body_id, "texture")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -39,7 +39,6 @@ class TextureService:
             return built
         for body_id in built:
             self._build_body(directory, body_id, manifest["bodies"][body_id])
-        sh.services.variants.record(directory, built, "texture")
         sh.services.CartographyService().refresh(directory)
         return built
 

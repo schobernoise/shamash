@@ -15,7 +15,7 @@ RECONSTRUCTED = 0
 
 
 def terrain_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "terrain")
+    return sh.services.snapshots.folder(directory, body_id, "terrain")
 
 
 def continents_path(directory: Path, body_id: str) -> Path:
@@ -98,7 +98,6 @@ class TerrainService:
             entry = manifest["bodies"][body_id]
             area = sh.services.areas.chosen_area(entry, "terrain", body_id, areas)
             self._build_body(directory, body_id, entry, phase, area)
-        sh.services.variants.record(directory, list(sources), "terrain")
         return list(sources)
 
     def _build_body(self, directory, body_id, entry, phase, area=0) -> None:
@@ -172,7 +171,7 @@ class TerrainService:
         sh.services.svg.put_image(
             channel,
             IMAGE_ID,
-            sh.services.variants.href(directory, body_id, output(directory, body_id).with_name("dem_8bit.png")),
+            sh.services.snapshots.href(directory, body_id, output(directory, body_id).with_name("dem_8bit.png")),
             width,
         )
         shutil.copy2(path, path.with_name("map.svg.bak"))

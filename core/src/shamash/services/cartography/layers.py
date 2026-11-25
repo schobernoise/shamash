@@ -114,7 +114,7 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
     found += [
         Layer(
             name,
-            sh.services.variants.folder(directory, body_id, step) / file,
+            sh.services.snapshots.folder(directory, body_id, step) / file,
             kind,
             step=step,
         )
@@ -140,7 +140,7 @@ def _or_preview(directory: Path, body_id: str, layer: Layer) -> Layer:
     base = (
         sh.services.tectonics.tectonics_directory(directory, body_id)
         if layer.step == "tectonics"
-        else sh.services.variants.folder(directory, body_id, layer.step)
+        else sh.services.snapshots.folder(directory, body_id, layer.step)
     )
     previewed = sh.services.previews.folder(directory, body_id, layer.step)
     return Layer(

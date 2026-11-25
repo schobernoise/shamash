@@ -142,25 +142,7 @@ def _state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
             "{} is newer".format(newer[0].relative_to(directory).as_posix()),
             built,
         )
-    mismatch = _mismatch(directory, body_id, step.name)
-    if mismatch:
-        return State(step, STALE, mismatch, built)
     return State(step, BUILT, None, built)
-
-
-def _mismatch(directory: Path, body_id: str, step: str) -> str | None:
-    variants = sh.services.variants
-    if step not in variants.STEPS:
-        return None
-    for upstream, number in (
-        variants.made_from(directory, body_id, step) or {}
-    ).items():
-        chosen = variants.chosen(directory, body_id, upstream)
-        if number != chosen:
-            return "made from {} v{}; {} v{} is chosen".format(
-                upstream, number, upstream, chosen
-            )
-    return None
 
 
 def states(directory: Path, body_id: str, entry: dict) -> list:

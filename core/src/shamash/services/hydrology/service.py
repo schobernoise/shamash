@@ -13,7 +13,7 @@ IMAGE_ID = "shamash-hydrology"
 
 
 def hydrology_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "hydrology")
+    return sh.services.snapshots.folder(directory, body_id, "hydrology")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -38,7 +38,6 @@ class HydrologyService:
                 "and `shamash map climate` first",
                 directory,
             )
-        sh.services.variants.record(directory, built, "hydrology")
         return built
 
     def _build_body(self, directory, body_id, entry, dem, climate, area=0) -> None:
@@ -97,7 +96,7 @@ class HydrologyService:
         sh.services.svg.put_image(
             channel,
             IMAGE_ID,
-            sh.services.variants.href(
+            sh.services.snapshots.href(
                 directory,
                 body_id,
                 hydrology_directory(directory, body_id) / "water.png",

@@ -48,7 +48,8 @@ _EXPORTS = {
     "deserts": ("shamash.services.deserts", None),
     "texture": ("shamash.services.texture", None),
     "networks": ("shamash.services.networks", None),
-    "variants": ("shamash.services.variants", None),
+    "snapshots": ("shamash.services.snapshots", None),
+    "export": ("shamash.services.export", None),
     "lenses": ("shamash.services.lenses", None),
     "neighbourhood": ("shamash.services.neighbourhood", None),
     "pipeline": ("shamash.services.pipeline", None),
@@ -101,7 +102,8 @@ if TYPE_CHECKING:
         texture,
         networks,
         terrain,
-        variants,
+        snapshots,
+        export,
     )
     from shamash.services.networks.service import NetworkService
     from shamash.services.deserts.service import DesertService

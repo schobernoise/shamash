@@ -777,7 +777,7 @@ class Terrain(SeedProject, unittest.TestCase):
         image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")
         self.assertEqual(
             image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
-            "../terrain/v1/dem_8bit.png",
+            "../terrain/snapshot-1/dem_8bit.png",
         )
 
     def built_dem(self, **settings) -> tuple:

@@ -69,18 +69,7 @@ class States(unittest.TestCase):
         after = self.states()
         self.assertEqual(after["terrain"].state, pipeline.BUILT)
         self.assertEqual(after["climate"].state, pipeline.STALE)
-        self.assertEqual(after["climate"].reason, "earth/terrain/v1/dem.png is newer")
+        self.assertEqual(after["climate"].reason, "earth/terrain/snapshot-1/dem.png is newer")
         self.assertEqual(after["hydrology"].state, pipeline.STALE)
         self.assertEqual(after["hydrology"].reason, "climate is stale")
 
-    def test_a_climate_made_from_another_terrain_variant_is_stale(self):
-        self.build_through_climate()
-        sh.services.variants.record(self.project, ["earth"], "climate")
-        terrain = self.project / "earth" / "terrain"
-        (terrain / "v2").mkdir()
-        os.utime(terrain / "v1" / "dem.png", (3000, 3000))
-        sh.services.variants.choose(self.project, "earth", "terrain", 2)
-        touch(terrain / "v2" / "dem.png", 3000)
-        climate = self.states()["climate"]
-        self.assertEqual(climate.state, pipeline.STALE)
-        self.assertEqual(climate.reason, "made from terrain v1; terrain v2 is chosen")

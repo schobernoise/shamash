@@ -65,7 +65,7 @@ class Previews(unittest.TestCase):
             / "reconstructed"
         )
         tectonics.mkdir(parents=True)
-        real = sh.services.variants.folder(self.project, "earth", "terrain")
+        real = sh.services.snapshots.folder(self.project, "earth", "terrain")
         real.mkdir(parents=True)
         (real / "dem_8bit.png").write_bytes(b"built")
         shown = self.layers()

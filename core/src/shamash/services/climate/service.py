@@ -17,7 +17,7 @@ LATITUDES = [float(lat) for lat in range(-90, 91)]
 
 
 def climate_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "climate")
+    return sh.services.snapshots.folder(directory, body_id, "climate")
 
 
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
@@ -61,7 +61,6 @@ class ClimateService:
                 "terrain` first",
                 directory,
             )
-        sh.services.variants.record(directory, built, "climate")
         return built
 
     def _build_body(self, directory, body_id, entry, dem) -> None:

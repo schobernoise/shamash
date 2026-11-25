@@ -3,23 +3,22 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING
 
-_SERVICE = "shamash.services.variants.service"
+_SERVICE = "shamash.services.snapshots.service"
 
 _EXPORTS = {
-    "RECORD": _SERVICE,
     "STEPS": _SERVICE,
-    "UPSTREAM": _SERVICE,
-    "branch": _SERVICE,
-    "choose": _SERVICE,
+    "built": _SERVICE,
+    "chosen_number": _SERVICE,
     "chosen": _SERVICE,
+    "current": _SERVICE,
     "folder": _SERVICE,
     "href": _SERVICE,
-    "made_from": _SERVICE,
-    "mismatches": _SERVICE,
-    "move_into_variants": _SERVICE,
+    "latest": _SERVICE,
+    "move_into_snapshots": _SERVICE,
+    "number_of": _SERVICE,
     "numbers": _SERVICE,
-    "record": _SERVICE,
     "relink": _SERVICE,
+    "remove_latest": _SERVICE,
 }
 
 
@@ -36,21 +35,20 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:
-    from shamash.services.variants.service import (
-        RECORD,
+    from shamash.services.snapshots.service import (
         STEPS,
-        UPSTREAM,
-        branch,
-        choose,
+        built,
+        chosen_number,
         chosen,
+        current,
         folder,
         href,
-        made_from,
-        mismatches,
-        move_into_variants,
+        latest,
+        move_into_snapshots,
+        number_of,
         numbers,
-        record,
         relink,
+        remove_latest,
     )
 
 __all__ = sorted(_EXPORTS)

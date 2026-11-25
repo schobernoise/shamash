@@ -16,7 +16,7 @@ NIGHT_IMAGE_ID = "shamash-networks-night"
 
 
 def networks_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "networks")
+    return sh.services.snapshots.folder(directory, body_id, "networks")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -74,7 +74,6 @@ class NetworkService:
                 directory,
             )
             return built
-        sh.services.variants.record(directory, built, "networks")
         sh.services.CartographyService().refresh(directory)
         return built
 
@@ -181,7 +180,7 @@ class NetworkService:
         sh.services.svg.put_image(
             channel,
             NIGHT_IMAGE_ID,
-            sh.services.variants.href(
+            sh.services.snapshots.href(
                 directory, body_id, networks_directory(directory, body_id) / "night.png"
             ),
             width,

@@ -10,7 +10,7 @@ import shamash as sh
 
 
 def deserts_directory(directory: Path, body_id: str) -> Path:
-    return sh.services.variants.folder(directory, body_id, "deserts")
+    return sh.services.snapshots.folder(directory, body_id, "deserts")
 
 
 def output(directory: Path, body_id: str) -> Path:
@@ -36,7 +36,6 @@ class DesertService:
                 directory,
             )
             return built
-        sh.services.variants.record(directory, built, "deserts")
         sh.services.CartographyService().refresh(directory)
         return built
 

@@ -110,13 +110,29 @@ def phases(directory: Path, body_id: str) -> list:
     return [path for _, path in found] or [root / (PHASE + "1")]
 
 
+def reconstructed(phase: Path) -> bool:
+    return (phase / "reconstructed" / "plates_0Ma.geojson").is_file() and (
+        phase / "next" / "plates.geojson"
+    ).is_file()
+
+
+def latest_reconstruction(directory: Path, body_id: str) -> Path | None:
+    return next(
+        (
+            phase
+            for phase in reversed(phases(directory, body_id))
+            if reconstructed(phase)
+        ),
+        None,
+    )
+
+
 def reconstruction(directory: Path, body_id: str) -> Path | None:
-    for phase in reversed(phases(directory, body_id)):
-        if (phase / "reconstructed" / "plates_0Ma.geojson").is_file() and (
-            phase / "next" / "plates.geojson"
-        ).is_file():
-            return phase
-    return None
+    number = sh.services.snapshots.chosen_number()
+    if number is None:
+        return latest_reconstruction(directory, body_id)
+    phase = tectonics_directory(directory, body_id) / (PHASE + str(number))
+    return phase if reconstructed(phase) else None
 
 
 def plate_source(directory: Path, body_id: str) -> tuple | None:

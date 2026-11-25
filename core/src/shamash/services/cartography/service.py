@@ -591,7 +591,7 @@ class CartographyService:
             return None
         layer = sh.services.svg.base_layer(TEXTURE_LAYER, "shamash: texture")
         sh.services.svg.image(
-            layer, TEXTURE_IMAGE, sh.services.variants.href(directory, body_id, path), width
+            layer, TEXTURE_IMAGE, sh.services.snapshots.href(directory, body_id, path), width
         )
         return layer
 
@@ -1055,7 +1055,7 @@ def read_manifest(directory: Path) -> dict:
         )
     moved = [body_id for body_id in bodies if move_into_app_folders(directory, body_id)]
     for body_id in bodies:
-        sh.services.variants.move_into_variants(directory, body_id)
+        sh.services.snapshots.move_into_snapshots(directory, body_id)
     if moved and (directory / "qgis").is_dir():
         sh.logger.warning(
             "%s is no longer read: each body's QGIS project is built in <body>/qgis/ "
@@ -1170,7 +1170,6 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
         )
     if not isinstance(body.get("ocean", False), bool):
         raise sh.core.exceptions.MapProjectError(str(path), "ocean must be true or false")
-    _check_variants(path, body.get("variants", {}))
     _check_wells(path, body.get("wells", []))
     if body.get("painter", "inkscape") not in sh.services.photoshop.PAINTERS:
         raise sh.core.exceptions.MapProjectError(
@@ -1325,15 +1324,15 @@ def set_body_settings(
     sh.logger.info("Set %s %s in %s", section, values, path)
 
 
-def set_body_variant(directory: Path, body_id: str, step: str, number: int) -> None:
+def remove_body_key(directory: Path, body_id: str, key: str) -> None:
     path = manifest_path(directory, body_id)
     round_trip = _round_trip()
     body = round_trip.load(path.read_text(encoding="utf-8"))
-    if "variants" not in body:
-        body["variants"] = {}
-    body["variants"][step] = number
+    if key not in body:
+        return
+    del body[key]
     _write_body(path, body_id, round_trip, body)
-    sh.logger.info("Chose %s v%d in %s", step, number, path)
+    sh.logger.info("Removed %s from %s", key, path)
 
 
 def set_body_painter(directory: Path, body_id: str, painter: str) -> None:
@@ -1462,20 +1461,6 @@ def _check_wells(path: Path, wells) -> None:
             str(path),
             "wells is a list of {{lon, lat, kind}}, lon -180..180, lat -90..90, "
             "kind up or down (got {!r})".format(wells),
-        )
-
-
-def _check_variants(path: Path, variants) -> None:
-    steps = sh.services.variants.STEPS
-    if not isinstance(variants, dict) or not all(
-        step in steps and type(number) is int and number > 0
-        for step, number in variants.items()
-    ):
-        raise sh.core.exceptions.MapProjectError(
-            str(path),
-            "variants maps {} to a variant number from 1 (got {!r})".format(
-                ", ".join(steps), variants
-            ),
         )
 
 

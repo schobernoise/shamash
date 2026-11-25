@@ -6,6 +6,23 @@ from typing import Any, Dict
 
 import shamash as sh
 
+OFFERED_UNITS = {
+    "mass": ("kg", "MMoon", "MEarth", "MJupiter", "MSol"),
+    "length": ("m", "km", "RMoon", "REarth", "RSol", "ASol", "ly", "pc", "kpc", "Mpc"),
+    "density": ("kg/m³", "g/cm³"),
+    "angle": ("deg", "rad"),
+    "pressure": ("Pa", "kPa", "MPa", "GPa", "bar", "atm"),
+    "time": ("s", "min", "h", "day", "year", "kyr", "Myr", "Gyr"),
+    "velocity": ("m/s", "km/h", "km/s", "mm/yr"),
+}
+
+
+def offered_units(units) -> list | None:
+    if units is None:
+        return None
+    si_unit = units[0]
+    return list(OFFERED_UNITS.get(sh.utils.dimension_name(si_unit), (si_unit.value,)))
+
 
 def _unit_names(units) -> Dict[str, Any]:
     if units is None:
@@ -93,6 +110,7 @@ def describe_entities() -> Dict[str, Any]:
                     "required": f.name in required,
                     "description": sh.utils.field_description(f),
                     **_unit_names(sh.utils.field_units(f)),
+                    "units": offered_units(sh.utils.field_units(f)),
                     **field_form(f),
                 }
             )

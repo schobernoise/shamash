@@ -107,6 +107,7 @@
 
 .sh-theme-dot[data-theme-choice="light"] { background: #f5f4f1; }
 .sh-theme-dot[data-theme-choice="dark"] { background: #141516; }
+.sh-theme-dot[data-theme-choice="auto"] { background: linear-gradient(135deg, #f5f4f1 50%, #141516 50%); }
 .sh-theme-dot[aria-pressed="true"] { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .sh-chooser {
@@ -242,6 +243,8 @@
 .sh-tile:focus-visible,
 .sh-layer:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 .sh-cell:disabled { cursor: default; opacity: 0.35; }
+.sh-cell.close { min-width: 40px; border: var(--hairline) solid var(--hair-strong); background: var(--surface-raised); font-size: 15px; }
+.sh-cell.close:hover { background: var(--surface); }
 
 .sh-picto { width: 26px; height: 30px; overflow: visible; }
 .sh-picto .ink { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; }
@@ -296,6 +299,7 @@
 .sh-rail .sh-tile:not(.add) { height: 69px; }
 .sh-rail.sh-slide::after { z-index: 1; }
 .sh-tile .picture { position: absolute; inset: 0; margin: 0; overflow: hidden; border-radius: inherit; }
+.sh-rail .sh-tile .picture { inset: 4px; border-radius: 2px; }
 .sh-tile .picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-fast) var(--ease); }
 .sh-tile:hover .picture img { transform: scale(1.08); }
 .sh-tile svg { width: 34px; height: 46px; }
@@ -643,8 +647,7 @@
   cursor: help;
 }
 
-.sh-tip,
-.sh-info .bubble {
+.sh-tip {
   width: max-content;
   max-width: 280px;
   padding: 6px 9px;
@@ -660,20 +663,6 @@
 
 .sh-tip { position: fixed; z-index: 100; }
 
-.sh-info .bubble {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: -8px;
-  letter-spacing: normal;
-  text-transform: none;
-  box-shadow: var(--shadow-float);
-  display: none;
-  pointer-events: none;
-  z-index: 40;
-}
-
-.sh-info:hover .bubble,
-.sh-info:focus-visible .bubble { display: block; }
 .sh-info:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .eyebrow .lens-name { color: var(--accent-ink); }

@@ -6,7 +6,7 @@ import { JobSheet } from "./shell/job-sheet";
 import { NewWorldSheet } from "./shell/new-world-sheet";
 import { ProjectSheet } from "./shell/project-sheet";
 import { SettingsSheet } from "./shell/settings-sheet";
-import { THEME_KEY, TopEdge, applyTheme } from "./shell/top-edge";
+import { TopEdge, applyTheme, followSystemTheme, themeChoice } from "./shell/top-edge";
 import { JobState } from "./state/jobs";
 import { ProjectState, desktop } from "./state/project";
 import { SheetState } from "./state/sheets";
@@ -58,7 +58,8 @@ export class App {
   }
 
   constructor() {
-    applyTheme(localStorage.getItem(THEME_KEY) ?? "dark");
+    applyTheme(themeChoice());
+    followSystemTheme();
     this.project.start().catch((error: Error) => this.world.failure.set(error));
   }
 

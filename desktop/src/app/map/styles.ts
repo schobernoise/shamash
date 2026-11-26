@@ -12,6 +12,7 @@ export interface Tokens {
   tectonics: string;
   atmosphere: string;
   hydrosphere: string;
+  hydrosphereLight: string;
   foundation: string;
 }
 
@@ -21,11 +22,11 @@ export const GENERATED_COLOUR: Record<string, keyof Tokens> = {
   "winds-summer": "atmosphere",
   "winds-winter": "atmosphere",
   rivers: "hydrosphere",
-  lakes: "hydrosphere",
+  lakes: "hydrosphereLight",
   ergs: "foundation",
   crests: "foundation",
   roads: "ink",
-  cities: "ink",
+  cities: "accent",
 };
 
 const LEADER_PX = 14;
@@ -45,6 +46,7 @@ export function readTokens(): Tokens {
     tectonics: token("--m-tectonics"),
     atmosphere: token("--m-atmosphere"),
     hydrosphere: token("--m-hydrosphere"),
+    hydrosphereLight: token("--m-hydrosphere-light"),
     foundation: token("--m-foundation"),
   };
 }

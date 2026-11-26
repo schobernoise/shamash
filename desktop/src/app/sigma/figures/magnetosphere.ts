@@ -49,12 +49,14 @@ function rangeOf(entity: Entity, name: string): number[] {
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
         <path id="pause-label-path" [attr.d]="f.pauseLabelPath" fill="none" />
+        <text class="note halo" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         @if (f.bow !== null) {
           <path class="dim" [attr.d]="f.shockLeader" />
           <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
         }
         @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end"><tspan class="name">magnetotail length</tspan><tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
+        <rect class="mask" x="432" y="588" [attr.width]="f.scaleEnd - 432 + 52" height="24" rx="3" />
         <path class="ln" [attr.d]="f.scaleBar" />
         <text [attr.x]="f.scaleEnd + 8" y="604">5 R⊕</text>
       } @else {

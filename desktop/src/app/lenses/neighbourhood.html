@@ -18,7 +18,7 @@
         <circle [attr.cx]="g.x" [attr.cy]="g.y" [attr.r]="g.entity.id === hovered() ? g.r + 2 : g.r"
                 class="galaxy" [class.home]="g.home" [class.focused]="g.entity.id === hovered()" [class.selected]="g.entity.id === world.selectedId()" />
         @if (g.entity.id === hovered()) {
-          <text [attr.x]="g.x + g.r + 10" [attr.y]="g.y + 5" class="note masked">{{ nameOf(g.entity) }}</text>
+          <text [attr.x]="g.x + g.r + 10" [attr.y]="g.y + 5" class="note">{{ nameOf(g.entity) }}</text>
         }
       </g>
     }
@@ -32,7 +32,7 @@
 <section class="panel">
   <div class="eyebrow sh-micro">System lens · <span class="lens-name">Stellar neighborhood</span></div>
   @if (selected(); as galaxy) {
-    <h1 class="obj-name deletable"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><button class="delete" [attr.aria-label]="'Remove ' + nameOf(galaxy)" [shTip]="'Remove ' + nameOf(galaxy)" (click)="run(remove(galaxy))">×</button><sh-info text="Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed." /></h1>
+    <h1 class="obj-name deletable"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><button class="delete" [attr.aria-label]="'Remove ' + nameOf(galaxy)" [shTip]="'Remove ' + nameOf(galaxy)" (click)="run(remove(galaxy))">×</button><sh-info text="Every solar system of this world shares this neighborhood. Entering another galaxy isn't designed yet, and a solar system's galaxy can't be changed." docs="app/neighborhood" /></h1>
     <div style="height: 22px"></div>
     <div class="cols">
       <div class="col">
@@ -57,7 +57,7 @@
       <button class="sh-button" (click)="run(addGalaxy())">Add galaxy</button>
     </div>
   } @else {
-    <h1 class="obj-name">No neighborhood<sh-info text="This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them." /></h1>
+    <h1 class="obj-name">No neighborhood<sh-info text="This world has no galaxies yet. The Local Group puts its solar systems into the Milky Way, with six neighbors where McConnachie 2012 places them." docs="app/neighborhood" /></h1>
     <div class="actions">
       <button class="sh-button go" (click)="run(world.addLocalGroup())">Add the Local Group</button>
     </div>

@@ -4,6 +4,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
 import { ApiError } from "@src/api/client";
+import { unitOf } from "@src/lib/format";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 
@@ -21,6 +22,7 @@ import { lensesOf } from "./lenses/lenses";
 import { PlantColourFigure } from "./lenses/plant-colour";
 import { SeasonsFigure } from "./lenses/seasons";
 import { TidesFigure } from "./lenses/tides";
+import { StarGlyph } from "./widgets/star-glyph";
 import { Cards } from "./cards";
 import { Editable } from "./editable";
 import { HEADER_FIELDS } from "./groups";
@@ -32,7 +34,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 
 @Component({
   selector: "sh-sigma",
-  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, TectonicsFigure, TidesFigure],
+  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure],
   template: `
     @if (object(); as o) {
       <div class="params">
@@ -112,7 +114,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <button class="delete" [attr.aria-label]="'Remove ' + o.name" [shTip]="'Remove ' + o.name" (click)="remove(o.entity.id, false)">×</button>
           </h1>
           <div class="head-lines">
-            <span class="sh-pill position" shTip="coordinates">{{ position() }}<small>m</small></span>
+            <span class="sh-pill position" shTip="coordinates">{{ position().shown }}@if (position().unit) {<small>{{ position().unit }}</small>}</span>
             @if (head().id !== o.entity.id) {
               <sh-editable class="line name" [entityId]="head().id" field="name" [value]="text(head().id, 'name')" [placeholder]="head().id" />
             }
@@ -135,7 +137,11 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               <h2>Descriptive</h2>
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
-                <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" />
+                @if (lens()?.key === "plant-colour" && group.type === "Star") {
+                  <section class="sh-card"><sh-star-glyph [starId]="group.id" /></section>
+                } @else {
+                  <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" />
+                }
               }
             </div>
             <div class="col dep">
@@ -145,6 +151,12 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
                 <sh-cards [rows]="group.rows" [type]="group.type" [dependent]="true" [lead]="lead()" />
               }
               @if (!outputs().length) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
+              @if (sources().length) {
+                <section class="sh-card sources">
+                  <span class="title sh-micro">Sources</span>
+                  @for (s of sources(); track s.link) { <a [href]="s.link" target="_blank" rel="noopener" [shTip]="s.title">{{ s.authors }} ({{ s.year }})</a> }
+                </section>
+              }
             </div>
           </div>
         </section>
@@ -154,6 +166,8 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
     }
   `,
   styles: `
+    .sources { gap: 6px; }
+    .sources a { font-family: var(--font-micro); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
     .placeholder { display: grid; justify-items: center; gap: 14px; }
     .placeholder .tile { display: grid; place-items: center; width: 156px; height: 186px; background: var(--ink); color: var(--on-ink); border-radius: var(--radius-capsule); --tile-color: var(--accent); }
     .placeholder .tile ::ng-deep svg { width: 102px; height: 138px; }
@@ -230,13 +244,17 @@ export class SigmaPage {
       .filter((group) => group.rows.length);
   });
   protected readonly outputs = computed(() => this.outputGroups().flatMap((group) => group.rows));
+  protected readonly sources = computed(() => [...new Map(this.outputs().flatMap((row) => row.sources).map((s) => [s.link, s])).values()]);
   protected readonly head = computed(() => {
     const o = this.object()!;
     return this.lens() || this.morph()?.key === "foundation" ? o.entity : (this.morph()?.entities[0] ?? o.entity);
   });
   protected readonly position = computed(() => {
-    const numbers = numbersOf(this.object()?.entity["position"]);
-    return numbers.length ? numbers.map((n) => Number(n.toPrecision(4))).join(", ") : "—";
+    const entity = this.object()?.entity;
+    const distance =
+      entity?.type === "Star" ? entity["galactic_centre_distance"] : this.world.byId().get(String(entity?.["parent_orbit"]))?.["semi_major_axis"];
+    const [value] = numbersOf(distance);
+    return value === undefined ? { shown: "—", unit: "" } : { shown: String(Number(value.toPrecision(4))), unit: unitOf(distance) };
   });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 

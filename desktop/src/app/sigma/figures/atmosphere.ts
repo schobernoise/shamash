@@ -58,7 +58,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
         <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
         <path class="dim" [attr.d]="s.leader" />
-        <text class="note masked" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
+        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
       }
       @for (s of f.segments; track s.name) {
         @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }

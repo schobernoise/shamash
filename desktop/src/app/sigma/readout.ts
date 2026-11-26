@@ -1,3 +1,4 @@
+import { Info } from "../shell/info";
 import { Tip } from "../shell/tooltip";
 import { Component, computed, input } from "@angular/core";
 import { Gauge, toneOf } from "../micro/gauge";
@@ -11,11 +12,11 @@ const LIGHT_TEXT = "#f5f4f1";
 
 @Component({
   selector: "sh-readout",
-  imports: [Tip, DegreeDial, Gauge, SunGlyph],
+  imports: [Tip, Info, DegreeDial, Gauge, SunGlyph],
   template: `
     @let r = row();
-    <div class="sh-readout" [class.lead]="lead()" [class.warn]="tone() !== ''" [shTip]="r.description">
-      <span class="sh-micro">{{ r.label }}</span>
+    <div class="sh-readout" [class.lead]="lead()" [class.warn]="tone() !== ''">
+      <span class="sh-micro">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</span>
       @if (r.name === "convection_degree" && !r.invalid) {
         <sh-degree-dial [value]="r.numbers[0] ?? null" />
       } @else {

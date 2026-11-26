@@ -8,7 +8,12 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
     <link rel="stylesheet" href="vendor/vue.css" />
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="theme.css" />
+    <script>
+      const theme = new URLSearchParams(location.search).get("theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    </script>
   </head>
   <body>
     <div id="app"></div>
@@ -20,6 +25,8 @@
         alias: {
           "/.*_sidebar.md": location.origin + "/v1/docs/properties/_sidebar.md",
           "/properties/(.*)": location.origin + "/v1/docs/properties/$1",
+          "/layers/(.*)": location.origin + "/v1/docs/layers/$1",
+          "/sources.md": location.origin + "/v1/docs/sources.md",
         },
         subMaxLevel: 0,
         auto2top: true,

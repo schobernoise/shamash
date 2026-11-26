@@ -43,15 +43,19 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const biosphere = companion("Biosphere");
   if (biosphere) {
     const atmosphere = companion("Atmosphere");
+    const star = entities.find((e) => e.type === "Star" && e.id === body["parent_star"]);
+    const shown: [Entity | undefined, string[], string[]][] = [
+      [biosphere, ["photosynthesis_type"], ["plant_color", "photon_flux_peak", "pigment_absorption_peak", "red_edge_wavelength", "photon_availability"]],
+      [star, ["mass", "current_age"], []],
+      [atmosphere, ["atmospheric_pressure", "atm_composition"], ["sky_color"]],
+    ];
+    const present = shown.filter((entry): entry is [Entity, string[], string[]] => entry[0] !== undefined);
     lenses.push({
       key: "plant-colour",
       name: "Plant color",
       glyph: "plant-colour",
-      entities: atmosphere ? [biosphere, atmosphere] : [biosphere],
-      fields: {
-        inputs: [["photosynthesis_type"], ["atmospheric_pressure", "atm_composition"]],
-        outputs: [["plant_color", "photon_flux_peak", "pigment_absorption_peak", "red_edge_wavelength", "photon_availability"], ["sky_color"]],
-      },
+      entities: present.map(([entity]) => entity),
+      fields: { inputs: present.map(([, inputs]) => inputs), outputs: present.map(([, , outputs]) => outputs) },
     });
   }
   return lenses;

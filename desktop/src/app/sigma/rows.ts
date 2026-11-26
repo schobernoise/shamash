@@ -1,4 +1,4 @@
-import { computedOf, fieldsOf, type SpanSpec } from "@src/api/generated/entities";
+import { computedOf, fieldsOf, type Source, type SpanSpec } from "@src/api/generated/entities";
 import type { Entity, EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
 import { formatValue, labelOf, unitOf } from "@src/lib/format";
@@ -14,11 +14,13 @@ export interface Row {
   unit: string;
   editor: Editor;
   description: string | null;
+  docs: string;
   invalid: boolean;
   span: SpanSpec | null;
   numbers: number[];
   band: { low: number; high: number } | null;
   choices: [string, string][];
+  sources: Source[];
 }
 
 function editorFor(value: EntityValue | undefined, dimension: string | null, choices: unknown): Editor {
@@ -50,11 +52,13 @@ export function inputRows(entity: Entity, draft: Entity | undefined, errorKeys: 
         unit: unitOf(value) || (spec.export_unit ?? ""),
         editor: editorFor(value, spec.dimension, spec.choices),
         description: spec.description,
+        docs: `properties/${entity.type}/${spec.name}`,
         invalid: errorKeys.has(`${entity.id}.${spec.name}`),
         span: entity._spans?.[spec.name] ?? spec.span,
         numbers: numbersOf(value),
         band: null,
         choices: spec.choices ?? [],
+        sources: [],
       };
     });
 }
@@ -70,10 +74,12 @@ export function outputRows(entity: Entity): Row[] {
     unit: unavailable[spec.name] ? "" : unitOf(entity[spec.name]),
     editor: "fixed",
     description: unavailable[spec.name] ?? spec.description,
+    docs: `properties/${entity.type}/${spec.name}`,
     invalid: Boolean(unavailable[spec.name]),
     span: spec.span,
     numbers: unavailable[spec.name] ? [] : numbersOf(entity[spec.name]),
     band: spec.band,
     choices: [],
+    sources: spec.sources,
   }));
 }

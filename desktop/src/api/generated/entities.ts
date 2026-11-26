@@ -94,6 +94,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "atm_molar_mass",
         "description": "Mean molar mass, mole-fraction-weighted over full_composition. Earth: 0.02893 kg/mol against a real dry-air 0.02896.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "kg/mol",
         "export_unit": "kg/mol",
@@ -103,6 +104,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "atmospheric_density",
         "description": "Surface air density at (perihelion, aphelion), via the ideal gas law. Earth ≈ 1.2 kg/m³. A surface value only -- no altitude profile.",
+        "sources": [],
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
@@ -112,6 +114,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "full_composition",
         "description": "atm_composition plus the derived N2 share (keyed n_2), summing to 100 -- the complete breakdown atm_molar_mass mole-fraction-weights over.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -121,6 +124,20 @@ export const ENTITY_SCHEMA = {
       {
         "name": "infrared_optical_depth",
         "description": "Grey infrared optical depth of the column, summed over water vapour and CO2 from their partial pressures, after Pujol & North 2003. Methane and the other gases are left out. Earth: 0.571.",
+        "sources": [
+          {
+            "authors": "Pujol & North",
+            "year": 2003,
+            "title": "Analytical investigation of the atmospheric radiation limits in semigray atmospheres in radiative equilibrium",
+            "link": "https://doi.org/10.3402/tellusa.v55i4.12101"
+          },
+          {
+            "authors": "arXiv:2301.03466",
+            "year": 2023,
+            "title": "Redox state and interior structure control on the long-term habitability of stagnant-lid planets",
+            "link": "https://arxiv.org/abs/2301.03466"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -130,6 +147,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "nitrogen",
         "description": "N2 percentage of the atmosphere: whatever atm_composition's other species leave over from 100. Derived, not an input -- nitrogen is conventionally the balance rather than a directly measured share.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -139,6 +157,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "scale_height",
         "description": "Height over which pressure falls by a factor of e, at (perihelion, aphelion) surface temperature: RT/(Mg). Earth ≈ 8.5 km. Most of the air, and the visible glow at the limb, lies within a few of them.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "km",
@@ -148,6 +167,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "sky_color",
         "description": "Colour of the daytime sky from the ground: single-scattered starlight (Rayleigh only -- no ozone, aerosols, or sunset), von Kries adapted to the local star. Earth: #788CC4. A denser column washes it toward white; a redder star still tilts it bluewards relative to itself.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -157,6 +177,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "sound_speed",
         "description": "Speed of sound at the surface, at (perihelion, aphelion). Uses a fixed diatomic adiabatic index -- would be wrong for a CO2-dominated atmosphere.",
+        "sources": [],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
@@ -166,6 +187,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "specific_gas_constant",
         "description": "Specific gas constant (R/M), from atm_molar_mass -- what atmospheric_density and sound_speed both build on via the ideal gas law.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "J/(kg·K)",
         "export_unit": "J/(kg·K)",
@@ -175,6 +197,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "temperature",
         "description": "Just the parent body's surface_temperature, resolved here. This atmosphere's pressure and its water vapour and CO2 warm it through the planet's greenhouse_effect. Raises on a Moon parent, which has no surface_temperature to resolve.",
+        "sources": [],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -254,6 +277,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "photon_availability",
         "description": "Harvestable photon supply relative to Earth's full sun (1.0 = Earth). Below 1.0, pigment bands broaden and foliage darkens, since scarce photons force absorption across more of the spectrum. The Earth calibration this pipeline is checked against: within 5% of the real measured 2000 µmol/m²/s.",
+        "sources": [
+          {
+            "authors": "Kiang et al.",
+            "year": 2007,
+            "title": "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
+            "link": "https://doi.org/10.1089/ast.2006.0108"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -263,6 +294,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "photon_flux_peak",
         "description": "Wavelength carrying the most photons at the surface -- the raw photon peak, before any pathway's red-limit cap is applied (that's pigment_absorption_peak).",
+        "sources": [
+          {
+            "authors": "Kiang et al.",
+            "year": 2007,
+            "title": "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
+            "link": "https://doi.org/10.1089/ast.2006.0108"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm",
@@ -272,6 +311,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "pigment_absorption_peak",
         "description": "Where the plant pigment's main absorption band (the Qy band) sits -- the photon peak, capped at photosynthesis_type's red limit. Around cool stars, where the true peak sits past that limit, this settles at the reddest wavelength that still drives the reaction.",
+        "sources": [
+          {
+            "authors": "Kiang et al.",
+            "year": 2007,
+            "title": "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
+            "link": "https://doi.org/10.1089/ast.2006.0108"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm",
@@ -281,6 +328,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "plant_color",
         "description": "Plausible plant colour, von Kries adapted to the local star -- a white rock reads white, the hue is the leaf's own rather than the starlight's cast. Earth: #B3F49A. Sweeping stellar temperature runs red → teal → green (near Sol) → yellow-green → olive → near-black around the coolest stars.",
+        "sources": [
+          {
+            "authors": "Kiang et al.",
+            "year": 2007,
+            "title": "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
+            "link": "https://doi.org/10.1089/ast.2006.0108"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -290,6 +345,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "red_edge_wavelength",
         "description": "Wavelength where leaf reflectance jumps sharply past the pigment absorption bands -- the structural feature real biosignature searches look for, more than the colour itself.",
+        "sources": [
+          {
+            "authors": "Kiang et al.",
+            "year": 2007,
+            "title": "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
+            "link": "https://doi.org/10.1089/ast.2006.0108"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm",
@@ -572,6 +635,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "distance_from_home",
         "description": "Straight-line distance to the galaxy the world's solar systems are in.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
@@ -581,6 +645,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "solar_systems",
         "description": "Ids of the Stars whose parent_galaxy is this galaxy.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -680,6 +745,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "auroral_oval",
         "description": "The auroral oval's (equatorward, poleward) edges in magnetic latitude, around both magnetic poles. The poleward edge is the last closed dipole field line, which crosses the equator at the magnetopause; the oval is a fixed 5° wide (Artifexian's 3-6°). Earth: 66.1-71.1° against an observed ~67° at midnight to ~76° at noon. Null for an unshielded body.",
+        "sources": [
+          {
+            "authors": "arXiv:2511.16370",
+            "year": 2025,
+            "title": "Read from its abstract only",
+            "link": "https://arxiv.org/abs/2511.16370"
+          }
+        ],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -689,6 +762,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "bow_shock_distance",
         "description": "Where the solar wind first goes subsonic, ahead of the magnetopause. An empirical 1.3x the standoff, not a derived quantity. Earth: 12.4 planetary radii against an observed ~13.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth",
@@ -698,6 +772,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "magnetopause_standoff",
         "description": "Subsolar magnetopause distance -- where the planet's dipole magnetic pressure matches the wind's ram pressure. The only genuinely-derived boundary here; every other one hangs off this as a fitted multiplier. Earth: 9.5 planetary radii against an observed ~10.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth",
@@ -707,6 +782,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "magnetosheath_thickness",
         "description": "Thickness of the shocked-wind layer between the bow shock and the magnetopause: bow_shock_distance minus magnetopause_standoff.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth",
@@ -716,6 +792,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "magnetotail_length",
         "description": "How far the magnetosphere's antisunward tail stretches. The loosest number in this model -- a fixed multiple of the standoff; real tails are observed over a wide range with no agreed endpoint even for Earth's own.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth",
@@ -725,6 +802,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "north_magnetic_pole",
         "description": "(lat, lon) where the magnetic dipole's northern axis meets the surface, from magnetic_pole_offset and magnetic_pole_longitude. Earth: 80.6°N 72.7°W.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -734,6 +812,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "shielded",
         "description": "Whether the magnetopause clears the body's surface. False means the wind strikes the atmosphere directly, as at Venus and Mars -- the case where an atmosphere erodes rather than persists.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -743,6 +822,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "south_magnetic_pole",
         "description": "(lat, lon) of the southern magnetic pole: antipodal to north_magnetic_pole, since the field is a dipole. Earth: 80.6°S 107.3°E.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -752,6 +832,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "stellar_wind_density",
         "description": "Stellar wind density at the body's mean orbital distance, from mass continuity. Solar values: 6.7 particles/cm³ at 1 AU against a real ~7.",
+        "sources": [],
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
@@ -761,6 +842,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "stellar_wind_pressure",
         "description": "Ram pressure the wind exerts head-on (ρ·v²) -- what magnetopause_standoff balances against the planet's own magnetic pressure.",
+        "sources": [],
         "dimension": "pressure",
         "si_unit": "Pa",
         "export_unit": "Pa",
@@ -951,6 +1033,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "absolute_magnitude",
         "description": "Magnitude-scale brightness of reflected light, on the same solar-calibrated scale as Star.magnitude -- an approximation, not the IAU H-G system real solar-system bodies use.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag",
@@ -960,6 +1043,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "brightness",
         "description": "Apparent brightness of reflected starlight, seen from parent_planet. Relies on position, which nothing populates today (see position) -- both bodies default to the same empty point, so this raises ZeroDivisionError in practice rather than computing a real value.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "W/m²",
         "export_unit": "W/m²",
@@ -969,6 +1053,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "escape_velocity",
         "description": "Speed needed to escape the moon's gravity from the surface. Our Moon ≈ 2.38 km/s, against Earth's 11.2 km/s.",
+        "sources": [],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
@@ -983,6 +1068,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability",
         "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -997,6 +1083,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability_factors",
         "description": "Every applicable habitability factor's individual score (0-1), by name -- what habitability's geometric mean is built from. A factor that doesn't apply to this kind of body (e.g. surface_temperature on a Moon) is left out, not scored zero.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1006,6 +1093,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability_limiting_factor",
         "description": "The name of the single worst-scoring habitability factor -- what to fix first. Blank when every factor scores full marks.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1015,6 +1103,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitable_zone_orbit",
         "description": "Whether the star's habitable_zone holds this body's orbit around it at (periapsis, apoapsis). An eccentric orbit can leave the zone at one end. A moon is judged by its planet's orbit.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1024,6 +1113,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "inner_moon_zone",
         "description": "Inner edge of where this moon can stay intact: the planet's Roche limit for this moon's density. Any closer and the planet's tides tear it apart.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m",
@@ -1033,6 +1123,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_planet_tidal_forces",
         "description": "Tidal acceleration gradient raised on this moon by the parent planet, at (min, max) -- min at aphelion, max at perihelion. Its max is what Planet.max_total_tidal_forces sums across every moon.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m",
@@ -1042,6 +1133,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_planet_tidal_period",
         "description": "Tidal period, from the parent planet's own rotation_period and this moon's orbital_period -- how often the planet's tidal bulge sweeps past a fixed point on the planet as it spins relative to the moon.",
+        "sources": [],
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "s",
@@ -1051,6 +1143,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_planet_tidal_range",
         "description": "The tidal bulge the parent planet raises on this moon's own surface, at (min, max) distance -- distinct from tidal_force, which is the gradient of that pull rather than the resulting bulge height.",
+        "sources": [
+          {
+            "authors": "Worldbuilding Pasta",
+            "year": 2024,
+            "title": "Hurried thoughts: multiple moon tides",
+            "link": "https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m",
@@ -1060,6 +1160,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "months_per_year",
         "description": "How many months (new moon to new moon, the synodic month) fit in the planet's year. Earth's Moon: 12.31 here, 12.37 in reality (Orbit.orbital_period leaves out the moon's own mass).",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1069,6 +1170,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "outer_moon_zone",
         "description": "Outer edge of where this moon can stay bound to its planet: half the planet's Hill radius with respect to its star, evaluated at the planet's perihelion. Past this, the star's gravity wins. What stable checks the orbit's aphelion against.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "m",
@@ -1078,6 +1180,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "radius",
         "description": "Radius, from mass and density (sphere volume). Major moons (worth modelling for tides) typically exceed 0.173 R☾ -- our Moon defines that scale at 1 R☾.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "RMoon",
@@ -1092,6 +1195,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "stable",
         "description": "Whether the orbit's aphelion stays inside outer_moon_zone -- the pass/fail the orbital_stability habitability factor is built on.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1101,6 +1205,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "tidal_force",
         "description": "Tidal acceleration gradient this moon experiences from the parent planet, evaluated at semi_major_axis as a representative distance (there's no epoch model to pick an exact orbital point).",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m",
@@ -1298,6 +1403,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "aphelion_distance",
         "description": "Farthest distance from the parent body -- element 1 of every (perihelion, aphelion) pair.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": null,
@@ -1308,6 +1414,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "longitude_of_apoapsis",
         "description": "Where apoapsis (farthest point) falls: longitude_of_periapsis + 180°, wrapped to stay in 0-360°.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -1317,6 +1424,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "orbital_period",
         "description": "One full orbit's duration -- one local year, via Kepler's third law from semi_major_axis and the parent body's mass.",
+        "sources": [],
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "s",
@@ -1326,6 +1434,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "perihelion_distance",
         "description": "Closest distance to the parent body -- element 0 of every (perihelion, aphelion) pair computed elsewhere (surface_temperature, apparent_size, tidal forces).",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": null,
@@ -1336,6 +1445,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "true_anomaly",
         "description": "Where the body currently sits along its orbit. Not implemented -- this needs solving Kepler's equation for a specific moment in time, and this app tracks no current-time/epoch concept. Always raises NotImplementedError; shown as unavailable with ?diagnostics=true, silently omitted otherwise.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -1345,6 +1455,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "v_apoapsis",
         "description": "Orbital speed at apoapsis (farthest point) -- the slowest point of the orbit.",
+        "sources": [],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
@@ -1354,6 +1465,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "v_periapsis",
         "description": "Orbital speed at periapsis (closest approach) -- the fastest point of the orbit, via the vis-viva equation.",
+        "sources": [],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
@@ -1678,6 +1790,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_mass",
         "description": "Mass of the metallic core: mass × core_mass_fraction / 100. Unavailable (MissingModelDataError) if no core is modelled.",
+        "sources": [],
         "dimension": "mass",
         "si_unit": "kg",
         "export_unit": "MEarth",
@@ -1687,6 +1800,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_radius",
         "description": "Core-mantle boundary radius, from core_mass and core_density. Earth: 3490 km against a real 3485 km.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "km",
@@ -1696,6 +1810,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "escape_velocity",
         "description": "Speed needed to escape the planet's gravity from the surface. Earth = 1 V⊕ = 11.2 km/s. Higher makes spaceflight harder and costlier.",
+        "sources": [],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "m/s",
@@ -1710,6 +1825,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "gravity",
         "description": "Surface gravity at height_observer above the ground, rather than at the surface itself -- see surface_gravity for that.",
+        "sources": [],
         "dimension": "acceleration",
         "si_unit": "m/s²",
         "export_unit": "m/s²",
@@ -1719,6 +1835,20 @@ export const ENTITY_SCHEMA = {
       {
         "name": "greenhouse_effect",
         "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = no atmosphere, a bare blackbody. From the atmosphere's infrared_optical_depth, scaled by one factor fitted so the seed Earth stays at 289 K. Earth = 0.615.",
+        "sources": [
+          {
+            "authors": "Pujol & North",
+            "year": 2003,
+            "title": "Analytical investigation of the atmospheric radiation limits in semigray atmospheres in radiative equilibrium",
+            "link": "https://doi.org/10.3402/tellusa.v55i4.12101"
+          },
+          {
+            "authors": "arXiv:2301.03466",
+            "year": 2023,
+            "title": "Redox state and interior structure control on the long-term habitability of stagnant-lid planets",
+            "link": "https://arxiv.org/abs/2301.03466"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1733,6 +1863,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability",
         "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1747,6 +1878,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability_factors",
         "description": "Every applicable habitability factor's individual score (0-1), by name -- what habitability's geometric mean is built from. A factor that doesn't apply to this kind of body (e.g. surface_temperature on a Moon) is left out, not scored zero.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1756,6 +1888,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitability_limiting_factor",
         "description": "The name of the single worst-scoring habitability factor -- what to fix first. Blank when every factor scores full marks.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1765,6 +1898,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitable_zone_orbit",
         "description": "Whether the star's habitable_zone holds this body's orbit around it at (periapsis, apoapsis). An eccentric orbit can leave the zone at one end. A moon is judged by its planet's orbit.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -1774,6 +1908,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "magnetic_moment",
         "description": "Dipole moment of the planetary dynamo -- what drives the whole magnetosphere. Zero if core_liquid_fraction is zero. Earth: 7.48e22 A·m² against a real 7.75e22.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "A·m²",
         "export_unit": "A·m²",
@@ -1783,6 +1918,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_star_apparent_brightness",
         "description": "Stellar flux received here, at (perihelion, aphelion) -- what surface_temperature is built on.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "W/m²",
         "export_unit": "W/m²",
@@ -1792,6 +1928,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_star_apparent_magnitude",
         "description": "How bright the parent star currently appears from here, at (perihelion, aphelion). More negative = brighter. Sol from Earth ≈ -26.83.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag",
@@ -1801,6 +1938,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_star_apparent_size",
         "description": "How big the parent star appears in the sky, at (perihelion, aphelion) -- the zero-arg wrapper around Star.apparent_size for this planet's own orbit.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -1810,6 +1948,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "main_star_tidal_forces",
         "description": "Tidal acceleration gradient from the star alone, at (min, max) -- min at aphelion, max at perihelion.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m",
@@ -1819,6 +1958,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mantle_density",
         "description": "Density of everything outside the core, derived rather than input -- an implausible core shows up here as an absurd mantle. Earth: ~4454 kg/m³ against a real ~4500.",
+        "sources": [],
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
@@ -1828,6 +1968,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "max_total_tidal_forces",
         "description": "Peak tidal acceleration gradient from the star plus every moon combined -- moons: <1 = milder than Earth's tides, ~1 = about the same, >1 = more extreme.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "m/s²/m",
         "export_unit": "m/s²/m",
@@ -1837,6 +1978,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "polar_circle_latitude",
         "description": "Latitude of the polar circles, north and south: poleward of it the star stays up for a whole day at midsummer and down at midwinter. 90° - tropic_latitude. Earth ≈ 66.56°.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -1846,6 +1988,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "radius",
         "description": "Radius, from mass and density (sphere volume). Computed, not an input -- the opposite direction from the original spreadsheet, see Planet.density.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "REarth",
@@ -1860,6 +2003,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "surface_gravity",
         "description": "Surface gravity at sea level (radius alone, no observer height). Earth = 1g = 9.8 m/s². Habitable Earth-like planets: roughly 0.4-1.6 g.",
+        "sources": [],
         "dimension": "acceleration",
         "si_unit": "m/s²",
         "export_unit": "m/s²",
@@ -1874,6 +2018,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "surface_magnetic_field_equatorial",
         "description": "Magnetic field strength at the surface, magnetic equator. Earth: 28.9 µT against a real ~31 µT.",
+        "sources": [],
         "dimension": "magnetic field",
         "si_unit": "T",
         "export_unit": "µT",
@@ -1883,6 +2028,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "surface_magnetic_field_polar",
         "description": "Magnetic field strength at the surface, over the magnetic pole -- twice the equatorial value for a dipole field.",
+        "sources": [],
         "dimension": "magnetic field",
         "si_unit": "T",
         "export_unit": "µT",
@@ -1892,6 +2038,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "surface_temperature",
         "description": "Equilibrium surface temperature at (perihelion, aphelion), from stellar flux, albedo_bond, and greenhouse_effect. Earth models to 289 K against a real ~288 K.",
+        "sources": [],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -1910,6 +2057,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "tropic_latitude",
         "description": "Latitude of the tropics, north and south: the furthest from the equator the star is ever directly overhead. Equals axial_tilt, folded to 0-90° for a planet that spins backwards. Earth ≈ 23.44°.",
+        "sources": [],
         "dimension": "angle",
         "si_unit": "rad",
         "export_unit": "deg",
@@ -2218,6 +2366,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "asteroid_belt",
         "description": "The (inner, outer) edges of the asteroid belt: the innermost gas giant's 4:1 and 2:1 mean-motion resonances. Sol: 2.06-3.28 AU from Jupiter. Needs a planet of at least 10 Earth masses.",
+        "sources": [
+          {
+            "authors": "Mizuno",
+            "year": 1980,
+            "title": "Formation of the giant planets",
+            "link": "https://doi.org/10.1143/PTP.64.544"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
@@ -2227,6 +2383,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "core_temperature",
         "description": "Core temperature via the virial theorem. A leaf value -- nothing downstream (luminosity, magnitude, habitable_zone) consumes it. Sol reads 1.155e7 K against a real ~1.57e7 K.",
+        "sources": [],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -2236,6 +2393,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "density",
         "description": "Mean density, from mass and (computed) radius, treating the star as a uniform sphere. Sol = 1408 kg/m³.",
+        "sources": [],
         "dimension": "density",
         "si_unit": "kg/m³",
         "export_unit": "kg/m³",
@@ -2245,6 +2403,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "frost_line",
         "description": "Where water ice condensed in the star's protoplanetary disk, from its luminosity (Hayashi 1981). Rocky worlds form inside it, gas giants beyond it. Sol ≈ 2.7 AU.",
+        "sources": [
+          {
+            "authors": "Hayashi",
+            "year": 1981,
+            "title": "Structure of the solar nebula, growth and decay of magnetic fields and effects of magnetic and turbulent viscosities on the nebula",
+            "link": "https://doi.org/10.1143/PTPS.70.35"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
@@ -2254,6 +2420,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "galactic_centre_distance",
         "description": "Straight-line distance to the centre of the star's galaxy.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "kpc",
@@ -2263,6 +2430,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "galactic_year",
         "description": "How long the star takes to orbit its galaxy's centre, at the rotation speed the galaxy's mass gives.",
+        "sources": [
+          {
+            "authors": "McGaugh",
+            "year": 2012,
+            "title": "The baryonic Tully-Fisher relation of gas-rich galaxies as a test of ΛCDM and MOND",
+            "link": "https://doi.org/10.1088/0004-6256/143/2/40"
+          }
+        ],
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "Myr",
@@ -2272,6 +2447,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "habitable_zone",
         "description": "The distance range (inner, outer) where a planet receives Earth-like levels of stellar heating.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
@@ -2281,6 +2457,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "kuiper_belt",
         "description": "The (inner, outer) edges of the Kuiper belt: the outermost gas giant's 2:3 and 1:2 mean-motion resonances. Sol: 39.4-47.7 AU from Neptune. Needs a planet of at least 10 Earth masses.",
+        "sources": [
+          {
+            "authors": "Mizuno",
+            "year": 1980,
+            "title": "Formation of the giant planets",
+            "link": "https://doi.org/10.1143/PTP.64.544"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
@@ -2290,6 +2474,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "local_stellar_surface_density",
         "description": "Mass of stars per area of the galaxy's disc where the star is, from an exponential disc.",
+        "sources": [
+          {
+            "authors": "Freeman",
+            "year": 1970,
+            "title": "On the disks of spiral and S0 galaxies",
+            "link": "https://doi.org/10.1086/150474"
+          }
+        ],
         "dimension": "surface density",
         "si_unit": "kg/m²",
         "export_unit": "MSol/pc²",
@@ -2299,6 +2491,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "luminosity",
         "description": "How much light the star emits, computed from its mass and age. Sol = 1 L☉ = 3.846e26 W.",
+        "sources": [],
         "dimension": "power",
         "si_unit": "W",
         "export_unit": "W",
@@ -2313,6 +2506,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "magnitude",
         "description": "(Bolometric) absolute magnitude: how bright the star would appear from 10 parsecs away. More negative = brighter. Sol ≈ 4.83.",
+        "sources": [],
         "dimension": "identity",
         "si_unit": "mag",
         "export_unit": "mag",
@@ -2322,6 +2516,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "max_age",
         "description": "How long the star stays on the main sequence, computed from mass. current_age must stay below this.",
+        "sources": [],
         "dimension": "time",
         "si_unit": "s",
         "export_unit": "Gyr",
@@ -2331,6 +2526,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "radius",
         "description": "The star's radius. Computed from mass via Artifexian's simplified main-sequence relation, not an input.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "RSol",
@@ -2345,6 +2541,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "star_class",
         "description": "Spectral classification (letter + subclass number, e.g. G2.9) from temperature alone, by matching against known class temperature ranges. Sol = G2.9.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2354,6 +2551,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "star_color",
         "description": "A blackbody-to-sRGB approximation of the star's colour, from its temperature. Exports as [[r,g,b], \"#hex\"]. Sol: #FFF1EA.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2363,6 +2561,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "star_supports_earthlike_life",
         "description": "Whether this star could host an Earth-like biosphere at all: mass between 0.5 and 1.4 M☉, and at least 3.5 billion years old. Doesn't yet check habitable_zone itself -- see Planet.habitability for the fuller, per-planet picture.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2372,6 +2571,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "temperature",
         "description": "The star's effective surface temperature, computed from its luminosity and radius.",
+        "sources": [],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -2515,6 +2715,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "convection_degree",
         "description": "Spherical-harmonic degree of the convection cells: how many rising-and-sinking pairs fit around the globe, for cells 1.5 times as wide as the mantle is deep. Earth: 5.",
+        "sources": [],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2524,6 +2725,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mantle_depth",
         "description": "Depth of the convecting mantle, from the surface to the core. Earth: 2890 km.",
+        "sources": [],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "km",
@@ -2533,6 +2735,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "mantle_temperature_contrast",
         "description": "Temperature difference that drives the convection, where carrying the radiogenic heat out balances making it. Scaled from Earth's 1300 K.",
+        "sources": [
+          {
+            "authors": "Turcotte & Schubert",
+            "year": 2014,
+            "title": "Geodynamics, 3rd edition",
+            "link": "https://doi.org/10.1017/CBO9780511843877"
+          }
+        ],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
@@ -2542,6 +2752,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "plate_speed",
         "description": "Typical speed of the plates, scaled from Earth's 50 mm/yr as the boundary-layer speed (κ/d)·Ra^(2/3).",
+        "sources": [
+          {
+            "authors": "Turcotte & Schubert",
+            "year": 2014,
+            "title": "Geodynamics, 3rd edition",
+            "link": "https://doi.org/10.1017/CBO9780511843877"
+          }
+        ],
         "dimension": "velocity",
         "si_unit": "m/s",
         "export_unit": "mm/yr",
@@ -2551,6 +2769,20 @@ export const ENTITY_SCHEMA = {
       {
         "name": "radiogenic_heating",
         "description": "Heat the mantle's uranium, thorium and potassium make per kg at the body's age (its star's). Earth today: 5.0e-12 W/kg, 20 TW in all.",
+        "sources": [
+          {
+            "authors": "Turcotte & Schubert",
+            "year": 2014,
+            "title": "Geodynamics, 3rd edition",
+            "link": "https://doi.org/10.1017/CBO9780511843877"
+          },
+          {
+            "authors": "McDonough & Sun",
+            "year": 1995,
+            "title": "The composition of the Earth",
+            "link": "https://doi.org/10.1016/0009-2541(94)00140-4"
+          }
+        ],
         "dimension": "identity",
         "si_unit": "W/kg",
         "export_unit": "W/kg",
@@ -2560,6 +2792,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "rayleigh_number",
         "description": "How vigorously the mantle convects: buoyancy against viscosity and diffusion. Earth's is about 4e7; convection stops below about 1e3.",
+        "sources": [
+          {
+            "authors": "Turcotte & Schubert",
+            "year": 2014,
+            "title": "Geodynamics, 3rd edition",
+            "link": "https://doi.org/10.1017/CBO9780511843877"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2569,6 +2809,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "surface_heat_flux",
         "description": "Heat flowing out of the mantle through the surface, by boundary-layer scaling. Earth: about 60 mW/m², against a measured ~70 from the mantle.",
+        "sources": [
+          {
+            "authors": "Turcotte & Schubert",
+            "year": 2014,
+            "title": "Geodynamics, 3rd edition",
+            "link": "https://doi.org/10.1017/CBO9780511843877"
+          }
+        ],
         "dimension": "identity",
         "si_unit": "W/m²",
         "export_unit": "W/m²",
@@ -2578,6 +2826,14 @@ export const ENTITY_SCHEMA = {
       {
         "name": "tectonic_regime",
         "description": "'mobile lid' where the convection's stress breaks the lithosphere into plates, 'stagnant lid' where the lithosphere holds as one shell over it, as on Mars and Venus.",
+        "sources": [
+          {
+            "authors": "Moresi & Solomatov",
+            "year": 1998,
+            "title": "Mantle convection with a brittle lithosphere: thoughts on the global tectonic styles of the Earth and Venus",
+            "link": "https://doi.org/10.1046/j.1365-246X.1998.00521.x"
+          }
+        ],
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -2682,8 +2938,15 @@ export interface ReferenceBody {
   mass: number;
   density: number;
 }
+export interface Source {
+  authors: string;
+  year: number;
+  title: string;
+  link: string;
+}
 export interface ComputedSpec extends UnitSpec {
   name: string;
   span: SpanSpec | null;
   band: { low: number; high: number; label: string } | null;
+  sources: Source[];
 }

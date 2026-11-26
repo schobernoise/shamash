@@ -118,10 +118,17 @@ export interface ReferenceBody {
   mass: number;
   density: number;
 }
+export interface Source {
+  authors: string;
+  year: number;
+  title: string;
+  link: string;
+}
 export interface ComputedSpec extends UnitSpec {
   name: string;
   span: SpanSpec | null;
   band: { low: number; high: number; label: string } | null;
+  sources: Source[];
 }
 `,
 );

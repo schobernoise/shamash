@@ -38,7 +38,7 @@
 <section class="panel">
   <div class="eyebrow sh-micro">System lens · <span class="lens-name">Galaxy</span></div>
   @if (galaxy(); as galaxy) {
-    <h1 class="obj-name"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><sh-info [text]="help()" /></h1>
+    <h1 class="obj-name"><sh-editable [entityId]="galaxy.id" field="name" [value]="text(galaxy, 'name')" [placeholder]="galaxy.id" /><sh-info [text]="help()" docs="app/galaxy" /></h1>
     <div style="height: 22px"></div>
     <div class="cols">
       <div class="col">
@@ -66,7 +66,7 @@
       </div>
     </div>
   } @else {
-    <h1 class="obj-name">No galaxy<sh-info text="None of this world's solar systems is in a galaxy yet. The Local Group puts them into the Milky Way, where the Sun is." /></h1>
+    <h1 class="obj-name">No galaxy<sh-info text="None of this world's solar systems is in a galaxy yet. The Local Group puts them into the Milky Way, where the Sun is." docs="app/galaxy" /></h1>
     <div class="actions">
       <button class="sh-button go" (click)="run(world.addLocalGroup())">Add the Local Group</button>
     </div>

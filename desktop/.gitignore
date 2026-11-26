@@ -4,3 +4,4 @@ dist/
 release/
 packaging/server/
 src/styles/generated/
+public/docs/tokens.css

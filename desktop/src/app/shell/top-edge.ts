@@ -58,6 +58,7 @@ const SYSTEM_LENSES = [
             <div class="sh-theme-dots" role="group" aria-label="Theme">
               <button class="sh-theme-dot" data-theme-choice="light" aria-label="Day" [attr.aria-pressed]="theme() === 'light'" (click)="setTheme('light')"></button>
               <button class="sh-theme-dot" data-theme-choice="dark" aria-label="Night" [attr.aria-pressed]="theme() === 'dark'" (click)="setTheme('dark')"></button>
+              <button class="sh-theme-dot" data-theme-choice="auto" aria-label="Auto" [attr.aria-pressed]="theme() === 'auto'" (click)="setTheme('auto')"></button>
             </div>
           </div>
         }
@@ -186,7 +187,7 @@ export class TopEdge {
   protected readonly hoveredMorph = signal<string | null>(null);
   protected readonly menu = signal<"main" | "chooser" | null>(null);
   protected readonly placing = signal<Placement | null>(null);
-  protected readonly theme = signal(document.documentElement.dataset["theme"] ?? "dark");
+  protected readonly theme = signal(themeChoice());
   private readonly url = signal(this.router.url);
   private lastSigma = "";
   private lastPhi = "";
@@ -349,11 +350,23 @@ export class TopEdge {
   }
 }
 
-export const THEME_KEY = "shamash-desktop.theme";
+const THEME_KEY = "shamash-desktop.theme";
+const DARK_SCHEME = matchMedia("(prefers-color-scheme: dark)");
 
-export function applyTheme(theme: string): void {
-  document.documentElement.dataset["theme"] = theme;
-  localStorage.setItem(THEME_KEY, theme);
+export function themeChoice(): string {
+  return localStorage.getItem(THEME_KEY) ?? "auto";
+}
+
+export function followSystemTheme(): void {
+  DARK_SCHEME.addEventListener("change", () => {
+    if (themeChoice() === "auto") applyTheme("auto");
+  });
+}
+
+export function applyTheme(choice: string): void {
+  localStorage.setItem(THEME_KEY, choice);
+  const auto = DARK_SCHEME.matches ? "dark" : "light";
+  document.documentElement.dataset["theme"] = choice === "auto" ? auto : choice;
   const style = getComputedStyle(document.documentElement);
   desktop?.setTitleBar(style.getPropertyValue("--ground").trim(), style.getPropertyValue("--ink").trim());
 }

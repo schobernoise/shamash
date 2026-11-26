@@ -1,3 +1,4 @@
+import { Info } from "../shell/info";
 import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
@@ -11,12 +12,12 @@ const STEPS = 1000;
 
 @Component({
   selector: "sh-field",
-  imports: [Tip, Gauge],
+  imports: [Tip, Info, Gauge],
   template: `
     @let r = row();
-    <div class="sh-field" [class.invalid]="r.invalid" [shTip]="r.description">
+    <div class="sh-field" [class.invalid]="r.invalid">
       <header>
-        <label class="sh-micro" [for]="key()">{{ r.label }}</label>
+        <label class="sh-micro" [for]="key()">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
           <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
         }

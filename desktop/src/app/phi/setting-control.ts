@@ -1,0 +1,152 @@
+import { Component, computed, input, output, signal } from "@angular/core";
+import { arcPath, clamp, pt, share, valueAt } from "../sigma/drawing";
+import { Tip } from "../shell/tooltip";
+import type { SpanSpec } from "@src/api/generated/entities";
+import type { SettingSpec } from "../map/api";
+
+export type Control = "stepper" | "knob" | "dropdown" | "switch" | "dice";
+
+const KNOB = { c: 22, track: 19, body: 14, pointer: 9, from: -135, to: 135 };
+const SEED_MAX = 999_999;
+const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
+
+@Component({
+  selector: "sh-setting-control",
+  imports: [Tip],
+  template: `
+    @switch (control()) {
+      @case ("knob") {
+        <svg class="knob" viewBox="0 0 44 44" width="44" height="44" role="slider" tabindex="0" [attr.aria-label]="name()" [attr.aria-valuenow]="shown()"
+             (pointerdown)="grab($event)" (pointermove)="turn($event)" (pointerup)="release()" (pointercancel)="release()" (keydown)="key($event)">
+          <path class="track" [attr.d]="knob().track" />
+          <path class="value" [attr.d]="knob().value" />
+          <circle class="body" [attr.cx]="KNOB.c" [attr.cy]="KNOB.c" [attr.r]="KNOB.body" />
+          <line class="pointer" [attr.x1]="KNOB.c" [attr.y1]="KNOB.c" [attr.x2]="knob().pointer[0]" [attr.y2]="knob().pointer[1]" />
+        </svg>
+        <input class="sh-pill number" type="number" step="any" [value]="shown()" (change)="typed($event.target)" />
+      }
+      @case ("stepper") {
+        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="number" step="any" [value]="value()" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
+      }
+      @case ("dice") {
+        <button class="sh-cell dice" aria-label="random seed" shTip="random seed" (click)="roll()">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2.5" y="2.5" width="13" height="13" rx="2.5" /><circle cx="6" cy="6" r="1.1" /><circle cx="12" cy="12" r="1.1" /><circle cx="9" cy="9" r="1.1" /><circle cx="12" cy="6" r="1.1" /><circle cx="6" cy="12" r="1.1" /></svg>
+        </button>
+        <input class="sh-pill number" type="number" step="1" [value]="value()" (change)="typed($event.target)" />
+      }
+      @case ("dropdown") {
+        <select class="sh-pill" [attr.aria-label]="name()" (change)="picked($event.target)">
+          @for (option of options(); track option[0]) { <option [value]="option[0]" [selected]="option[0] === value()">{{ option[1] }}</option> }
+        </select>
+      }
+      @case ("switch") {
+        <div class="sh-grid choice" role="group" [attr.aria-label]="name()">
+          @for (option of options(); track option[0]) {
+            <button class="sh-cell" [attr.aria-pressed]="option[0] === value()" (click)="changed.emit(option[0])">{{ option[1] }}</button>
+          }
+        </div>
+      }
+    }
+  `,
+  styles: `
+    :host { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+    .knob { flex: none; touch-action: none; cursor: grab; }
+    .knob:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 50%; }
+    .track { fill: none; stroke: var(--hair-strong); stroke-width: 2; stroke-linecap: round; }
+    .value { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+    .body { fill: var(--surface-raised); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25)); }
+    .pointer { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+    .number { border: none; font: inherit; font-size: 13px; width: 9ch; text-align: right; appearance: textfield; }
+    output .number { all: unset; field-sizing: content; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
+    .step:hover { opacity: 1; }
+    .dice { border: var(--hairline) solid var(--hair-strong); min-width: 30px; height: 28px; }
+    .dice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+    .dice circle { fill: currentColor; stroke: none; }
+    select { border: none; font: inherit; font-size: 13px; max-width: 16ch; }
+    .choice .sh-cell { height: auto; min-height: 28px; padding: 4px 7px; font-size: 10.5px; line-height: 1.25; text-align: center; white-space: normal; max-width: 10ch; }
+    .choice .sh-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
+  `,
+})
+export class SettingControl {
+  readonly name = input.required<string>();
+  readonly value = input.required<number>();
+  readonly spec = input<SettingSpec | null>(null);
+  readonly control = input<Control>("stepper");
+  readonly areas = input<number[]>([]);
+  readonly changed = output<number>();
+  protected readonly KNOB = KNOB;
+  private readonly turning = signal<number | null>(null);
+  private dragging = false;
+
+  protected readonly shown = computed(() => this.turning() ?? this.value());
+  private readonly range = computed((): SpanSpec | null => {
+    const span = this.spec()?.span;
+    return span ? { ...span, scale: span.scale === "log" ? "log" : "linear" } : null;
+  });
+  protected readonly options = computed((): [number, string][] => {
+    if (this.spec()?.choices) return this.spec()!.choices!;
+    return [[0, "whole planet"], ...this.areas().map((fid): [number, string] => [fid, String(fid)])];
+  });
+  protected readonly knob = computed(() => {
+    const range = this.range();
+    const t = range ? share(this.shown(), range) : 0;
+    return {
+      track: arcPath(KNOB.c, KNOB.c, KNOB.track, KNOB.from - 90, KNOB.to - 90),
+      value: arcPath(KNOB.c, KNOB.c, KNOB.track, KNOB.from - 90, angleAt(t) - 90),
+      pointer: pt(KNOB.c, KNOB.c, KNOB.pointer, angleAt(t) - 90),
+    };
+  });
+
+  protected grab(event: PointerEvent): void {
+    (event.currentTarget as SVGElement).setPointerCapture(event.pointerId);
+    this.dragging = true;
+    this.turn(event);
+  }
+
+  protected turn(event: PointerEvent): void {
+    const range = this.range();
+    if (!this.dragging || !range) return;
+    const box = (event.currentTarget as SVGElement).getBoundingClientRect();
+    const degrees = (Math.atan2(event.clientX - (box.left + box.width / 2), (box.top + box.height / 2) - event.clientY) * 180) / Math.PI;
+    const t = clamp((degrees - KNOB.from) / (KNOB.to - KNOB.from), 0, 1);
+    this.turning.set(Number(valueAt(t, range).toPrecision(3)));
+  }
+
+  protected release(): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    const value = this.turning();
+    this.turning.set(null);
+    if (value !== null && value !== this.value()) this.changed.emit(value);
+  }
+
+  protected key(event: KeyboardEvent): void {
+    const range = this.range();
+    const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+    if (!range || !direction) return;
+    event.preventDefault();
+    this.changed.emit(Number(valueAt(clamp(share(this.value(), range) + direction * 0.02, 0, 1), range).toPrecision(3)));
+  }
+
+  protected step(direction: number): void {
+    const decimals = (String(this.value()).split(".")[1] ?? "").length;
+    const span = this.spec()?.span;
+    const next = Number((this.value() + direction * 10 ** -decimals).toFixed(decimals));
+    this.changed.emit(span ? clamp(next, span.low, span.high) : next);
+  }
+
+  protected roll(): void {
+    this.changed.emit(Math.floor(Math.random() * (SEED_MAX + 1)));
+  }
+
+  protected typed(target: EventTarget | null): void {
+    const value = (target as HTMLInputElement).valueAsNumber;
+    if (!Number.isNaN(value)) this.changed.emit(value);
+  }
+
+  protected picked(target: EventTarget | null): void {
+    this.changed.emit(Number((target as HTMLSelectElement).value));
+  }
+}

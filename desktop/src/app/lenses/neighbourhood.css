@@ -71,9 +71,3 @@ h2.group {
   margin-top: 12px;
 }
 
-.masked {
-  paint-order: stroke;
-  stroke: var(--ground);
-  stroke-width: 6px;
-  stroke-linejoin: round;
-}

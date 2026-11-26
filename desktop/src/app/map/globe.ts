@@ -6,12 +6,12 @@ import ImageCanvasSource from "ol/source/ImageCanvas";
 const MAX_SOURCE_WIDTH = 4096;
 const DEG = Math.PI / 180;
 
-export function globeRaster(url: string, radius: number, centre: [number, number], projection: string): ImageCanvasSource {
+export function globeRaster(url: string, radius: number, centre: () => [number, number], projection: string): ImageCanvasSource {
   let pixels: ImageData | null = null;
   const source = new ImageCanvasSource({
     projection,
     ratio: 1,
-    canvasFunction: (extent, _resolution, _pixelRatio, size) => drawGlobe(pixels, extent, size, radius, centre),
+    canvasFunction: (extent, _resolution, _pixelRatio, size) => drawGlobe(pixels, extent, size, radius, centre()),
   });
   const image = new Image();
   image.onload = () => {

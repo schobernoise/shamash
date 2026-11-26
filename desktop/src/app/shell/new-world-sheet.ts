@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { ProjectState, type WorldNames } from "../state/project";
+import { Tip } from "./tooltip";
 import { WorldState } from "../state/world";
 
 export const DEFAULT_MAP_WIDTH = 10000;
@@ -44,7 +45,7 @@ export class MapWidth {
 
 @Component({
   selector: "sh-new-world-sheet",
-  imports: [MapWidth],
+  imports: [MapWidth, Tip],
   template: `
     <div class="sheet bare" role="dialog" aria-label="New project">
       <h2>New project</h2>
@@ -53,18 +54,17 @@ export class MapWidth {
         <span class="world"><span class="sh-pill">{{ project.info()?.name }}</span><button class="sh-chip" (click)="project.create()">Select…</button></span>
         @for (role of ROLES; track role.key) {
           <label class="sh-micro" [for]="'name-' + role.key">{{ role.label }}</label>
-          <input class="sh-pill" type="text" [id]="'name-' + role.key" [value]="names()[role.key]" (input)="rename(role.key, $any($event.target).value)" />
+          <input class="sh-pill" type="text" [id]="'name-' + role.key" [value]="names()[role.key]" [class.clash]="!!problems()[role.key]" [shTip]="problems()[role.key]" (input)="rename(role.key, $any($event.target).value)" />
         }
       </div>
-      @if (problem()) { <p class="sh-micro bad">{{ problem() }}</p> }
-      <sh-map-width label="Create the project" [create]="true" [names]="names()" [blocked]="!!problem()" />
+      <sh-map-width label="Create the project" [create]="true" [names]="names()" [blocked]="blocked()" />
     </div>
   `,
   styles: `
     .names { display: grid; grid-template-columns: max-content 22ch; gap: 8px 14px; align-items: center; margin-bottom: 18px; }
     .world { display: flex; gap: 8px; align-items: center; }
     input { border: none; font: inherit; font-size: 13px; }
-    .bad { color: var(--bad); }
+    .clash { box-shadow: inset 0 0 0 1.5px var(--bad); }
   `,
 })
 export class NewWorldSheet {
@@ -76,7 +76,8 @@ export class NewWorldSheet {
     { key: "moon", label: "moon" },
   ];
   protected readonly names = signal<WorldNames>({ galaxy: "Milky Way", star: "Sol", planet: "Earth", moon: "Moon" });
-  protected readonly problem = computed(() => namesProblem(this.names()));
+  protected readonly problems = computed(() => namesProblems(this.names()));
+  protected readonly blocked = computed(() => Object.keys(this.problems()).length > 0);
 
   protected rename(key: keyof WorldNames, value: string): void {
     this.names.update((names) => ({ ...names, [key]: value }));
@@ -88,16 +89,21 @@ export function idFromName(name: string): string {
   return folded.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
-function namesProblem(names: WorldNames): string {
+function namesProblems(names: WorldNames): Partial<Record<keyof WorldNames, string>> {
   const ids: WorldNames = { galaxy: idFromName(names.galaxy), star: idFromName(names.star), planet: idFromName(names.planet), moon: idFromName(names.moon) };
-  const unnamed = (Object.keys(ids) as (keyof WorldNames)[]).filter((role) => !ids[role]);
-  if (unnamed.length) return `the ${unnamed.join(" and the ")} needs a name with a letter or digit`;
-  const all = [
-    ...Object.values(ids),
-    `${ids.star}_stable_habitable_orbit`,
-    `${ids.planet}_stable_orbit_1`,
-    ...["atmosphere", "biosphere", "magnetosphere", "tectonics"].map((part) => `${ids.planet}_${part}`),
-  ];
-  const taken = [...new Set(all.filter((id, index) => all.indexOf(id) !== index))].sort();
-  return taken.length ? `two names give the same id: ${taken.join(", ")}` : "";
+  const owned: Record<keyof WorldNames, string[]> = {
+    galaxy: [ids.galaxy],
+    star: [ids.star, `${ids.star}_stable_habitable_orbit`],
+    planet: [ids.planet, `${ids.planet}_stable_orbit_1`, ...["atmosphere", "biosphere", "magnetosphere", "tectonics"].map((part) => `${ids.planet}_${part}`)],
+    moon: [ids.moon],
+  };
+  const all = Object.values(owned).flat();
+  const roles = Object.keys(ids) as (keyof WorldNames)[];
+  return Object.fromEntries(
+    roles.flatMap((role) => {
+      if (!ids[role]) return [[role, "needs a name with a letter or digit"]];
+      const taken = owned[role].filter((id) => all.indexOf(id) !== all.lastIndexOf(id));
+      return taken.length ? [[role, `gives the same id as another name: ${taken.join(", ")}`]] : [];
+    }),
+  );
 }

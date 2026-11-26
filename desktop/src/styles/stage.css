@@ -3,7 +3,7 @@ html, body { height: 100%; margin: 0; }
 html, body { font-synthesis: none; scrollbar-color: var(--hair-strong) transparent; scrollbar-width: thin; }
 button, input, select { font: inherit; color: inherit; }
 body, .sh-page {
-  background: radial-gradient(ellipse at 50% 45%, var(--surface-raised) 35%, var(--ground) 100%);
+  background: radial-gradient(ellipse at 50% 45%, var(--ground) 35%, var(--ground-edge) 100%);
 }
 body {
   color: var(--ink);
@@ -77,6 +77,10 @@ sh-root {
 .fig text { font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.12em; fill: var(--ink-dim); text-transform: uppercase; }
 .fig text.note { font-family: var(--font-note); font-style: italic; font-size: 14px; letter-spacing: 0; text-transform: none; fill: var(--ink-dim); }
 .fig text .name { font-weight: 700; font-synthesis: weight; }
+.figure svg text { paint-order: stroke; stroke: var(--label-mask); stroke-width: 6px; stroke-linejoin: round; }
+.figure svg text:has(textPath) { stroke: none; }
+.figure svg text.halo { fill: none; stroke: var(--label-mask); }
+.fig .mask { fill: var(--label-mask); }
 .fig .svg-info circle { fill: none; stroke: var(--ink-faint); }
 .fig .svg-info text { font: 600 9px var(--font-ui); fill: var(--ink-dim); }
 .fig .svg-info { cursor: help; }
@@ -125,7 +129,6 @@ svg text { -webkit-user-select: none; user-select: none; }
 .from { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none; }
 .from a { color: inherit; }
 .fig .link { fill: var(--accent-ink); text-decoration: underline; cursor: pointer; }
-.fig .masked { paint-order: stroke; stroke: var(--ground); stroke-width: 6px; stroke-linejoin: round; }
 .fig .sources-card { fill: var(--surface-raised); stroke: var(--hair); stroke-width: 1; }
 .fig .sources-title { text-transform: uppercase; fill: var(--ink-dim); }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

@@ -6,7 +6,7 @@ import { ScaleLine } from "ol/control";
 import { Style } from "ol/style";
 import GeoJSON from "ol/format/GeoJSON";
 import { Point, type Geometry } from "ol/geom";
-import { Draw, Modify, Select, Snap } from "ol/interaction";
+import { DragPan, Draw, Modify, Select, Snap } from "ol/interaction";
 import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer";
 import { addProjection, get as getProjection, transform } from "ol/proj";
 import Projection from "ol/proj/Projection";
@@ -102,6 +102,7 @@ export class MapEditor {
   private body: BodyInfo | null = null;
   private view: ViewName = "equirectangular";
   private globeCentre: [number, number] = [0, 0];
+  private turning: { last: number[]; centre: [number, number]; frame: number } | null = null;
   private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
@@ -128,9 +129,47 @@ export class MapEditor {
     });
     target.addEventListener("pointerleave", () => this.events.cursor(null));
     this.map.on("moveend", () => this.reportCentre());
+    this.map.on("pointerdrag", (event) => {
+      if (this.turning) this.turn(event.pixel);
+    });
+    target.addEventListener("pointerdown", (event) => this.startTurn(event), true);
+    target.addEventListener("pointerup", () => this.endTurn());
+  }
+
+  private startTurn(event: PointerEvent): void {
+    if (this.view !== "globe" || this.editing || !this.body) return;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.turning = { last: [event.clientX - rect.left, event.clientY - rect.top], centre: this.globeCentre, frame: 0 };
+    this.map.getInteractions().forEach((i) => i instanceof DragPan && i.setActive(false));
+  }
+
+  private turn(pixel: number[]): void {
+    const turning = this.turning!;
+    const degreesPerPixel = ((this.map.getView().getResolution() ?? 1) / this.body!.radius_m) * (180 / Math.PI);
+    const [lon, lat] = turning.centre;
+    turning.centre = [((((lon - (pixel[0] - turning.last[0]) * degreesPerPixel + 180) % 360) + 360) % 360) - 180, Math.max(-89, Math.min(89, lat + (pixel[1] - turning.last[1]) * degreesPerPixel))];
+    turning.last = pixel;
+    if (turning.frame) return;
+    turning.frame = requestAnimationFrame(() => {
+      turning.frame = 0;
+      for (const layer of [...this.editable.values(), ...this.generated.values()]) layer.setVisible(false);
+      this.basemap?.getSource()?.changed();
+      this.addGraticule(turning.centre);
+    });
+  }
+
+  private endTurn(): void {
+    const turning = this.turning;
+    this.turning = null;
+    this.map.getInteractions().forEach((i) => i instanceof DragPan && i.setActive(true));
+    if (!turning) return;
+    cancelAnimationFrame(turning.frame);
+    const [lon, lat] = turning.centre;
+    if (lon !== this.globeCentre[0] || lat !== this.globeCentre[1]) this.events.recentred([Number(lon.toFixed(2)), Number(lat.toFixed(2))]);
   }
 
   show(project: ProjectInfo, body: BodyInfo, view: ViewName, centre: [number, number] = [0, 0]): void {
+    const turnedResolution = this.view === "globe" && view === "globe" && this.body?.id === body.id && !this.keepFitted ? this.map.getView().getResolution() : undefined;
     registerBody(body);
     this.project = project;
     this.body = body;
@@ -144,9 +183,10 @@ export class MapEditor {
     const code = this.viewCode();
     const extent = getProjection(code)!.getExtent();
     this.map.setView(new View({ projection: code, extent: view === "equirectangular" ? undefined : extent, showFullExtent: true, constrainOnlyCenter: view === "globe", center: view === "globe" ? [0, 0] : undefined }));
-    this.keepFitted = true;
+    this.keepFitted = turnedResolution === undefined;
     this.map.updateSize();
     this.fitAll();
+    if (turnedResolution !== undefined) this.map.getView().setResolution(turnedResolution);
     this.addGraticule();
     for (const layer of body.layers.filter((l) => l.editable)) {
       this.etags.set(layer.file, layer.etag ?? '"none"');
@@ -163,7 +203,7 @@ export class MapEditor {
     this.basemap = new ImageLayer({
       source:
         this.view === "globe"
-          ? globeRaster(url, this.body.radius_m, this.globeCentre, this.viewCode())
+          ? globeRaster(url, this.body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode())
           : new ImageStatic({
               url,
               projection: this.view === "equirectangular" ? this.geographic() : codesFor(this.body).raster,
@@ -418,11 +458,11 @@ export class MapEditor {
     if (this.map.getSize()) this.map.getView().fit(extent, { padding: [16, 16, 16, 16] });
   }
 
-  private addGraticule(): void {
+  private addGraticule(centre = this.globeCentre): void {
     if (this.graticule) this.map.removeLayer(this.graticule);
     const grid = this.body?.grid ?? { major: 30, minor: 10 };
     if (this.view === "globe") {
-      const features = globeGraticule(this.body!.radius_m, this.globeCentre, grid.major);
+      const features = globeGraticule(this.body!.radius_m, centre, grid.major);
       this.graticule = new VectorLayer({ source: new VectorSource({ features }), style: new Style({ stroke: graticuleStroke(this.tokens) }), zIndex: 1 });
       this.map.addLayer(this.graticule);
       return;

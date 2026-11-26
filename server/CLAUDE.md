@@ -180,3 +180,7 @@ Recovered from the comments and docstrings stripped on 2026-10-09: what the sect
 ## The React UI (until 2026-11-19)
 
 `web/` was deleted when desktop/ became the only frontend (decided with Fabian, 2026-11-19); its notes are in this file's history (`git log -p -- server/CLAUDE.md`). desktop took over the API client, the types, the schema generator and the docsify shell, and of web's tabs only the Matrix and the simulation Settings. The YAML editor, the PDF datasheet, Overview, Live view, the per-type tabs, the orbit diagram, the command bar and the display-unit preferences went with it. Two of its lessons still hold and are kept in desktop's CLAUDE.md: the docs site's rules, and that a browser-saved world is not byte-identical to `shamash -p` (JSON drops a whole-number float's `.0`).
+
+## Docs pages (2026-11-26, round D)
+
+`GET /v1/docs/layers/{section}.md` (an unknown section 404) and `GET /v1/docs/sources.md` render core's `sh.utils.docs.layer_page`/`sources_page` as `text/markdown`; desktop's docsify aliases `/layers/…` and `/sources.md` to them. The `/docs` mount is `_Revalidated`, a `StaticFiles` that adds `Cache-Control: no-cache`, because Chromium kept serving an old `theme.css` after an update; the app's own files keep their caching (`test_the_page_is_revalidated_and_its_bundles_are_not`). `test_states_follow_core_in_build_order` expects erosion `blocked` now: new projects start with 2 Myr of erosion.

@@ -180,7 +180,7 @@ class Projects(unittest.TestCase):
         by_step = {s["step"]: s for s in states}
         self.assertEqual(by_step["tectonics"]["state"], "blocked")
         self.assertIn("no plates drawn", by_step["tectonics"]["reason"])
-        self.assertEqual(by_step["erosion"]["state"], "off")
+        self.assertEqual(by_step["erosion"]["state"], "blocked")
         self.assertEqual(
             self.client.get("/v1/projects/earth/bodies/nobody/states").status_code, 404
         )

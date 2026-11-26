@@ -113,6 +113,13 @@ def create_app() -> FastAPI:
     return app
 
 
+class _Revalidated(StaticFiles):
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def _serve_web(app: FastAPI, root: Path) -> None:
     index = root / "index.html"
     if not index.is_file():
@@ -120,7 +127,7 @@ def _serve_web(app: FastAPI, root: Path) -> None:
             "SHAMASH_WEB_ROOT={} holds no index.html: build the web app "
             "(npm --prefix desktop run build) or unset it".format(root)
         )
-    app.mount("/docs", StaticFiles(directory=root / "docs", html=True), name="web-docs")
+    app.mount("/docs", _Revalidated(directory=root / "docs", html=True), name="web-docs")
 
     @app.get("/{path:path}", include_in_schema=False)
     async def web_app(path: str) -> Response:

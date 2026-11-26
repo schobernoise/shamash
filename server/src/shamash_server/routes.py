@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 DEFAULT_MAP_WIDTH = 10000
 
@@ -1633,6 +1634,30 @@ def attribution() -> Response:
         content=samples.ATTRIBUTION.read_text(encoding="utf-8"),
         media_type="text/markdown; charset=utf-8",
     )
+
+
+@v1.get(
+    "/docs/layers/{section}.md",
+    tags=["meta"],
+    summary="The docs page of a map layer",
+    response_class=Response,
+)
+def layer_docs(section: str) -> Response:
+    """A layer's map.yml settings and sources, written from core's declarations."""
+    if section not in sh.services.cartography.SECTION_SOURCES:
+        raise StarletteHTTPException(404)
+    return Response(content=sh.utils.docs.layer_page(section), media_type="text/markdown; charset=utf-8")
+
+
+@v1.get(
+    "/docs/sources.md",
+    tags=["meta"],
+    summary="Every source shamash's formulas cite",
+    response_class=Response,
+)
+def sources_docs() -> Response:
+    """The sources of the world's properties and of the map layers."""
+    return Response(content=sh.utils.docs.sources_page(), media_type="text/markdown; charset=utf-8")
 
 
 router.include_router(v1)

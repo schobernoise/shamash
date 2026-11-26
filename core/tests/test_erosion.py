@@ -148,7 +148,10 @@ class Service(unittest.TestCase):
     def entry(self) -> dict:
         return sh.services.cartography.read_manifest(self.directory)["bodies"]["earth"]
 
-    def test_erosion_is_off_until_a_duration_is_set(self):
+    def test_erosion_is_off_at_a_duration_of_zero(self):
+        sh.services.cartography.set_body_settings(
+            self.directory, "earth", "erosion", {"duration": 0}
+        )
         self.assertEqual(self.build(), [])
         self.assertEqual(
             sh.services.terrain.current_dem(self.directory, "earth", self.entry()),

@@ -19,14 +19,16 @@ BAND_KEY = "band"
 STORED_UNIT_KEY = "stored_unit"
 CHOICES_KEY = "choices"
 PRESETS_KEY = "presets"
+SOURCES_KEY = "sources"
+LOWERCASE_KEYS_KEY = "lowercase_keys"
 LINEAR, LOG = "linear", "log"
 
 
-def PropertyMeta(si_unit, export_unit, description=None, plausible=None, domain=None, band=None):
+def PropertyMeta(si_unit, export_unit, description=None, plausible=None, domain=None, band=None, sources=None):
     def decorator(func):
         setattr(func, SI_UNIT_KEY, si_unit)
         setattr(func, EXPORT_UNIT_KEY, export_unit)
-        for key, value in ((DESCRIPTION_KEY, description), (PLAUSIBLE_KEY, plausible), (DOMAIN_KEY, domain), (BAND_KEY, band)):
+        for key, value in ((DESCRIPTION_KEY, description), (PLAUSIBLE_KEY, plausible), (DOMAIN_KEY, domain), (BAND_KEY, band), (SOURCES_KEY, sources)):
             if value is not None:
                 setattr(func, key, value)
         return func
@@ -119,6 +121,11 @@ def property_span(cls, name, entity=None) -> tuple | None:
 def property_band(cls, name) -> tuple | None:
     func = _underlying_function(getattr(cls, name, None))
     return None if func is None else getattr(func, BAND_KEY, None)
+
+
+def property_sources(cls, name) -> tuple:
+    func = _underlying_function(getattr(cls, name, None))
+    return () if func is None else getattr(func, SOURCES_KEY, ())
 
 
 def dimension_name(unit) -> str:

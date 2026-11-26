@@ -27,7 +27,8 @@ class Atmosphere(sh.models.Metaphysical):
             "{o_2: 20.95, co_2: 0.04, ar: 0.93, water_vapor: 0.4}. N2 is "
             "not listed here -- it's whatever percentage the rest leaves "
             "over (see nitrogen). Keys must be known to "
-            "naturedynamics.constants.MOLAR_MASSES.",
+            "naturedynamics.constants.MOLAR_MASSES, in any case.",
+            "lowercase_keys": True,
         }
     )
     atmospheric_pressure: float = field(
@@ -108,8 +109,14 @@ class Atmosphere(sh.models.Metaphysical):
         si_unit=None,
         export_unit=None,
         description="Grey infrared optical depth of the column, summed over "
-        "water vapour and CO2 from their partial pressures, after Pujol & "
-        "North 2003. Methane and the other gases are left out. Earth: 0.571.",
+        "water vapour, CO2 and methane from their partial pressures, after "
+        "Pujol & North 2003; methane's opacity is calibrated to Etminan et "
+        "al. 2016. The other gases are left out. Earth: 0.571.",
+        sources=(
+            sh.utils.sources.PUJOL_NORTH_2003,
+            sh.utils.sources.STAGNANT_LID_2023,
+            sh.utils.sources.ETMINAN_2016,
+        ),
     )
     def infrared_optical_depth(self) -> float:
         gravity = sh.god.summons(self.parent_moon_or_planet).surface_gravity

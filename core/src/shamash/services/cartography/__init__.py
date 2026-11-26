@@ -23,6 +23,7 @@ _EXPORTS = {
     "PROJECTIONS": _SERVICE,
     "PLACEMENTS": _SERVICE,
     "SECTIONS": _PLACEMENTS,
+    "SECTION_SOURCES": _PLACEMENTS,
     "setting_field": _PLACEMENTS,
     "BUILD_SCRIPT": _SERVICE,
     "SCRIPT_HEADER": _SERVICE,
@@ -130,6 +131,10 @@ if TYPE_CHECKING:
         map_layers,
         read_features,
     )
-    from shamash.services.cartography.placements import SECTIONS, setting_field
+    from shamash.services.cartography.placements import (
+        SECTION_SOURCES,
+        SECTIONS,
+        setting_field,
+    )
 
 __all__ = sorted(_EXPORTS)

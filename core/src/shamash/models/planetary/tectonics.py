@@ -132,6 +132,10 @@ class Tectonics(sh.models.Metaphysical):
         description="Heat the mantle's uranium, thorium and potassium make "
         "per kg at the body's age (its star's). Earth today: 5.0e-12 W/kg, "
         "20 TW in all.",
+        sources=(
+            sh.utils.sources.TURCOTTE_SCHUBERT_2014,
+            sh.utils.sources.MCDONOUGH_SUN_1995,
+        ),
     )
     def radiogenic_heating(self) -> float:
         return convection.radiogenic_heat_production(
@@ -145,6 +149,7 @@ class Tectonics(sh.models.Metaphysical):
         description="Temperature difference that drives the convection, "
         "where carrying the radiogenic heat out balances making it. "
         "Scaled from Earth's 1300 K.",
+        sources=(sh.utils.sources.TURCOTTE_SCHUBERT_2014,),
     )
     def mantle_temperature_contrast(self) -> float:
         body = self._body()
@@ -170,6 +175,7 @@ class Tectonics(sh.models.Metaphysical):
         description="How vigorously the mantle convects: buoyancy against "
         "viscosity and diffusion. Earth's is about 4e7; convection stops "
         "below about 1e3.",
+        sources=(sh.utils.sources.TURCOTTE_SCHUBERT_2014,),
     )
     def rayleigh_number(self) -> float:
         body = self._body()
@@ -188,6 +194,7 @@ class Tectonics(sh.models.Metaphysical):
         description="Heat flowing out of the mantle through the surface, "
         "by boundary-layer scaling. Earth: about 60 mW/m², against a "
         "measured ~70 from the mantle.",
+        sources=(sh.utils.sources.TURCOTTE_SCHUBERT_2014,),
     )
     def surface_heat_flux(self) -> float:
         return convection.convective_heat_flux(
@@ -203,6 +210,7 @@ class Tectonics(sh.models.Metaphysical):
         export_unit=sh.utils.units.VelocityUnit.MM_YR,
         description="Typical speed of the plates, scaled from Earth's "
         "50 mm/yr as the boundary-layer speed (κ/d)·Ra^(2/3).",
+        sources=(sh.utils.sources.TURCOTTE_SCHUBERT_2014,),
     )
     def plate_speed(self) -> float:
         speed = (
@@ -235,6 +243,7 @@ class Tectonics(sh.models.Metaphysical):
         description="'mobile lid' where the convection's stress breaks the "
         "lithosphere into plates, 'stagnant lid' where the lithosphere "
         "holds as one shell over it, as on Mars and Venus.",
+        sources=(sh.utils.sources.MORESI_SOLOMATOV_1998,),
     )
     def tectonic_regime(self) -> str:
         speed = sh.utils.units.convert(

@@ -290,6 +290,10 @@ class Planet(sh.models.Object, sh.models.Habitable):
         "is warmer. 1.0 = no atmosphere, a bare blackbody. From the "
         "atmosphere's infrared_optical_depth, scaled by one factor fitted so "
         "the seed Earth stays at 289 K. Earth = 0.615.",
+        sources=(
+            sh.utils.sources.PUJOL_NORTH_2003,
+            sh.utils.sources.STAGNANT_LID_2023,
+        ),
     )
     def greenhouse_effect(self) -> float:
         atmosphere = self.habitability_atmosphere()

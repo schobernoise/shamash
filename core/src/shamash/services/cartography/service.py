@@ -50,6 +50,7 @@ CLIMATE = PLACEMENTS["climate"]
 HYDROLOGY = PLACEMENTS["hydrology"]
 DESERTS = PLACEMENTS["deserts"]
 EROSION = PLACEMENTS["erosion"]
+NEW_PROJECT_EROSION_MYR = 2.0
 NETWORKS = PLACEMENTS["networks"]
 TEXTURE = PLACEMENTS["texture"]
 TEXTURE_LAYER = "shamash-texture"
@@ -317,7 +318,7 @@ class CartographyService:
                 "terrain": dict(TERRAIN),
                 "climate": dict(CLIMATE),
                 "hydrology": dict(HYDROLOGY),
-                "erosion": dict(EROSION),
+                "erosion": {**EROSION, "duration": NEW_PROJECT_EROSION_MYR},
                 "deserts": dict(DESERTS),
                 "networks": dict(NETWORKS),
                 "texture": dict(TEXTURE),

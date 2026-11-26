@@ -278,6 +278,7 @@ class Star(sh.models.Object):
         description="Where water ice condensed in the star's protoplanetary "
         "disk, from its luminosity (Hayashi 1981). Rocky worlds form inside "
         "it, gas giants beyond it. Sol ≈ 2.7 AU.",
+        sources=(sh.utils.sources.HAYASHI_1981,),
     )
     def frost_line(self) -> float:
         return stellar.snow_line(self.luminosity)
@@ -290,6 +291,7 @@ class Star(sh.models.Object):
         "innermost gas giant's 4:1 and 2:1 mean-motion resonances. Sol: "
         "2.06-3.28 AU from Jupiter. Needs a planet of at least 10 Earth "
         "masses.",
+        sources=(sh.utils.sources.MIZUNO_1980,),
     )
     def asteroid_belt(self) -> tuple[float, float]:
         return self._belt(self._gas_giant_orbits()[0], ASTEROID_BELT_RESONANCES)
@@ -302,6 +304,7 @@ class Star(sh.models.Object):
         "outermost gas giant's 2:3 and 1:2 mean-motion resonances. Sol: "
         "39.4-47.7 AU from Neptune. Needs a planet of at least 10 Earth "
         "masses.",
+        sources=(sh.utils.sources.MIZUNO_1980,),
     )
     def kuiper_belt(self) -> tuple[float, float]:
         return self._belt(self._gas_giant_orbits()[-1], KUIPER_BELT_RESONANCES)
@@ -337,6 +340,7 @@ class Star(sh.models.Object):
         export_unit=sh.utils.units.TimeUnit.MYR,
         description="How long the star takes to orbit its galaxy's centre, "
         "at the rotation speed the galaxy's mass gives.",
+        sources=(sh.utils.sources.MCGAUGH_2012,),
     )
     def galactic_year(self) -> float:
         (radius,) = self._galactic_place("galactic_radius")
@@ -349,6 +353,7 @@ class Star(sh.models.Object):
         export_unit=sh.utils.units.SurfaceDensityUnit.MSOL_PC2,
         description="Mass of stars per area of the galaxy's disc where the "
         "star is, from an exponential disc.",
+        sources=(sh.utils.sources.FREEMAN_1970,),
     )
     def local_stellar_surface_density(self) -> float:
         (radius,) = self._galactic_place("galactic_radius")

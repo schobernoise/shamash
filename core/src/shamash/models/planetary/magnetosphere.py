@@ -193,6 +193,7 @@ class Magnetosphere(sh.models.Metaphysical):
         "magnetopause; the oval is a fixed 5° wide (Artifexian's 3-6°). "
         "Earth: 66.1-71.1° against an observed ~67° at midnight to ~76° at "
         "noon. Null for an unshielded body.",
+        sources=(sh.utils.sources.POLAR_CAP_2025,),
     )
     def auroral_oval(self) -> tuple[float, float] | None:
         if not self.shielded:

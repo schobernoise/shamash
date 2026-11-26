@@ -101,6 +101,7 @@ class Biosphere(sh.models.Metaphysical):
         description="Wavelength carrying the most photons at the "
         "surface -- the raw photon peak, before any pathway's red-limit "
         "cap is applied (that's pigment_absorption_peak).",
+        sources=(sh.utils.sources.KIANG_2007,),
     )
     def photon_flux_peak(self) -> float:
         peak_nm = photosynthesis.photon_flux_peak(
@@ -119,6 +120,7 @@ class Biosphere(sh.models.Metaphysical):
         "photosynthesis_type's red limit. Around cool stars, where the "
         "true peak sits past that limit, this settles at the reddest "
         "wavelength that still drives the reaction.",
+        sources=(sh.utils.sources.KIANG_2007,),
     )
     def pigment_absorption_peak(self) -> float:
         return self._qy_peak_nm() * 1e-9
@@ -132,6 +134,7 @@ class Biosphere(sh.models.Metaphysical):
         "darkens, since scarce photons force absorption across more of "
         "the spectrum. The Earth calibration this pipeline is checked "
         "against: within 5% of the real measured 2000 µmol/m²/s.",
+        sources=(sh.utils.sources.KIANG_2007,),
     )
     def photon_availability(self) -> float:
         return (
@@ -151,6 +154,7 @@ class Biosphere(sh.models.Metaphysical):
         "past the pigment absorption bands -- the structural feature "
         "real biosignature searches look for, more than the colour "
         "itself.",
+        sources=(sh.utils.sources.KIANG_2007,),
     )
     def red_edge_wavelength(self) -> float:
         edge_nm = photosynthesis.red_edge_wavelength(
@@ -167,6 +171,7 @@ class Biosphere(sh.models.Metaphysical):
         "own rather than the starlight's cast. Earth: #B3F49A. Sweeping "
         "stellar temperature runs red → teal → green (near Sol) → "
         "yellow-green → olive → near-black around the coolest stars.",
+        sources=(sh.utils.sources.KIANG_2007,),
     )
     def plant_color(self) -> tuple:
         return photometry.reflectance_to_srgb(

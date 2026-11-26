@@ -128,6 +128,9 @@ def describe_entities() -> Dict[str, Any]:
                         {
                             "name": name,
                             "description": sh.utils.property_description(cls, name),
+                            "sources": list(
+                                sh.utils.decorators.property_sources(cls, name)
+                            ),
                             **_unit_names(units),
                             "span": _span_entry(
                                 sh.utils.decorators.property_span(cls, name), units

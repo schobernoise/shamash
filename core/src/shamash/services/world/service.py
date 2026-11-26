@@ -116,7 +116,7 @@ class Worldloader:
             self._check_choice(value, field, context)
             self._check_number(value, si_unit, context)
             self._check_bounds(value, field, context)
-            return self._whole(value, field, context)
+            return self._lowercase_keys(self._whole(value, field, context), field)
 
         symbol = value["unit"]
         try:
@@ -131,6 +131,12 @@ class Worldloader:
         resolved = sh.utils.units.to_si(value["value"], unit)
         self._check_bounds(resolved, field, context)
         return resolved
+
+    @staticmethod
+    def _lowercase_keys(value, field):
+        if field is None or not field.metadata.get(sh.utils.decorators.LOWERCASE_KEYS_KEY):
+            return value
+        return {key.lower(): share for key, share in value.items()}
 
     @staticmethod
     def _whole(value, field, context):

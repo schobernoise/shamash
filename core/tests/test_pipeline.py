@@ -51,12 +51,12 @@ class States(unittest.TestCase):
         touch(sh.services.climate.output(self.project, "earth"), 4000)
         touch(sh.services.hydrology.output(self.project, "earth"), 5000)
 
-    def test_a_fresh_project_is_blocked_after_tectonics_with_erosion_off(self):
+    def test_a_fresh_project_is_blocked_after_tectonics_with_erosion_too(self):
         states = self.states()
         self.assertEqual(states["tectonics"].state, pipeline.BLOCKED)
         self.assertIn("no plates drawn", states["tectonics"].reason)
         self.assertEqual(states["terrain"].state, pipeline.BLOCKED)
-        self.assertEqual(states["erosion"].state, pipeline.OFF)
+        self.assertEqual(states["erosion"].state, pipeline.BLOCKED)
 
     def test_a_newer_input_makes_the_step_and_everything_after_it_stale(self):
         self.build_through_climate()

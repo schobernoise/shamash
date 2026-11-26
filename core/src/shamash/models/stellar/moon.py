@@ -250,6 +250,7 @@ class Moon(sh.models.Object, sh.models.Habitable):
         "moon's own surface, at (min, max) distance -- distinct from "
         "tidal_force, which is the gradient of that pull rather than the "
         "resulting bulge height.",
+        sources=(sh.utils.sources.WORLDBUILDING_PASTA_2024,),
     )
     def main_planet_tidal_range(self) -> tuple[float, float]:
         _planet = sh.god.summons(self.parent_planet)

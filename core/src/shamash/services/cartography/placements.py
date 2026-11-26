@@ -348,6 +348,59 @@ SECTIONS = {
     "texture": Texture,
 }
 
+SECTION_SOURCES = {
+    "tectonics": (
+        sh.utils.sources.BIRD_2003,
+        sh.utils.sources.GURNIS_1988,
+        sh.utils.sources.PERLIN_2002,
+    ),
+    "terrain": (
+        sh.utils.sources.HARRIS_2014,
+        sh.utils.sources.STEIN_STEIN_1992,
+        sh.utils.sources.PERLIN_2002,
+    ),
+    "climate": (
+        sh.utils.sources.HELD_HOU_1980,
+        sh.utils.sources.HWANG_FRIERSON_2010,
+        sh.utils.sources.ALDUCHOV_ESKRIDGE_1996,
+        sh.utils.sources.CAHALAN_COAKLEY_1981,
+        sh.utils.sources.WILLIAMS_KASTING_1997,
+        sh.utils.sources.HIBLER_1979,
+        sh.utils.sources.WAGNER_EISENMAN_2015,
+        sh.utils.sources.FERREIRA_2014,
+        sh.utils.sources.STOMMEL_1948,
+        sh.utils.sources.BECK_2018,
+        sh.utils.sources.KOTTEK_2006,
+    ),
+    "hydrology": (
+        sh.utils.sources.LEHMAN_MULLA_2014,
+        sh.utils.sources.MARK_1984,
+        sh.utils.sources.FAIRFIELD_LEYMARIE_1991,
+        sh.utils.sources.BARNES_2021,
+        sh.utils.sources.STRAHLER_1957,
+        sh.utils.sources.FU_1981,
+        sh.utils.sources.ZHANG_2004,
+    ),
+    "erosion": (
+        sh.utils.sources.YUAN_2019,
+        sh.utils.sources.DAVY_LAGUE_2009,
+        sh.utils.sources.BRAUN_WILLETT_2013,
+        sh.utils.sources.HERGARTEN_2021,
+    ),
+    "deserts": (
+        sh.utils.sources.FRYBERGER_DEAN_1979,
+        sh.utils.sources.RUBIN_HUNTER_1987,
+    ),
+    "networks": (
+        sh.utils.sources.TOBLER_1993,
+        sh.utils.sources.DIJKSTRA_1959,
+        sh.utils.sources.ZIPF_1946,
+        sh.utils.sources.GABAIX_1999,
+        sh.utils.sources.RAMANKUTTY_2002,
+    ),
+    "texture": (sh.utils.sources.BECK_2018, sh.utils.sources.KOTTEK_2006),
+}
+
 
 def defaults(section: type) -> dict:
     return {f.name: f.default for f in dataclasses.fields(section)}

@@ -40,6 +40,8 @@ _EXPORTS = {
     "replace_file": ("shamash.utils.helpers", "replace_file"),
     "reference_bodies": ("shamash.utils.references", "reference_bodies"),
     "references": ("shamash.utils.references", None),
+    "sources": ("shamash.utils.sources", None),
+    "docs": ("shamash.utils.docs", None),
     "write_if_changed": ("shamash.utils.helpers", "write_if_changed"),
 }
 

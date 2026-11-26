@@ -200,3 +200,26 @@
   - [default_moon_orbit_slots](/properties/Settings/default_moon_orbit_slots.md)
   - [keep_removed_snapshots](/properties/Settings/keep_removed_snapshots.md)
 
+
+- Map layers
+  - [tectonics](/layers/tectonics.md)
+  - [terrain](/layers/terrain.md)
+  - [climate](/layers/climate.md)
+  - [erosion](/layers/erosion.md)
+  - [hydrology](/layers/hydrology.md)
+  - [deserts](/layers/deserts.md)
+  - [networks](/layers/networks.md)
+  - [texture](/layers/texture.md)
+
+- The app
+  - [solar system](/app/solar-system.md)
+  - [stellar neighborhood](/app/neighborhood.md)
+  - [galaxy](/app/galaxy.md)
+  - [phases and snapshots](/app/timeline.md)
+  - [convection wells](/app/wells.md)
+  - [drawings](/app/drawings.md)
+  - [previews](/app/previews.md)
+  - [export](/app/export.md)
+  - [settings](/app/settings.md)
+
+- [Sources](/sources.md)

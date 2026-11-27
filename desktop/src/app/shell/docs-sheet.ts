@@ -11,9 +11,9 @@ import { SheetState } from "../state/sheets";
     </div>
   `,
   styles: `
-    .docs { display: flex; padding: calc(env(titlebar-area-height, 0px) + 56px) 0 0; box-sizing: border-box; }
+    .docs { display: flex; padding: 0; }
     iframe { flex: 1; min-height: 0; border: none; }
-    .close { position: absolute; top: calc(env(titlebar-area-height, 0px) + 10px); right: 24px; }
+    .close { position: fixed; right: max(20px, calc(50vw - 320px)); top: calc(var(--top-row) + 22px); }
   `,
   host: { "(document:keydown.escape)": "sheets.open.set(null)" },
 })

@@ -2,6 +2,8 @@ import type { Control } from "./setting-control";
 
 export const TECHNICAL = ["resolution", "area", "steps", "step"];
 
+export const LABELS: Record<string, string> = { fresh: "Re-use/add" };
+
 export const CONTROLS: Record<string, Record<string, Control>> = {
   tectonics: { duration: "stepper", step: "stepper", seed: "dice", resolution: "stepper" },
   terrain: { resolution: "stepper", seed: "dice", area: "dropdown", continents: "switch", fresh: "switch", clip: "switch" },

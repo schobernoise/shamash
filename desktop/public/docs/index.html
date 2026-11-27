@@ -13,7 +13,10 @@
     <script>
       const theme = new URLSearchParams(location.search).get("theme");
       if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-      if (window.top !== window.self) document.documentElement.classList.add("embedded");
+      if (window.top !== window.self) {
+        document.documentElement.classList.add("embedded");
+        addEventListener("keydown", (event) => event.key === "Escape" && parent.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+      }
     </script>
   </head>
   <body>

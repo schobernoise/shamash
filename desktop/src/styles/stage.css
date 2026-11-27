@@ -10,8 +10,11 @@ body {
   font-family: var(--font-ui);
   font-size: 14px;
   overflow: hidden;
+  user-select: none;
 }
+input, textarea, [contenteditable], pre, .about { user-select: text; }
 sh-root {
+  --top-row: 76px;
   height: 100%;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -20,12 +23,12 @@ sh-root {
 }
 .top {
   position: relative;
-  z-index: 20;
+  z-index: 50;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 22px;
-  min-height: 76px;
+  min-height: var(--top-row);
   padding-block: 18px 8px;
   padding-inline: 8px;
 }
@@ -86,7 +89,6 @@ sh-root {
 .fig .svg-info { cursor: help; }
 .fig .wedge { fill: var(--m-tectonics); fill-opacity: 0.3; stroke: var(--m-tectonics); stroke-width: 1; }
 .fig .wedge-label { font-family: var(--font-micro); font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--ink); }
-svg text { -webkit-user-select: none; user-select: none; }
 .fig text.big { font-family: var(--font-ui); font-size: 15px; letter-spacing: 0; fill: var(--ink); text-transform: none; font-variant-numeric: tabular-nums; }
 .fig text.ink { fill: var(--ink); }
 .handle { cursor: grab; }
@@ -128,9 +130,6 @@ svg text { -webkit-user-select: none; user-select: none; }
 .col .hint, .panel .hint { font-size: 13px; line-height: 19px; color: var(--ink-dim); margin: 0; max-width: 60ch; }
 .from { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.08em; color: var(--ink-faint); text-transform: none; }
 .from a { color: inherit; }
-.fig .link { fill: var(--accent-ink); text-decoration: underline; cursor: pointer; }
-.fig .sources-card { fill: var(--surface-raised); stroke: var(--hair); stroke-width: 1; }
-.fig .sources-title { text-transform: uppercase; fill: var(--ink-dim); }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; border-bottom: var(--hairline) solid var(--hair); padding-bottom: 6px; }
 .list li span:last-child { color: var(--ink-dim); }
@@ -188,15 +187,14 @@ svg text { -webkit-user-select: none; user-select: none; }
 }
 .sh-page {
   position: fixed;
-  inset: 0;
+  inset: var(--top-row) 0 0;
   z-index: 40;
   overflow: auto;
   display: grid;
   justify-items: center;
   align-content: start;
-  padding: 64px 16px 40px;
+  padding: 0 16px 40px;
 }
-.sh-page::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 32px; app-region: drag; }
 .sheet.paged, .sheet.bare {
   position: relative;
   inset: auto;
@@ -209,7 +207,7 @@ svg text { -webkit-user-select: none; user-select: none; }
   box-shadow: none;
   animation: none;
 }
-.sheet.paged .close { position: fixed; right: max(20px, calc(50vw - 320px)); top: 64px; }
+.sheet.paged .close { position: fixed; right: max(20px, calc(50vw - 320px)); top: calc(var(--top-row) + 22px); }
 .sheet.bare { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); }
 .sheet .tabs { justify-self: start; }
 .sheet h2 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }

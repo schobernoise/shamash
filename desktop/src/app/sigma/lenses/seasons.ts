@@ -53,7 +53,7 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         }
         <circle class="accfill" [attr.cx]="v.peak.x" [attr.cy]="v.peak.y" r="4" />
         <path class="dim" [attr.d]="'M' + v.peak.x + ' ' + v.peak.y + 'L' + v.peak.x + ' ' + (Y0 - 18)" />
-        <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'"><tspan class="name">most light</tspan> · {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
+        <text class="note" [attr.x]="v.peak.x" [attr.y]="Y0 - 24" [attr.text-anchor]="v.peak.x > 400 ? 'end' : 'start'"><tspan class="name">most light</tspan> {{ fmt(v.max) }} W/m² at {{ fmt(v.peak.lat, 2) }}°</text>
         <defs>
           <linearGradient id="season-legend"><stop offset="0" stop-color="#000" /><stop offset="1" [attr.stop-color]="v.star" /></linearGradient>
         </defs>
@@ -61,11 +61,6 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         <text [attr.x]="X0" y="520">{{ v.polarNight ? "polar night" : "0 W/m²" }}</text>
         <text [attr.x]="X0 + LEGEND_W" y="520" text-anchor="end">{{ fmt(v.max) }} W/m²</text>
         @if (v.tilt === null) { <text class="note" [attr.x]="X0" y="552">no axial tilt in the world, drawn with 0°</text> }
-        <g class="sources">
-          <rect class="sources-card" [attr.x]="X0 - 12" y="562" width="150" height="48" rx="6" />
-          <text class="from sources-title" [attr.x]="X0" y="580">Sources</text>
-          <a href="https://doi.org/10.1175/1520-0469(1978)035%3C2362:LTVODI%3E2.0.CO;2" target="_blank" rel="noopener"><text class="from link" [attr.x]="X0" y="598">Berger (1978)</text></a>
-        </g>
       } @else {
         <text class="note" x="320" y="320" text-anchor="middle">computing the year…</text>
       }

@@ -2,6 +2,7 @@ import { Pin } from "./handles";
 import { Component, computed, inject, input, output } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
+import { atmosphereOf, skyOf } from "@src/lib/colors";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
@@ -57,15 +58,15 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" class="ln15" />
         <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
         <path class="ln" [attr.d]="s.radiusLine" />
-        <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> · {{ fmt(s.radius) }} R☉</text>
+        <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> {{ fmt(s.radius) }} R☉</text>
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
-        <text class="note" text-anchor="middle" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> · {{ fmt(s.luminosity) }} L☉</text>
+        <text class="note" text-anchor="middle" [attr.transform]="s.lumLabel"><tspan class="name">luminosity</tspan> {{ fmt(s.luminosity) }} L☉</text>
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
-        <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan> · 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
+        <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan> 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
         <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" (pointerdown)="fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 26" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(s.massLine)" />
@@ -76,7 +77,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         @if (s.wind !== null) {
           <path class="acc" [attr.d]="s.windArcs[0]" />
           <path class="acc" [attr.d]="s.windArcs[1]" />
-          <text class="note" [attr.transform]="s.windLabel"><tspan class="name">wind</tspan> · {{ fmt(s.wind) }} km/s</text>
+          <text class="note" [attr.transform]="s.windLabel"><tspan class="name">wind</tspan> {{ fmt(s.wind) }} km/s</text>
         }
         <text class="note" x="26" y="60">{{ s.starClass }}</text>
       }
@@ -97,24 +98,24 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="ln15" />
         @if (b.cmf !== null) {
           <path class="dim" [attr.d]="b.coreLeader" />
-          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5"><tspan class="name">core</tspan> · {{ fmt(b.cmf, 3) }} % of mass</text>
+          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5"><tspan class="name">core</tspan> {{ fmt(b.cmf, 3) }} % of mass</text>
         }
         @if (b.albedo !== null) {
           <path class="dim" [attr.d]="b.albedoLeader" />
-          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy - b.r * 0.25 + 5"><tspan class="name">albedo</tspan> · {{ fmt(b.albedo, 2) }}</text>
+          <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy - b.r * 0.25 + 5"><tspan class="name">albedo</tspan> {{ fmt(b.albedo, 2) }}</text>
         }
         @if (b.axis; as axis) {
           <path class="ln" [attr.d]="axis.line" />
           <path class="dim dash" [attr.d]="axis.normal" />
           <path class="acc" [attr.d]="axis.arc" />
           <g shPin [x]="axis.top[0]" [y]="axis.top[1]" [normal]="b.tilt - 90" (pointerdown)="fig.grab($event, 'tilt')" />
-          <text class="note" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6"><tspan class="name">axial tilt</tspan> · {{ fmt(b.tilt) }}°</text>
+          <text class="note" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6"><tspan class="name">axial tilt</tspan> {{ fmt(b.tilt) }}°</text>
         }
         @if (b.density; as d) {
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <g shPin [x]="d.at[0]" [y]="d.at[1]" [normal]="d.angle" (pointerdown)="fig.grab($event, 'density')" />
-          <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> · {{ fmt(d.value, 4) }} kg/m³</text>
+          <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(m.line)" />
@@ -125,7 +126,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         }
         @for (other of b.others; track other.id) {
           <g class="clickable" (click)="go.emit(other.id)">
-            <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="paper" />
+            <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="paper" [style.fill]="other.sky" />
             <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="ln" />
             <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r + 10" class="hit" />
             <text class="note" x="560" [attr.y]="other.y + other.r + 22" text-anchor="middle">{{ other.name }}</text>
@@ -267,6 +268,7 @@ export class FoundationFigure {
       others: linked.map((other, i) => ({
         id: other.id,
         name: nameOf(other),
+        sky: skyOf(atmosphereOf(other.id, entities)),
         y: 520 - i * 70,
         r: e.type === "Planet" ? 12 : 34,
       })),

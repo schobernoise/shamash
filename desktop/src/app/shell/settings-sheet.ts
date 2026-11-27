@@ -33,7 +33,7 @@ import { Info } from "./info";
   `,
   styles: `
     .sheet { width: min(520px, calc(100% - 24px)); }
-    input[type="text"] { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 10px; width: 10ch; text-align: right; }
+    input[type="text"] { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; box-shadow: var(--shadow-press); padding: 3px 10px; width: 10ch; text-align: right; }
     a { color: inherit; }
     .buttons { display: flex; gap: 8px; }
     .bad { color: var(--bad); }

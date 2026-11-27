@@ -9,6 +9,10 @@ function hexOf(value: unknown): string | null {
   return isColorPair(value) ? value[1] : null;
 }
 
+export function skyOf(atmosphere: Entity | undefined): string | null {
+  return hexOf(atmosphere?.sky_color);
+}
+
 export function atmosphereOf(
   bodyId: string,
   entities: Iterable<Entity>,

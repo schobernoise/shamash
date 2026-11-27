@@ -45,13 +45,13 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <g shPin [x]="w.tip[0]" [y]="w.tip[1]" [normal]="w.angle + 90" (pointerdown)="fig.grab($event, w.field)" />
       }
       <path id="continents-label-path" [attr.d]="f.labelPath" fill="none" />
-      <text class="note halo" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
-      <text class="note" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> · {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
+      <text class="note halo" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
+      <text class="note" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
       <path class="ln" [attr.d]="'M' + (CX - R - 20) + ' ' + BASE + 'H' + (CX + R + 20)" />
       <path class="dim" [attr.d]="f.cellLeader" />
       <text class="note" x="24" [attr.y]="BASE - R - 34">{{ f.degree }} convection cells</text>
       <text class="big" [attr.x]="CX" [attr.y]="BASE + 40" text-anchor="middle">{{ f.regime }}</text>
-      <text [attr.x]="CX" [attr.y]="BASE + 60" text-anchor="middle">plates · {{ fmt(f.speed) }} mm/yr · heat flux {{ fmt(f.flux) }} mW/m² · radiogenic {{ fmt(f.radiogenic) }} pW/kg</text>
+      <text [attr.x]="CX" [attr.y]="BASE + 60" text-anchor="middle">plates {{ fmt(f.speed) }} mm/yr · heat flux {{ fmt(f.flux) }} mW/m² · radiogenic {{ fmt(f.radiogenic) }} pW/kg</text>
       @if (f.mantleDepth !== null) { <text class="from" [attr.x]="CX" [attr.y]="BASE + 84" text-anchor="middle">mantle {{ fmt(f.mantleDepth) }} km</text> }
     </svg>
   `,

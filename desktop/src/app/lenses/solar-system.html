@@ -27,7 +27,7 @@
     }
     @if (frostLine(); as frost) {
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="frost * px()" class="frost" />
-      <text [attr.x]="CX + frost * px() * 0.7071 + 6" [attr.y]="CY + frost * px() * 0.7071 + 14" class="micro-text dim">frost line · {{ fmt(frost) }} {{ frostUnit() }}</text>
+      <text [attr.x]="CX + frost * px() * 0.7071 + 6" [attr.y]="CY + frost * px() * 0.7071 + 14" class="micro-text dim">frost line {{ fmt(frost) }} {{ frostUnit() }}</text>
     }
 
     @for (body of planets(); track body.entity.id) {
@@ -82,7 +82,6 @@
         {{ value === 0 ? "pause" : value + "×" }}
       </button>
     }
-    <span class="sh-micro">orbits, zone, frost line and belts to scale · body sizes, moon orbits and time are not</span>
   </div>
 </div>
 

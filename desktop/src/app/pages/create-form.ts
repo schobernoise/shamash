@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
+import { Select } from "../shell/select";
 import { ApiError } from "@src/api/client";
 import { ENTITY_TYPES, fieldsOf, type FieldSpec } from "@src/api/generated/entities";
 import type { EntityValue } from "@src/api/types";
@@ -46,24 +47,21 @@ export function childTypes(parentType: string | null): string[] {
 
 @Component({
   selector: "sh-create-form",
-  imports: [Tip],
+  imports: [Tip, Select],
+  host: { "(document:keydown.escape)": "escape()" },
   template: `
     <form (submit)="$event.preventDefault(); submit()">
       @if (head()) {
       <div class="head">
         <span class="sh-micro">new</span>
-        <select (change)="choose($any($event.target).value)">
-          @for (option of types(); track option) {
-            <option [value]="option" [selected]="option === type()">{{ option }}</option>
-          }
-        </select>
+        <sh-select class="type" [options]="pairs(types())" [value]="type()" label="Type" (changed)="choose($event)" />
         @if (parent(); as p) { <span class="sh-micro">on {{ p }}</span> }
       </div>
       }
       <table>
         <tr>
           <th class="sh-micro">id</th>
-          <td><input type="text" placeholder="next free one" [value]="id()" (input)="id.set($any($event.target).value)" /></td>
+          <td><input type="text" placeholder="next free one" [value]="id()" (input)="touched.set(true); id.set($any($event.target).value)" /></td>
         </tr>
         @for (name of fields(); track name) {
           <tr>
@@ -73,9 +71,7 @@ export function childTypes(parentType: string | null): string[] {
                 <input type="text" [value]="values()[name]?.text ?? ''" (input)="set(name, $any($event.target).value)" />
                 @if (unitsOf(spec(type(), name)); as units) {
                   @if (units.length > 1) {
-                    <select class="unit" [attr.aria-label]="label(name) + ' unit'" (change)="setUnit(name, $any($event.target).value)">
-                      @for (unit of units; track unit) { <option [value]="unit" [selected]="unit === values()[name]?.unit">{{ unit }}</option> }
-                    </select>
+                    <sh-select class="unit" [options]="pairs(units)" [value]="values()[name]?.unit ?? null" [label]="label(name) + ' unit'" (changed)="setUnit(name, $event)" />
                   } @else { <span class="unit sh-micro">{{ units[0] }}</span> }
                 }
               </span>
@@ -101,9 +97,7 @@ export function childTypes(parentType: string | null): string[] {
                   <input type="text" [value]="answers()[q.name]?.text ?? ''" (input)="answer(q.name, $any($event.target).value)" />
                   @if (unitsOf(questionSpec(q)); as units) {
                     @if (units.length > 1) {
-                      <select class="unit" [attr.aria-label]="q.name + ' unit'" (change)="answerUnit(q.name, $any($event.target).value)">
-                        @for (unit of units; track unit) { <option [value]="unit" [selected]="unit === answerUnitOf(q)">{{ unit }}</option> }
-                      </select>
+                      <sh-select class="unit" [options]="pairs(units)" [value]="answerUnitOf(q)" [label]="q.name + ' unit'" (changed)="answerUnit(q.name, $event)" />
                     } @else { <span class="unit sh-micro">{{ units[0] }}</span> }
                   }
                 </span>
@@ -114,10 +108,18 @@ export function childTypes(parentType: string | null): string[] {
         }
       </table>
       @if (problem()) { <p class="sh-micro bad">{{ problem() }}</p> }
-      <div class="actions sh-grid">
-        <button class="sh-cell" type="submit" aria-label="create" shTip="create" [disabled]="busy()">✓</button>
-        <button class="sh-cell" type="button" aria-label="cancel" shTip="cancel" (click)="closed.emit()">✕</button>
-      </div>
+      @if (asking()) {
+        <div class="actions">
+          <span class="ask">Discard the values?</span>
+          <button class="sh-button danger" type="button" (click)="closed.emit(false)">Discard</button>
+          <button class="sh-button" type="button" (click)="asking.set(false)">Keep editing</button>
+        </div>
+      } @else {
+        <div class="actions">
+          <button class="sh-button go" type="submit" [disabled]="busy()">Create</button>
+          <button class="sh-button" type="button" (click)="closed.emit(false)">Cancel</button>
+        </div>
+      }
     </form>
   `,
   styles: `
@@ -150,17 +152,16 @@ export function childTypes(parentType: string | null): string[] {
       text-transform: none;
       letter-spacing: 0;
     }
-    input,
-    select {
+    input {
       width: 100%;
-      background: none;
+      color: var(--on-field);
+      background: var(--field);
       border: none;
-      border-bottom: var(--hairline) dashed var(--hair-strong);
-      padding: 1px 0;
+      border-radius: 3px;
+      box-shadow: var(--shadow-press);
+      padding: 3px 10px;
+      margin: 3px 0;
       font-size: 15px;
-    }
-    select option {
-      background: var(--ground);
     }
     .entry {
       display: flex;
@@ -189,10 +190,6 @@ export function childTypes(parentType: string | null): string[] {
       fill: currentColor;
       stroke: none;
     }
-    .head select {
-      width: auto;
-      font-size: 20px;
-    }
     .hint {
       margin: 8px 0;
     }
@@ -202,12 +199,13 @@ export function childTypes(parentType: string | null): string[] {
       letter-spacing: 0;
     }
     .actions {
-      display: inline-flex;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       margin-top: 18px;
     }
-    .actions .sh-cell {
-      min-width: 38px;
-      font-size: 15px;
+    .ask {
+      margin-right: 6px;
     }
   `,
 })
@@ -217,7 +215,7 @@ export class CreateForm {
   readonly parentType = input<string | null>(null);
   readonly only = input<string[] | null>(null);
   readonly head = input(true);
-  readonly closed = output<void>();
+  readonly closed = output<boolean>();
 
   protected readonly types = computed(() => this.only() ?? childTypes(this.parentType()));
   protected readonly type = signal("");
@@ -230,6 +228,8 @@ export class CreateForm {
   protected readonly questions = signal<Question[]>([]);
   protected readonly problem = signal("");
   protected readonly busy = signal(false);
+  protected readonly asking = signal(false);
+  protected readonly touched = signal(false);
   protected readonly fields = computed(() => Object.keys(this.values()));
 
   constructor() {
@@ -286,7 +286,17 @@ export class CreateForm {
     return this.icons[key] ?? null;
   }
 
+  protected pairs(values: string[]): [string, string][] {
+    return values.map((value) => [value, value]);
+  }
+
+  protected escape(): void {
+    if (this.touched()) this.asking.set(true);
+    else this.closed.emit(false);
+  }
+
   protected set(name: string, text: string): void {
+    this.touched.set(true);
     this.values.update((values) => ({ ...values, [name]: { text, unit: values[name]?.unit ?? null } }));
   }
 
@@ -297,6 +307,7 @@ export class CreateForm {
   protected answer(name: string, text: string): void {
     const q = this.questions().find((known) => known.name === name);
     const unit = q && !q.options ? this.answerUnitOf(q) : null;
+    this.touched.set(true);
     this.answers.update((answers) => ({ ...answers, [name]: { text, unit } }));
   }
 
@@ -351,7 +362,7 @@ export class CreateForm {
         values,
         answers,
       });
-      this.closed.emit();
+      this.closed.emit(true);
     } catch (error) {
       const asked = error instanceof ApiError ? (error.details["questions"] as Question[] | undefined) : undefined;
       if (asked) {

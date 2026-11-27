@@ -27,12 +27,9 @@
       }
     }
   </svg>
-  <div class="fig-caption">
-    <span class="sh-micro">
-      face-on · radii to scale · stars, bar and arm pitch illustrative
-      @if (galaxy() && scaleLength() === null) { · scale length unset, drawn at 4 kpc }
-    </span>
-  </div>
+  @if (galaxy() && scaleLength() === null) {
+    <div class="fig-caption"><span class="sh-micro">scale length unset, drawn at 4 kpc</span></div>
+  }
 </div>
 
 <section class="panel">

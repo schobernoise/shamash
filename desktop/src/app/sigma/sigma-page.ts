@@ -4,7 +4,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
 import { ApiError } from "@src/api/client";
-import { unitOf } from "@src/lib/format";
+import { formatNumber, unitOf } from "@src/lib/format";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 
@@ -98,7 +98,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
           @if (adding()) {
             <div class="sheet">
               <h2>Add to {{ o.name }}</h2>
-              <sh-create-form [parent]="o.entity.id" [parentType]="o.entity.type" [only]="addable()" (closed)="added()" />
+              <sh-create-form [parent]="o.entity.id" [parentType]="o.entity.type" [only]="addable()" (closed)="added($event)" />
             </div>
           }
         </div>
@@ -114,7 +114,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <button class="delete" [attr.aria-label]="'Remove ' + o.name" [shTip]="'Remove ' + o.name" (click)="remove(o.entity.id, false)">×</button>
           </h1>
           <div class="head-lines">
-            <span class="sh-pill position" shTip="coordinates">{{ position().shown }}@if (position().unit) {<small>{{ position().unit }}</small>}</span>
+            <span class="sh-pill position" [shTip]="position().tip">{{ position().shown }}@if (position().unit) {<small>{{ position().unit }}</small>}</span>
             @if (head().id !== o.entity.id) {
               <sh-editable class="line name" [entityId]="head().id" field="name" [value]="text(head().id, 'name')" [placeholder]="head().id" />
             }
@@ -244,7 +244,7 @@ export class SigmaPage {
       .filter((group) => group.rows.length);
   });
   protected readonly outputs = computed(() => this.outputGroups().flatMap((group) => group.rows));
-  protected readonly sources = computed(() => [...new Map(this.outputs().flatMap((row) => row.sources).map((s) => [s.link, s])).values()]);
+  protected readonly sources = computed(() => [...new Map([...this.outputs().flatMap((row) => row.sources), ...(this.lens()?.sources ?? [])].map((s) => [s.link, s])).values()]);
   protected readonly head = computed(() => {
     const o = this.object()!;
     return this.lens() || this.morph()?.key === "foundation" ? o.entity : (this.morph()?.entities[0] ?? o.entity);
@@ -254,7 +254,8 @@ export class SigmaPage {
     const distance =
       entity?.type === "Star" ? entity["galactic_centre_distance"] : this.world.byId().get(String(entity?.["parent_orbit"]))?.["semi_major_axis"];
     const [value] = numbersOf(distance);
-    return value === undefined ? { shown: "—", unit: "" } : { shown: String(Number(value.toPrecision(4))), unit: unitOf(distance) };
+    const tip = `Distance from the ${{ star: "galaxy's centre", planet: "star", moon: "planet" }[this.object()!.kind]}`;
+    return value === undefined ? { shown: "—", unit: "", tip } : { shown: formatNumber(value, 4), unit: unitOf(distance), tip };
   });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 
@@ -279,8 +280,9 @@ export class SigmaPage {
     return WORDS[kind];
   }
 
-  protected added(): void {
+  protected added(created: boolean): void {
     this.adding.set(false);
+    if (!created) return;
     const made = this.world.draftEntity(this.world.selectedId() ?? "");
     const key = MORPH_TYPES.find(([type]) => type === made?.type)?.[1];
     if (key) this.router.navigate(["/sigma", this.body(), key]);

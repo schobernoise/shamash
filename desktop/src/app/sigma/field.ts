@@ -3,7 +3,9 @@ import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
+import { formatNumber } from "@src/lib/format";
 import { Gauge, toneOf } from "../micro/gauge";
+import { Select } from "../shell/select";
 import { WorldState } from "../state/world";
 import { share, valueAt } from "./drawing";
 import type { Row } from "./rows";
@@ -12,14 +14,14 @@ const STEPS = 1000;
 
 @Component({
   selector: "sh-field",
-  imports: [Tip, Info, Gauge],
+  imports: [Tip, Info, Gauge, Select],
   template: `
     @let r = row();
     <div class="sh-field" [class.invalid]="r.invalid">
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() ?? ''" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
+          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() === null ? '' : focused() ? number() : formatNumber(number()!, 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
         }
       </header>
       @switch (r.editor) {
@@ -37,11 +39,7 @@ const STEPS = 1000;
           <input class="text" type="text" [id]="key()" [value]="r.value ?? ''" (input)="set($any($event.target).value)" />
         }
         @case ("choice") {
-          <select [id]="key()" (change)="set($any($event.target).value)">
-            @for (choice of r.choices; track choice[0]) {
-              <option [value]="choice[0]" [selected]="r.value === choice[0]">{{ choice[1] }}</option>
-            }
-          </select>
+          <sh-select [options]="r.choices" [value]="$any(r.value)" [label]="r.label" (changed)="set($event)" />
         }
         @case ("flag") {
           <input type="checkbox" class="switch" [id]="key()" [checked]="r.value" (change)="set($any($event.target).checked)" />
@@ -76,8 +74,7 @@ const STEPS = 1000;
     .step:hover { opacity: 1; }
     .step:disabled { visibility: hidden; }
     .number:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-    .text, select { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 5px 12px; }
-    select option { color: var(--ink); background: var(--surface-raised); }
+    .text { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 5px 12px; box-shadow: var(--shadow-press); }
     .invalid .sh-micro { color: var(--bad); }
     .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
     .record input { font: inherit; color: var(--ink); background: none; border: none; border-bottom: var(--hairline) solid var(--hair-strong); width: 100%; }
@@ -90,6 +87,8 @@ export class Field {
   readonly row = input.required<Row>();
   protected readonly STEPS = STEPS;
   protected readonly species = signal("");
+  protected readonly focused = signal(false);
+  protected readonly formatNumber = formatNumber;
 
   protected readonly key = computed(() => `${this.row().entityId}-${this.row().name}`);
   protected readonly number = computed(() => {

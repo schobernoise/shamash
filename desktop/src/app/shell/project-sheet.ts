@@ -40,7 +40,7 @@ import { WorldState } from "../state/world";
         }
       }
       @if (bridge) {
-        <section class="sh-card projects">
+        <div class="projects">
           <div class="sh-grid">
             <button class="sh-cell" aria-label="Open project…" shTip="Open project…" [innerHTML]="icons.open" (click)="run(project.open())"></button>
             <button class="sh-cell" aria-label="New project…" shTip="New project…" [innerHTML]="icons.create" (click)="run(project.create())"></button>
@@ -48,7 +48,7 @@ import { WorldState } from "../state/world";
           @for (folder of project.recent(); track folder) {
             <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
           }
-        </section>
+        </div>
       }
     </div>
     </div>
@@ -60,7 +60,7 @@ import { WorldState } from "../state/world";
     .recent:hover { color: var(--accent-ink); }
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
-    .projects { display: grid; gap: 8px; justify-items: start; }
+    .projects { display: grid; gap: 8px; justify-items: center; margin-top: 16px; }
     .projects .sh-cell { min-width: 38px; }
     .projects ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
   `,

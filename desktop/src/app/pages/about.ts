@@ -1,3 +1,4 @@
+import { Location } from "@angular/common";
 import { Component, computed, inject, resource } from "@angular/core";
 import { SheetState } from "../state/sheets";
 import { DomSanitizer } from "@angular/platform-browser";
@@ -27,6 +28,7 @@ async function text(url: string): Promise<string> {
 
 @Component({
   selector: "sh-about",
+  host: { "(document:keydown.escape)": "location.back()" },
   template: `
     <article class="about">
       <header>
@@ -87,6 +89,7 @@ async function text(url: string): Promise<string> {
   `,
 })
 export class About {
+  protected readonly location = inject(Location);
   protected readonly sheets = inject(SheetState);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO);

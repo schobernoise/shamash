@@ -52,8 +52,8 @@ function rangeOf(entity: Entity, name: string): number[] {
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
         <path id="pause-label-path" class="bleed" [attr.d]="f.pauseLabelPath" fill="none" />
-        <text class="note halo" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
-        <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
+        <text class="note halo" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> {{ fmt(f.standoff) }} R⊕</textPath></text>
+        <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> {{ fmt(f.standoff) }} R⊕</textPath></text>
         @if (f.bow !== null) {
           <path class="dim" [attr.d]="f.shockLeader" />
           <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
@@ -65,10 +65,10 @@ function rangeOf(entity: Entity, name: string): number[] {
       } @else {
         <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 60" text-anchor="middle">{{ f.shielded === false ? "no shield · the wind reaches the surface" : "no standoff · the star has no wind data" }}</text>
       }
-      <text class="note" x="24" y="50">@if (f.wind_kms !== null) {<tspan class="name">wind velocity</tspan> · {{ fmt(f.wind_kms) }} km/s} @else {<tspan class="name">stellar wind</tspan>}@if (f.pressure !== null) { · <tspan class="name">stellar wind pressure</tspan> · {{ fmt(f.pressure) }} nPa} →</text>
+      <text class="note" x="24" y="50">@if (f.wind_kms !== null) {<tspan class="name">wind velocity</tspan> {{ fmt(f.wind_kms) }} km/s} @else {<tspan class="name">stellar wind</tspan>}@if (f.pressure !== null) { · <tspan class="name">stellar wind pressure</tspan> {{ fmt(f.pressure) }} nPa} →</text>
       @if (f.ovalText) {
         <path class="dim" [attr.d]="f.ovalLeader" />
-        <text class="note" [attr.x]="CX" [attr.y]="CY + OVAL_LABEL_DROP + 18" text-anchor="middle"><tspan class="name">auroral oval</tspan> · {{ f.ovalText }}</text>
+        <text class="note" [attr.x]="CX" [attr.y]="CY + OVAL_LABEL_DROP + 18" text-anchor="middle"><tspan class="name">auroral oval</tspan> {{ f.ovalText }}</text>
       }
     </svg>
   `,

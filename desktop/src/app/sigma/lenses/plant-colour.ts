@@ -37,10 +37,10 @@ function curve(wavelengths: number[], values: number[], scale: number): string {
         <path [attr.d]="v.reflectance" fill="none" [attr.stroke]="v.colour" stroke-width="3" />
         @for (m of v.marks; track m.name) {
           <path class="dim dash" [attr.d]="'M' + m.x + ' ' + Y0 + 'V' + Y1" />
-          <text [attr.x]="X1" [attr.y]="m.row" text-anchor="end">{{ m.name }} · {{ m.nm }} nm</text>
+          <text [attr.x]="X1" [attr.y]="m.row" text-anchor="end">{{ m.name }} {{ m.nm }} nm</text>
         }
         <rect x="80" y="470" width="60" height="60" [style.fill]="v.colour" class="ln" />
-        <text class="note" x="156" y="494"><tspan class="name">leaves</tspan> · {{ v.colour }}</text>
+        <text class="note" x="156" y="494"><tspan class="name">leaves</tspan> {{ v.colour }}</text>
       } @else {
         <text class="note" x="320" y="320" text-anchor="middle">computing the light…</text>
       }

@@ -34,7 +34,7 @@ const xOf = (nm: number) => X0 + ((nm - LOW_NM) / (HIGH_NM - LOW_NM)) * (X1 - X0
       <rect [attr.x]="X0" y="480" [attr.width]="X1 - X0" height="26" class="ln" fill="none" />
       @for (m of f.marks; track m.name) {
         <path class="ln15" [attr.d]="'M' + m.x + ' 472V516'" />
-        <text [attr.x]="m.x" [attr.y]="m.row" text-anchor="middle">{{ m.name }} · {{ m.nm }} nm</text>
+        <text [attr.x]="m.x" [attr.y]="m.row" text-anchor="middle">{{ m.name }} {{ m.nm }} nm</text>
       }
       <text [attr.x]="X0" y="530">380 nm</text>
       <text [attr.x]="X1" y="530" text-anchor="end">800 nm</text>

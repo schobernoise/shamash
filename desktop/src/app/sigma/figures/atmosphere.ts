@@ -58,7 +58,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
         <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
         <path class="dim" [attr.d]="s.leader" />
-        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> · {{ fmt(s.share, 3) }} %</text>
+        <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> {{ fmt(s.share, 3) }} %</text>
       }
       @for (s of f.segments; track s.name) {
         @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
@@ -70,7 +70,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure')" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
-      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620"><tspan class="name">scale height</tspan> · {{ fmt(f.scaleHeight) }} km</text> }
+      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620"><tspan class="name">scale height</tspan> {{ fmt(f.scaleHeight) }} km</text> }
     </svg>
   `,
 })

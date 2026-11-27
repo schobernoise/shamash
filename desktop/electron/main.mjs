@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } from "electron";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -212,6 +212,7 @@ function askBeforeDiscarding(event) {
 async function open() {
   useKeyMenu();
   useBridge();
+  await session.defaultSession.clearCache();
   const port = await stablePort();
   url = `http://127.0.0.1:${port}`;
   startServer(port, null);

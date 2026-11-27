@@ -13,6 +13,7 @@ import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
+import { Select } from "./select";
 
 interface Placement {
   label: string;
@@ -32,8 +33,8 @@ const SYSTEM_LENSES = [
 
 @Component({
   selector: "sh-top-edge",
-  imports: [Tip, CreateForm, Grid],
-  host: { "(document:click)": "closeMenus($event)", "(document:keydown.escape)": "placing.set(null)" },
+  imports: [Tip, CreateForm, Grid, Select],
+  host: { "(document:click)": "closeMenus($event)" },
   template: `
     <div class="top" [class.menu-open]="menu() !== null">
       <div class="edge-left">
@@ -154,20 +155,15 @@ const SYSTEM_LENSES = [
           <h2>New solar system</h2>
         } @else {
           <h2 class="new-line">new
-            <select class="pill" aria-label="Type" (change)="placeType($any($event.target).value)">
-              <option value="Planet" [selected]="p.type === 'Planet'">Planet</option>
-              @if (planets().length) { <option value="Moon" [selected]="p.type === 'Moon'">Moon</option> }
-            </select>
+            <sh-select class="pill" label="Type" [options]="placeTypes()" [value]="p.type" (changed)="placeType($event)" />
             @if (p.type === "Moon") {
               of
-              <select class="pill" aria-label="Planet" (change)="placeParent($any($event.target).value)">
-                @for (planet of planets(); track planet.entity.id) { <option [value]="planet.entity.id" [selected]="planet.entity.id === p.parent">{{ planet.name }}</option> }
-              </select>
+              <sh-select class="pill" label="Planet" [options]="planetChoices()" [value]="p.parent" (changed)="placeParent($event)" />
             }
           </h2>
         }
         @for (option of [p]; track option.type + option.parent) {
-          <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" [head]="p.type === 'Star'" (closed)="placed()" />
+          <sh-create-form [parent]="option.parent" [parentType]="option.parentType" [only]="[option.type]" [head]="p.type === 'Star'" (closed)="placed($event)" />
         }
       </div>
       </div>
@@ -184,9 +180,9 @@ const SYSTEM_LENSES = [
     .log-pop .at { font-family: var(--font-micro); font-size: 10px; color: var(--ink-faint); }
     .log-pop .bad { color: var(--bad); }
     .log-pop .all { all: unset; display: block; margin-top: 8px; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); cursor: pointer; }
-    :host { display: block; position: relative; z-index: 20; }
+    :host { display: block; position: relative; z-index: 50; }
     .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
-    .top button, .top .sh-menu, .top a { app-region: no-drag; }
+    .top button, .top .sh-menu, .top .log-pop, .top .log-pop *, .top a { app-region: no-drag; }
     .group { display: flex; gap: 5px; align-items: flex-start; }
     .sh-bodies { align-items: center; gap: 30px; }
     .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
@@ -198,8 +194,7 @@ const SYSTEM_LENSES = [
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
     .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
-    .pill { font: inherit; font-size: 15px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 8px; }
-    .pill option { color: var(--ink); background: var(--surface-raised); }
+    .pill { font-size: 15px; }
   `,
 })
 export class TopEdge {
@@ -216,6 +211,8 @@ export class TopEdge {
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
   protected readonly placing = signal<Placement | null>(null);
+  protected readonly placeTypes = computed((): [string, string][] => (this.planets().length ? [["Planet", "Planet"], ["Moon", "Moon"]] : [["Planet", "Planet"]]));
+  protected readonly planetChoices = computed(() => this.planets().map((planet): [string, string] => [planet.entity.id, planet.name]));
   protected readonly theme = signal(themeChoice());
   private readonly url = signal(this.router.url);
   private lastSigma = "";
@@ -270,6 +267,7 @@ export class TopEdge {
   });
 
   constructor() {
+    this.host.nativeElement.addEventListener("click", (event: MouseEvent) => this.closePages(event), true);
     const subscription = this.router.events.subscribe((event) => {
       if (!(event instanceof NavigationEnd)) return;
       this.url.set(event.urlAfterRedirects);
@@ -329,6 +327,14 @@ export class TopEdge {
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
+  private closePages(event: MouseEvent): void {
+    const button = (event.target as Element).closest(".top button");
+    if (!button || button.matches(".sh-logo, .sh-chooser, [aria-label=Log]")) return;
+    this.sheets.open.set(null);
+    this.sheets.exporting.set(null);
+    this.placing.set(null);
+  }
+
   protected closeMenus(event: MouseEvent): void {
     if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .log-anchor")) this.menu.set(null);
   }
@@ -370,8 +376,9 @@ export class TopEdge {
     this.router.navigateByUrl(this.lastPhi || lastPhiRoute() || "/phi");
   }
 
-  protected placed(): void {
+  protected placed(created: boolean): void {
     this.placing.set(null);
+    if (!created) return;
     const made = this.world.draftEntity(this.world.selectedId() ?? "");
     if (made && ["Star", "Planet", "Moon"].includes(made.type)) this.router.navigate(["/sigma", made.id, "foundation"]);
   }

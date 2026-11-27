@@ -1,9 +1,11 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { arcPath, clamp, pt, share, valueAt } from "../sigma/drawing";
+import { Select } from "../shell/select";
 import { Tip } from "../shell/tooltip";
 import type { SpanSpec } from "@src/api/generated/entities";
 import type { SettingSpec } from "../map/api";
+import { formatNumber } from "@src/lib/format";
 
 export type Control = "stepper" | "knob" | "dropdown" | "switch" | "dice";
 
@@ -25,7 +27,7 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
 
 @Component({
   selector: "sh-setting-control",
-  imports: [Tip],
+  imports: [Tip, Select],
   template: `
     @switch (control()) {
       @case ("knob") {
@@ -36,10 +38,10 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
           <circle class="body" [attr.cx]="KNOB.c" [attr.cy]="KNOB.c" [attr.r]="KNOB.body" />
           <line class="pointer" [attr.x1]="KNOB.c" [attr.y1]="KNOB.c" [attr.x2]="knob().pointer[0]" [attr.y2]="knob().pointer[1]" />
         </svg>
-        <input class="sh-pill number" type="number" step="any" [value]="shown()" (change)="typed($event.target)" />
+        <input class="sh-pill number" type="number" step="any" [value]="focused() ? shown() : formatNumber(shown(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" />
       }
       @case ("stepper") {
-        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="number" step="any" [value]="value()" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
+        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="number" step="any" [value]="focused() ? value() : formatNumber(value(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
       }
       @case ("dice") {
         <button class="sh-cell dice" aria-label="random seed" shTip="random seed" (click)="roll()">
@@ -48,9 +50,7 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
         <input class="sh-pill number" type="number" step="1" [value]="value()" (change)="typed($event.target)" />
       }
       @case ("dropdown") {
-        <select class="sh-pill" [attr.aria-label]="name()" (change)="picked($event.target)">
-          @for (option of options(); track option[0]) { <option [value]="option[0]" [selected]="option[0] === value()">{{ option[1] }}</option> }
-        </select>
+        <sh-select [options]="choices()" [value]="String(value())" [label]="name()" (changed)="changed.emit(Number($event))" />
       }
       @case ("switch") {
         <div class="sh-grid choice" role="group" [attr.aria-label]="name()">
@@ -81,7 +81,6 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
     .dice { border: var(--hairline) solid var(--hair-strong); box-shadow: var(--shadow-raise); min-width: 30px; height: 28px; }
     .dice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
     .dice circle { fill: currentColor; stroke: none; }
-    select { border: none; font: inherit; font-size: 13px; max-width: 16ch; }
     .choice .sh-cell { height: auto; min-height: 28px; padding: 4px 7px; font-size: 10.5px; line-height: 1.25; text-align: center; white-space: normal; max-width: 10ch; }
     .choice .sh-cell.icon { width: 40px; max-width: none; padding: 0; }
     .choice .sh-cell.icon ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -102,6 +101,8 @@ export class SettingControl {
     Object.entries(SWITCH_ICONS).map(([key, body]) => [key, this.sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 18 18" aria-hidden="true">${body}</svg>`)]),
   );
   private readonly turning = signal<number | null>(null);
+  protected readonly focused = signal(false);
+  protected readonly formatNumber = formatNumber;
   private dragging = false;
 
   protected switchIcon(value: number): SafeHtml | null {
@@ -113,6 +114,9 @@ export class SettingControl {
     const span = this.spec()?.span;
     return span ? { ...span, scale: span.scale === "log" ? "log" : "linear" } : null;
   });
+  protected readonly String = String;
+  protected readonly Number = Number;
+  protected readonly choices = computed(() => this.options().map(([value, label]): [string, string] => [String(value), label]));
   protected readonly options = computed((): [number, string][] => {
     if (this.spec()?.choices) return this.spec()!.choices!;
     return [[0, "whole planet"], ...this.areas().map((fid): [number, string] => [fid, String(fid)])];
@@ -174,7 +178,4 @@ export class SettingControl {
     if (!Number.isNaN(value)) this.changed.emit(value);
   }
 
-  protected picked(target: EventTarget | null): void {
-    this.changed.emit(Number((target as HTMLSelectElement).value));
-  }
 }

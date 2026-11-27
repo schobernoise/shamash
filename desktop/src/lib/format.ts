@@ -10,8 +10,7 @@ export function formatNumber(n: number, precision = 6): string {
   if (magnitude >= 1e6 || magnitude < 1e-3) {
     return n.toExponential(4).replace("e", "e");
   }
-  const fixed = n.toPrecision(precision);
-  return fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+  return String(Number(n.toPrecision(precision)));
 }
 
 export function formatScalar(value: unknown): string {

@@ -50,7 +50,7 @@ export function inputRows(entity: Entity, draft: Entity | undefined, errorKeys: 
         value,
         shown: formatValue(value),
         unit: unitOf(value) || (spec.export_unit ?? ""),
-        editor: editorFor(value, spec.dimension, spec.choices),
+        editor: spec.name.startsWith("parent_") ? "fixed" : editorFor(value, spec.dimension, spec.choices),
         description: spec.description,
         docs: `properties/${entity.type}/${spec.name}`,
         invalid: errorKeys.has(`${entity.id}.${spec.name}`),

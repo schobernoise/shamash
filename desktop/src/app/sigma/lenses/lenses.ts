@@ -1,3 +1,4 @@
+import type { Source } from "@src/api/generated/entities";
 import type { Entity } from "@src/api/types";
 import type { StellarObject } from "../model";
 
@@ -7,7 +8,15 @@ export interface Lens {
   glyph: string;
   entities: Entity[];
   fields: { inputs: string[][]; outputs: string[][] } | null;
+  sources?: Source[];
 }
+
+const BERGER_1978: Source = {
+  authors: "Berger",
+  year: 1978,
+  title: "Long-term variations of daily insolation and Quaternary climatic changes",
+  link: "https://doi.org/10.1175/1520-0469(1978)035%3C2362:LTVODI%3E2.0.CO;2",
+};
 
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
@@ -38,6 +47,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
         inputs: [["axial_tilt"], ["eccentricity", "longitude_of_periapsis"]],
         outputs: [["tropic_latitude", "polar_circle_latitude", "main_star_apparent_brightness"], []],
       },
+      sources: [BERGER_1978],
     },
   ];
   const biosphere = companion("Biosphere");

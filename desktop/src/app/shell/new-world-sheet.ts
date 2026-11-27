@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { ProjectState, type WorldNames } from "../state/project";
 import { Tip } from "./tooltip";
@@ -8,16 +9,31 @@ const MIN_MAP_WIDTH = 512;
 
 @Component({
   selector: "sh-map-width",
+  imports: [NgTemplateOutlet],
   template: `
-    <label class="width">
-      <span class="sh-micro">Map width</span>
-      <input class="sh-pill" type="number" [min]="MIN" step="1" [value]="width()" (input)="width.set($any($event.target).valueAsNumber)" />
-      <span class="sh-micro">px · moons 4096</span>
-    </label>
+    @if (advanced()) {
+      <details>
+        <summary class="sh-micro">show advanced settings</summary>
+        <ng-container *ngTemplateOutlet="widthRow" />
+      </details>
+    } @else {
+      <ng-container *ngTemplateOutlet="widthRow" />
+    }
+    <ng-template #widthRow>
+      <label class="width">
+        <span class="sh-micro">Map width</span>
+        <input class="sh-pill" type="number" [min]="MIN" step="1" [value]="width()" (input)="width.set($any($event.target).valueAsNumber)" />
+        <span class="sh-micro">px · moons 4096</span>
+      </label>
+    </ng-template>
     <button class="sh-button go" [disabled]="busy() || blocked() || !(width() >= MIN)" (click)="go()">{{ busy() ? "Starting the maps…" : label() }}</button>
   `,
   styles: `
     :host { display: grid; gap: 14px; justify-items: start; }
+    summary { cursor: pointer; list-style: none; color: var(--ink-dim); }
+    summary::before { content: "▸ "; }
+    details[open] summary { margin-bottom: 10px; }
+    details[open] summary::before { content: "▾ "; }
     .width { display: flex; align-items: center; gap: 10px; }
     input { width: 10ch; border: none; text-align: right; font: inherit; font-size: 13px; }
   `,
@@ -27,6 +43,7 @@ export class MapWidth {
   private readonly world = inject(WorldState);
   readonly label = input("Start maps");
   readonly create = input(false);
+  readonly advanced = input(false);
   readonly names = input<WorldNames | null>(null);
   readonly blocked = input(false);
   readonly done = output();
@@ -57,7 +74,7 @@ export class MapWidth {
           <input class="sh-pill" type="text" [id]="'name-' + role.key" [value]="names()[role.key]" [class.clash]="!!problems()[role.key]" [shTip]="problems()[role.key]" (input)="rename(role.key, $any($event.target).value)" />
         }
       </div>
-      <sh-map-width label="Create the project" [create]="true" [names]="names()" [blocked]="blocked()" />
+      <sh-map-width label="Create the project" [create]="true" [advanced]="true" [names]="names()" [blocked]="blocked()" />
     </div>
   `,
   styles: `

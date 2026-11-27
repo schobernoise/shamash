@@ -30,7 +30,7 @@ import { SheetState } from "../state/sheets";
   styles: `
     .bar { height: 3px; border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
     .bar i { display: block; height: 100%; background: var(--accent); }
-    pre { margin: 0; max-height: 64vh; overflow: auto; font-family: var(--font-micro); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; }
+    pre { margin: 0; max-height: 64vh; overflow: auto; font-family: var(--font-micro); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
     .at { display: inline-block; width: 9ch; color: var(--ink-faint); }
     .major, .minor { font-family: var(--font-ui); font-size: 12px; }
     .DEBUG { color: var(--ink-dim); }

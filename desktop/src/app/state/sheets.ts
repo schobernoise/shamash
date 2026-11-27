@@ -1,9 +1,11 @@
 import { Injectable, signal } from "@angular/core";
+import type { ExportKind } from "../phi/export-tabs";
 
 @Injectable({ providedIn: "root" })
 export class SheetState {
   readonly open = signal<"project" | "log" | "settings" | "docs" | null>(null);
   readonly docsPath = signal("");
+  readonly exporting = signal<ExportKind | null>(null);
 
   docs(path = ""): void {
     this.docsPath.set(path);

@@ -1,7 +1,7 @@
 import { Component, computed, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { numberOf } from "../drawing";
-import { FIGURE_HOST, FigureDefs } from "./frame";
+import { FIGURE_HOST, FigureDefs, FigureFit } from "./frame";
 
 const LOW_NM = 380;
 const HIGH_NM = 800;
@@ -15,11 +15,11 @@ const xOf = (nm: number) => X0 + ((nm - LOW_NM) / (HIGH_NM - LOW_NM)) * (X1 - X0
 
 @Component({
   selector: "sh-biosphere-figure",
-  imports: [FigureDefs],
+  imports: [FigureDefs, FigureFit],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Biosphere drawing">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Biosphere drawing">
       <defs shFigureDefs></defs>
       <defs>
         <linearGradient id="spectrum" x1="0" x2="1" y1="0" y2="0">

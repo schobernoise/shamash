@@ -3,7 +3,7 @@ import type { Entity } from "@src/api/types";
 import { formatNumber, labelOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { meanOf, numberOf } from "../drawing";
-import { FIGURE_HOST, FigureDefs } from "../figures/frame";
+import { FIGURE_HOST, FigureDefs, FigureFit } from "../figures/frame";
 
 const [PX, PY, PR] = [250, 300, 80];
 const ORBIT = 230;
@@ -11,11 +11,11 @@ const fmt = (v: number | null, d = 3) => (v === null ? "—" : formatNumber(v, d
 
 @Component({
   selector: "sh-tides-figure",
-  imports: [FigureDefs],
+  imports: [FigureDefs, FigureFit],
   styles: FIGURE_HOST,
   template: `
     @let v = view();
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Tides drawing">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Tides drawing">
       <defs shFigureDefs></defs>
       <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="ORBIT" class="faint dash" />
       <ellipse [attr.cx]="PX" [attr.cy]="PY" [attr.rx]="PR + v.bulge" [attr.ry]="PR - v.bulge / 3" fill="var(--m-hydrosphere)" opacity="0.35" />
@@ -33,7 +33,6 @@ const fmt = (v: number | null, d = 3) => (v === null ? "—" : formatNumber(v, d
         <rect x="60" [attr.y]="550 + i * 26" [attr.width]="bar.width" height="10" [attr.fill]="i ? 'var(--star)' : 'var(--m-hydrosphere)'" />
         <text [attr.x]="70 + bar.width" [attr.y]="559 + i * 26">{{ bar.label }} · {{ fmt(bar.value) }}</text>
       }
-      <text class="from" x="60" y="620">bulge exaggerated · range, period and forces from the model</text>
     </svg>
   `,
 })

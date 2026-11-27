@@ -2,6 +2,7 @@ import { Tip } from "./tooltip";
 import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
+import { LogState } from "../state/log";
 import { SheetState } from "../state/sheets";
 import { Info } from "./info";
 
@@ -27,7 +28,6 @@ import { Info } from "./info";
         <button class="sh-button go" [disabled]="!fields().length" (click)="save()">Save</button>
         <button class="sh-button" (click)="load()">Revert</button>
       </div>
-      @if (message(); as m) { <p class="hint" [class.bad]="m.bad">{{ m.text }}</p> }
     </div>
     </div>
   `,
@@ -45,7 +45,7 @@ export class SettingsSheet {
   protected readonly sheets = inject(SheetState);
   protected readonly fields = signal<ConfigFieldSpec[]>([]);
   protected readonly values = signal<Record<string, string>>({});
-  protected readonly message = signal<{ text: string; bad: boolean } | null>(null);
+  private readonly notes = inject(LogState);
   protected readonly label = labelOf;
 
   constructor() {
@@ -57,9 +57,8 @@ export class SettingsSheet {
       const [fields, config] = await Promise.all([fetchConfigSchema(), fetchSettings()]);
       this.fields.set(fields);
       this.values.set(Object.fromEntries(Object.entries(config).map(([k, v]) => [k, String(v)])));
-      this.message.set(null);
     } catch (error) {
-      this.message.set({ text: (error as Error).message, bad: true });
+      this.notes.fail((error as Error).message);
     }
   }
 
@@ -72,7 +71,7 @@ export class SettingsSheet {
     for (const [name, text] of Object.entries(this.values())) {
       const value = Number(text);
       if (text.trim() === "" || !Number.isFinite(value)) {
-        this.message.set({ text: `${labelOf(name)}: "${text}" is not a number`, bad: true });
+        this.notes.fail(`${labelOf(name)}: "${text}" is not a number`);
         return;
       }
       config[name] = value;
@@ -80,9 +79,9 @@ export class SettingsSheet {
     try {
       const saved = await saveSettings(config);
       this.values.set(Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, String(v)])));
-      this.message.set({ text: "saved", bad: false });
+      this.notes.inform("saved");
     } catch (error) {
-      this.message.set({ text: error instanceof ApiError ? error.message : String(error), bad: true });
+      this.notes.fail(error instanceof ApiError ? error.message : String(error));
     }
   }
 }

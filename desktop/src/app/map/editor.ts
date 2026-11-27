@@ -1,4 +1,3 @@
-import { ApiError } from "@src/api/client";
 import Feature, { type FeatureLike } from "ol/Feature";
 import OlMap from "ol/Map";
 import View from "ol/View";
@@ -6,26 +5,24 @@ import { ScaleLine } from "ol/control";
 import { Style } from "ol/style";
 import GeoJSON from "ol/format/GeoJSON";
 import { Point, type Geometry } from "ol/geom";
-import { DragPan, Draw, Modify, Select, Snap } from "ol/interaction";
+import { DragPan, Modify } from "ol/interaction";
 import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer";
 import { addProjection, get as getProjection, transform } from "ol/proj";
 import Projection from "ol/proj/Projection";
 import { register } from "ol/proj/proj4";
 import { ImageStatic, Vector as VectorSource, type Image as ImageSource } from "ol/source";
 import proj4 from "proj4";
-import { bodyUrl, layerUrl, readVector, writeFeature, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
+import { bodyUrl, layerUrl, readVector, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
 import { globeGraticule, globeRaster } from "./globe";
-import { asLayerGeometry, folded, unwrapped, widestEdge, WIDEST_EDGE_DEGREES } from "./geometry";
-import { editableStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
+import { unwrapped } from "./geometry";
+import { drawingStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
 
 export const VIEWS = ["equirectangular", "north-polar", "south-polar", "globe"] as const;
 export type ViewName = (typeof VIEWS)[number];
-export type Tool = "select" | "draw";
 
 const WHOLE_GLOBE = [-180, -90, 180, 90];
 
 export interface EditorEvents {
-  selected(feature: Feature | null): void;
   failed(error: Error): void;
   cursor(lonLat: [number, number] | null): void;
   recentred(lonLat: [number, number]): void;
@@ -93,7 +90,7 @@ export class MapEditor {
   private readonly map: OlMap;
   private readonly format = new GeoJSON();
   private readonly etags = new Map<string, string>();
-  private readonly editable = new Map<string, VectorLayer<VectorSource>>();
+  private readonly drawings = new Map<string, VectorLayer<VectorSource>>();
   private readonly generated = new Map<string, VectorLayer<VectorSource<FeatureLike>, FeatureLike>>();
   private readonly resize: ResizeObserver;
   private keepFitted = true;
@@ -106,9 +103,6 @@ export class MapEditor {
   private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
-  private editing: LayerInfo | null = null;
-  private select: Select | null = null;
-  private interactions: (Select | Modify | Draw | Snap)[] = [];
   private frame: VectorLayer<VectorSource<FeatureLike>, FeatureLike>[] = [];
   private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
 
@@ -137,7 +131,7 @@ export class MapEditor {
   }
 
   private startTurn(event: PointerEvent): void {
-    if (this.view !== "globe" || this.editing || !this.body) return;
+    if (this.view !== "globe" || !this.body) return;
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     this.turning = { last: [event.clientX - rect.left, event.clientY - rect.top], centre: this.globeCentre, frame: 0 };
     this.map.getInteractions().forEach((i) => i instanceof DragPan && i.setActive(false));
@@ -152,7 +146,7 @@ export class MapEditor {
     if (turning.frame) return;
     turning.frame = requestAnimationFrame(() => {
       turning.frame = 0;
-      for (const layer of [...this.editable.values(), ...this.generated.values()]) layer.setVisible(false);
+      for (const layer of [...this.drawings.values(), ...this.generated.values()]) layer.setVisible(false);
       this.basemap?.getSource()?.changed();
       this.addGraticule(turning.centre);
     });
@@ -177,7 +171,7 @@ export class MapEditor {
     this.globeCentre = centre;
     if (view === "globe") registerGlobe(body, centre);
     this.map.getLayers().clear();
-    this.editable.clear();
+    this.drawings.clear();
     this.generated.clear();
     this.basemap = null;
     const code = this.viewCode();
@@ -190,7 +184,7 @@ export class MapEditor {
     this.addGraticule();
     for (const layer of body.layers.filter((l) => l.editable)) {
       this.etags.set(layer.file, layer.etag ?? '"none"');
-      this.editable.set(layer.name, this.editableLayer(layer));
+      this.drawings.set(layer.name, this.drawingLayer(layer));
     }
   }
 
@@ -310,58 +304,8 @@ export class MapEditor {
     });
   }
 
-  setEditableVisible(name: string, visible: boolean): void {
-    this.editable.get(name)?.setVisible(visible);
-  }
-
-  edit(layer: LayerInfo | null, tool: Tool): void {
-    this.editing = layer;
-    this.interactions.forEach((i) => this.map.removeInteraction(i));
-    this.interactions = [];
-    this.select = null;
-    this.events.selected(null);
-    const target = layer ? this.editable.get(layer.name) : undefined;
-    if (!target || !layer) return this.redraw();
-    target.setVisible(true);
-    const source = target.getSource()!;
-    if (tool === "select") {
-      const select = new Select({ layers: [target], style: null, hitTolerance: 4 });
-      select.on("select", () => {
-        this.events.selected((select.getFeatures().item(0) as Feature) ?? null);
-        this.redraw();
-      });
-      const modify = new Modify({ features: select.getFeatures() });
-      modify.on("modifyend", (event) => event.features.forEach((f) => void this.save(f as Feature)));
-      this.select = select;
-      this.interactions.push(select, modify);
-    } else {
-      const draw = new Draw({ source, type: layer.geometry === "POINT" ? "Point" : "Polygon" });
-      draw.on("drawend", (event) => void this.save(event.feature as Feature, true));
-      this.interactions.push(draw);
-    }
-    this.interactions.push(new Snap({ source }));
-    this.interactions.forEach((i) => this.map.addInteraction(i));
-    this.redraw();
-  }
-
-  async deleteSelected(): Promise<void> {
-    const feature = this.select?.getFeatures().item(0) as Feature | undefined;
-    const layer = this.editing;
-    if (!feature || !layer || feature.getId() === undefined) return;
-    try {
-      await this.write(layer, "DELETE", `/${feature.getId()}`);
-    } catch (error) {
-      return this.failedWrite(error as Error);
-    }
-    this.editable.get(layer.name)!.getSource()!.removeFeature(feature);
-    this.select!.getFeatures().clear();
-    this.events.selected(null);
-  }
-
-  async saveProperties(feature: Feature, properties: Record<string, unknown>): Promise<void> {
-    feature.setProperties(properties);
-    await this.save(feature);
-    this.redraw();
+  setDrawingVisible(name: string, visible: boolean): void {
+    this.drawings.get(name)?.setVisible(visible);
   }
 
   themeChanged(): void {
@@ -370,20 +314,15 @@ export class MapEditor {
     this.redraw();
   }
 
-  async reloadEditable(): Promise<void> {
-    if (!this.project || !this.body) return;
-    for (const layer of this.body.layers.filter((l) => l.editable)) await this.load(layer);
-  }
-
   dispose(): void {
     this.resize.disconnect();
     this.map.setTarget(undefined);
   }
 
-  private editableLayer(info: LayerInfo): VectorLayer<VectorSource> {
+  private drawingLayer(info: LayerInfo): VectorLayer<VectorSource> {
     const layer = new VectorLayer({
       source: new VectorSource({ wrapX: this.view === "equirectangular" }),
-      style: editableStyle(() => this.tokens, info.name, (f) => this.isSelected(f)),
+      style: drawingStyle(() => this.tokens, info.name),
       zIndex: 3,
     });
     this.map.addLayer(layer);
@@ -391,7 +330,7 @@ export class MapEditor {
     return layer;
   }
 
-  private async load(info: LayerInfo, layer = this.editable.get(info.name)): Promise<void> {
+  private async load(info: LayerInfo, layer = this.drawings.get(info.name)): Promise<void> {
     if (!this.project || !this.body || !layer) return;
     const { collection, etag } = await readVector(`${bodyUrl(this.project.name, this.body.id)}/vector/${encodeURIComponent(info.name)}`);
     const features = (collection as { features: GeoFeature[] }).features.map((f) => ({
@@ -407,50 +346,6 @@ export class MapEditor {
       ) as Feature<Geometry>[],
     );
     if (etag) this.etags.set(info.file, etag);
-  }
-
-  private async save(feature: Feature, isNew = false): Promise<void> {
-    const layer = this.editing;
-    if (!layer) return;
-    const source = this.editable.get(layer.name)!.getSource()!;
-    try {
-      const geometry = this.format.writeGeometryObject(feature.getGeometry()!, {
-        dataProjection: this.geographic(),
-        featureProjection: this.viewCode(),
-      }) as { type: string; coordinates: unknown };
-      if (this.view === "equirectangular" && widestEdge(geometry.type, geometry.coordinates) > WIDEST_EDGE_DEGREES) {
-        throw new Error(
-          `An edge spans more than ${WIDEST_EDGE_DEGREES}° of longitude; shamash reads every edge the short way round. Draw it across the seam instead.`,
-        );
-      }
-      const properties = Object.fromEntries(layer.columns.map((c) => [c.name, feature.get(c.name) ?? null]));
-      const body: GeoFeature = {
-        type: "Feature",
-        geometry: asLayerGeometry(layer.geometry ?? "", geometry.type, folded(geometry.coordinates)),
-        properties,
-      };
-      const written = await this.write(layer, isNew ? "POST" : "PUT", isNew ? "" : `/${feature.getId()}`, body);
-      feature.setId(written.fid);
-    } catch (error) {
-      if (isNew) source.removeFeature(feature);
-      await this.failedWrite(error as Error);
-    }
-  }
-
-  private async failedWrite(error: Error): Promise<void> {
-    this.events.failed(error);
-    if (error instanceof ApiError && error.code === "LAYER_CHANGED") await this.reloadEditable();
-  }
-
-  private isSelected(feature: FeatureLike): boolean {
-    return this.select?.getFeatures().getArray().includes(feature as Feature) ?? false;
-  }
-
-  private async write(layer: LayerInfo, method: "POST" | "PUT" | "DELETE", suffix: string, feature?: GeoFeature) {
-    const url = `${bodyUrl(this.project!.name, this.body!.id)}/vector/${encodeURIComponent(layer.name)}/features${suffix}`;
-    const written = await writeFeature(url, method, this.etags.get(layer.file) ?? '"none"', feature);
-    this.etags.set(layer.file, written.etag);
-    return written;
   }
 
   private fitAll(): void {
@@ -482,7 +377,7 @@ export class MapEditor {
   }
 
   private redraw(): void {
-    for (const layer of [...this.editable.values(), ...this.generated.values()]) layer.changed();
+    for (const layer of [...this.drawings.values(), ...this.generated.values()]) layer.changed();
   }
 
   private geographic(): string {

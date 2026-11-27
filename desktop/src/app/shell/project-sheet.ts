@@ -1,7 +1,8 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, inject } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Tip } from "./tooltip";
 import { ProjectState, desktop } from "../state/project";
+import { LogState } from "../state/log";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 
@@ -49,7 +50,6 @@ import { WorldState } from "../state/world";
           }
         </section>
       }
-      @if (problem()) { <p class="hint bad">{{ problem() }}</p> }
     </div>
     </div>
   `,
@@ -71,7 +71,7 @@ export class ProjectSheet {
   protected readonly world = inject(WorldState);
   protected readonly sheets = inject(SheetState);
   protected readonly bridge = desktop;
-  protected readonly problem = signal("");
+  private readonly notes = inject(LogState);
   protected readonly icons = (() => {
     const trust = inject(DomSanitizer);
     return {
@@ -81,8 +81,7 @@ export class ProjectSheet {
   })();
 
   protected run(action: Promise<unknown>): void {
-    this.problem.set("");
-    action.catch((error: Error) => this.problem.set(error.message));
+    action.catch((error: Error) => this.notes.fail(error.message));
   }
 
   protected async importYaml(target: EventTarget | null): Promise<void> {
@@ -91,6 +90,6 @@ export class ProjectSheet {
   }
 
   protected reveal(): void {
-    desktop!.openInProject(".").then((error) => this.problem.set(error));
+    desktop!.openInProject(".").then((error) => error && this.notes.fail(error));
   }
 }

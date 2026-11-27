@@ -11,8 +11,8 @@ import { SheetState } from "../state/sheets";
     </div>
   `,
   styles: `
-    .docs { display: flex; padding: calc(env(titlebar-area-height, 0px) + 56px) 24px 24px; box-sizing: border-box; }
-    iframe { flex: 1; min-height: 0; border: none; border-radius: 6px; background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--hair); }
+    .docs { display: flex; padding: calc(env(titlebar-area-height, 0px) + 56px) 0 0; box-sizing: border-box; }
+    iframe { flex: 1; min-height: 0; border: none; }
     .close { position: absolute; top: calc(env(titlebar-area-height, 0px) + 10px); right: 24px; }
   `,
   host: { "(document:keydown.escape)": "sheets.open.set(null)" },

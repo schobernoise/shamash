@@ -1,0 +1,51 @@
+import { Injectable, signal } from "@angular/core";
+
+export type Weight = "major" | "minor" | "build";
+
+export interface LogEntry {
+  id: number;
+  at: Date;
+  weight: Weight;
+  level: string;
+  text: string;
+}
+
+const SHOWN_MS: Record<"major" | "minor", number> = { major: 7000, minor: 4000 };
+const KEPT = 2000;
+
+@Injectable({ providedIn: "root" })
+export class LogState {
+  readonly entries = signal<LogEntry[]>([]);
+  readonly shown = signal<LogEntry[]>([]);
+  readonly unseenFailure = signal(false);
+  private next = 0;
+
+  fail(text: string): void {
+    this.notify(text, "major", "ERROR");
+  }
+
+  inform(text: string): void {
+    this.notify(text, "minor", "INFO");
+  }
+
+  build(level: string, text: string): void {
+    this.add("build", level, text);
+  }
+
+  seen(): void {
+    this.unseenFailure.set(false);
+  }
+
+  private notify(text: string, weight: "major" | "minor", level: string): void {
+    const entry = this.add(weight, level, text);
+    if (weight === "major") this.unseenFailure.set(true);
+    this.shown.update((shown) => [...shown, entry]);
+    setTimeout(() => this.shown.update((shown) => shown.filter((e) => e !== entry)), SHOWN_MS[weight]);
+  }
+
+  private add(weight: Weight, level: string, text: string): LogEntry {
+    const entry = { id: this.next++, at: new Date(), weight, level, text };
+    this.entries.update((entries) => [...entries, entry].slice(-KEPT));
+    return entry;
+  }
+}

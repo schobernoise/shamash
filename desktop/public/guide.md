@@ -2,7 +2,7 @@
 
 shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape or Photoshop, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
 
-The top bar holds everything: the logo menu (projects, save, settings, build log, docs, About), the solar system you are in, its bodies, the system lenses and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
+The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the Log and the docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
 
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:
@@ -10,7 +10,7 @@ Without an open project the window starts on the welcome screen:
 - **New project…**: choose an empty folder, then name the galaxy, solar system, planet and moon and set the map width; shamash writes the Milky Way, Sol, Earth and the Moon under your names as an editable `world.yml` and starts the maps of the planet and its moon from Earth's and the Moon's real elevation
 - **Open project…**: a folder that holds a `world.yml`
 
-The world is saved as `world.yml` in the folder, with **ctrl+s** or **Save** in the logo menu.
+The world is saved as `world.yml` in the folder a second after each change, or at once with **ctrl+s** or **Save** in the logo menu.
 
 ### 2. Σ: the objects
 Pick a body in the top bar; hovering it unfolds its objects (magnetosphere, atmosphere, tectonics, biosphere). The column on the left switches between its objects and its lenses, and **+** adds the objects that are missing. Each object has a drawing and a panel: the cards on the left are what you set, the cards on the right what follows from it, and both update as you type. Drag a slider, a handle in the drawing, or step a value with ‹ ›; a precise value is still typed. The name and description are edited in the panel's header. **Remove** deletes the object, and with confirmation everything that hangs off it.
@@ -27,7 +27,7 @@ In φ, **Tectonics** comes first. **Regenerate plates** creates phase-1 plates, 
 The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Erosion, Hydrology, Deserts, Networks, Texture and Painted. Each layer's settings are in the panel, its lenses under the map, its variants beside them: **+** generates a new variant at the settings' resolution, a click chooses one. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.
 
 ### 6. Build everything
-**Build…** in the logo menu runs every step in order, with the progress shown in the build log:
+**Build…** in the logo menu runs every step in order, with the progress shown in the Log:
 
 - the tectonics, terrain, climate, erosion, rivers, sand seas, cities and roads, and the texture
 - the PNG export from Inkscape or Photoshop and its georeferencing
@@ -48,7 +48,7 @@ A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coa
 ### Indicators
 - **the layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
 - **unsaved**: the world in the window differs from `world.yml`.
-- **build log**: everything shamash reports. Lines with `!` are warnings, red lines are errors.
+- **Log** (the button beside the docs): every notification and everything a build reports, in time order. Lines with `!` are warnings, red lines are errors. Failures also show at the bottom right for 7 seconds, other news for 4.
 
 ### Programs
 shamash finds Inkscape, QGIS and Blender in their install folders or on your PATH. `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.

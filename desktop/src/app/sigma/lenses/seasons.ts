@@ -1,7 +1,7 @@
 import { Component, computed, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
-import { FIGURE_HOST, FigureDefs } from "../figures/frame";
+import { FIGURE_HOST, FigureDefs, FigureFit } from "../figures/frame";
 import { lensData, type Seasons } from "./lens-data";
 
 const [X0, X1, Y0, Y1] = [90, 600, 70, 430];
@@ -35,10 +35,10 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
 
 @Component({
   selector: "sh-seasons-figure",
-  imports: [FigureDefs],
+  imports: [FigureDefs, FigureFit],
   styles: FIGURE_HOST,
   template: `
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Seasons drawing">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Seasons drawing">
       <defs shFigureDefs></defs>
       @if (view(); as v) {
         <image [attr.href]="v.url" [attr.x]="X0" [attr.y]="Y0" [attr.width]="X1 - X0" [attr.height]="Y1 - Y0" preserveAspectRatio="none" style="image-rendering: pixelated" />

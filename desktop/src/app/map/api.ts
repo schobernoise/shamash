@@ -36,11 +36,6 @@ export interface GeoFeature {
   properties: Record<string, unknown>;
 }
 
-export interface Written {
-  fid: number;
-  etag: string;
-}
-
 const BASE = "/v1/projects";
 
 export async function request<T>(url: string, init?: RequestInit): Promise<{ body: T; etag: string | null }> {
@@ -189,19 +184,4 @@ export async function changeSettings(project: string, body: string, section: str
 export async function readVector(url: string): Promise<{ collection: object; etag: string | null }> {
   const { body, etag } = await request<object>(url);
   return { collection: body, etag };
-}
-
-export async function writeFeature(
-  url: string,
-  method: "POST" | "PUT" | "DELETE",
-  etag: string,
-  feature?: GeoFeature,
-): Promise<Written> {
-  return (
-    await request<Written>(url, {
-      method,
-      headers: { "Content-Type": "application/json", "If-Match": etag },
-      body: feature ? JSON.stringify(feature) : undefined,
-    })
-  ).body;
 }

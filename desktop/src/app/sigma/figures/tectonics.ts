@@ -4,7 +4,7 @@ import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { arcPath, clamp, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 320;
 const BASE = 470;
@@ -23,11 +23,11 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 
 @Component({
   selector: "sh-tectonics-figure",
-  imports: [FigureDefs, FigureDrag, Pin],
+  imports: [FigureDefs, FigureFit, FigureDrag, Pin],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Tectonics drawing" shFigure #fig="figure" (dragged)="drag($event)">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Tectonics drawing" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
       <path [attr.d]="f.mantle" class="paper" />
       <path [attr.d]="f.mantle" fill="url(#xhatch)" opacity="0.4" />

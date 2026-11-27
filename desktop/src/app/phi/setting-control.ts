@@ -1,4 +1,5 @@
-import { Component, computed, input, output, signal } from "@angular/core";
+import { Component, computed, inject, input, output, signal } from "@angular/core";
+import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { arcPath, clamp, pt, share, valueAt } from "../sigma/drawing";
 import { Tip } from "../shell/tooltip";
 import type { SpanSpec } from "@src/api/generated/entities";
@@ -7,6 +8,18 @@ import type { SettingSpec } from "../map/api";
 export type Control = "stepper" | "knob" | "dropdown" | "switch" | "dice";
 
 const KNOB = { c: 22, track: 19, body: 14, pointer: 9, from: -135, to: 135 };
+const RELIEF = '<path d="M1.5 14.5l5-8.5 3 5 2-3 5 6.5z" />';
+const ANCHOR = '<circle cx="9" cy="3.5" r="1.5" /><path d="M9 5v10.5M5.5 8h7M3 11c0 3 3 4.5 6 4.5s6-1.5 6-4.5" />';
+const SWITCH_ICONS: Record<string, string> = {
+  "continents:0": '<circle cx="9" cy="9" r="6.5" /><path d="M9 5v4l3 2" />',
+  "continents:1": '<path d="M4 1.5h6.5l3.5 3.5v11.5H4z" /><path d="M6.5 13.5l1-4 3-1 1.5 3.5z" />',
+  "fresh:0": RELIEF,
+  "fresh:1": '<path d="M1.5 14.5l5-8.5 3 5 2-3 5 6.5z" stroke-dasharray="2 1.6" /><path d="M14 1.5v4M12 3.5h4" />',
+  "clip:1": '<rect x="1.5" y="4" width="15" height="10" /><rect x="5" y="6.5" width="5" height="4" class="fill" />',
+  "clip:0": '<rect x="1.5" y="4" width="15" height="10" /><path d="M1.5 9l5-5M4.5 14l10-10M11 14l5.5-5.5" />',
+  "sea_lanes:1": ANCHOR,
+  "sea_lanes:0": `${ANCHOR}<path d="M2.5 2.5l13 13" />`,
+};
 const SEED_MAX = 999_999;
 const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
 
@@ -42,7 +55,11 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
       @case ("switch") {
         <div class="sh-grid choice" role="group" [attr.aria-label]="name()">
           @for (option of options(); track option[0]) {
-            <button class="sh-cell" [attr.aria-pressed]="option[0] === value()" (click)="changed.emit(option[0])">{{ option[1] }}</button>
+            @if (switchIcon(option[0]); as icon) {
+              <button class="sh-cell icon" [attr.aria-pressed]="option[0] === value()" [attr.aria-label]="option[1]" [shTip]="option[1]" [innerHTML]="icon" (click)="changed.emit(option[0])"></button>
+            } @else {
+              <button class="sh-cell" [attr.aria-pressed]="option[0] === value()" (click)="changed.emit(option[0])">{{ option[1] }}</button>
+            }
           }
         </div>
       }
@@ -61,12 +78,15 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
     .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
     .step:hover { opacity: 1; }
-    .dice { border: var(--hairline) solid var(--hair-strong); min-width: 30px; height: 28px; }
+    .dice { border: var(--hairline) solid var(--hair-strong); box-shadow: var(--shadow-raise); min-width: 30px; height: 28px; }
     .dice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; }
     .dice circle { fill: currentColor; stroke: none; }
     select { border: none; font: inherit; font-size: 13px; max-width: 16ch; }
     .choice .sh-cell { height: auto; min-height: 28px; padding: 4px 7px; font-size: 10.5px; line-height: 1.25; text-align: center; white-space: normal; max-width: 10ch; }
-    .choice .sh-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
+    .choice .sh-cell.icon { width: 40px; max-width: none; padding: 0; }
+    .choice .sh-cell.icon ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+    .choice .sh-cell.icon ::ng-deep .fill { fill: currentColor; stroke: none; }
+    .choice .sh-cell[aria-pressed="true"] { box-shadow: var(--shadow-press), inset 0 0 0 1.5px var(--accent); color: var(--accent-ink); }
   `,
 })
 export class SettingControl {
@@ -77,8 +97,16 @@ export class SettingControl {
   readonly areas = input<number[]>([]);
   readonly changed = output<number>();
   protected readonly KNOB = KNOB;
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly icons = Object.fromEntries(
+    Object.entries(SWITCH_ICONS).map(([key, body]) => [key, this.sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 18 18" aria-hidden="true">${body}</svg>`)]),
+  );
   private readonly turning = signal<number | null>(null);
   private dragging = false;
+
+  protected switchIcon(value: number): SafeHtml | null {
+    return this.icons[`${this.name()}:${value}`] ?? null;
+  }
 
   protected readonly shown = computed(() => this.turning() ?? this.value());
   private readonly range = computed((): SpanSpec | null => {

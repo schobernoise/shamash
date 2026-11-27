@@ -2,7 +2,7 @@ import { Injectable, signal } from "@angular/core";
 
 @Injectable({ providedIn: "root" })
 export class SheetState {
-  readonly open = signal<"project" | "job" | "settings" | "docs" | null>(null);
+  readonly open = signal<"project" | "log" | "settings" | "docs" | null>(null);
   readonly docsPath = signal("");
 
   docs(path = ""): void {

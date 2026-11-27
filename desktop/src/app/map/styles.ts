@@ -91,10 +91,10 @@ export function labelOf(layer: string, feature: FeatureLike): string {
   return String(name);
 }
 
-export function editableStyle(tokens: () => Tokens, layer: string, isSelected: (f: FeatureLike) => boolean) {
+export function drawingStyle(tokens: () => Tokens, layer: string) {
   return (feature: FeatureLike, resolution: number): Style[] => {
     const t = tokens();
-    const colour = isSelected(feature) ? t.accent : t.ink;
+    const colour = t.ink;
     const shape = new Style({
       stroke: new Stroke({ color: colour, width: 1, lineDash: layer === "areas" ? [4, 4] : undefined }),
       fill: new Fill({ color: "rgba(0,0,0,0)" }),

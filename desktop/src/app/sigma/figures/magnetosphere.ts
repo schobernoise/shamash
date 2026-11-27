@@ -4,7 +4,7 @@ import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { clamp, live, numberOf, pt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 400;
 const CY = 320;
@@ -13,6 +13,9 @@ const DEG = Math.PI / 180;
 const SHOCK_LABEL_LEFT = 12;
 const SHOCK_LABEL_WIDTH = 150;
 const OVAL_LABEL_DROP = 150;
+const MAGNETOPAUSE_DRAWN = 200;
+const TAIL_STRETCH = 1.14;
+const SCALE_BAR_MIN = 80;
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
 
@@ -24,20 +27,20 @@ function rangeOf(entity: Entity, name: string): number[] {
 
 @Component({
   selector: "sh-magnetosphere-figure",
-  imports: [FigureDefs, FigureDrag, Crosshair],
+  imports: [FigureDefs, FigureFit, FigureDrag, Crosshair],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Magnetosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Magnetosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
       @for (line of f.wind; track $index) {
-        <path class="acc" [attr.d]="line.d" opacity="0.8" />
+        <path class="acc bleed" [attr.d]="line.d" opacity="0.8" />
         <path class="accfill" [attr.d]="line.arrow" />
       }
       @if (f.standoff !== null) {
-        <path [attr.d]="f.shock" class="dim dash" />
-        <path [attr.d]="f.pause" class="ln15" />
-        @for (d of f.lines; track $index) { <path [attr.d]="d" fill="none" stroke="var(--m-magnetosphere)" stroke-width="1.2" /> }
+        <path [attr.d]="f.shock" class="dim dash bleed" />
+        <path [attr.d]="f.pause" class="ln15 bleed" />
+        @for (d of f.lines; track $index) { <path class="bleed" [attr.d]="d" fill="none" stroke="var(--m-magnetosphere)" stroke-width="1.2" /> }
       }
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="paper" />
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="ln15" />
@@ -48,7 +51,7 @@ function rangeOf(entity: Entity, name: string): number[] {
       <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
-        <path id="pause-label-path" [attr.d]="f.pauseLabelPath" fill="none" />
+        <path id="pause-label-path" class="bleed" [attr.d]="f.pauseLabelPath" fill="none" />
         <text class="note halo" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         <text class="note" dy="-8"><textPath href="#pause-label-path" startOffset="6%"><tspan class="name">magnetopause standoff</tspan> · {{ fmt(f.standoff) }} R⊕</textPath></text>
         @if (f.bow !== null) {
@@ -58,7 +61,7 @@ function rangeOf(entity: Entity, name: string): number[] {
         @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end"><tspan class="name">magnetotail length</tspan><tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
         <rect class="mask" x="432" y="588" [attr.width]="f.scaleEnd - 432 + 52" height="24" rx="3" />
         <path class="ln" [attr.d]="f.scaleBar" />
-        <text [attr.x]="f.scaleEnd + 8" y="604">5 R⊕</text>
+        <text [attr.x]="f.scaleEnd + 8" y="604">{{ f.scaleLength }} R⊕</text>
       } @else {
         <text class="note" [attr.x]="CX" [attr.y]="CY + f.pr + 60" text-anchor="middle">{{ f.shielded === false ? "no shield · the wind reaches the surface" : "no standoff · the star has no wind data" }}</text>
       }
@@ -86,7 +89,8 @@ export class MagnetosphereFigure {
     const standoff = numberOf(e, "magnetopause_standoff");
     const bow = numberOf(e, "bow_shock_distance");
     const offset = numberOf(e, "magnetic_pole_offset") ?? 0;
-    const scale = standoff ? clamp(200 / standoff, 4, 22) : 18;
+    const scale = standoff ? Math.min(MAGNETOPAUSE_DRAWN / standoff, 22) : 18;
+    const scaleLength = scaleBarLength(scale);
     const pr = Math.max(scale, 6);
     const mp = (standoff ?? 0) * scale;
     const bs = (bow ?? (standoff ?? 0) * 1.32) * scale;
@@ -100,7 +104,7 @@ export class MagnetosphereFigure {
               const rr = shell * Math.sin(th * DEG) ** 2;
               let x = side * rr * Math.sin(th * DEG);
               const y = -rr * Math.cos(th * DEG);
-              x *= side < 0 ? Math.min(1, (standoff * 0.92) / (shell + 0.01)) : 1 + 0.12 * shell;
+              x *= side < 0 ? Math.min(1, (standoff * 0.92) / (shell + 0.01)) : 1 + TAIL_STRETCH * (shell / standoff);
               const [rx, ry] = rotate(x * scale, y * scale, offset);
               d += `${d ? "L" : "M"}${CX + rx} ${CY + ry}`;
             }
@@ -148,8 +152,9 @@ export class MagnetosphereFigure {
       ovalText: ovals.length ? `${ovals.map((v) => fmt(v, 3)).join(" – ")}° from the equator` : "",
       axis: `M${pt(CX, CY, pr + 40, axisAngle + 180).join(" ")}L${axisTop.join(" ")}`,
       axisTop,
-      scaleBar: `M440 600h${scale * 5}M440 595v10M${440 + scale * 5} 595v10`,
-      scaleEnd: 440 + scale * 5,
+      scaleBar: `M440 600h${scale * scaleLength}M440 595v10M${440 + scale * scaleLength} 595v10`,
+      scaleEnd: 440 + scale * scaleLength,
+      scaleLength,
     };
   });
 
@@ -161,4 +166,10 @@ export class MagnetosphereFigure {
 function rotate(x: number, y: number, degrees: number): [number, number] {
   const [c, s] = [Math.cos(degrees * DEG), Math.sin(degrees * DEG)];
   return [x * c - y * s, x * s + y * c];
+}
+
+function scaleBarLength(pixelsPerRadius: number): number {
+  for (let decade = 1; ; decade *= 10) {
+    for (const step of [1, 2, 5]) if (step * decade * pixelsPerRadius >= SCALE_BAR_MIN) return step * decade;
+  }
 }

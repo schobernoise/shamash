@@ -1,4 +1,4 @@
-import { Component, Directive, ElementRef, inject, output } from "@angular/core";
+import { Component, Directive, ElementRef, afterEveryRender, inject, output } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import type { WorldState } from "../../state/world";
@@ -36,6 +36,55 @@ export class FigureDrag {
   protected release(): void {
     this.active = null;
   }
+}
+
+const FIT_MARGIN = 12;
+
+@Directive({ selector: "svg[shFit]" })
+export class FigureFit {
+  private readonly svg = inject<ElementRef<SVGSVGElement>>(ElementRef).nativeElement;
+  private base: { x: number; y: number; right: number; bottom: number } | null = null;
+
+  constructor() {
+    afterEveryRender(() => this.fit());
+  }
+
+  private fit(): void {
+    const { x: bx, y: by, width: bw, height: bh } = this.svg.viewBox.baseVal;
+    this.base ??= { x: bx, y: by, right: bx + bw, bottom: by + bh };
+    const content = this.contentBox();
+    if (!content) return;
+    const contentRight = content.x + content.width;
+    const contentBottom = content.y + content.height;
+    const x = content.x < this.base.x ? content.x - FIT_MARGIN : this.base.x;
+    const y = content.y < this.base.y ? content.y - FIT_MARGIN : this.base.y;
+    const right = contentRight > this.base.right ? contentRight + FIT_MARGIN : this.base.right;
+    const bottom = contentBottom > this.base.bottom ? contentBottom + FIT_MARGIN : this.base.bottom;
+    const viewBox = `${x} ${y} ${right - x} ${bottom - y}`;
+    if (this.svg.getAttribute("viewBox") !== viewBox) this.svg.setAttribute("viewBox", viewBox);
+  }
+
+  private contentBox(): { x: number; y: number; width: number; height: number } | null {
+    const boxes = [...this.svg.children]
+      .filter((child): child is SVGGraphicsElement => child instanceof SVGGraphicsElement && !child.classList.contains("bleed"))
+      .map(transformedBox)
+      .filter((box) => box.width || box.height);
+    if (!boxes.length) return null;
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    return { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y };
+  }
+}
+
+function transformedBox(element: SVGGraphicsElement): DOMRect {
+  const box = element.getBBox();
+  const matrix = element.transform.baseVal.consolidate()?.matrix;
+  if (!matrix) return box;
+  const corners = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]]
+    .map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  return new DOMRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 }
 
 @Component({

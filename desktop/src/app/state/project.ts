@@ -6,6 +6,7 @@ import { WatchState } from "./watch";
 import { WorldState } from "./world";
 
 const SAVE_AS = "shamash-desktop.save-as";
+const AUTO_SAVE_MS = 1000;
 
 export interface DesktopBridge {
   openProject(): Promise<boolean>;
@@ -52,6 +53,12 @@ export class ProjectState {
   readonly dirty = computed(() => this.world.draft() !== this.saved());
 
   constructor() {
+    effect((onCleanup) => {
+      const [draft, info, conflict, busy] = [this.world.draft(), this.info(), this.conflict(), this.busy()];
+      if (!info || conflict || busy || draft === this.saved()) return;
+      const timer = setTimeout(() => this.save().catch((error: Error) => this.world.failure.set(error)), AUTO_SAVE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     window.addEventListener("beforeunload", (event) => {
       if (this.dirty() && !this.discarding) event.preventDefault();
     });

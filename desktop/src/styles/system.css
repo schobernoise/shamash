@@ -120,6 +120,7 @@
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--on-ink);
+  box-shadow: var(--shadow-raise);
   font-family: var(--font-micro);
   font-size: 11px;
   letter-spacing: 0.16em;
@@ -243,7 +244,7 @@
 .sh-tile:focus-visible,
 .sh-layer:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 .sh-cell:disabled { cursor: default; opacity: 0.35; }
-.sh-cell.close { min-width: 40px; border: var(--hairline) solid var(--hair-strong); background: var(--surface-raised); font-size: 15px; }
+.sh-cell.close { min-width: 40px; border: var(--hairline) solid var(--hair-strong); background: var(--surface-raised); box-shadow: var(--shadow-raise); font-size: 15px; }
 .sh-cell.close:hover { background: var(--surface); }
 
 .sh-picto { width: 26px; height: 30px; overflow: visible; }
@@ -532,7 +533,7 @@
   height: 34px;
   padding: 0 16px;
   border-radius: var(--radius-pill);
-  background: var(--surface-raised);
+  background: var(--surface);
   box-shadow: var(--shadow-raise);
   font-size: 13px;
   font-weight: 500;
@@ -568,6 +569,7 @@
   border: var(--hairline) solid var(--hair-strong);
   border-radius: var(--radius-cell);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-raise);
 }
 
 .sh-grid.vertical { flex-direction: column; }
@@ -599,8 +601,8 @@
 .sh-grid.vertical > :first-child { border-radius: var(--radius-cell) var(--radius-cell) 0 0; }
 .sh-grid.vertical > :last-child { border-radius: 0 0 var(--radius-cell) var(--radius-cell); }
 .sh-grid.vertical > :only-child { border-radius: var(--radius-cell); }
-.sh-grid > .sh-cell[aria-pressed="true"] { background: none; box-shadow: none; }
-.sh-grid.multi > .sh-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sh-grid > .sh-cell[aria-pressed="true"] { background: var(--surface-inset); box-shadow: var(--shadow-press); }
+.sh-grid.multi > .sh-cell[aria-pressed="true"] { box-shadow: var(--shadow-press), inset 0 0 0 1.5px var(--accent); }
 
 .sh-pill {
   display: inline-flex;
@@ -610,6 +612,7 @@
   border-radius: 3px;
   background: var(--field);
   color: var(--on-field);
+  box-shadow: var(--shadow-press);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -622,7 +625,7 @@
   gap: 14px;
   padding: 14px 16px 16px;
   border-radius: var(--radius-capsule);
-  background: var(--surface-raised);
+  background: var(--surface);
   box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair);
 }
 

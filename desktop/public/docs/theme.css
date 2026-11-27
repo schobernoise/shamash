@@ -41,6 +41,8 @@ body {
   scrollbar-color: var(--hair-strong) transparent;
 }
 
+.embedded body { background: transparent; }
+
 .sidebar {
   background: var(--surface);
   color: var(--ink);
@@ -59,8 +61,7 @@ body {
 .sidebar ul li.active > a { color: var(--accent-ink); border-right: 2px solid var(--accent); font-weight: 500; }
 .sidebar ul li p,
 .sidebar ul li strong { font-family: var(--font-micro); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
-.sidebar-toggle { background: transparent; }
-.sidebar-toggle span { background-color: var(--ink); }
+.sidebar-toggle { display: none; }
 
 .markdown-section { color: var(--ink); line-height: 1.6; }
 .markdown-section h1,

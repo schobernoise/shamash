@@ -5,7 +5,7 @@ import { isPlainRecord, isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { clamp, live, numberOf, pt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureDrag, editNumber, type Drag } from "./frame";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
 
 const CX = 320;
 const CY = 330;
@@ -40,11 +40,11 @@ function valuesOf(entity: Entity, name: string): number[] {
 
 @Component({
   selector: "sh-atmosphere-figure",
-  imports: [FigureDefs, FigureDrag, Pin],
+  imports: [FigureDefs, FigureFit, FigureDrag, Pin],
   styles: FIGURE_HOST,
   template: `
     @let f = figure();
-    <svg class="fig" viewBox="0 0 640 640" role="img" aria-label="Atmosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Atmosphere drawing" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
       @if (f.sky) { <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.outer" [attr.fill]="f.sky" opacity="0.22" /> }
       @for (layer of f.layers; track layer.name) {

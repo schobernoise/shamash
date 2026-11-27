@@ -2,10 +2,10 @@ import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
 import { LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
-import type Feature from "ol/Feature";
 import {
   changeSettings,
   describeProject,
@@ -34,13 +34,14 @@ import {
   type Frames,
   type Well,
 } from "../map/api";
-import { MapEditor, VIEWS, type Tool, type ViewName } from "../map/editor";
+import { MapEditor, VIEWS, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
 import { Grid } from "../shell/grid";
 import { MapWidth } from "../shell/new-world-sheet";
 import { ProjectState } from "../state/project";
 import { Info } from "../shell/info";
 import { JobState } from "../state/jobs";
+import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
@@ -130,6 +131,11 @@ const VIEW_ICONS: Record<ViewName, string> = {
   globe: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><ellipse cx="9" cy="9" rx="3" ry="7" /><path d="M2 9h14" /></svg>',
 };
 
+const PHASE_ICONS = {
+  apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
+  regenerate: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.7 8A6.3 6.3 0 0 1 14 4.2M15.3 10A6.3 6.3 0 0 1 4 13.8" /><path d="M14.4 1.2v3.4H11M3.6 16.8v-3.4H7" /></svg>',
+};
+
 const WELL_ICONS = {
   eye: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9c2-3.6 4.6-5.2 7.5-5.2S14.5 5.4 16.5 9c-2 3.6-4.6 5.2-7.5 5.2S3.5 12.6 1.5 9z" /><circle cx="9" cy="9" r="2.2" /></svg>',
   up: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 15V3M3.5 5.5L6 3l2.5 2.5M12 15V3M9.5 5.5L12 3l2.5 2.5" /></svg>',
@@ -140,7 +146,7 @@ const WELL_ICONS = {
 
 @Component({
   selector: "sh-phi",
-  imports: [Tip, Grid, Info, MapWidth, SettingControl],
+  imports: [Tip, Grid, Info, MapWidth, SettingControl, NgTemplateOutlet],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -152,7 +158,7 @@ const WELL_ICONS = {
         } @else {
           <h2><span class="phi">φ</span> needs a project</h2>
           <p class="hint">φ maps the bodies of a project folder, and this server has none open.
-            {{ bridge ? "Open a world folder from the logo menu." : "Run the desktop app, or start shamash-server with SHAMASH_PROJECT set to a project folder." }}</p>
+            {{ bridge ? "Save the world in a folder first: Save world as… in the logo menu, or open a world folder from there." : "Run the desktop app, or start shamash-server with SHAMASH_PROJECT set to a project folder." }}</p>
         }
       </div>
     }
@@ -233,7 +239,7 @@ const WELL_ICONS = {
         </div>
         @if (frames().phase) {
           <div class="timeline phases">
-            <button class="sh-button" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
+            <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
             <button class="sh-button marker" [shTip]="'Set a marker for ' + nextPhase()" [attr.aria-label]="'Set a marker for ' + nextPhase()" [disabled]="busy() || !canStartPhase()" (click)="addMarker()">+</button>
             <div class="track">
               @for (seg of segments(); track seg.phase) {
@@ -250,7 +256,7 @@ const WELL_ICONS = {
               }
               @for (seg of segments(); track seg.phase; let k = $index) {
                 <span class="mark" [class.applied]="seg.applied" [class.up]="seg.up" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
-                      (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.phase)">
+                      (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.phase)" (pointercancel)="dropMark(null)">
                   <span class="sh-micro">{{ seg.phase }}</span>
                   @if (seg.planned) {
                     <button class="remove-mark" [shTip]="'Remove ' + seg.phase" [attr.aria-label]="'Remove ' + seg.phase" [disabled]="busy()"
@@ -270,20 +276,20 @@ const WELL_ICONS = {
                 </span>
               }
               @if (erosionBand(); as band) {
-                <span class="erosion" [style.left.%]="band.start" [style.width.%]="100 - band.start">
+                <span class="erosion" [style.left.%]="band.start" [style.width.%]="band.end - band.start">
                   <i class="edge" role="slider" tabindex="-1" aria-label="erosion duration" (pointerdown)="grabErosion($event)" (pointermove)="moveErosion($event)" (pointerup)="dropErosion()"></i>
                   <span class="sh-micro">erosion · {{ band.duration }} Myr</span>
                 </span>
               }
               @if (segments().length) {
-                <span class="end-mark" [class.draggable]="true" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)">
+                <span class="end-mark" [class.draggable]="true" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
                   <i class="bracket"></i><span class="sh-micro">0 Ma</span>
                 </span>
               }
             </div>
-            @if (slots().length) {
-              <span class="sh-micro moment">{{ moment() }} Ma{{ frames().phases.length > 1 ? " · " + slot()?.phase : "" }}</span>
-            } @else {
+            @if (layer() === "tectonics") {
+              <ng-container [ngTemplateOutlet]="phaseActions" />
+            } @else if (!slots().length) {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
           </div>
@@ -296,17 +302,24 @@ const WELL_ICONS = {
           }
         }
         @if (layer() === "tectonics") {
-          <div class="timeline-actions">
-            <button class="sh-button go" [disabled]="busy() || !pending()" (click)="applyPhases()">Apply Phases</button><sh-info [text]="APPLY_HELP" docs="app/timeline" />
-            @if (!confirming()) {
-              <button class="sh-button" [disabled]="busy() || wellsDirty() || laterPhases()" (click)="platesExist() ? confirming.set(true) : regenerate()">{{ platesExist() ? "Regenerate plates" : "Generate plates" }}</button>
-            } @else {
+          @if (!frames().phase) {
+            <div class="timeline-actions"><ng-container [ngTemplateOutlet]="phaseActions" /></div>
+          }
+          @if (confirming()) {
+            <div class="timeline-actions">
               <button class="sh-button go" (click)="regenerate()">Replace phase-1's plates</button>
               <button class="sh-button" (click)="confirming.set(false)">Keep</button>
-            }
-          </div>
-          @if (confirming()) { <p class="hint caution">{{ REGENERATE_CAUTION }}</p> }
+            </div>
+            <p class="hint caution">{{ REGENERATE_CAUTION }}</p>
+          }
         }
+        <ng-template #phaseActions>
+          <div class="phase-actions">
+            <button class="sh-cell go" [shTip]="'Apply Phases. ' + APPLY_HELP" aria-label="Apply Phases" [attr.aria-disabled]="applyBlocked()" [innerHTML]="PHASE_ICONS.apply" (click)="applyBlocked() || applyPhases()"></button>
+            <button class="sh-cell" [shTip]="platesExist() ? 'Regenerate plates. ' + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
+                    [attr.aria-disabled]="regenerateBlocked()" [innerHTML]="PHASE_ICONS.regenerate" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"></button>
+          </div>
+        </ng-template>
       </div>
 
       <aside class="mpanel">
@@ -314,38 +327,8 @@ const WELL_ICONS = {
           @if (statePill(); as pill) { <span class="state-pill" [class]="'state-pill ' + pill" [shTip]="layerState()?.reason">{{ pill }}</span> }
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
           <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" docs="app/previews" /> }</h1>
-          <button class="sh-micro status" shTip="Show the build log" (click)="sheets.open.set('job')">{{ jobLine() || "build log" }}@if (jobs.running()) {<span class="moving-dots" aria-hidden="true"><i></i><i></i><i></i></span>}</button>
         </div>
-        @if (message(); as m) { <p class="hint bad">{{ m }}</p> }
 
-        @if (editLayer(); as edited) {
-          <section class="sh-card">
-            <span class="title sh-micro">Editing {{ edited.name }}<sh-info [text]="tool() === 'draw' ? 'Click to place vertices, double-click to finish; Esc restarts.' : 'Click a feature to select it, drag its vertices to move them.'" docs="app/drawings" /></span>
-            <div class="row-buttons">
-              <button class="sh-chip" [attr.aria-pressed]="tool() === 'select'" (click)="chooseEdit(edited.name, 'select')">select · move</button>
-              <button class="sh-chip" [attr.aria-pressed]="tool() === 'draw'" (click)="chooseEdit(edited.name, 'draw')">draw {{ edited.geometry === "POINT" ? "point" : "polygon" }}</button>
-              <button class="sh-chip" (click)="chooseEdit(null)">done</button>
-            </div>
-            @if (selected(); as feature) {
-              <span class="sh-micro">fid {{ feature.getId() ?? "unsaved" }}</span>
-              @for (column of edited.columns; track column.name) {
-                <label class="setting"><span class="sh-micro">{{ column.name }}</span>
-                  <input type="text" [value]="draft()[column.name] ?? ''" (input)="setDraft(column.name, $event.target)" /></label>
-              }
-              <div class="row-buttons">
-                <button class="sh-button" (click)="saveProperties()">Save</button>
-                <button class="sh-button" (click)="deleteSelected()">Delete</button>
-              </div>
-            }
-          </section>
-        } @else if (drawings().length) {
-          <section class="sh-card">
-            <span class="title sh-micro">Drawings</span>
-            <div class="row-buttons">
-              @for (d of drawings(); track d.name) { <button class="sh-chip" (click)="chooseEdit(d.name)">edit {{ d.name }}</button> }
-            </div>
-          </section>
-        }
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
@@ -416,7 +399,6 @@ const WELL_ICONS = {
           <button class="sh-cell" [disabled]="!!jobs.refusal() || viewedSnapshot() === null" [attr.aria-label]="exportLabel(kind)" [shTip]="exportLabel(kind)" [innerHTML]="EXPORT_ICON" (click)="exportKind(kind)"></button>
         </div>
         @if (jobs.refusal(); as reason) { <p class="hint">{{ reason }}</p> }
-        @if (opened(); as m) { <p class="hint bad">{{ m }}</p> }
       </div>
       </div>
     }
@@ -437,8 +419,6 @@ const WELL_ICONS = {
     .warn { color: var(--warn); }
     .bad { color: var(--bad); }
     .bad { color: var(--bad); }
-    .status { all: unset; display: block; margin-top: 6px; color: var(--accent-ink); cursor: pointer; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
-    .status:hover { text-decoration: underline; }
     .head { position: relative; }
     .state-pill { position: absolute; right: 0; top: 0; padding: 2px 9px; border-radius: var(--radius-pill); font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid transparent; }
     .state-pill.ready { background: var(--star); color: var(--ink); }
@@ -447,12 +427,6 @@ const WELL_ICONS = {
     .state-pill.blocked { background: var(--bad); color: #fff; }
     .state-pill.off { border-color: var(--ink-faint); color: var(--ink-faint); }
     .state-pill.preview { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 50%); color: var(--ink); }
-    .moving-dots { display: inline-flex; gap: 2px; margin-left: 5px; vertical-align: middle; }
-    .moving-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: sh-moving-dot 900ms ease-in-out infinite; }
-    .moving-dots i:nth-child(2) { animation-delay: 150ms; }
-    .moving-dots i:nth-child(3) { animation-delay: 300ms; }
-    @keyframes sh-moving-dot { 0%, 100% { opacity: 0.2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
-    @media (prefers-reduced-motion: reduce) { .moving-dots i { animation: none; opacity: 0.6; } }
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -460,7 +434,7 @@ const WELL_ICONS = {
     .defs { position: absolute; width: 0; height: 0; }
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
-    .marker { box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair-strong); }
+    .marker, .play, .export-out { box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair-strong); }
     .export-out { position: absolute; left: -62px; bottom: 12px; padding: 0 12px; }
     .export-out ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .build .sh-cell.due:not(:disabled) { background: var(--accent); color: var(--on-accent); }
@@ -472,8 +446,7 @@ const WELL_ICONS = {
     .cursor { position: absolute; right: 14px; bottom: 60px; color: var(--ink-dim); pointer-events: none; }
     .sh-pill.warn { color: var(--warn); }
     .sh-layer .label { align-items: baseline; }
-    .moment { min-width: 7ch; text-align: right; }
-    .track { position: relative; flex: 1; height: 44px; margin-right: 56px; }
+    .track { position: relative; flex: 1; height: 44px; margin-right: 56px; user-select: none; }
     .track .band { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: var(--hair); }
     .track .band.applied { background: var(--hair-strong); }
     .track .erosion { position: absolute; top: 58px; height: 4px; border-radius: 2px; background: var(--m-hydrosphere); }
@@ -498,7 +471,7 @@ const WELL_ICONS = {
     .remove-mark { all: unset; position: absolute; left: -5px; top: -14px; font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
     .mark:hover .remove-mark { opacity: 1; }
     .remove-mark:hover { color: var(--bad); }
-    .end-mark { position: absolute; left: 100%; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
+    .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
     .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
@@ -513,15 +486,22 @@ const WELL_ICONS = {
     .export-go { justify-self: start; }
     .build ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
+    .phase-actions { display: flex; gap: 8px; }
+    .phase-actions .sh-cell { width: 34px; padding: 0; border: var(--hairline) solid var(--hair-strong); box-shadow: var(--shadow-raise); }
+    .phase-actions .sh-cell.go { color: var(--accent); }
+    .phase-actions .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .phase-actions ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .caution { text-align: center; color: var(--warn); }
     .remove-phase { all: unset; margin-left: 8px; cursor: pointer; color: var(--ink-dim); }
     .remove-phase:hover { color: var(--bad); }
-    .wells .sh-cell { min-width: 34px; }
+    .sh-grid.wells { display: flex; }
+    .wells .sh-cell { flex: 1; min-width: 34px; }
     .wells ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   `,
 })
 export class PhiPage {
   protected readonly jobs = inject(JobState);
+  private readonly notes = inject(LogState);
   private shownKey = "";
   private readonly router = inject(Router);
   readonly bodyParam = input<string>("", { alias: "body" });
@@ -542,11 +522,6 @@ export class PhiPage {
   ) as Record<ViewName, SafeHtml>;
   protected readonly basemap = signal<string | null>(null);
   protected readonly shown = signal<ReadonlySet<string>>(new Set());
-  protected readonly editing = signal<string | null>(null);
-  protected readonly tool = signal<Tool>("select");
-  protected readonly selected = signal<Feature | null>(null);
-  protected readonly draft = signal<Record<string, string>>({});
-  protected readonly message = signal<string | null>(null);
   protected readonly cursor = signal<[number, number] | null>(null);
   protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false, phases: [] });
   protected readonly slots = computed(() =>
@@ -561,6 +536,7 @@ export class PhiPage {
   private markersOf = "";
   private viewedBefore: string | null = null;
   private grabbed: { index: number; x: number; duration: number; myrPerPx: number; moved: boolean } | null = null;
+  private readonly heldSpan = signal<number | null>(null);
   protected readonly segments = computed(() => {
     const phases = this.frames().phases;
     const applied = phases.map((p, i) => {
@@ -571,7 +547,7 @@ export class PhiPage {
     const last = Number((phases.at(-1)?.phase ?? "phase-0").replace("phase-", ""));
     const planned = this.planned().map((duration, j) => ({ phase: `phase-${last + j + 1}`, duration, applied: false, editable: true, planned: true }));
     const all = [...applied, ...planned];
-    const total = all.reduce((sum, s) => sum + s.duration, 0) || 1;
+    const total = Math.max(this.heldSpan() ?? 0, all.reduce((sum, s) => sum + s.duration, 0)) || 1;
     let at = 0;
     let previous: { start: number; up: boolean } | null = null;
     return all.map((s) => {
@@ -582,7 +558,9 @@ export class PhiPage {
       return { ...s, start, end: (100 * at) / total, up };
     });
   });
-  protected readonly timelineSpan = computed(() => this.segments().reduce((sum, s) => sum + s.duration, 0) || 1);
+  protected readonly applyBlocked = computed(() => this.busy() || !this.pending());
+  protected readonly regenerateBlocked = computed(() => this.busy() || this.wellsDirty() || this.laterPhases() || this.confirming());
+  protected readonly timelineSpan = computed(() => Math.max(this.heldSpan() ?? 0, this.segments().reduce((sum, s) => sum + s.duration, 0)) || 1);
   protected readonly appliedSpan = computed(() => this.frames().phases.reduce((sum, p) => sum + (p.duration ?? 0), 0));
   protected readonly playheadAt = computed(() => (100 * (this.appliedSpan() - (this.slot()?.age ?? 0))) / this.timelineSpan());
   protected readonly rulerTicks = computed(() => {
@@ -628,6 +606,7 @@ export class PhiPage {
   protected readonly REMOVE_SNAPSHOT_HINT = (n: number) =>
     `Removes snapshot-${n} with phase-${n} and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
+  protected readonly PHASE_ICONS = Object.fromEntries(Object.entries(PHASE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof PHASE_ICONS, SafeHtml>;
   protected readonly WELL_ICONS = Object.fromEntries(Object.entries(WELL_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof WELL_ICONS, SafeHtml>;
   protected readonly APPLY_HELP =
     "Computes how the plates move through each phase that is not applied yet: a phase starts from the present of the one before and runs for its duration. Applied phases stay as they are, except the latest when its duration changed.";
@@ -640,7 +619,6 @@ export class PhiPage {
   protected readonly EXPORT_HELP = EXPORT_HELP;
   protected readonly EXPORT_ICON = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11V2.5M6 5.5l3-3 3 3M3.5 9v6.5h11V9" /></svg>');
   protected readonly EXPORT_STACK = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5l7 3.5-7 3.5-7-3.5zM2 9l7 3.5L16 9M2 12l7 3.5 7-3.5" /></svg>');
-  protected readonly opened = signal<string | null>(null);
   protected readonly sheets = inject(SheetState);
   protected readonly bridge = desktop;
   protected readonly chosenRows = computed(() => {
@@ -660,8 +638,6 @@ export class PhiPage {
   protected readonly layer = computed(() => (STACK.some((s) => s.id === this.layerParam()) ? this.layerParam() : "tectonics"));
   protected readonly current = computed<StackLayer>(() => STACK.find((s) => s.id === this.layer())!);
   protected readonly lenses = computed(() => lensesOf(this.current(), this.body()?.layers ?? []));
-  protected readonly drawings = computed(() => this.lenses().filter((l) => l.editable));
-  protected readonly editLayer = computed(() => this.body()?.layers.find((l) => l.editable && l.name === this.editing()) ?? null);
   protected readonly viewedSnapshot = computed(() => {
     const slot = this.slot();
     if (!slot) return this.snapshots()?.latest ?? null;
@@ -704,7 +680,7 @@ export class PhiPage {
       this.thumbnails
         .get(url)!
         .then((image) => this.planeImages.update((images) => ({ ...images, [stack.id]: image })))
-        .catch((error: Error) => this.message.set(error.message));
+        .catch((error: Error) => this.notes.fail(error.message));
     }
   }
 
@@ -805,14 +781,6 @@ export class PhiPage {
     if (this.viewedSnapshot() === null) return "between snapshots";
     return this.builtHere() ? `snapshot-${this.viewedSnapshot()} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
   });
-  protected readonly jobLine = computed(() => {
-    const job = this.jobs.job();
-    if (!job) return "";
-    const step = this.jobs.step();
-    if (job.state === "running") return step ? `building ${step.number}/${step.total} · ${step.label}` : "building";
-    const error = [...this.jobs.log()].reverse().find((l) => l.level === "ERROR");
-    return job.state === "failed" && error ? `failed · ${error.message}` : `last job ${job.state}`;
-  });
   protected readonly legend = computed(() =>
     this.lenses()
       .filter((l) => l.kind === "vector" && !l.editable && this.shown().has(l.name))
@@ -833,8 +801,7 @@ export class PhiPage {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.editor = new MapEditor(this.target().nativeElement, {
-        selected: (feature) => this.select(feature),
-        failed: (error) => this.message.set(error.message),
+        failed: (error) => this.notes.fail(error.message),
         cursor: (at) => this.cursor.set(at),
         recentred: (at) => this.globeCentre.set(at),
       });
@@ -894,10 +861,6 @@ export class PhiPage {
       untracked(() => this.editor?.setFrame(tectonic && slot ? this.frameOf(project.name, body.id, slot) : null));
     });
     destroyRef.onDestroy(() => clearInterval(this.player));
-    effect(() => {
-      this.layer();
-      untracked(() => this.chooseEdit(null));
-    });
   }
 
   protected pick(layer: string): void {
@@ -922,7 +885,7 @@ export class PhiPage {
       else next.delete(lens.name);
       return next;
     });
-    if (lens.editable) this.editor?.setEditableVisible(lens.name, visible);
+    if (lens.editable) this.editor?.setDrawingVisible(lens.name, visible);
     else this.editor?.setGenerated(lens.name, visible);
   }
 
@@ -933,10 +896,9 @@ export class PhiPage {
   protected buildLayer(): void {
     const refusal = this.jobs.refusal();
     if (refusal) {
-      this.message.set(refusal);
+      this.notes.fail(refusal);
       return;
     }
-    this.message.set(null);
     this.jobs.start([this.layer()], this.viewedSnapshot());
   }
 
@@ -999,7 +961,8 @@ export class PhiPage {
   protected readonly erosionBand = computed(() => {
     if (this.layer() !== "erosion" || !this.segments().length) return null;
     const duration = this.erosionDraft() ?? this.settings()?.["erosion"]?.["duration"] ?? 0;
-    return { duration, start: Math.max(0, 100 - (100 * duration) / this.timelineSpan()) };
+    const end = this.segments().at(-1)!.end;
+    return { duration, end, start: Math.max(0, end - (100 * duration) / this.timelineSpan()) };
   });
   private erosionGrab: { x: number; duration: number; myrPerPx: number } | null = null;
 
@@ -1032,6 +995,7 @@ export class PhiPage {
     const total = segments.reduce((sum, s) => sum + s.duration, 0);
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.grabbed = { index, x: event.clientX, duration: segments[index].duration, myrPerPx: total / track.width, moved: false };
+    this.heldSpan.set(total);
   }
 
   protected moveMark(event: PointerEvent): void {
@@ -1046,6 +1010,7 @@ export class PhiPage {
   protected dropMark(phase: string | null): void {
     const moved = this.grabbed?.moved ?? false;
     this.grabbed = null;
+    this.heldSpan.set(null);
     if (!moved && phase) this.jumpTo(phase);
   }
 
@@ -1075,7 +1040,7 @@ export class PhiPage {
       return;
     }
     const refusal = this.jobs.refusal();
-    if (refusal) return this.message.set(refusal);
+    if (refusal) return this.notes.fail(refusal);
     this.applying = [...this.planned()];
     const latest = this.frames().phases.at(-1);
     if (draft === null && latest?.duration != null && this.stateOf("tectonics")?.state !== "stale") return this.nextPlanned();
@@ -1136,7 +1101,7 @@ export class PhiPage {
   protected regenerate(): void {
     this.confirming.set(false);
     const refusal = this.jobs.refusal();
-    if (refusal) return this.message.set(refusal);
+    if (refusal) return this.notes.fail(refusal);
     this.lastJob = "plates";
     this.jobs.start(null, null, true);
   }
@@ -1246,7 +1211,6 @@ export class PhiPage {
   protected exportKind(kind: ExportKind): void {
     const body = this.body();
     if (!body) return;
-    this.opened.set(null);
     this.exported = kind;
     this.lastJob = "export";
     this.jobs.start(null, this.viewedSnapshot(), false, false, kind, body.id);
@@ -1257,10 +1221,10 @@ export class PhiPage {
     this.exported = null;
     if (!kind || !body) return;
     const folder = `exports/${body.id}-${kind}`;
-    if (!desktop) return this.opened.set(`Exported into the project's ${folder}`);
+    if (!desktop) return this.notes.inform(`Exported into the project's ${folder}`);
     desktop.exportFromProject(folder).then((result) => {
-      if (result.error) this.opened.set(result.error);
-      else if (result.path) this.opened.set(`Exported to ${result.path}`);
+      if (result.error) this.notes.fail(result.error);
+      else if (result.path) this.notes.inform(`Exported to ${result.path}`);
     });
   }
 
@@ -1292,42 +1256,15 @@ export class PhiPage {
       if (!latest || latest.step !== step || latest.state === "replaced") return;
       if (latest.state === "running") continue;
       this.previewing.set({ body, step, error: latest.error, running: false });
-      if (latest.state === "failed") this.message.set(`Preview of ${step} failed: ${latest.error ?? "see the server log"}`);
+      if (latest.state === "failed") this.notes.fail(`Preview of ${step} failed: ${latest.error ?? "see the server log"}`);
       this.load();
       return;
     }
   }
 
-  protected chooseEdit(name: string | null, tool: Tool = "select"): void {
-    if (name && !this.shown().has(name)) this.toggle(this.body()!.layers.find((l) => l.name === name)!);
-    this.editing.set(name);
-    this.tool.set(tool);
-    this.editor?.edit(this.editLayer(), tool);
-  }
-
-  protected deleteSelected(): void {
-    void this.editor?.deleteSelected();
-  }
-
-  protected setDraft(column: string, target: EventTarget | null): void {
-    this.draft.update((draft) => ({ ...draft, [column]: (target as HTMLInputElement).value }));
-  }
-
-  protected saveProperties(): void {
-    const [feature, layer] = [this.selected(), this.editLayer()];
-    if (!feature || !layer) return;
-    try {
-      void this.editor?.saveProperties(feature, typed(layer, this.draft()));
-    } catch (error) {
-      this.message.set((error as Error).message);
-    }
-  }
-
   protected onKey(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement) return;
-    if (event.key === "Delete") this.deleteSelected();
     if (event.key === "Escape" && this.assembling()) return this.assembling.set(null);
-    if (event.key === "Escape" && this.tool() === "draw") this.chooseEdit(this.editing(), "draw");
   }
 
   protected load(): void {
@@ -1365,13 +1302,7 @@ export class PhiPage {
   }
 
   private run(action: Promise<unknown>): void {
-    action.catch((error: Error) => this.message.set(error.message));
-  }
-
-  private select(feature: Feature | null): void {
-    this.selected.set(feature);
-    const layer = this.editLayer();
-    this.draft.set(Object.fromEntries((layer?.columns ?? []).map((c) => [c.name, String(feature?.get(c.name) ?? "")])));
+    action.catch((error: Error) => this.notes.fail(error.message));
   }
 
   private refreshed(body: BodyInfo): void {
@@ -1399,29 +1330,13 @@ export class PhiPage {
     editor.setBasemap(this.basemap());
     for (const layer of body.layers) {
       const visible = this.shown().has(layer.name);
-      if (layer.editable) editor.setEditableVisible(layer.name, visible);
+      if (layer.editable) editor.setDrawingVisible(layer.name, visible);
       else if (layer.kind === "vector" && visible) editor.setGenerated(layer.name, true);
     }
-    editor.edit(this.editLayer(), this.tool());
     if (this.layer() === "tectonics") {
       this.drawWells();
       const slot = this.slot();
       if (slot) editor.setFrame(this.frameOf(project.name, body.id, slot));
     }
   }
-}
-
-function typed(layer: LayerInfo, draft: Record<string, string>): Record<string, unknown> {
-  return Object.fromEntries(
-    layer.columns.map(({ name, type }) => {
-      const text = draft[name]?.trim() ?? "";
-      if (text === "") return [name, null];
-      if (type === "TEXT") return [name, text];
-      const number = Number(text);
-      if (Number.isNaN(number) || (type === "INTEGER" && !Number.isInteger(number))) {
-        throw new Error(`${name} must be ${type === "INTEGER" ? "a whole number" : "a number"}, not ${JSON.stringify(text)}`);
-      }
-      return [name, number];
-    }),
-  );
 }

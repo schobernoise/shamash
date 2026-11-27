@@ -6,6 +6,8 @@ import { CreateForm } from "../pages/create-form";
 import type { Entity } from "@src/api/types";
 import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
 import { lastPhiRoute, rememberPhiRoute } from "../state/preferences";
+import { JobState } from "../state/jobs";
+import { LogState } from "../state/log";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
@@ -19,6 +21,7 @@ interface Placement {
   parentType: string | null;
 }
 
+const LATEST_NOTES = 4;
 const SIZES = { star: 16, planet: 11, moon: 6 };
 const SYSTEM_LENSES = [
   { id: "neighborhood", name: "Stellar neighborhood", ready: true },
@@ -51,7 +54,7 @@ const SYSTEM_LENSES = [
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
-            @if (project.info()) { <button role="menuitem" (click)="sheet('job')">Build…</button> }
+            @if (project.info()) { <button role="menuitem" (click)="sheet('log')">Build…</button> }
             <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
             <button role="menuitem" (click)="go(['/about'])">About</button>
@@ -119,6 +122,19 @@ const SYSTEM_LENSES = [
         }
       </div>
 
+      <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
+        <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
+        @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
+        @if (menu() === "log") {
+          <div class="log-pop" role="menu" aria-label="Latest log entries">
+            @for (entry of latestNotes(); track entry.id) {
+              <div class="row"><span class="at">{{ entry.at.toTimeString().slice(0, 5) }}</span><span [class.bad]="entry.weight === 'major'">{{ entry.text }}</span></div>
+            }
+            <button class="all" role="menuitem" (click)="sheet('log')">open the log</button>
+          </div>
+        }
+      </div>
+
       <div class="sh-mode sh-grid" role="group" aria-label="Docs">
         <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.docs()"></button>
       </div>
@@ -158,6 +174,16 @@ const SYSTEM_LENSES = [
     }
   `,
   styles: `
+    .log-anchor { position: relative; }
+    .log-spin { position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); pointer-events: none; animation: log-turn 1s linear infinite; }
+    .log-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 1.5px var(--surface-raised); pointer-events: none; }
+    @keyframes log-turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .log-spin { animation: none; } }
+    .log-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: 340px; padding: 10px 12px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--hair); font-size: 12px; color: var(--ink); text-align: left; }
+    .log-pop .row { display: grid; grid-template-columns: 6ch 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hair); }
+    .log-pop .at { font-family: var(--font-micro); font-size: 10px; color: var(--ink-faint); }
+    .log-pop .bad { color: var(--bad); }
+    .log-pop .all { all: unset; display: block; margin-top: 8px; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); cursor: pointer; }
     :host { display: block; position: relative; z-index: 20; }
     .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
     .top button, .top .sh-menu, .top a { app-region: no-drag; }
@@ -185,7 +211,10 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "log" | null>(null);
+  protected readonly jobs = inject(JobState);
+  protected readonly log = inject(LogState);
+  protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
   protected readonly placing = signal<Placement | null>(null);
   protected readonly theme = signal(themeChoice());
   private readonly url = signal(this.router.url);
@@ -199,6 +228,7 @@ export class TopEdge {
       sigma: trust.bypassSecurityTrustHtml(MODE_GLYPH.sigma),
       phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
       docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
+      log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
     };
   })();
@@ -294,12 +324,13 @@ export class TopEdge {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main" | "chooser"): void {
+  protected toggle(menu: "main" | "chooser" | "log"): void {
+    if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .log-anchor")) this.menu.set(null);
   }
 
   protected act(action: Promise<unknown>): void {
@@ -311,7 +342,7 @@ export class TopEdge {
     this.router.navigate(commands);
   }
 
-  protected sheet(kind: "project" | "job" | "settings"): void {
+  protected sheet(kind: "project" | "log" | "settings"): void {
     this.menu.set(null);
     this.sheets.open.set(kind);
   }

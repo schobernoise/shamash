@@ -229,6 +229,10 @@ async function open() {
     webPreferences: { sandbox: true, preload: path.join(HERE, "preload.cjs") },
   });
   window.webContents.on("will-prevent-unload", askBeforeDiscarding);
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
   window.maximize();
   window.show();
   await window.loadURL(url);

@@ -549,6 +549,14 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
     hadley = (
         90.0 if gradient <= 0 else float(min(90.0, EARTH_HADLEY * math.sqrt(ratio)))
     )
+    if not (numpy.abs(lats) <= itcz_reach * hadley).any():
+        raise ValueError(
+            "no latitude lies within itcz_reach {} x the Hadley cell of {:.3g} deg, "
+            "half a {} deg grid cell being the nearest; the equator is {:.3g} K "
+            "warmer than the poles".format(
+                itcz_reach, hadley, grid.resolution, tropics - poles
+            )
+        )
     pairs = max(0, round((90 / hadley - 1) / 2)) if hadley < 90 else 0
     edges = [hadley] + [
         hadley + (90 - hadley) * k / (2 * pairs) for k in range(1, 2 * pairs + 1)

@@ -10,6 +10,7 @@ _EXPORTS = {
     "ClimateService": _SERVICE,
     "PRECIPITATION_STOPS": _MAPS,
     "TEMPERATURE_STOPS": _MAPS,
+    "koppen_legend": _MAPS,
     "write_maps": _MAPS,
     "LATITUDES": _SERVICE,
     "STEPS": _SERVICE,
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
     from shamash.services.climate.maps import (
         PRECIPITATION_STOPS,
         TEMPERATURE_STOPS,
+        koppen_legend,
         write_maps,
     )
     from shamash.services.climate.service import (

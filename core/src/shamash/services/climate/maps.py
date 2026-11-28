@@ -48,6 +48,13 @@ def write_maps(folder: Path) -> list:
     return written
 
 
+def koppen_legend(folder: Path) -> list:
+    values, _ = orogen.grid.read_asc(folder / "koppen.asc")
+    present = set(numpy.unique(values[~numpy.isnan(values)]).astype(int).tolist())
+    classes = json.loads((folder / "koppen.json").read_text(encoding="utf-8"))
+    return [{**kind, "present": kind["code"] in present} for kind in classes]
+
+
 def _classes(values: numpy.ndarray, folder: Path) -> numpy.ndarray:
     rgba = numpy.zeros(values.shape + (4,), numpy.uint8)
     for kind in json.loads((folder / "koppen.json").read_text(encoding="utf-8")):

@@ -37,6 +37,42 @@ CLASSES = [
 
 CODE = {name: code for code, name, _ in CLASSES}
 
+# Names after Kottek et al. 2006, https://doi.org/10.1127/0941-2948/2006/0130,
+# and Peel et al. 2007, https://doi.org/10.5194/hess-11-1633-2007
+DESCRIPTIONS = {
+    "Af": "Tropical rainforest",
+    "Am": "Tropical monsoon",
+    "Aw": "Tropical savanna, dry winter",
+    "BWh": "Hot desert",
+    "BWk": "Cold desert",
+    "BSh": "Hot steppe",
+    "BSk": "Cold steppe",
+    "Csa": "Mediterranean, hot summer",
+    "Csb": "Mediterranean, warm summer",
+    "Csc": "Mediterranean, cool summer",
+    "Cwa": "Dry-winter subtropical, hot summer",
+    "Cwb": "Dry-winter subtropical, warm summer",
+    "Cwc": "Dry-winter subtropical, cool summer",
+    "Cfa": "Humid subtropical",
+    "Cfb": "Oceanic",
+    "Cfc": "Subpolar oceanic",
+    "Dsa": "Dry-summer continental, hot summer",
+    "Dsb": "Dry-summer continental, warm summer",
+    "Dsc": "Dry-summer continental, cool summer",
+    "Dsd": "Dry-summer continental, very cold winter",
+    "Dwa": "Dry-winter continental, hot summer",
+    "Dwb": "Dry-winter continental, warm summer",
+    "Dwc": "Dry-winter continental, cool summer",
+    "Dwd": "Dry-winter continental, very cold winter",
+    "Dfa": "Humid continental, hot summer",
+    "Dfb": "Humid continental, warm summer",
+    "Dfc": "Subarctic",
+    "Dfd": "Subarctic, very cold winter",
+    "ET": "Tundra",
+    "EF": "Ice cap",
+    "As": "Tropical savanna, dry summer",
+}
+
 
 # Kottek et al. 2006, https://doi.org/10.1127/0941-2948/2006/0130
 def classify(temperature, precipitation) -> numpy.ndarray:

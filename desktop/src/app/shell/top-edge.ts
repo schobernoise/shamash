@@ -222,7 +222,7 @@ const SYSTEM_LENSES = [
     .log-pop .all { all: unset; display: block; margin-top: 8px; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); cursor: pointer; }
     :host { display: block; position: relative; z-index: 50; }
     .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
-    .top button, .top .sh-menu, .top .log-pop, .top .log-pop *, .top a { app-region: no-drag; }
+    .top button, .top .sh-menu, .top .log-pop, .top .log-pop *, .top .log-spin, .top .log-dot, .top a { app-region: no-drag; }
     .group { display: flex; gap: 5px; align-items: flex-start; }
     .sh-bodies { align-items: center; gap: 30px; }
     @media (max-width: 1023px) {

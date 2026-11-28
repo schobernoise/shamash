@@ -22,6 +22,8 @@ import {
   removeSnapshot,
   type Snapshots,
   readStates,
+  readKoppen,
+  type KoppenClass,
   startPreview,
   readWells,
   writeWells,
@@ -227,13 +229,22 @@ const WELL_ICONS = {
           </div>
           <button class="sh-button export-out" aria-label="Export" shTip="Export" [innerHTML]="EXPORT_STACK" (click)="assembling.set('qgis')"></button>
           <div class="bottombar">
-            @if (current().perSnapshot) {
-              <div class="sh-grid build" role="group" aria-label="Build">
-                <button class="sh-cell" [class.due]="buildDue()" [shTip]="buildLabel()" [attr.aria-label]="buildLabel()" [disabled]="busy() || viewedSnapshot() === null" [innerHTML]="HAMMER" (click)="buildLayer()"></button>
-              </div>
-            }
             @if (jobs.running()) {
-              <div class="sh-grid" role="group" aria-label="Cancel"><button class="sh-cell" aria-label="Cancel" shTip="Cancel" (click)="jobs.cancel()">✕</button></div>
+              <div class="sh-grid build" role="group" aria-label="Build">
+                @if (cancellable()) {
+                  <button class="sh-cell running" aria-label="Cancel" shTip="Cancel" (click)="jobs.cancel()">
+                    @if (current().perSnapshot) { <span class="hammer" [innerHTML]="HAMMER"></span> }<i class="spin" aria-hidden="true"></i><i class="cancel" aria-hidden="true">✕</i>
+                  </button>
+                } @else {
+                  <span class="sh-cell running" role="status" aria-label="a build is running" shTip="a build is running">
+                    @if (current().perSnapshot) { <span class="hammer" [innerHTML]="HAMMER"></span> }<i class="spin" aria-hidden="true"></i>
+                  </span>
+                }
+              </div>
+            } @else if (current().perSnapshot) {
+              <div class="sh-grid build" role="group" aria-label="Build">
+                <button class="sh-cell" [class.due]="buildDue()" [shTip]="buildLabel()" [attr.aria-label]="buildLabel()" [disabled]="viewedSnapshot() === null" [innerHTML]="HAMMER" (click)="buildLayer()"></button>
+              </div>
             }
             <div class="sh-grid multi" role="group" aria-label="Layer lenses">
               @for (lens of lenses(); track lens.name) {
@@ -384,6 +395,20 @@ const WELL_ICONS = {
           </section>
         }
 
+        @if (zonesShown() && koppen().length) {
+          <section class="sh-card zones">
+            <span class="title sh-micro">Climate zones</span>
+            <div class="zone-tiles">
+              @for (zone of shownZones(); track zone.code) {
+                <span class="zone" [class.absent]="!zone.present" tabindex="0" [shTip]="zone.description ? zone.name + ' · ' + zone.description : zone.name">
+                  <i [style.background]="'rgb(' + zone.rgb.join(',') + ')'"></i><span class="sh-micro">{{ zone.name }}</span>
+                </span>
+              }
+            </div>
+            <label class="setting"><span class="sh-micro">Show all</span><input type="checkbox" class="switch" [checked]="allZones()" (change)="allZones.set($any($event.target).checked)" /></label>
+          </section>
+        }
+
         @if (legend().length) {
           <section class="sh-card legend">
             <span class="title sh-micro">Legend</span>
@@ -502,6 +527,19 @@ const WELL_ICONS = {
     .app-tabs .sh-cell, .export-go .sh-cell { min-width: 38px; }
     .app-tabs ::ng-deep svg, .export-go ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .export-go { justify-self: start; }
+    .build .running { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .build span.running { cursor: default; }
+    .build .running .hammer { display: flex; opacity: 0.35; }
+    .build .spin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); animation: build-turn 1s linear infinite; }
+    .build .cancel { position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ink-dim); font: 600 7px/1 var(--font-ui); font-style: normal; color: var(--ink-dim); }
+    @keyframes build-turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .build .spin { animation: none; } }
+    .zones { display: grid; gap: 12px; }
+    .zone-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 10px 8px; }
+    .zone { display: grid; justify-items: center; gap: 4px; cursor: default; }
+    .zone i { width: 100%; height: 22px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
+    .zone.absent { opacity: 0.3; }
+    .zone .sh-micro { text-transform: none; }
     .build ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
     .phase-actions { display: flex; gap: 8px; }
@@ -827,6 +865,10 @@ export class PhiPage {
       .filter((l) => l.kind === "vector" && !l.editable && this.shown().has(l.name))
       .map((l) => ({ name: l.name, colour: `var(${COLOUR_TOKEN[GENERATED_COLOUR[l.name] ?? "ink"]})` })),
   );
+  protected readonly koppen = signal<KoppenClass[]>([]);
+  protected readonly allZones = signal(false);
+  protected readonly zonesShown = computed(() => this.layer() === "climate" && this.basemap() === "koppen");
+  protected readonly shownZones = computed(() => (this.allZones() ? this.koppen() : this.koppen().filter((zone) => zone.present)));
   protected readonly cursorText = computed(() => {
     const at = this.cursor();
     return at ? `lon ${at[0].toFixed(3)} · lat ${at[1].toFixed(3)}` : "lon — · lat —";
@@ -884,6 +926,13 @@ export class PhiPage {
       if (body && project) untracked(() => this.loadBody(project.name, body.id));
     });
     effect(() => {
+      const [project, body, snapshot, shown, running] = [this.project(), this.body(), this.viewedSnapshot(), this.zonesShown(), this.jobs.running()];
+      if (!project || !body || !shown || running) return;
+      readKoppen(project.name, body.id, snapshot)
+        .then((classes) => this.koppen.set(classes))
+        .catch((error: Error) => this.notes.fail(error.message));
+    });
+    effect(() => {
       const running = this.jobs.running();
       if (this.wasRunning && !running) untracked(() => this.afterJob());
       this.wasRunning = running;
@@ -918,6 +967,12 @@ export class PhiPage {
   protected pick(layer: string): void {
     const body = this.body();
     if (body) this.router.navigate(["/phi", body.id, layer]);
+  }
+
+  protected cancellable(): boolean {
+    const steps = this.jobs.job()?.steps;
+    if (steps?.length === 1 && steps[0] === this.layer()) return true;
+    return this.layer() === "tectonics" && (this.lastJob === "plates" || this.lastJob === "next-phase");
   }
 
   protected isShown(lens: LayerInfo): boolean {

@@ -1050,6 +1050,24 @@ async def project_raster(
 
 
 @v1.get(
+    "/projects/{project}/bodies/{body}/koppen",
+    tags=["projects"],
+    summary="The Köppen climate classes",
+    response_model=list,
+    responses=_PROJECT_ERRORS,
+)
+async def project_koppen(
+    project: str,
+    body: str,
+    snapshot: int | None = Query(
+        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    ),
+) -> list:
+    """Each class with its code, name, description and colour, and whether it occurs on the snapshot's map."""
+    return await run_in_threadpool(srv.projects.koppen, project, body, snapshot)
+
+
+@v1.get(
     "/projects/{project}/bodies/{body}/vector/{layer}",
     tags=["projects"],
     summary="A vector layer as GeoJSON",

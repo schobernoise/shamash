@@ -228,6 +228,10 @@ def raster(name: str, body_id: str, layer_name: str, snapshot: int | None = None
     return layer.path
 
 
+def koppen(name: str, body_id: str, snapshot: int | None = None) -> list:
+    return sh.services.climate.koppen_legend(raster(name, body_id, "koppen", snapshot).parent)
+
+
 def vector(name: str, body_id: str, layer_name: str, snapshot: int | None = None) -> tuple:
     with sh.services.snapshots.chosen(snapshot):
         layer = _layer(name, body_id, layer_name)

@@ -83,6 +83,19 @@ export async function readSnapshots(project: string, body: string): Promise<Snap
   return (await request<Snapshots>(`${bodyUrl(project, body)}/snapshots`)).body;
 }
 
+export interface KoppenClass {
+  code: number;
+  name: string;
+  description?: string;
+  rgb: [number, number, number];
+  present: boolean;
+}
+
+export async function readKoppen(project: string, body: string, snapshot: number | null): Promise<KoppenClass[]> {
+  const query = snapshot ? `?snapshot=${snapshot}` : "";
+  return (await request<KoppenClass[]>(`${bodyUrl(project, body)}/koppen${query}`)).body;
+}
+
 export async function removeSnapshot(project: string, body: string, number: number): Promise<Frames> {
   return (await request<Frames>(`${bodyUrl(project, body)}/snapshots/${number}`, { method: "DELETE" })).body;
 }

@@ -1341,6 +1341,7 @@ Classes are numbered and coloured as in Beck et al. 2018, https://doi.org/10.103
 Constants:
 
 - `CLASSES`: (code, name, (r, g, b)), Beck et al. 2018's legend plus As.
+- `DESCRIPTIONS`: name → a short English name for each class (2026-11-28, after Kottek et al. 2006 and Peel et al. 2007, https://doi.org/10.5194/hess-11-1633-2007); `climate.write` puts it into koppen.json as `description`, which the desktop's climate legend shows in its tooltips.
 
 Functions:
 

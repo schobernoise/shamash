@@ -716,7 +716,15 @@ def write(out, grid, surface, rain, land, winds, currents, planet, crs) -> None:
     grid.write(out / "koppen.asc", numpy.where(land, classes, numpy.nan), crs)
     (out / "koppen.json").write_text(
         json.dumps(
-            [{"code": c, "name": n, "rgb": list(rgb)} for c, n, rgb in koppen.CLASSES],
+            [
+                {
+                    "code": c,
+                    "name": n,
+                    "description": koppen.DESCRIPTIONS[n],
+                    "rgb": list(rgb),
+                }
+                for c, n, rgb in koppen.CLASSES
+            ],
             indent=1,
         )
         + "\n"

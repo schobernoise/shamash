@@ -3,6 +3,7 @@ import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
 import { LogState } from "../state/log";
+import { applyShadows, shadowsOn } from "../state/preferences";
 import { SheetState } from "../state/sheets";
 import { Info } from "./info";
 
@@ -28,6 +29,11 @@ import { Info } from "./info";
         <button class="sh-button go" [disabled]="!fields().length" (click)="save()">Save</button>
         <button class="sh-button" (click)="load()">Revert</button>
       </div>
+      <h3 class="section sh-micro">Application</h3>
+      <label class="row">
+        <span class="sh-micro">Drop shadows</span>
+        <input type="checkbox" class="switch" [checked]="shadows()" (change)="setShadows($any($event.target).checked)" />
+      </label>
     </div>
     </div>
   `,
@@ -47,6 +53,7 @@ export class SettingsSheet {
   protected readonly values = signal<Record<string, string>>({});
   private readonly notes = inject(LogState);
   protected readonly label = labelOf;
+  protected readonly shadows = signal(shadowsOn());
 
   constructor() {
     this.load();
@@ -60,6 +67,11 @@ export class SettingsSheet {
     } catch (error) {
       this.notes.fail((error as Error).message);
     }
+  }
+
+  protected setShadows(on: boolean): void {
+    this.shadows.set(on);
+    applyShadows(on);
   }
 
   protected edit(name: string, text: string): void {

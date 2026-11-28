@@ -49,7 +49,7 @@ function valuesOf(entity: Entity, name: string): number[] {
       @if (f.sky) { <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.outer" [attr.fill]="f.sky" opacity="0.22" /> }
       @for (layer of f.layers; track layer.name) {
         <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="layer.r" class="faint dash" />
-        <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: 8px">{{ layer.name }}</text>
+        <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: calc(8px * var(--k, 1))">{{ layer.name }}</text>
       }
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="paper" />
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" fill="url(#stip)" opacity="0.25" />
@@ -63,7 +63,7 @@ function valuesOf(entity: Entity, name: string): number[] {
       @for (s of f.segments; track s.name) {
         @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
       }
-      <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: 30px; font-weight: 300">{{ fmt(f.pressure) }}</text>
+      <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: calc(30px * var(--k, 1)); font-weight: 300">{{ fmt(f.pressure) }}</text>
       <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
       @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
       @if (f.pressure !== null) {

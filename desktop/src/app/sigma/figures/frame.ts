@@ -1,4 +1,4 @@
-import { Component, Directive, ElementRef, afterEveryRender, inject, output } from "@angular/core";
+import { Component, DestroyRef, Directive, ElementRef, afterEveryRender, inject, output } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import type { WorldState } from "../../state/world";
@@ -51,11 +51,26 @@ export class FigureFit {
 
   constructor() {
     afterEveryRender(() => this.fit());
+    const resize = new ResizeObserver(() => this.keepLabelSize());
+    resize.observe(this.svg);
+    inject(DestroyRef).onDestroy(() => resize.disconnect());
+  }
+
+  private keepLabelSize(): void {
+    if (!this.base || !this.svg.clientWidth || !this.svg.clientHeight) return;
+    const shown = Math.min(this.svg.clientWidth / (this.base.right - this.base.x), this.svg.clientHeight / (this.base.bottom - this.base.y));
+    const k = (1 / shown).toFixed(3);
+    if (this.svg.style.getPropertyValue("--k") === k) return;
+    this.svg.style.setProperty("--k", k);
+    this.fit();
   }
 
   private fit(): void {
     const { x: bx, y: by, width: bw, height: bh } = this.svg.viewBox.baseVal;
-    this.base ??= { x: bx, y: by, right: bx + bw, bottom: by + bh };
+    if (!this.base) {
+      this.base = { x: bx, y: by, right: bx + bw, bottom: by + bh };
+      this.keepLabelSize();
+    }
     const content = this.contentBox();
     if (!content) return;
     const contentRight = content.x + content.width;

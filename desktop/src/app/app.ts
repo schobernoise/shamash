@@ -11,6 +11,7 @@ import { SettingsSheet } from "./shell/settings-sheet";
 import { TopEdge, applyTheme, followSystemTheme, themeChoice } from "./shell/top-edge";
 import { LogState } from "./state/log";
 import { ProjectState, desktop } from "./state/project";
+import { applyShadows, shadowsOn } from "./state/preferences";
 import { SheetState } from "./state/sheets";
 import { ViewportState } from "./state/viewport";
 import { WorldState } from "./state/world";
@@ -55,6 +56,7 @@ export class App {
 
   constructor() {
     applyTheme(themeChoice());
+    applyShadows(shadowsOn());
     followSystemTheme();
     let lastError = "";
     effect(() => {

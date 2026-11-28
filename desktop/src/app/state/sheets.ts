@@ -7,6 +7,11 @@ export class SheetState {
   readonly docsPath = signal("");
   readonly exporting = signal<ExportKind | null>(null);
 
+  toggleDocs(): void {
+    if (this.open() === "docs") this.open.set(null);
+    else this.docs();
+  }
+
   docs(path = ""): void {
     this.docsPath.set(path);
     this.open.set("docs");

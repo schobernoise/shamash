@@ -9,7 +9,7 @@ import { MODE_GLYPH } from "./glyphs";
   selector: "sh-foot",
   template: `
     <div class="sh-mode sh-grid" role="group" aria-label="Docs">
-      <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="docs" (click)="sheets.docs()"></button>
+      <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="docs" (click)="sheets.toggleDocs()"></button>
     </div>
     <button class="latest" aria-label="Log" [attr.aria-pressed]="sheets.open() === 'log'" (click)="openLog()">
       @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
@@ -17,7 +17,9 @@ import { MODE_GLYPH } from "./glyphs";
     </button>
   `,
   styles: `
-    :host { display: flex; align-items: center; gap: 12px; height: var(--foot-row); padding: 0 8px; }
+    :host { display: flex; align-items: center; gap: 12px; height: var(--foot-row); padding: 0 8px; border-top: var(--hairline) solid var(--hair); }
+    .sh-mode button { width: 28px; height: 24px; }
+    .sh-mode ::ng-deep svg { width: 14px; height: 15px; }
     .latest { all: unset; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: pointer; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-dim); }
     .latest[aria-pressed="true"] { color: var(--accent-ink); }
     .text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

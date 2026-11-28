@@ -158,7 +158,7 @@ const SYSTEM_LENSES = [
       </div>
 
       <div class="sh-mode sh-grid" role="group" aria-label="Docs">
-        <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.docs()"></button>
+        <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.toggleDocs()"></button>
       </div>
       }
 
@@ -370,7 +370,7 @@ export class TopEdge {
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
     if (!button || button.matches(".sh-logo, .sh-chooser, .more, [aria-label=Log]")) return;
-    this.sheets.open.set(null);
+    if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);
   }

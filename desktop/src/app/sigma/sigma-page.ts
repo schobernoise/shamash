@@ -1,5 +1,5 @@
 import { Tip } from "../shell/tooltip";
-import { Component, ElementRef, afterRenderEffect, computed, effect, inject, input, signal, untracked } from "@angular/core";
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
@@ -32,22 +32,34 @@ import { MORPH_TYPES, addableTypes, stellarObjects, type StellarObject } from ".
 import { inputRows, numbersOf, outputRows } from "./rows";
 
 const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
+const RAIL_SWIPE = 24;
+const RAIL_STAYS = 80;
+const SCROLL_SLACK = 4;
 
 @Component({
   selector: "sh-sigma",
   imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure],
+  host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
-      <div class="params">
-        <div class="rail-wrap">
+      <div class="params" (scroll)="scrolled($event)">
+        <div class="rail-wrap" [class.away]="railAway()">
           <div class="rail-switch" role="group" aria-label="Objects or lenses">
             <button [attr.aria-pressed]="!lens()" shTip="Morphological objects" (click)="router.navigate(['/sigma', o.entity.id, 'foundation'])"></button>
             <button [attr.aria-pressed]="!!lens()" [disabled]="!lenses().length" [shTip]="lenses().length ? 'Lenses' : 'No lens for this object'"
                     (click)="router.navigate(['/sigma', o.entity.id, lenses()[0].key])"></button>
             <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
+          @if (mobile()) {
+            <button class="rail-current" [attr.aria-label]="lens()?.name ?? morph()?.name" [attr.aria-expanded]="railOpen()"
+                    (pointerdown)="railPressed = $event.clientY" (pointerup)="railReleased($event, o.entity.id)">
+              <span class="sh-tile">@if (picture(o, currentKey()); as src) { <figure class="picture"><img [src]="src" alt="" /></figure> } @else { <span [innerHTML]="tiles[currentGlyph()]"></span> }</span>
+              <i class="arrow"></i>
+            </button>
+          }
+          <div class="rail-drop" [class.open]="railOpen()">
           @if (lens()) {
-            <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Object lenses">
+            <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Object lenses">
               @for (l of lenses(); track l.key) {
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
@@ -57,7 +69,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               }
             </div>
           } @else {
-          <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Morphological objects">
+          <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
@@ -69,6 +81,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
                     [shTip]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
           </div>
           }
+          </div>
         </div>
 
         <div class="figure">
@@ -192,6 +205,12 @@ export class SigmaPage {
   protected readonly router = inject(Router);
   private readonly viewport = inject(ViewportState);
   protected readonly mobile = computed(() => this.viewport.size() === "mobile");
+  protected readonly railOpen = signal(false);
+  protected readonly railAway = signal(false);
+  protected railPressed = 0;
+  private lastScroll = 0;
+  protected readonly currentKey = computed(() => this.lens()?.key ?? this.morph()?.key ?? "foundation");
+  protected readonly currentGlyph = computed(() => this.lens()?.glyph ?? this.currentKey());
   readonly body = input<string>("");
   readonly morphKey = input<string>("foundation", { alias: "morph" });
   protected readonly adding = signal(false);
@@ -262,6 +281,27 @@ export class SigmaPage {
   });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 
+  protected railReleased(event: PointerEvent, body: string): void {
+    if (Math.abs(event.clientY - this.railPressed) < RAIL_SWIPE) {
+      this.railOpen.update((open) => !open);
+      return;
+    }
+    const lenses = this.lenses();
+    if (this.lens()) this.router.navigate(["/sigma", body, "foundation"]);
+    else if (lenses.length) this.router.navigate(["/sigma", body, lenses[0].key]);
+  }
+
+  protected scrolled(event: Event): void {
+    const top = (event.target as HTMLElement).scrollTop;
+    if (top > this.lastScroll + SCROLL_SLACK && top > RAIL_STAYS) this.railAway.set(true);
+    else if (top < this.lastScroll - SCROLL_SLACK) this.railAway.set(false);
+    this.lastScroll = top;
+  }
+
+  protected outside(event: PointerEvent): void {
+    if (!(event.target as Element).closest(".rail-wrap")) this.railOpen.set(false);
+  }
+
   constructor() {
     effect(() => {
       const star = this.world.activeStar();
@@ -271,11 +311,8 @@ export class SigmaPage {
     effect(() => {
       this.body();
       this.morphKey();
+      this.railOpen.set(false);
       if (untracked(this.viewport.compact)) host.querySelector(".params")?.scrollTo(0, 0);
-    });
-    afterRenderEffect(() => {
-      this.morphKey();
-      if (this.mobile()) host.querySelector(".sh-rail [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
   }
 

@@ -1,7 +1,7 @@
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
 import { LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
+import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
 import { NgTemplateOutlet } from "@angular/common";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
@@ -44,6 +44,7 @@ import { JobState } from "../state/jobs";
 import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
+import { ViewportState } from "../state/viewport";
 import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
 import { clamp } from "../sigma/drawing";
 import { SettingControl, type Control } from "./setting-control";
@@ -176,6 +177,15 @@ const WELL_ICONS = {
             </pattern>
           }
         </defs></svg>
+        @if (viewport.compact()) {
+        <div class="sh-grid layer-strip" shGrid role="group" aria-label="Layers">
+          @for (s of stackTopDown(); track s.layer.id) {
+            <button class="sh-cell" [attr.aria-pressed]="s.layer.id === layer()" [attr.aria-label]="s.title" (click)="pick(s.layer.id)">
+              <i [class]="'dot ' + s.dot"></i><span class="sh-micro">{{ s.layer.name }}</span>
+            </button>
+          }
+        </div>
+        } @else {
         <div class="sh-layers" role="group" aria-label="Layers" [style.height.px]="PLANE.h + (stackTopDown().length - 1) * PLANE.step">
           @for (s of stackTopDown(); track s.layer.id; let i = $index) {
             <button class="sh-layer" [attr.aria-pressed]="s.layer.id === layer()" [attr.aria-label]="s.title" [style.z-index]="stackTopDown().length - i" (click)="pick(s.layer.id)">
@@ -202,6 +212,7 @@ const WELL_ICONS = {
             </svg>
           }
         </div>
+        }
       </div>
 
       <div class="mapcol">
@@ -415,7 +426,7 @@ const WELL_ICONS = {
     .no-project { max-width: 520px; margin: 18vh auto 0; }
     .no-project .phi { text-transform: none; }
     .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
-    .olmap { position: absolute; inset: 0; }
+    .olmap { position: absolute; inset: 0; touch-action: none; }
     .mapbadge { left: auto; right: 14px; }
     :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; }
     :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
@@ -497,6 +508,25 @@ const WELL_ICONS = {
     .phase-actions .sh-cell { width: 34px; padding: 0; border: var(--hairline) solid var(--hair-strong); box-shadow: var(--shadow-raise); }
     .phase-actions .sh-cell.go { color: var(--accent); }
     .phase-actions .sh-cell[aria-disabled="true"], .export-go .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
+    .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
+    .layer-strip .dot { width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; border: 1.2px solid var(--ink); }
+    .layer-strip .dot.built { background: var(--accent); border-color: var(--accent); }
+    .layer-strip .dot.stale { background: var(--ink); }
+    .layer-strip .dot.ready { background: var(--ground); }
+    .layer-strip .dot.off { background: var(--ground); border-color: var(--ink-faint); }
+    .layer-strip .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
+    @media (max-width: 1023px) {
+      .mapbox { grid-column: 1 / -1; height: min(60vw, 55vh); }
+      .export-out { position: static; align-self: center; }
+      .bottombar { position: static; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
+      .bottombar > * { flex: none; }
+      :host ::ng-deep .sh-scale { bottom: 12px; }
+      .cursor { bottom: 12px; }
+      .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
+      .timeline.phases .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
+    }
     .phase-actions ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .caution { text-align: center; color: var(--warn); }
     .remove-phase { all: unset; margin-left: 8px; cursor: pointer; color: var(--ink-dim); }
@@ -630,6 +660,7 @@ export class PhiPage {
   protected readonly EXPORT_ICON = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11V2.5M6 5.5l3-3 3 3M3.5 9v6.5h11V9" /></svg>');
   protected readonly EXPORT_STACK = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5l7 3.5-7 3.5-7-3.5zM2 9l7 3.5L16 9M2 12l7 3.5 7-3.5" /></svg>');
   protected readonly sheets = inject(SheetState);
+  protected readonly viewport = inject(ViewportState);
   protected readonly bridge = desktop;
   protected readonly chosenRows = computed(() => {
     const steps = this.stepsOf(this.viewedSnapshot());
@@ -809,6 +840,11 @@ export class PhiPage {
   constructor() {
     this.load();
     const destroyRef = inject(DestroyRef);
+    const host: HTMLElement = inject(ElementRef).nativeElement;
+    afterRenderEffect(() => {
+      this.layer();
+      if (this.viewport.compact()) host.querySelector(".layer-strip [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
     afterNextRender(() => {
       this.editor = new MapEditor(this.target().nativeElement, {
         failed: (error) => this.notes.fail(error.message),

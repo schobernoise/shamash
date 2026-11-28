@@ -18,7 +18,7 @@ const css =
   `:root[data-theme="dark"] {\n${theme("dark")}  color-scheme: dark;\n}\n`;
 
 const docsCss =
-  `:root {\n${theme("light")}${families}  color-scheme: light;\n}\n\n` +
+  `:root {\n${theme("light")}${families}${flat.map((t) => declare(t.name, t.value)).join("")}  color-scheme: light;\n}\n\n` +
   `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {\n${theme("dark")}  color-scheme: dark;\n  }\n}\n\n` +
   `:root[data-theme="dark"] {\n${theme("dark")}  color-scheme: dark;\n}\n`;
 

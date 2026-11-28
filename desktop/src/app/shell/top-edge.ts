@@ -5,11 +5,12 @@ import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
 import type { Entity } from "@src/api/types";
 import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
-import { lastPhiRoute, rememberPhiRoute } from "../state/preferences";
+import { lastLens, lastPhiRoute, rememberLens, rememberPhiRoute } from "../state/preferences";
 import { JobState } from "../state/jobs";
 import { LogState } from "../state/log";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
+import { ViewportState } from "../state/viewport";
 import { WorldState } from "../state/world";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
@@ -69,7 +70,7 @@ const SYSTEM_LENSES = [
       </div>
 
       <div class="chooser-anchor">
-        <button class="sh-chooser" aria-label="Solar system" [attr.aria-expanded]="menu() === 'chooser'" [disabled]="!world.draft()" (click)="toggle('chooser')">{{ star() ? nameOf(star()!) : "no star" }}</button>
+        <button class="sh-chooser" aria-label="Solar system" [attr.aria-expanded]="menu() === 'chooser'" [disabled]="!world.draft()" (click)="toggle('chooser')">@if (!viewport.compact()) {{{ star() ? nameOf(star()!) : "no star" }}}</button>
         @if (menu() === "chooser") {
           <div class="sh-menu" role="menu">
             @for (s of world.stars(); track s.id) {
@@ -77,6 +78,7 @@ const SYSTEM_LENSES = [
             }
             @if (world.stars().length) { <hr /> }
             <button role="menuitem" (click)="newSystem()">New solar system…</button>
+            @if (viewport.compact()) { <button role="menuitem" [disabled]="!placements().length" (click)="addBody()">Add a planet or moon…</button> }
           </div>
         }
         @if (project.dirty()) { <span class="unsaved sh-micro" [shTip]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
@@ -93,7 +95,7 @@ const SYSTEM_LENSES = [
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
                   <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
                 </button>
-                @if (mode() !== "phi") {
+                @if (mode() !== "phi" && !viewport.compact()) {
                   <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
                     @for (m of o.morphs; track m.key) {
                       @if (m.key !== "foundation") {
@@ -111,10 +113,29 @@ const SYSTEM_LENSES = [
             }
           </span>
         }
-        <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="placing.set(placements()[0] ?? null)">+</button>
+        @if (!viewport.compact()) { <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="addBody()">+</button> }
       </nav>
 
       <div class="edge-right">
+      @if (viewport.compact()) {
+        <div class="lens-anchor" [class.gone]="mode() === 'phi'">
+          <div class="lenses sh-grid" role="group" aria-label="Lenses">
+            <button class="sh-cell" [attr.aria-pressed]="lensId() === shownLens().id" [attr.aria-label]="shownLens().name" (click)="go(['/sigma', 'lens', shownLens().id])">
+              <span class="picto" [innerHTML]="glyph.picto[shownLens().id]"></span>
+            </button>
+            <button class="sh-cell more" aria-label="More lenses" [attr.aria-expanded]="menu() === 'lenses'" (click)="toggle('lenses')"></button>
+          </div>
+          @if (menu() === "lenses") {
+            <div class="sh-menu" role="menu">
+              @for (lens of lenses; track lens.id) {
+                @if (lens.id !== shownLens().id) {
+                  <button role="menuitem" class="lens-item" (click)="go(['/sigma', 'lens', lens.id])"><span class="picto" [innerHTML]="glyph.picto[lens.id]"></span>{{ lens.name }}</button>
+                }
+              }
+            </div>
+          }
+        </div>
+      } @else {
       <div class="lenses sh-grid" shGrid [class.gone]="mode() === 'phi'" role="group" aria-label="Lenses">
         @for (lens of lenses; track lens.id) {
           <button class="sh-cell" [attr.aria-pressed]="lensId() === lens.id" [attr.aria-label]="lens.name" [disabled]="!lens.ready" (click)="go(['/sigma', 'lens', lens.id])">
@@ -139,6 +160,7 @@ const SYSTEM_LENSES = [
       <div class="sh-mode sh-grid" role="group" aria-label="Docs">
         <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.docs()"></button>
       </div>
+      }
 
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
@@ -185,6 +207,10 @@ const SYSTEM_LENSES = [
     .top button, .top .sh-menu, .top .log-pop, .top .log-pop *, .top a { app-region: no-drag; }
     .group { display: flex; gap: 5px; align-items: flex-start; }
     .sh-bodies { align-items: center; gap: 30px; }
+    @media (max-width: 1023px) {
+      .top { padding-right: 0; padding-top: max(18px, calc(env(titlebar-area-height, 0px) + 2px)); }
+      .sh-bodies { gap: 14px; }
+    }
     .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
     .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
     .picto { display: contents; }
@@ -201,12 +227,13 @@ export class TopEdge {
   protected readonly world = inject(WorldState);
   protected readonly project = inject(ProjectState);
   protected readonly sheets = inject(SheetState);
+  protected readonly viewport = inject(ViewportState);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | "log" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "lenses" | "log" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
@@ -233,6 +260,8 @@ export class TopEdge {
   protected readonly mode = computed(() => (this.url().startsWith("/phi") ? "phi" : "sigma"));
   protected readonly bodyId = computed(() => /^\/(?:sigma|phi)\/(?!lens\/)([^/]+)/.exec(this.url())?.[1] ?? null);
   protected readonly lensId = computed(() => /^\/sigma\/lens\/([^/]+)/.exec(this.url())?.[1] ?? null);
+  private readonly lastLensId = signal(lastLens());
+  protected readonly shownLens = computed(() => this.lenses.find((lens) => lens.id === (this.lensId() ?? this.lastLensId())) ?? this.lenses[0]);
   protected readonly star = this.world.activeStar;
   protected readonly nameOf = nameOf;
   protected readonly objects = computed(() => stellarObjects(this.world.entities(), this.star()?.id));
@@ -280,6 +309,12 @@ export class TopEdge {
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     effect(() => {
+      const lens = this.lensId();
+      if (!lens) return;
+      rememberLens(lens);
+      this.lastLensId.set(lens);
+    });
+    effect(() => {
       const star = starOf(this.world.entities(), this.world.byId().get(this.bodyId() ?? ""));
       if (star) untracked(() => this.world.systemId.set(star.id));
     });
@@ -299,6 +334,11 @@ export class TopEdge {
     }
     const mapped = stellarObjects(this.world.entities(), star.id).find((o) => o.kind !== "star");
     if (mapped) this.pick(mapped);
+  }
+
+  protected addBody(): void {
+    this.menu.set(null);
+    this.placing.set(this.placements()[0] ?? null);
   }
 
   protected newSystem(): void {
@@ -322,21 +362,21 @@ export class TopEdge {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main" | "chooser" | "log"): void {
+  protected toggle(menu: "main" | "chooser" | "lenses" | "log"): void {
     if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
-    if (!button || button.matches(".sh-logo, .sh-chooser, [aria-label=Log]")) return;
+    if (!button || button.matches(".sh-logo, .sh-chooser, .more, [aria-label=Log]")) return;
     this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .log-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .lens-anchor, .log-anchor")) this.menu.set(null);
   }
 
   protected act(action: Promise<unknown>): void {

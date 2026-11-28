@@ -1,4 +1,5 @@
 const LAST_PHI = "shamash-desktop.last-phi";
+const LAST_LENS = "shamash-desktop.last-lens";
 
 function read(key: string): string | null {
   try {
@@ -18,3 +19,5 @@ function write(key: string, value: string): void {
 
 export const lastPhiRoute = () => read(LAST_PHI);
 export const rememberPhiRoute = (route: string) => write(LAST_PHI, route);
+export const lastLens = () => read(LAST_LENS);
+export const rememberLens = (lens: string) => write(LAST_LENS, lens);

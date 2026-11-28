@@ -20,11 +20,11 @@ const DEFAULT_HEIGHT_PC = 1000;
     <div class="place">
       <svg viewBox="0 0 200 184" width="170" height="156" role="img" aria-label="Place in the galaxy" shFigure #fig="figure" (dragged)="drag($event)">
         <path class="axis" [attr.d]="'M' + CX + ' ' + (CY - LIFT - 14) + 'V' + (CY + LIFT + 14)" />
-        <ellipse class="disc" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX" [attr.ry]="RY" (pointerdown)="fig.grab($event, 'disc'); drag({ handle: 'disc', at: fig.at($event) })" />
+        <ellipse class="disc grab" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX" [attr.ry]="RY" (pointerdown)="fig.grab($event, 'disc'); drag({ handle: 'disc', at: fig.at($event) })" />
         <ellipse class="ring" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX * p.share" [attr.ry]="RY * p.share" />
         <path class="stem" [class.below]="p.head[1] > p.foot[1]" [attr.d]="'M' + p.foot.join(' ') + 'L' + p.head.join(' ')" />
-        <circle class="foot" [attr.cx]="p.foot[0]" [attr.cy]="p.foot[1]" r="6" (pointerdown)="fig.grab($event, 'disc')" />
-        <circle class="head" [attr.cx]="p.head[0]" [attr.cy]="p.head[1]" r="6" (pointerdown)="fig.grab($event, 'height')" />
+        <circle class="foot grab" [attr.cx]="p.foot[0]" [attr.cy]="p.foot[1]" r="6" (pointerdown)="fig.grab($event, 'disc')" />
+        <circle class="head grab" [attr.cx]="p.head[0]" [attr.cy]="p.head[1]" r="6" (pointerdown)="fig.grab($event, 'height')" />
       </svg>
       <dl>
         @for (r of rows(); track r.name) {
@@ -36,7 +36,7 @@ const DEFAULT_HEIGHT_PC = 1000;
   `,
   styles: `
     .place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-    svg { flex: none; overflow: visible; touch-action: none; }
+    svg { flex: none; overflow: visible; touch-action: pan-y; }
     .disc { fill: var(--surface-inset); stroke: var(--hair-strong); cursor: crosshair; }
     .ring { fill: none; stroke: var(--accent); stroke-dasharray: 3 3; opacity: 0.7; }
     .axis { stroke: var(--ink-dim); stroke-dasharray: 2 3; }

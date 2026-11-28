@@ -1,5 +1,5 @@
 import { Tip } from "../shell/tooltip";
-import { Component, computed, effect, inject, input, signal } from "@angular/core";
+import { Component, ElementRef, afterRenderEffect, computed, effect, inject, input, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
@@ -9,6 +9,7 @@ import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 
 const PICTURES = new Set(["atmosphere", "biosphere", "foundation", "magnetosphere", "main-sequence", "plant-colour", "seasons", "star-foundation", "tectonics"]);
+import { ViewportState } from "../state/viewport";
 import { WorldState } from "../state/world";
 import { numberOf } from "./drawing";
 import { AtmosphereFigure } from "./figures/atmosphere";
@@ -46,7 +47,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
             <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
           @if (lens()) {
-            <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Object lenses">
+            <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Object lenses">
               @for (l of lenses(); track l.key) {
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
@@ -56,7 +57,7 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
               }
             </div>
           } @else {
-          <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Morphological objects">
+          <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
@@ -189,6 +190,8 @@ const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
 export class SigmaPage {
   protected readonly world = inject(WorldState);
   protected readonly router = inject(Router);
+  private readonly viewport = inject(ViewportState);
+  protected readonly mobile = computed(() => this.viewport.size() === "mobile");
   readonly body = input<string>("");
   readonly morphKey = input<string>("foundation", { alias: "morph" });
   protected readonly adding = signal(false);
@@ -263,6 +266,16 @@ export class SigmaPage {
     effect(() => {
       const star = this.world.activeStar();
       if (!this.body() && star) this.router.navigate(["/sigma", star.id, "foundation"], { replaceUrl: true });
+    });
+    const host: HTMLElement = inject(ElementRef).nativeElement;
+    effect(() => {
+      this.body();
+      this.morphKey();
+      if (untracked(this.viewport.compact)) host.querySelector(".params")?.scrollTo(0, 0);
+    });
+    afterRenderEffect(() => {
+      this.morphKey();
+      if (this.mobile()) host.querySelector(".sh-rail [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
   }
 

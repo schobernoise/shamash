@@ -37,7 +37,7 @@ const MASS = { y: 136, left: 14, right: 110 };
   `,
   styles: `
     .glyph { display: grid; justify-items: center; gap: 10px; min-width: 0; }
-    svg { flex: none; touch-action: none; overflow: visible; }
+    svg { flex: none; touch-action: pan-y; overflow: visible; }
     .ln { fill: none; stroke: var(--ink); stroke-width: 1; }
     .ln15 { stroke: var(--ink); stroke-width: 1.5; }
     .acc { fill: none; stroke: var(--accent); stroke-width: 1.5; }

@@ -66,7 +66,7 @@ async function text(url: string): Promise<string> {
   `,
   styles: `
     :host { display: block; height: 100%; overflow: auto; }
-    .about { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; display: grid; gap: 20px; }
+    .about { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
     header { display: flex; align-items: center; gap: 18px; }
     .logo { color: var(--accent); }
     .logo ::ng-deep svg { width: 88px; height: 48px; }
@@ -76,7 +76,7 @@ async function text(url: string): Promise<string> {
     dl { display: grid; grid-template-columns: max-content max-content; gap: 8px 18px; align-items: center; margin: 0; }
     dd { margin: 0; }
     a { color: var(--accent-ink); }
-    .prose { font-size: 14px; line-height: 1.55; }
+    .prose { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
     .prose ::ng-deep h2 { margin: 0; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .prose ::ng-deep h3 { margin: 10px 0 0; font-size: 15px; font-weight: 500; }
     .prose ::ng-deep p, .prose ::ng-deep ul { margin: 0; }
@@ -86,6 +86,10 @@ async function text(url: string): Promise<string> {
     .prose ::ng-deep table { border-collapse: collapse; font-size: 12px; }
     .prose ::ng-deep th, .prose ::ng-deep td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: var(--hairline) solid var(--hair); }
     .prose ::ng-deep a { color: var(--accent-ink); word-break: break-all; }
+    @media (max-width: 599px) {
+      h1 { font-size: 30px; }
+      .prose ::ng-deep table { display: block; overflow-x: auto; }
+    }
   `,
 })
 export class About {

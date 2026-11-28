@@ -6,6 +6,7 @@ import { Style } from "ol/style";
 import GeoJSON from "ol/format/GeoJSON";
 import { Point, type Geometry } from "ol/geom";
 import { DragPan, Modify } from "ol/interaction";
+import { defaults as defaultInteractions } from "ol/interaction/defaults";
 import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer";
 import { addProjection, get as getProjection, transform } from "ol/proj";
 import Projection from "ol/proj/Projection";
@@ -100,6 +101,7 @@ export class MapEditor {
   private view: ViewName = "equirectangular";
   private globeCentre: [number, number] = [0, 0];
   private turning: { last: number[]; centre: [number, number]; frame: number } | null = null;
+  private readonly pointers = new Set<number>();
   private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
@@ -107,7 +109,7 @@ export class MapEditor {
   private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
 
   constructor(target: HTMLElement, private readonly events: EditorEvents) {
-    this.map = new OlMap({ target, controls: [new ScaleLine({ units: "metric", className: "sh-scale" })] });
+    this.map = new OlMap({ target, controls: [new ScaleLine({ units: "metric", className: "sh-scale" })], interactions: defaultInteractions({ pinchRotate: false }) });
     this.resize = new ResizeObserver(() => {
       this.map.updateSize();
       if (this.keepFitted) this.fitAll();
@@ -126,8 +128,19 @@ export class MapEditor {
     this.map.on("pointerdrag", (event) => {
       if (this.turning) this.turn(event.pixel);
     });
-    target.addEventListener("pointerdown", (event) => this.startTurn(event), true);
-    target.addEventListener("pointerup", () => this.endTurn());
+    target.addEventListener("pointerdown", (event) => this.press(event), true);
+    for (const type of ["pointerup", "pointercancel"]) target.addEventListener(type, (event) => this.release(event as PointerEvent));
+  }
+
+  private press(event: PointerEvent): void {
+    this.pointers.add(event.pointerId);
+    if (this.pointers.size > 1) this.endTurn();
+    else this.startTurn(event);
+  }
+
+  private release(event: PointerEvent): void {
+    this.pointers.delete(event.pointerId);
+    this.endTurn();
   }
 
   private startTurn(event: PointerEvent): void {

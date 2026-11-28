@@ -41,7 +41,7 @@ const arc = (from: number, to: number) => {
   `,
   styles: `
     .ring { display: flex; align-items: center; gap: 16px; }
-    svg { flex: none; touch-action: none; }
+    svg { flex: none; touch-action: pan-y; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
     li { display: flex; align-items: center; gap: 8px; }
     li i { width: 8px; height: 8px; border-radius: 50%; }

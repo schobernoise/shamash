@@ -18,6 +18,10 @@ export class FigureDrag {
   private readonly svg = inject<ElementRef<SVGSVGElement>>(ElementRef);
   private active: string | null = null;
 
+  constructor() {
+    this.svg.nativeElement.addEventListener("touchstart", (event) => (event.target as Element).closest(".handle, .grab") && event.preventDefault(), { passive: false });
+  }
+
   grab(event: PointerEvent, handle: string): void {
     this.active = handle;
     this.svg.nativeElement.setPointerCapture(event.pointerId);

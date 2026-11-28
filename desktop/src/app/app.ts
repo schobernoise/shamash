@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, untracked } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { Welcome } from "./pages/welcome";
 import { DocsSheet } from "./shell/docs-sheet";
+import { Foot } from "./shell/foot";
 import { LogSheet } from "./shell/log-sheet";
 import { NewWorldSheet } from "./shell/new-world-sheet";
 import { Notices } from "./shell/notices";
@@ -11,11 +12,12 @@ import { TopEdge, applyTheme, followSystemTheme, themeChoice } from "./shell/top
 import { LogState } from "./state/log";
 import { ProjectState, desktop } from "./state/project";
 import { SheetState } from "./state/sheets";
+import { ViewportState } from "./state/viewport";
 import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [DocsSheet, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
+  imports: [DocsSheet, Foot, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
   template: `
     @if (project.welcome()) {
       <sh-welcome />
@@ -29,12 +31,13 @@ import { WorldState } from "./state/world";
       @if (sheets.open() === "settings") { <sh-settings-sheet /> }
       @if (sheets.open() === "docs") { <sh-docs-sheet /> }
     </main>
+    @if (viewport.compact()) { <sh-foot /> }
     }
     <sh-notices />
     <div class="status sh-micro">{{ status() }}</div>
   `,
   styles: `
-    .status { position: fixed; right: 16px; bottom: 8px; z-index: 5; pointer-events: none; max-width: 60vw; text-align: right; }
+    .status { position: fixed; right: 16px; bottom: calc(var(--foot-row) + 8px); z-index: 5; pointer-events: none; max-width: 60vw; text-align: right; }
   `,
   host: { "(document:keydown)": "onKey($event)" },
 })
@@ -43,6 +46,7 @@ export class App {
   protected readonly project = inject(ProjectState);
   private readonly log = inject(LogState);
   protected readonly sheets = inject(SheetState);
+  protected readonly viewport = inject(ViewportState);
 
   protected readonly status = computed(() => {
     if (this.world.computing()) return "computing";

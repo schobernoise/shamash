@@ -50,6 +50,7 @@ const SCROLL_SLACK = 4;
                     (click)="router.navigate(['/sigma', o.entity.id, lenses()[0].key])"></button>
             <span class="sh-micro rail-kind">{{ lens() ? "Lenses" : "Objects" }}</span>
           </div>
+          <div class="rail-pick">
           @if (mobile()) {
             <button class="rail-current" [attr.aria-label]="lens()?.name ?? morph()?.name" [attr.aria-expanded]="railOpen()"
                     (pointerdown)="railPressed = $event.clientY" (pointerup)="railReleased($event, o.entity.id)">
@@ -81,6 +82,7 @@ const SCROLL_SLACK = 4;
                     [shTip]="addable().length ? 'Add ' + addable().join(', ') : 'Nothing left to add'" (click)="adding.set(true)">+</button>
           </div>
           }
+          </div>
           </div>
         </div>
 

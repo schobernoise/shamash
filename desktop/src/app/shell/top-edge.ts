@@ -78,13 +78,30 @@ const SYSTEM_LENSES = [
             }
             @if (world.stars().length) { <hr /> }
             <button role="menuitem" (click)="newSystem()">New solar system…</button>
-            @if (viewport.compact()) { <button role="menuitem" [disabled]="!placements().length" (click)="addBody()">Add a planet or moon…</button> }
           </div>
         }
         @if (project.dirty()) { <span class="unsaved sh-micro" [shTip]="project.info() ? 'Save writes world.yml' : bridge ? 'Save world as… keeps it in a project folder' : 'Export .yml keeps it'">unsaved</span> }
       </div>
       </div>
 
+      @if (viewport.compact()) {
+        <div class="bodies-anchor">
+          <button class="sh-chooser bodies-pick" aria-label="Stellar objects" [attr.aria-expanded]="menu() === 'bodies'" [disabled]="!world.draft()" (click)="toggle('bodies')">{{ chosenBody() ? chosenBody()!.name : star() ? nameOf(star()!) : "—" }}</button>
+          @if (menu() === "bodies") {
+            <div class="sh-menu" role="menu">
+              @for (o of objects(); track o.entity.id) {
+                @if (!(mode() === "phi" && o.kind === "star")) {
+                  <button role="menuitem" class="body-item" [class.moon]="o.kind === 'moon'" [attr.aria-checked]="o.entity.id === bodyId()" (click)="pickBody(o)">
+                    <span class="sh-body" [class.star]="o.kind === 'star'"><span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span></span>{{ o.name }}
+                  </button>
+                }
+              }
+              <hr />
+              <button role="menuitem" [disabled]="!placements().length" (click)="addBody()">Add a planet or moon…</button>
+            </div>
+          }
+        </div>
+      } @else {
       <nav class="sh-bodies" aria-label="Stellar objects">
         @for (group of groups(); track group[0].entity.id) {
           <span class="group">
@@ -95,7 +112,7 @@ const SYSTEM_LENSES = [
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
                   <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
                 </button>
-                @if (mode() !== "phi" && !viewport.compact()) {
+                @if (mode() !== "phi") {
                   <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
                     @for (m of o.morphs; track m.key) {
                       @if (m.key !== "foundation") {
@@ -113,8 +130,9 @@ const SYSTEM_LENSES = [
             }
           </span>
         }
-        @if (!viewport.compact()) { <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="addBody()">+</button> }
+        <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="addBody()">+</button>
       </nav>
+      }
 
       <div class="edge-right">
       @if (viewport.compact()) {
@@ -208,8 +226,7 @@ const SYSTEM_LENSES = [
     .group { display: flex; gap: 5px; align-items: flex-start; }
     .sh-bodies { align-items: center; gap: 30px; }
     @media (max-width: 1023px) {
-      .top { padding-right: 0; padding-top: max(18px, calc(env(titlebar-area-height, 0px) + 2px)); }
-      .sh-bodies { gap: 14px; }
+      .top { padding-right: 0; padding-top: max(18px, calc(env(titlebar-area-height, 0px) + 2px)); border-image: linear-gradient(to top, var(--hair) var(--hairline), var(--surface) var(--hairline)) fill 0 / / 0 100vmax; }
     }
     .add-body { all: unset; width: 18px; height: 18px; display: grid; place-items: center; color: var(--ink-dim); border: var(--hairline) dashed var(--hair-strong); border-radius: 50%; cursor: pointer; opacity: 0.35; }
     .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
@@ -221,6 +238,12 @@ const SYSTEM_LENSES = [
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
     .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
     .pill { font-size: 15px; }
+    .bodies-anchor { position: relative; justify-self: center; min-width: 0; }
+    .bodies-pick { max-width: 150px; overflow: hidden; white-space: nowrap; }
+    .bodies-anchor .sh-menu { top: calc(100% + 10px); left: 0; min-width: 200px; }
+    .body-item { justify-content: flex-start; align-items: center; gap: 10px; }
+    .body-item.moon { padding-left: 30px; }
+    .body-item .sh-body { min-width: 18px; }
   `,
 })
 export class TopEdge {
@@ -233,7 +256,7 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | "lenses" | "log" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
@@ -274,6 +297,7 @@ export class TopEdge {
     return groups;
   });
   protected readonly planets = computed(() => this.objects().filter((o) => o.kind === "planet"));
+  protected readonly chosenBody = computed(() => this.objects().find((o) => o.entity.id === this.bodyId()));
 
   protected placeType(type: string): void {
     const star = this.star();
@@ -362,7 +386,7 @@ export class TopEdge {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main" | "chooser" | "lenses" | "log"): void {
+  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log"): void {
     if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
@@ -376,7 +400,7 @@ export class TopEdge {
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .lens-anchor, .log-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor")) this.menu.set(null);
   }
 
   protected act(action: Promise<unknown>): void {
@@ -405,6 +429,11 @@ export class TopEdge {
     }
     const morph = /^\/sigma\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "foundation";
     this.router.navigate(["/sigma", o.entity.id, o.morphs.some((m) => m.key === morph) ? morph : "foundation"]);
+  }
+
+  protected pickBody(o: StellarObject): void {
+    this.menu.set(null);
+    this.pick(o);
   }
 
   protected toSigma(): void {
@@ -446,5 +475,5 @@ export function applyTheme(choice: string): void {
   const auto = DARK_SCHEME.matches ? "dark" : "light";
   document.documentElement.dataset["theme"] = choice === "auto" ? auto : choice;
   const style = getComputedStyle(document.documentElement);
-  desktop?.setTitleBar(style.getPropertyValue("--ground").trim(), style.getPropertyValue("--ink").trim());
+  desktop?.setTitleBar(style.getPropertyValue("--titlebar").trim(), style.getPropertyValue("--ink").trim());
 }

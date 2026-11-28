@@ -57,6 +57,10 @@ export class App {
   constructor() {
     applyTheme(themeChoice());
     applyShadows(shadowsOn());
+    effect(() => {
+      this.viewport.compact();
+      untracked(() => applyTheme(themeChoice()));
+    });
     followSystemTheme();
     let lastError = "";
     effect(() => {

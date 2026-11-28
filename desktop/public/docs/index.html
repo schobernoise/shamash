@@ -18,6 +18,7 @@
         addEventListener("keydown", (event) => event.key === "Escape" && parent.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
       }
       addEventListener("click", (event) => innerWidth < 1024 && event.target.closest(".sidebar a") && document.body.classList.remove("close"));
+      addEventListener("message", (event) => event.origin === location.origin && event.data === "toggle-pages" && document.body.classList.toggle("close"));
     </script>
   </head>
   <body>

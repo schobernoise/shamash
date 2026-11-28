@@ -13,6 +13,7 @@ body {
   user-select: none;
 }
 input, textarea, [contenteditable], pre, .about { user-select: text; }
+:root, :root[data-theme] { --titlebar: var(--ground); }
 sh-root {
   --top-row: 76px;
   --foot-row: 0px;
@@ -46,7 +47,7 @@ sh-root {
 .top .lenses .sh-cell { display: grid; justify-items: center; height: 30px; }
 .top .lenses .tip { color: var(--ink-dim); }
 .top .lenses .sh-cell[aria-pressed="true"] .tip { color: var(--accent-ink); }
-.top .lens-anchor { position: relative; transition: opacity var(--dur-slow) var(--ease); }
+.top .lens-anchor { position: relative; display: flex; transition: opacity var(--dur-slow) var(--ease); }
 .top .lens-anchor.gone { opacity: 0; pointer-events: none; }
 .top .lens-anchor .sh-menu { top: calc(100% + 10px); right: 0; }
 .top .lenses .more { min-width: 22px; }
@@ -64,7 +65,7 @@ sh-root {
   gap: 8px;
 }
 .rail-wrap { display: grid; align-content: start; gap: 12px; padding-top: 30px; padding-left: 8px; }
-.rail-drop { display: contents; }
+.rail-pick, .rail-drop { display: contents; }
 .rail-switch { position: relative; display: flex; justify-content: center; gap: 6px; width: 52px; }
 .rail-switch button { all: unset; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); cursor: pointer; }
 .rail-switch button[aria-pressed="true"] { background: var(--accent); }
@@ -239,12 +240,11 @@ sh-root {
 :root.flat, :root.flat[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); }
 
 @media (max-width: 1023px) {
-  :root, :root[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); }
+  :root, :root[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); --titlebar: var(--surface); }
   sh-root { --foot-row: 40px; padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
   .top { grid-template-columns: auto 1fr auto; gap: 8px; padding-inline: 0; }
   .top .edge-left, .top .edge-right { gap: 8px; }
-  .top .sh-bodies { justify-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .top .sh-chooser { width: 26px; padding: 0; justify-content: center; gap: 0; }
+  .top .chooser-anchor .sh-chooser { width: 26px; padding: 0; justify-content: center; gap: 0; }
   .params, .params.lensview { grid-template-columns: 76px minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
   .params > .rail-wrap { grid-row: 1 / span 2; position: sticky; top: 0; align-self: start; }
   .params > .figure { height: min(60vw, 60vh); }
@@ -266,6 +266,7 @@ sh-root {
   .rail-current .sh-tile { width: 52px; height: 52px; border-radius: var(--radius-cell); box-shadow: var(--shadow-raise); }
   .rail-current .arrow { width: 5px; height: 5px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateY(-2px) rotate(45deg); }
   .rail-current[aria-expanded="true"] .arrow { transform: translateY(2px) rotate(225deg); }
+  .rail-pick { display: block; position: relative; }
   .rail-drop { display: none; position: absolute; left: 0; top: calc(100% + 6px); }
   .rail-drop.open { display: block; }
   .params > .figure { height: min(100vw, 55vh); }

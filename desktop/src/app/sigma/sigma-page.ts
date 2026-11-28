@@ -60,7 +60,7 @@ const SCROLL_SLACK = 4;
           }
           <div class="rail-drop" [class.open]="railOpen()">
           @if (lens()) {
-            <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Object lenses">
+            <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Object lenses">
               @for (l of lenses(); track l.key) {
                 <button class="sh-tile" [attr.aria-pressed]="l.key === lens()?.key" [attr.aria-label]="l.name"
                         [style.--tile-color]="l.key === lens()?.key ? 'var(--accent)' : 'var(--ink-faint)'"
@@ -70,7 +70,7 @@ const SCROLL_SLACK = 4;
               }
             </div>
           } @else {
-          <div class="sh-rail sh-grid vertical" shGrid role="group" aria-label="Morphological objects">
+          <div class="sh-rail sh-grid" [class.vertical]="!mobile()" shGrid role="group" aria-label="Morphological objects">
             @for (m of o.morphs; track m.key) {
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
@@ -295,6 +295,7 @@ export class SigmaPage {
 
   protected scrolled(event: Event): void {
     const top = (event.target as HTMLElement).scrollTop;
+    if (top !== this.lastScroll) this.railOpen.set(false);
     if (top > this.lastScroll + SCROLL_SLACK && top > RAIL_STAYS) this.railAway.set(true);
     else if (top < this.lastScroll - SCROLL_SLACK) this.railAway.set(false);
     this.lastScroll = top;

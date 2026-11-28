@@ -16,6 +16,8 @@ const STARTUP_TIMEOUT_MS = 15_000;
 const WORLD_FILE = "world.yml";
 const RECENT_LIMIT = 10;
 const TITLE_BAR_HEIGHT = 32;
+const MIN_WIDTH = 360;
+const MIN_HEIGHT = 1;
 
 let server = null;
 let quitting = false;
@@ -219,6 +221,8 @@ async function open() {
   await waitForHealth(url);
   window = new BrowserWindow({
     show: false,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     titleBarStyle: "hidden",
     titleBarOverlay: { color: "#000000", symbolColor: "#f2c318", height: TITLE_BAR_HEIGHT },
     backgroundColor: "#000000",

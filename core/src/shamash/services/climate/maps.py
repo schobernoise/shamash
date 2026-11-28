@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy
 import orogen.grid
+import orogen.koppen
 
 TEMPERATURE_STOPS = (
     (-40, "#2c1a6b"),
@@ -52,7 +53,14 @@ def koppen_legend(folder: Path) -> list:
     values, _ = orogen.grid.read_asc(folder / "koppen.asc")
     present = set(numpy.unique(values[~numpy.isnan(values)]).astype(int).tolist())
     classes = json.loads((folder / "koppen.json").read_text(encoding="utf-8"))
-    return [{**kind, "present": kind["code"] in present} for kind in classes]
+    return [
+        {
+            "description": orogen.koppen.DESCRIPTIONS[kind["name"]],
+            **kind,
+            "present": kind["code"] in present,
+        }
+        for kind in classes
+    ]
 
 
 def _classes(values: numpy.ndarray, folder: Path) -> numpy.ndarray:

@@ -15,6 +15,7 @@ import {
   readPreviews,
   readSettings,
   readSettingSpecs,
+  readMapSources,
   readVector,
   bodyUrl,
   type SettingSpec,
@@ -397,7 +398,10 @@ const WELL_ICONS = {
 
         @if (zonesShown() && koppen().length) {
           <section class="sh-card zones">
-            <span class="title sh-micro">Climate zones</span>
+            <div class="zones-head">
+              <span class="title sh-micro">Climate zones</span>
+              <label class="all"><span class="sh-micro">Show all</span><input type="checkbox" class="switch" [checked]="allZones()" (change)="allZones.set($any($event.target).checked)" /></label>
+            </div>
             <div class="zone-tiles">
               @for (zone of shownZones(); track zone.code) {
                 <span class="zone" [class.absent]="!zone.present" tabindex="0" [shTip]="zone.description ? zone.name + ' · ' + zone.description : zone.name">
@@ -405,7 +409,13 @@ const WELL_ICONS = {
                 </span>
               }
             </div>
-            <label class="setting"><span class="sh-micro">Show all</span><input type="checkbox" class="switch" [checked]="allZones()" (change)="allZones.set($any($event.target).checked)" /></label>
+          </section>
+        }
+
+        @if (layerSources().length) {
+          <section class="sh-card sources">
+            <span class="title sh-micro">Sources</span>
+            @for (s of layerSources(); track s.link) { <a [href]="s.link" target="_blank" rel="noopener" [shTip]="s.title">{{ s.authors }} ({{ s.year }})</a> }
           </section>
         }
 
@@ -540,6 +550,10 @@ const WELL_ICONS = {
     .zone i { width: 100%; height: 22px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
     .zone.absent { opacity: 0.3; }
     .zone .sh-micro { text-transform: none; }
+    .zones-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .zones-head .all { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .sources { display: grid; gap: 6px; }
+    .sources a { font-family: var(--font-micro); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
     .build ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
     .phase-actions { display: flex; gap: 8px; }
@@ -796,6 +810,8 @@ export class PhiPage {
     return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
   }
   private readonly settingSpecs = resource({ loader: readSettingSpecs });
+  private readonly mapSources = resource({ loader: readMapSources });
+  protected readonly layerSources = computed(() => (this.mapSources.hasValue() ? (this.mapSources.value()[this.layer()] ?? []) : []));
   protected settingHelp(key: string): string {
     const spec = this.settingSpecs.hasValue() ? this.settingSpecs.value()[this.layer()]?.[key] : undefined;
     if (!spec) return "";

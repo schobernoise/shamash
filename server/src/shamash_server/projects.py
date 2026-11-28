@@ -526,6 +526,13 @@ def _collection(features: list) -> Dict[str, Any]:
     }
 
 
+def layer_sources() -> dict:
+    return {
+        section: list(sources)
+        for section, sources in sh.services.cartography.SECTION_SOURCES.items()
+    }
+
+
 def setting_specs() -> dict:
     return {
         section: {

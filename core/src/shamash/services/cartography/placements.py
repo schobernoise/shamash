@@ -371,6 +371,7 @@ SECTION_SOURCES = {
         sh.utils.sources.STOMMEL_1948,
         sh.utils.sources.BECK_2018,
         sh.utils.sources.KOTTEK_2006,
+        sh.utils.sources.PEEL_2007,
     ),
     "hydrology": (
         sh.utils.sources.LEHMAN_MULLA_2014,

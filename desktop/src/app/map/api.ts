@@ -1,3 +1,4 @@
+import type { Source } from "@src/api/generated/entities";
 import { ApiError } from "@src/api/client";
 import type { ErrorBody } from "@src/api/types";
 
@@ -179,6 +180,10 @@ export interface SettingSpec {
   unit: string | null;
   span: { low: number; high: number; scale: string; plausible: boolean } | null;
   choices: [number, string][] | null;
+}
+
+export async function readMapSources(): Promise<Record<string, Source[]>> {
+  return (await request<Record<string, Source[]>>("/v1/schema/map-sources")).body;
 }
 
 export async function readSettingSpecs(): Promise<Record<string, Record<string, SettingSpec>>> {

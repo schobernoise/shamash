@@ -1468,6 +1468,17 @@ def _written(written: Dict[str, Any], status: int) -> Response:
 
 
 @v1.get(
+    "/schema/map-sources",
+    tags=["meta"],
+    summary="The sources each map layer cites",
+    response_model=dict,
+)
+def map_sources_schema() -> dict:
+    """Per section: the sources of its formulas, each with authors, year, title and link."""
+    return srv.projects.layer_sources()
+
+
+@v1.get(
     "/schema/map-settings",
     tags=["meta"],
     summary="What each map.yml setting means",

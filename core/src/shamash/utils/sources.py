@@ -157,6 +157,7 @@ LEHMAN_MULLA_2014 = source(
     "Lehman & Mulla", 2014, "", "https://doi.org/10.1016/j.cageo.2013.04.024"
 )
 MARK_1984 = source("Mark", 1984, "", "https://doi.org/10.1016/S0734-189X(84)80011-0")
+PEEL_2007 = source("Peel et al.", 2007, "", "https://doi.org/10.5194/hess-11-1633-2007")
 PERLIN_2002 = source("Perlin", 2002, "", "https://doi.org/10.1145/566654.566636")
 RAMANKUTTY_2002 = source(
     "Ramankutty, Foley, Norman & McSweeney",

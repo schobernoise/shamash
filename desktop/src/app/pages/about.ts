@@ -4,7 +4,7 @@ import { SheetState } from "../state/sheets";
 import { DomSanitizer } from "@angular/platform-browser";
 import { markdown } from "@src/lib/markdown";
 import desktopPackage from "../../../package.json";
-import { LOGO } from "../shell/glyphs";
+import { LOGO_FULL } from "../shell/glyphs";
 
 interface Health {
   version: string;
@@ -32,8 +32,7 @@ async function text(url: string): Promise<string> {
   template: `
     <article class="about">
       <header>
-        <span class="logo" [innerHTML]="logo"></span>
-        <h1>shamash</h1>
+        <h1 class="logo" aria-label="shamash" [innerHTML]="logo"></h1>
       </header>
       <section class="sh-card">
         <span class="title sh-micro">Versions</span>
@@ -68,11 +67,8 @@ async function text(url: string): Promise<string> {
     :host { display: block; height: 100%; overflow: auto; }
     .about { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
     header { display: flex; align-items: center; gap: 18px; }
-    .logo { color: var(--accent); }
-    .logo ::ng-deep svg { width: 88px; height: 48px; }
-    .logo ::ng-deep path { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; }
-    .logo ::ng-deep circle { fill: currentColor; }
-    h1 { margin: 0; font-size: 44px; font-weight: 300; letter-spacing: 0.18em; text-transform: uppercase; }
+    .logo { margin: 0; color: var(--ink); line-height: 0; }
+    .logo ::ng-deep svg { width: 240px; height: auto; }
     dl { display: grid; grid-template-columns: max-content max-content; gap: 8px 18px; align-items: center; margin: 0; }
     dd { margin: 0; }
     a { color: var(--accent-ink); }
@@ -87,7 +83,7 @@ async function text(url: string): Promise<string> {
     .prose ::ng-deep th, .prose ::ng-deep td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: var(--hairline) solid var(--hair); }
     .prose ::ng-deep a { color: var(--accent-ink); word-break: break-all; }
     @media (max-width: 599px) {
-      h1 { font-size: 30px; }
+      .logo ::ng-deep svg { width: 180px; }
       .prose ::ng-deep table { display: block; overflow-x: auto; }
     }
   `,
@@ -96,7 +92,7 @@ export class About {
   protected readonly location = inject(Location);
   protected readonly sheets = inject(SheetState);
   private readonly sanitizer = inject(DomSanitizer);
-  protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO);
+  protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO_FULL);
   protected readonly desktopVersion = desktopPackage.version;
   protected readonly REPOSITORY = REPOSITORY;
   protected readonly FONTS = FONTS;

@@ -33,14 +33,7 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.sh-logo path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 4.5;
-  stroke-linecap: round;
-}
-
-.sh-logo circle { fill: currentColor; }
+.sh-logo svg { width: 44px; height: auto; }
 
 .sh-logo:hover,
 .sh-logo[aria-expanded="true"] {

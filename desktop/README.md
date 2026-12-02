@@ -1,6 +1,19 @@
+<img src="public/logo.png" alt="shamash" width="240">
+
 # shamash-desktop
 
 shamash's frontend: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is the web frontend the server's image serves (it replaced `server/web` on 2026-11-19).
+
+## Screenshots
+
+Σ, Earth's magnetosphere, and φ, the tectonics layer (desktop):
+
+![Σ · Earth · Magnetosphere](screenshots/desktop-sigma-magnetosphere.png)
+![φ · Tectonics](screenshots/desktop-phi-tectonics.png)
+
+Earth's foundation on a tablet and the terrain layer on a phone:
+
+<img src="screenshots/tablet-sigma-foundation.png" alt="Σ · Earth · Foundation, tablet" width="384"> <img src="screenshots/mobile-phi-terrain.png" alt="φ · Terrain, mobile" width="195">
 
 ## Building an executable
 

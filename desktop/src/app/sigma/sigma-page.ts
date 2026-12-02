@@ -8,7 +8,7 @@ import { formatNumber, unitOf } from "@src/lib/format";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 
-const PICTURES = new Set(["atmosphere", "biosphere", "foundation", "magnetosphere", "main-sequence", "plant-colour", "seasons", "star-foundation", "tectonics"]);
+const PICTURES = new Set(["atmosphere", "biosphere", "foundation", "magnetosphere", "main-sequence", "moon-foundation", "plant-colour", "seasons", "star-foundation", "tectonics", "tides"]);
 import { ViewportState } from "../state/viewport";
 import { WorldState } from "../state/world";
 import { numberOf } from "./drawing";
@@ -219,7 +219,7 @@ export class SigmaPage {
   protected readonly blocked = signal<string | null>(null);
   protected readonly blockedId = signal("");
   protected picture(o: StellarObject, key: string): string | null {
-    const name = o.kind === "star" && key === "foundation" ? "star-foundation" : key;
+    const name = key === "foundation" && o.kind !== "planet" ? `${o.kind}-foundation` : key;
     return PICTURES.has(name) ? `pictograms/${name}.webp` : null;
   }
 

@@ -13,7 +13,7 @@ out of any fudge factor.
 
 Like `core_mass_fraction` and `core_density`, this is optional: a planet
 that doesn't model a core is still valid, and only the magnetic chain
-needs it. See [core_mass_fraction](/properties/Planet/core_mass_fraction.md).
+needs it. See [core_mass_fraction](../Planet/core_mass_fraction.md).
 
 ## How it's used here
 

@@ -1,4 +1,4 @@
-.PHONY: run install test test-packaging format rename venv dist publish publish-test
+.PHONY: run install test test-packaging format rename venv dist publish publish-test docs
 
 run:
 	venv/bin/python -m shamash -p
@@ -8,6 +8,9 @@ install:
 
 test:
 	venv/bin/python -m unittest discover -s tests -t .
+
+docs:
+	./scripts/copy_docs.sh
 
 test-packaging:
 	./scripts/test_packaging.sh
@@ -24,6 +27,7 @@ venv:
 
 dist:
 	rm -rf dist
+	./scripts/copy_docs.sh
 	uv build
 
 publish: dist

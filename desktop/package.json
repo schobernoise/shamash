@@ -6,9 +6,9 @@
   "author": "Fabian Schober",
   "main": "electron/main.mjs",
   "scripts": {
-    "predev": "node scripts/tokens.mjs",
+    "predev": "node scripts/tokens.mjs && node scripts/docs.mjs",
     "dev": "ng serve",
-    "prebuild": "node scripts/tokens.mjs",
+    "prebuild": "node scripts/tokens.mjs && node scripts/docs.mjs",
     "build": "ng build",
     "start": "electron .",
     "gen": "node scripts/generate.mjs",

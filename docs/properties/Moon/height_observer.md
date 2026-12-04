@@ -6,6 +6,6 @@ looking at the horizon: from there the planet hangs in the sky, and the star
 rises and sets once per orbit, since the moon is assumed tidally locked.
 
 Optional. A moon without one uses its planet's
-[`height_observer`](/properties/Planet/height_observer.md), so a world file
+[`height_observer`](../Planet/height_observer.md), so a world file
 only needs it for a differently sized observer. A human: roughly
 1.7-1.8 m.

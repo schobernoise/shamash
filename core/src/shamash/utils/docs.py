@@ -1,6 +1,18 @@
 import dataclasses
+import sys
+from pathlib import Path
 
 import shamash as sh
+
+
+def properties_directory() -> Path:
+    package = Path(sh.__file__).resolve().parent
+    checkout = package.parents[1]
+    if not getattr(sys, "frozen", False) and (checkout / "pyproject.toml").is_file():
+        pages = checkout.parent / "docs" / "properties"
+        if pages.is_dir():
+            return pages
+    return package / "docs" / "properties"
 
 
 def cite(source: dict) -> str:

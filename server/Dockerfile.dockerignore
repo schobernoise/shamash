@@ -1,5 +1,7 @@
 *
 !desktop
+!docs
+docs/paper
 !server/pyproject.toml
 !server/README.md
 !server/src

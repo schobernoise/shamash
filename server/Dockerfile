@@ -3,6 +3,7 @@ WORKDIR /desktop
 COPY desktop/package.json desktop/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY desktop ./
+COPY docs /docs
 RUN npm run build
 
 FROM python:3.12-slim AS build

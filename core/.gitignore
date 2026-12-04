@@ -231,3 +231,6 @@ __marimo__/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+
+# A build copy of ../docs/properties (scripts/copy_docs.sh); the pages are written in docs/
+/src/shamash/docs/

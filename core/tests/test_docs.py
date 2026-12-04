@@ -1,10 +1,9 @@
 import re
 import unittest
-from pathlib import Path
 
 import shamash as sh
 
-DOCS = Path(sh.__file__).parent / "docs" / "properties"
+DOCS = sh.utils.docs.properties_directory()
 
 
 def described_pages() -> set[str]:
@@ -31,8 +30,8 @@ class PropertyDocs(unittest.TestCase):
         self.assertEqual(written_pages() - described_pages(), set())
 
     def test_sidebar_links_exactly_the_pages(self):
-        sidebar = (DOCS / "_sidebar.md").read_text(encoding="utf-8")
-        linked = set(re.findall(r"\(/properties/([^)]+\.md)\)", sidebar))
+        sidebar = (DOCS.parent / "_sidebar.md").read_text(encoding="utf-8")
+        linked = set(re.findall(r"\(properties/([^)]+\.md)\)", sidebar))
         self.assertEqual(linked, written_pages())
 
 

@@ -5,3 +5,12 @@ release/
 packaging/server/
 src/styles/generated/
 public/docs/tokens.css
+public/docs/README.md
+public/docs/_sidebar.md
+public/docs/guides/
+public/docs/sources.md
+public/docs/app/
+public/docs/properties/
+public/docs/layers/
+public/docs/orogen/
+public/docs/server/

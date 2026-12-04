@@ -2,7 +2,7 @@
 
 # shamash-desktop
 
-shamash's frontend: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is the web frontend the server's image serves (it replaced `server/web` on 2026-11-19).
+shamash's frontend: Electron around an Angular UI, with [shamash-server](../server) as its backend process. The same build is the web frontend the server's image serves.
 
 ## Screenshots
 

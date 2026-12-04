@@ -70,7 +70,7 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `variants`      | each body's step folders                              | lists every step's variants, the chosen one, what it was made from, and any chosen variant made from an upstream one no longer chosen                                                                            |
 | `choose STEP N` |                                                       | the body's `map.yml` (`variants:`), and its channels relinked to the chosen variants                                                                                                                             |
 
-`build.sh` runs them all, plus `export.sh` and the QGIS and Blender scripts. `--new-variant` on terrain, climate, erosion, hydrology, deserts or networks first copies each body's chosen variant to the next number and chooses it, so the run leaves the old one as it was. [TUTORIAL.md](TUTORIAL.md) builds a planet step by step.
+`shamash map build` runs them all in order, with the Inkscape export and the QGIS and Blender scripts. The [command-line guide](../docs/guides/cli-guide.md) builds a planet step by step.
 
 **Files** in a map project
 
@@ -122,7 +122,7 @@ with sh.god.scope():
 
 ### Property documentation
 
-Every field and computed property carries a `description`, and each has a long-form page with formulas and sources under `src/shamash/docs/properties/<Type>/<name>.md`. The pages ship inside the package, so a server always hands out the pages for exactly the engine version it runs; shamash-server's web UI renders them. `make test` fails if a description has no page or a page documents nothing.
+Every field and computed property carries a `description`, and each has a long-form page with formulas and sources in the monorepo's [`docs/properties/<Type>/<name>.md`](../docs/properties). `make dist` copies them into the package (`scripts/copy_docs.sh`), and they ship inside it, so a server always hands out the pages for exactly the engine version it runs; shamash-server's web UI renders them. `make test` fails if a description has no page or a page documents nothing.
 
 ## Releases
 

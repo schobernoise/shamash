@@ -7,6 +7,8 @@ readonly PYTHON="$PWD/venv/bin/python"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+./scripts/copy_docs.sh
+
 echo "building the wheel"
 "$PYTHON" -m pip wheel --no-deps --no-cache-dir -w "$work/wheel" . >/dev/null
 "$PYTHON" -c "import zipfile, glob, sys; zipfile.ZipFile(glob.glob(sys.argv[1])[0]).extractall(sys.argv[2])" \
@@ -19,9 +21,8 @@ diff "$work/expected.yml" "$work/actual.yml"
 echo "  CLI output matches make run"
 
 echo "checking every property doc page shipped"
-diff <(cd src/shamash/docs && find . -name '*.md' | sort) \
-     <(cd "$work/installed/shamash/docs" && find . -name '*.md' | sort)
-echo "  $(find src/shamash/docs -name '*.md' | wc -l) pages, same as the checkout"
+diff -r ../docs/properties "$work/installed/shamash/docs/properties"
+echo "  $(find ../docs/properties -name '*.md' | wc -l) pages, identical to docs/properties"
 
 echo "checking the QGIS/Blender scripts shipped"
 diff <(cd src/shamash/apps && find . -name '*.py' | sort) \

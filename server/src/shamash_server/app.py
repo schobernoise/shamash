@@ -16,6 +16,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 FOLLOWERS_GRACE_SECONDS = 1
 
 
+def _property_docs() -> Path:
+    resolve = getattr(sh.utils.docs, "properties_directory", None)
+    return resolve() if resolve else Path(sh.__file__).parent / "docs" / "properties"
+
+
 def _respond(request: Request, status: int, body: dict) -> Response:
     media_type = srv.payload.media_type_out(request.headers.get("accept"))
     return Response(
@@ -105,7 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(srv.routes.router)
     app.mount(
         "/v1/docs/properties",
-        StaticFiles(directory=Path(sh.__file__).parent / "docs" / "properties"),
+        StaticFiles(directory=_property_docs()),
         name="property-docs",
     )
     if srv.settings.web_root:

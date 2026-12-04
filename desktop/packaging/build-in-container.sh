@@ -15,6 +15,8 @@ copy_source /src/naturedynamics naturedynamics
 for package in orogen core server desktop; do
     copy_source "/src/shamash/$package" "shamash/$package"
 done
+copy_source /src/shamash/docs shamash/docs
+/build/src/shamash/core/scripts/copy_docs.sh
 
 uv venv -q --managed-python --python 3.14 /build/venv
 uv pip install -q --python /build/venv/bin/python \

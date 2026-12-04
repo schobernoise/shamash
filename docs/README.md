@@ -8,7 +8,7 @@ shamash builds a world from physics: stars, planets and moons, and from them the
 - [Command-line guide](guides/cli-guide.md): one planet end to end with the `shamash` command line
 - The app's views: [solar system](app/solar-system.md), [stellar neighborhood](app/neighborhood.md), [galaxy](app/galaxy.md), [phases and snapshots](app/timeline.md), [convection wells](app/wells.md), [previews](app/previews.md), [export](app/export.md), [settings](app/settings.md)
 
-## What it computes
+## Computation
 
 - **Properties**: a page for every field and computed property of every object (Galaxy, Star, Planet, Moon, Orbit, Atmosphere, Biosphere, Magnetosphere, Tectonics) and the simulation settings, listed in the [sidebar](_sidebar.md). In the app, hover a property's name (with the "descriptions" toggle on) for a short summary and a link to its page.
 - **Map layers**: the settings of [tectonics](layers/tectonics.md), [terrain](layers/terrain.md), [climate](layers/climate.md), [erosion](layers/erosion.md), [hydrology](layers/hydrology.md), [deserts](layers/deserts.md), [networks](layers/networks.md) and [texture](layers/texture.md), with their sources
@@ -23,6 +23,3 @@ The physics is grounded in Artifexian's spreadsheet *The WorldSmith 8.00*, adapt
 - [The HTTP API](server/api.md) of shamash-server
 - Each package's README: [core](../core/README.md), [orogen](../orogen/README.md), [server](../server/README.md), [desktop](../desktop/README.md)
 
-## Where the files go
-
-`docs/` is the source. The builds copy from it: core packs `properties/` into its wheel (the server serves them at `/v1/docs/properties`), and desktop copies the pages into its build, where the docs viewer shows them.

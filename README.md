@@ -11,6 +11,8 @@
 
 Based on the great [Artifexian](https://www.artifexian.com/)'s Work "The Worldsmith". I wanted to continue his journey.
 
+Have a look at the [docs](docs/README.md).
+
 ## Parts
 
 | Directory             | Package                                                                    | Description                                                   |

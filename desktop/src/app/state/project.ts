@@ -49,6 +49,11 @@ export class ProjectState {
   private readonly etag = signal<string | null>(null);
   private readonly saved = signal<Envelope | null>(null);
   private discarding = false;
+  // The stream reports world.yml up to a second late, so right after our own
+  // save it still carries the old ETag; only a value it has not reported
+  // before is a change on disk (round 0.3: the stale one reloaded the world
+  // several times after every autosave and cleared the History).
+  private seenOutside: string | null = null;
 
   readonly dirty = computed(() => this.world.draft() !== this.saved());
 
@@ -65,7 +70,9 @@ export class ProjectState {
     effect(() => {
       const outside = this.watch.fingerprint()?.world;
       const [known, busy, conflict] = [this.etag(), this.busy(), this.conflict()];
-      if (!outside || !known || busy || outside === known || outside === conflict) return;
+      if (!outside || !known || busy || outside === this.seenOutside) return;
+      this.seenOutside = outside;
+      if (outside === known || outside === conflict) return;
       untracked(() => (this.dirty() ? this.conflict.set(outside) : this.reload().catch((error: Error) => this.world.failure.set(error))));
     });
   }

@@ -1,4 +1,4 @@
-# Building a planet
+# CLI Guide
 
 This tutorial builds one planet end to end with the `shamash` command line. shamash generates or reads its tectonic plates and turns them into mountains, ocean floor, a climate, rivers, deserts and cities. You paint the surface over that, and get:
 

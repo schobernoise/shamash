@@ -1,42 +1,49 @@
 # Building a planet
 
-This tutorial builds one planet end to end. You draw its tectonic plates, and shamash turns them into mountains, ocean floor and a climate. You paint the surface over that, and get:
+This tutorial builds one planet end to end with the `shamash` command line. shamash generates or reads its tectonic plates and turns them into mountains, ocean floor, a climate, rivers, deserts and cities. You paint the surface over that, and get:
 
-- an **Inkscape** template per body, where you paint;
-- a **QGIS** project per body, on that body's own coordinate reference system, with the plates, terrain and climate as layers;
-- a **Blender** scene of the planet and its moons, lit by its star and animated over one orbit of the outermost moon.
+- an **Inkscape** template per body, where you paint (or a **Photoshop** document, see step 9);
+- a **QGIS** project per body, on that body's own coordinate reference system, with every step as a layer group;
+- a **Blender** file of the solar system, the planet and its moons, lit by its star and animated.
+
+The desktop app (`desktop/` in this repository) drives the same steps with buttons and previews; everything here is what it runs underneath.
 
 ```
-my-world.yml ─> map init ─> QGIS: draw plates ─> map tectonics ─> map terrain ─> map climate
-                                                                      │               │
-                     Inkscape: paint over the DEM <── height channel ─┘     QGIS: Köppen, rain, winds
-                              │
-                         export.sh ─> map georeference ─> QGIS project, Blender scene
+world.yml ─> map init ─> map plates (or draw in QGIS) ─> map tectonics ─> map terrain ─> map climate
+                                                                              │
+             map erosion ─> map hydrology ─> map deserts ─> map networks ─> map texture
+                                                                              │
+             Inkscape: paint over the texture and the DEM <───────────────────┘
+                     │
+                  map build --layers ─> map.png and channels ─> QGIS projects, Blender scene
 ```
 
-shamash never runs Inkscape, QGIS or Blender itself. It writes data plus a small script for each application, and you run the script. That keeps shamash free of three heavy dependencies, and you can read every script before it touches anything. `build.sh` in every project runs the whole chain in one go; the steps below show what it does, one at a time.
+shamash never runs Inkscape, QGIS or Blender for you unless you ask: it writes data and a small script for each application. `shamash map build` runs the whole chain, those scripts included, in one go; the steps below show what it does, one at a time.
 
 ## What you need
 
 | | Verified with | Notes |
 |---|---|---|
-| shamash-core | branch `feature/tectonics` | brings naturedynamics and shamash-orogen (plates, terrain, climate) |
-| QGIS | 4.2.2 | with its Python bindings, to draw plates and look at the results |
-| Inkscape | 1.4.4 | on `PATH` as `inkscape`, to paint and export |
-| Blender | 5.2 | **5.0 or newer**, for the 3D scene |
+| shamash-core | 2026.11.0 | brings naturedynamics and shamash-orogen (plates, terrain, climate, rivers, deserts, cities) |
+| QGIS | 4.4.0 | with its Python bindings, to draw plates and areas and to look at the results |
+| Inkscape | 1.4.4 | to paint and export |
+| Blender | 5.3 | **5.0 or newer**, for the 3D scene |
 | GDAL | 3.13 | optional, for checking georeferencing with `gdalinfo` |
+
+`map build` finds Inkscape, QGIS's Python and Blender on `PATH`, or where `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point.
 
 ## 0. See it working first
 
-With the seed world, `map init` starts from real data: NASA's Blue Marble for March, NOAA's ETOPO elevations, NASA's night lights and clouds, Natural Earth's lakes and NASA's Moon kit. One script then builds everything:
+Without a world file, `map init` starts from the seed world and real data: NASA's Blue Marble for March, NOAA's ETOPO elevations, NASA's night lights and clouds, Natural Earth's lakes and NASA's Moon kit (about 18 MB, downloaded once and cached). One command then builds everything:
 
 ```bash
 shamash map init earth earth-sample
-./earth-sample/build.sh
-blender earth-sample/blender/scene.blend
+cd earth-sample
+shamash map build
+blender blender/scene.blend
 ```
 
-`earth-sample/ATTRIBUTION.md` credits each source. Nothing is drawn in its tectonics, so `build.sh` skips plates, terrain and climate with a warning each; everything else works. For your own world, start at step 1.
+`ATTRIBUTION.md` credits each source. No plates exist yet, so `map build` skips tectonics, terrain, climate and everything after them with a warning each; the export, QGIS and Blender still work, on the real Earth's pictures. For your own world, start at step 1.
 
 ## 1. A world
 
@@ -45,17 +52,20 @@ shamash new my-world.yml          # a copy of the seed world: Sol, Earth and the
 shamash -w my-world.yml -p        # everything it computes from that
 ```
 
-Edit `my-world.yml` into your world: the star's mass and age, the planet's mass, density, distance, day length, atmosphere. `shamash -w my-world.yml` alone loads it and says nothing if it is valid, and names the field if it is not. `shamash create` adds bodies without editing YAML by hand:
+Edit `my-world.yml` into your world: the star's mass and age, the planet's mass, density, distance, day length, atmosphere. `shamash -w my-world.yml` alone loads it and says nothing if it is valid, and names the field if it is not. Three verbs change it without editing YAML by hand:
 
 ```bash
-shamash create Moon earth -w my-world.yml     # asks for what it needs
+shamash create Moon earth -w my-world.yml             # asks for what it needs
+shamash set earth --set axial_tilt=23.4:deg -w my-world.yml
+shamash delete earth_moon_1 -w my-world.yml
 ```
 
-Three fields matter most for what follows:
+Four things matter most for what follows:
 
 - **`axial_tilt`** of the planet: places the tropics and polar circles on the map, tilts the globe in Blender, and gives the climate its seasons. Without one, shamash warns and draws no circles, an upright globe and a climate without seasons.
-- **`greenhouse_effect`**: the atmosphere's effective emissivity, so *lower is warmer* (Earth 0.615). It sets the planet's temperature, and the climate model keeps its global mean.
+- **The atmosphere**: its pressure and its water vapour, CO₂ and methane set the greenhouse effect, and with it the planet's temperature. The climate model keeps that global mean. `shamash solve earth --mean-temperature 15:C --free semi_major_axis -w my-world.yml` moves one input (`albedo_bond`, `mass` or `semi_major_axis`) until the planet reaches a temperature.
 - **`albedo_bond`**: how much starlight the planet reflects (Earth 0.306).
+- **A `Tectonics` companion** on the planet (the seed world's Earth has one): its mantle is what `map plates` breaks into plates. `shamash create Tectonics earth -w my-world.yml` adds one, with Earth's mantle as the default.
 
 ## 2. Start a map project
 
@@ -64,50 +74,50 @@ shamash map init earth earth-map -w my-world.yml
 cd earth-map
 ```
 
-`earth` is the planet's id in the world file. This creates:
+`earth` is the planet's id in the world file. A project is a folder, and every map command from here on runs inside it, so it needs no directory argument:
 
 ```
 earth-map/
-  map.yml             which world, which bodies, their sizes, elevation ranges and settings
-  export.sh           exports everything QGIS and Blender read, through Inkscape
-  build.sh            runs every step below in order
-  earth/map.svg       10000 x 5000 px; earth_moon_1/map.svg, 4096 x 2048 px, for each moon
+  world.yml                the world, copied in: the project's own from now on
+  earth/
+    map.yml                this body's sizes, elevation range and every step's settings
+    inkscape/map.svg       10000 x 5000 px, where you paint
+  earth_moon_1/
+    map.yml
+    inkscape/map.svg       4096 x 2048 px, for each moon
 ```
 
-`--width` and `--moon-width` set the long edge in pixels, `--major` and `--minor` the grid spacing in degrees (30° and 10°). `map.yml` names the world file relative to the project, so the project can move, and every later `shamash map ...` reloads that world on its own; `-w` is refused there. From now on every map command runs in the project directory, so it needs no directory argument.
+`--width` and `--moon-width` set the long edge in pixels, `--major` and `--minor` the grid spacing in degrees (30° and 10°). Edit `world.yml` inside the project from now on; `-w` is refused in a project, since the project already has its world.
 
-Every template is **equirectangular**: longitude −180° to +180° left to right, latitude +90° to −90° top to bottom, the same number of degrees per pixel both ways. Sphere UV mapping and GIS reprojection both expect that. The poles look stretched; QGIS shows them undistorted (step 9).
+Every template is **equirectangular**: longitude −180° to +180° left to right, latitude +90° to −90° top to bottom, the same number of degrees per pixel both ways. Sphere UV mapping and GIS reprojection both expect that. The poles look stretched; QGIS shows them undistorted (step 11).
 
-Run the whole chain once, so QGIS has a project to draw in:
+**Settings** live in each body's `map.yml`, one section per step (`tectonics`, `terrain`, `climate`, `erosion`, `hydrology`, `deserts`, `networks`, `texture`, plus `camera` and `observer` for Blender). Edit them by hand, or:
 
 ```bash
-./build.sh
+shamash map set --set terrain.resolution=0.5      # the planet's map.yml
+shamash map set --body earth_moon_1 --set camera.distance=4
 ```
 
-It warns that nothing is drawn yet and that `map.png` is blank, and builds `qgis/earth.qgz` anyway. GDAL also prints `ERROR 1: map.png, band 1: Failed to compute statistics, no valid pixels found`, three lines per body: that is QGIS looking at the empty map, and harmless.
+A refused value leaves the file as it was, and comments you wrote in it survive.
 
-## 3. Draw the tectonic plates
+## 3. Tectonic plates
 
-**Or generate them.** `shamash map plates` makes phase 1 from the planet's `Tectonics`: plates broken out of a mantle convection flow, one arrow per plate over the timeline, and continents gathered over the sinking mantle. The seed world has Earth's; `shamash create Tectonics earth -w my-world.yml` adds one to yours, with Earth's mantle as the default. Then rebuild, and QGIS opens with the three layers below already filled, to edit like a drawing:
+**Generate them:**
 
 ```bash
 shamash map plates
-./build.sh
 ```
 
-`tectonics: {seed: 0, resolution: 1.0}` in `map.yml` picks the layout and the grid it is computed on, in degrees. `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning. A small plate that spins about a pole inside itself gets an arrow from its centre: that moves the plate but loses the spin, and `map plates` says how many there are.
+This makes phase 1 from the planet's `Tectonics`: plates broken out of a mantle convection flow, each moving with its own direction, speed and spin, and continents gathered over the sinking mantle. On the seed world at 1°, it takes two seconds and gives 53 plates (16 large) and 16 continents on 29% of the surface. `tectonics: {seed, resolution}` in `map.yml` picks the layout and the grid it is computed on, in degrees, and `duration` and `step` the timeline in millions of years (200 and 10). `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning.
 
-To draw them by hand instead:
-
-Open `qgis/earth.qgz`. The group **tectonics phase-1 / drawn** has three layers in `earth/tectonics/phase-1/plates.gpkg`, on the planet's own latitude and longitude:
+**Or draw them**, or edit the generated ones. Build the QGIS project (step 11) and open `earth/qgis/earth.qgz`. The group **tectonics phase-1 / drawn** has two layers in `earth/tectonics/phase-1/plates.gpkg`, on the planet's own latitude and longitude:
 
 | Layer | Draw | Fields |
 |---|---|---|
-| **plates** | polygons that together cover the globe, without gaps or overlaps | `name`, and `plate_id` if you want to choose it (otherwise 101, 102, ... in drawing order) |
-| **motion** | one line per moving plate, from where a point of it is at the start of the timeline to where it ends up | `plate_id`, or leave it empty and start the line inside the plate |
+| **plates** | polygons that together cover the globe, without gaps or overlaps | `name`; `plate_id` if you want to choose it; the motion as `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above), all at the plate's centre. Empty means the plate stands still |
 | **continents** | polygons of continental crust, anywhere: they ride on the plates they lie on | `name` |
 
-The timeline is `tectonics: {duration: 200, step: 10}` in `map.yml`, in millions of years: the drawing is the planet 200 Myr ago, and each arrow is where its plate goes until the present. A plate without an arrow stands still.
+QGIS labels every moving plate with its motion. The drawing is the planet `duration` Myr ago; each plate's motion carries it to the present. A generated phase also has a hidden **generated** group beside it, holding what `map plates` made, for comparison.
 
 Use snapping (*Project → Snapping Options*, snap to vertices and segments) so neighbouring plates share their edges. Small slivers where they don't meet exactly are fixed for you; larger gaps and overlaps are listed when you reconstruct.
 
@@ -121,31 +131,25 @@ Save the edits (the pencil icon).
 shamash map tectonics
 ```
 
-Each arrow becomes a rotation about an Euler pole. The plates are turned step by step, and the continents are carried along. The report says how well the drawing tiles the globe:
+Each plate's motion becomes a rotation about an Euler pole. The plates are turned step by step, and the continents are carried along. The report says how well the plates tile the globe:
 
 ```
-slivers along shared edges resolved: 1.02% of the surface where plates overlapped, 0.21% where none reached
+slivers along shared edges resolved: 0.00% of the surface where plates overlapped, 0.00% where none reached
 as drawn (200 Ma) the plates overlap on 0.00% of the surface and leave 0.00% uncovered
-at 0 Ma the plates overlap on 24.26% of the surface and leave 24.26% uncovered
+at 0 Ma the plates overlap on 32.83% of the surface and leave 32.78% uncovered
 ```
 
-As drawn, both should be 0%. If not, the lines below the report name each overlap or gap, its plates and their feature ids, and where it is. A large overlap is usually an edge wider than 180°. At 0 Ma, plates that converged overlap and plates that diverged leave gaps, by the same area. That is the tectonics.
+As drawn, both should be 0%. If not, the lines below the report name each overlap or gap, its plates and their feature ids, and where it is. A large overlap is usually an edge wider than 180°. At 0 Ma, plates that converged overlap and plates that diverged leave gaps, by the same area. That is the tectonics. Rebuild the QGIS project, and the group **tectonics phase-1 / reconstructed** has the plates and continents every 10 Myr. To look at it in GPlates instead, open the files `map tectonics` names at the end of its output.
 
-To see the result, rebuild the QGIS project:
-
-```bash
-shamash map qgis && QT_QPA_PLATFORM=offscreen python3 qgis/build_project.py --overwrite
-```
-
-The group **tectonics phase-1 / reconstructed** has the plates and continents every 10 Myr; 0 Ma is shown. To look at it in GPlates instead, open the files `map tectonics` names at the end of its output.
-
-**Chapters.** A world's history can come in phases: a supercontinent, then its breakup.
+**Phases.** A world's history can come in chapters: a supercontinent, then its breakup.
 
 ```bash
 shamash map next-phase
 ```
 
-This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged. Rebuild the QGIS project, and phase 2's plates and continents are drawn already. Add its arrows and run `map tectonics` again. **Draw arrows in every phase you build terrain from**: `map terrain` reads only the latest phase, and a phase whose plates stand still has no collisions, so its world comes out nearly flat. Only the latest phase is editable. Change `tectonics.duration` in `map.yml` before reconstructing a phase to give it its own length.
+This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged, every plate still moving as it did. Change the plates' motion in QGIS and run `map tectonics` again. Only the latest phase is editable. Change `tectonics.duration` before reconstructing a phase to give it its own length.
+
+**Snapshots.** The end of each phase is a snapshot of the planet, and everything from step 5 on is built per snapshot, into `earth/<step>/snapshot-N/`. By default that is the latest phase's; `--snapshot N` on any later step builds for the end of phase N instead. Building a step again for the same snapshot replaces it.
 
 ## 5. Terrain
 
@@ -153,7 +157,7 @@ This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps cl
 shamash map terrain
 ```
 
-shamash-orogen turns the latest phase into a global elevation map, `earth/terrain/dem.png`, 0.1° per pixel by default (`terrain: {resolution, seed}` in `map.yml`). It takes about two minutes. It contains:
+shamash-orogen turns the reconstruction into a global elevation map, `earth/terrain/snapshot-1/dem.png`, at 0.1° per pixel by default (`terrain.resolution`; 0.5° takes seconds, 0.1° about five minutes). It contains:
 
 - ocean floor from the age of the crust: shallow at the ridges, deep where it is old;
 - mountain ranges and plateaus where continents collided;
@@ -161,7 +165,9 @@ shamash-orogen turns the latest phase into a global elevation map, `earth/terrai
 - rifts where plates pulled apart;
 - fractal detail, rougher in the mountains, and relief scaled to the planet's gravity.
 
-QGIS shows it in a **terrain** group, coloured and hillshaded. In Inkscape it is at the bottom of the **height** layer, under anything you paint there.
+A phase starts geologically fresh: the terrain is built from its present alone, so a phase whose plates stand still comes out nearly flat. In Inkscape the DEM is at the bottom of the **height** layer, under anything you paint there.
+
+Two settings change where the land is. `terrain.continents: 1` takes the land from your own drawing in `earth/continents.gpkg` (a layer at the top of QGIS) instead of the reconstruction, while the mountains still rise where the plates converge. `terrain.seed` rolls different detail.
 
 ## 6. Climate
 
@@ -169,7 +175,7 @@ QGIS shows it in a **terrain** group, coloured and hillshaded. In Inkscape it is
 shamash map climate
 ```
 
-shamash-orogen's climate model runs on `dem.png` and the world, in seconds on a 1° grid (`climate: {resolution}` in `map.yml`):
+shamash-orogen's climate model runs on the DEM and the world, in under a minute on a 1° grid (`climate.resolution`):
 
 1. It takes the star's light over the planet's year, season by season.
 2. It warms land and sea at their own pace and spreads heat towards the poles, moister air carrying more.
@@ -178,26 +184,62 @@ shamash-orogen's climate model runs on `dem.png` and the world, in seconds on a 
 5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
 6. It classifies every land cell by Köppen–Geiger.
 
-It writes into `earth/climate/`, and QGIS shows them in a **climate** group: the Köppen classes, mean temperature, precipitation, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
+It writes grids and pictures into `earth/climate/snapshot-1/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
 
-It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold; Europe's mild west is milder than without the currents, but still cooler than the real one. A planet without `axial_tilt` gets no seasons.
+It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by a fraction of a degree; the result is usable.
 
-## 7. Paint in Inkscape
+## 7. Erosion, rivers, deserts and cities
 
-Open `earth/map.svg`. The Layers panel (Ctrl+Shift+L) shows, bottom to top:
+```bash
+shamash map erosion
+shamash map hydrology
+shamash map deserts
+shamash map networks
+```
+
+Each reads what the steps before it made:
+
+- **Erosion** carves the terrain by rivers and glaciers over `erosion.duration` Myr (2 in a new project; 0 turns it off) and deposits the sediment. It writes an eroded DEM, which everything after it reads, and then **builds the climate again** on the eroded relief.
+- **Hydrology** routes the water: rivers with their discharge and Strahler order, lakes, terminal lakes and salt flats. `hydrology.river_discharge` (m³/s) is how big a stream must be to count as a river. The rivers and lakes go into the **water** channel.
+- **Deserts** finds the sand seas on the arid land and the dunes its winds would build, drawn on a locked guide layer.
+- **Networks** places `networks.cities` cities by how well their land would feed them, sizes them by Zipf's law from `networks.largest`, and connects them with highways, roads, tracks and sea lanes. Their lights go into the **night** channel. Cities you put in `earth/networks/cities.gpkg` (with a `name` and a `population`) are kept where they are.
+
+**Areas.** Draw polygons in `earth/areas.gpkg` (the **areas** layer at the top of QGIS, labelled with its feature id), and terrain, erosion, hydrology, deserts and networks can work inside one of them only, leaving everything outside as it was:
+
+```bash
+shamash map terrain --area 2                 # this run only, inside feature 2
+shamash map set --set hydrology.area=2       # every run, until set back to 0
+```
+
+Rerun the later steps for an area whose terrain changed: an area run only replaces its own layer.
+
+## 8. Texture
+
+```bash
+shamash map texture
+```
+
+The texture colours the whole planet from its climate, height and water, with noise and hillshading: sand in the deserts, green forest belts, rock and ice on the high and polar land, pale shelves and dark deep sea. It is a starting point, not science. `texture: {seed, noise, shading, azimuth, saturation}` tunes it. It becomes the bottom layer of the painting, so whatever you don't paint over shows the texture.
+
+## 9. Paint in Inkscape
+
+Open `earth/inkscape/map.svg`. The Layers panel (Ctrl+Shift+L) shows, bottom to top:
 
 | Layer | Who owns it | What it is for |
 |---|---|---|
+| **shamash: texture** | shamash, locked | the texture from step 8, the base of the painting |
 | **surface** | you | the colours of the ground: land, sea, ice, deserts. Add as many layers of your own as you like |
-| **height** | you, hidden | elevation as grey, with the terrain's `dem_8bit.png` at the bottom |
-| **water** | you, hidden | lakes above sea level, in any colour; only *where* matters |
-| **night** | you, hidden | city lights, in the colour they should glow |
+| **height** | you, hidden | elevation as grey, with the DEM at the bottom |
+| **water** | you, hidden | lakes and rivers, in any colour; only *where* matters. The generated ones are at the bottom |
+| **night** | you, hidden | city lights, in the colour they should glow, over the generated ones |
 | **clouds** | you, hidden | clouds, usually white; transparency counts |
-| **shamash: tectonics** | shamash, locked | the latest phase's plates and continents at the present, to paint coastlines along |
-| **shamash: grid** | shamash, locked | graticule, tropics and polar circles |
+| **shamash: grid** | shamash, locked | graticule, tropics and polar circles, auroral ovals |
 | **shamash: orbits** | shamash, locked | where each moon stands overhead over the Blender loop |
+| **shamash: tectonics** | shamash, locked | the plates and continents at the present, to paint coastlines along |
+| **shamash: deserts** | shamash, locked | sand seas and dune crests |
+| **shamash: networks** | shamash, locked | cities, highways, roads, tracks and sea lanes |
 
-The channel layers start hidden so they don't cover your surface; show the one you're working on. They export separately either way. **shamash's layers are locked** and `shamash map refresh` replaces them; hide them if they're in the way, and hiding survives.
+The channel layers start hidden so they don't cover your surface; show the one you're working on. They export separately either way. **shamash's layers are locked** and every step that draws them replaces them; hide them if they're in the way, and hiding survives. The guide layers (grid, orbits, tectonics, deserts, networks) never reach the export; the texture does.
 
 **Height** is grey from black to white over the body's elevation range in `map.yml`, by default −11200 m to +9200 m, 80 m per grey step:
 
@@ -209,35 +251,36 @@ The channel layers start hidden so they don't cover your surface; show the one y
 
 Paint over the DEM to change it: lighter is higher. **Height is also where the oceans are**: on a body with `ocean: true` in `map.yml` (by default every body with an atmosphere), everything at or below sea level is sea. Inkscape renders at 8 bits, so heights come in 80 m steps whatever you paint with. To change the range, edit `elevation:` in `map.yml` and run `shamash map refresh`.
 
-Close the SVG in Inkscape, or save it, before `shamash map refresh` or `map terrain`: Inkscape doesn't notice a file changing under it, and saving afterwards would overwrite shamash's change. `map.svg.bak` holds the version from before.
+Save and close the SVG in Inkscape before a step that redraws it: Inkscape doesn't notice a file changing under it, and saving afterwards would overwrite shamash's change. `map.svg.bak` beside it holds the version from before.
 
-## 8. Export and georeference
+**Photoshop instead.** With `painter: photoshop` in a body's `map.yml`, `shamash map refresh` writes `earth/photoshop/map.psd` with the same layers (texture, height, water, night, clouds and a grid, shamash's named "… (shamash)"), and the export reads it instead of the SVG. Your own layers are never touched. It is verified with GIMP and Krita, not yet with Photoshop itself.
+
+## 10. Export and georeference
 
 ```bash
-./export.sh
-shamash map georeference
+shamash map build --steps export georeference
 ```
 
-`export.sh` runs Inkscape once per file and writes beside each SVG `map.png` (everything you painted, without shamash's layers and the channels), `height.png` (16-bit grey, unpainted ground at sea level) and `water.png`, `night.png`, `clouds.png`. It hides and shows layers in Inkscape's memory only; your SVG is not changed. Don't use Inkscape's Export dialog: it includes the grid and exports unpainted height as white, the *highest* elevation.
+The export runs Inkscape once per body whose drawing is newer than its PNGs, and writes into `earth/`: `map.png` (everything you painted, the texture included, without shamash's guide layers and the channels), `height.png` (16-bit grey, unpainted ground at sea level) and `water.png`, `night.png`, `clouds.png`. It hides and shows layers in Inkscape's memory only; your SVG is not changed. Don't use Inkscape's Export dialog: it includes the grid and exports unpainted height as white, the *highest* elevation.
 
-`georeference` writes two small files beside each PNG that GDAL and QGIS read: `map.pgw`, where the image lies on the body's sphere, and `map.png.aux.xml`, its coordinate reference system, and for `height.png` the scale from grey to metres. Rerun it when a PNG's size changes or a channel is exported for the first time. To check:
+`georeference` writes two small files beside each PNG that GDAL and QGIS read: `map.pgw`, where the image lies on the body's sphere, and `map.png.aux.xml`, its coordinate reference system, and for `height.png` the scale from grey to metres. To check:
 
 ```bash
 gdalinfo earth/map.png        # corners at 180°W/90°N and 180°E/90°S
 ```
 
-## 9. QGIS
+## 11. QGIS
 
 ```bash
 shamash map qgis
-QT_QPA_PLATFORM=offscreen python3 qgis/build_project.py --overwrite
+QT_QPA_PLATFORM=offscreen python3 earth/qgis/build_project.py --overwrite
 ```
 
-The second line needs QGIS's Python: on Arch the system `python3`, elsewhere the one bundled with QGIS (set `QGIS_PYTHON` for `build.sh`). From QGIS's Python console: `p = "/abs/path/qgis/build_project.py"; exec(open(p).read(), {"__file__": p})`.
+The second line needs QGIS's Python: on Arch the system `python3`, elsewhere the one bundled with QGIS (set `QGIS_PYTHON` for `map build`). From QGIS's Python console: `p = "/abs/path/earth/qgis/build_project.py"; exec(open(p).read(), {"__file__": p})`.
 
-It writes `qgis/earth.qgz` and one per moon: a planet and its moon are different spheres. Each has the body's `map.png` as a basemap on its own CRS, and the tectonics, terrain and climate groups. Your drawn plates live in `plates.gpkg`, not in the `.qgz`, so rebuilding never loses them. Every projection shamash knows is saved as a user-defined CRS in your QGIS profile: geographic, equirectangular (seam at 180° or at 0°), north and south polar, sinusoidal, Mollweide and transverse Mercator.
+Each body gets its own project, `earth/qgis/earth.qgz` and one per moon: a planet and its moon are different spheres. Each has the body's `map.png` as a basemap on its own CRS, and a group per step: tectonics (drawn, generated, reconstructed, convection), terrain, climate, erosion, hydrology, deserts and networks. At the top are the layers you draw in: areas, continents and fixed cities. They and your plates live in GeoPackages, not in the `.qgz`, so rebuilding never loses them. Layers shamash wrote reload by themselves every 5 seconds, so a rebuilt step shows in an open QGIS; a new group needs the project reopened. Every projection shamash knows is saved as a user-defined CRS in your QGIS profile: geographic, equirectangular (seam at 180° or at 0°), north and south polar, sinusoidal, Mollweide and transverse Mercator.
 
-## 10. Blender
+## 12. Blender
 
 ```bash
 shamash map blender
@@ -247,27 +290,35 @@ blender blender/scene.blend
 
 **Keep `--python-exit-code 1`**: without it Blender reports success even when the script fails.
 
-- **The moment**: the planet's vernal equinox, at true scale, one Blender unit per planet radius.
-- **Light**: the star's real colour, angular size and brightness, with exposure adapted the way an eye would, so a world around a dim red star looks as bright as Earth, only redder.
-- **Surface**: `map.png` over a grey of the albedo, with height as relief, glossy oceans below sea level, city lights on the night side, clouds 10 km up, and an atmosphere glowing at the limb in its computed sky colour.
-- **Motion**: 240 frames at 24 fps over one orbit of the outermost moon, with the moon on its real orbit and the planet at its real day length.
-- **Cameras**: *close*, *wide*, and one *locked* to each body. Place them under `camera: {lat, lon, distance}` in `map.yml`.
+`scene.blend` holds several scenes; pick one in the scene selector at the top:
 
-Every body also has a scene *observer on Earth*: someone standing there (`observer: {lat, lon, azimuth}` in `map.yml`) watching one of its days, with a physical sky. Render a moment with `blender -b blender/scene.blend -S "observer on Earth" -f 5431`; `-S` picks the scene.
+- **solar system Sol** (one per star, the one the file opens on): the orbits, the habitable zone in green, the frost line, the asteroid and Kuiper belts when there is a gas giant, and a label on every planet. Distances are compressed (their square root) and the planets enlarged, so it fits a screen.
+- **The planet and its moons**, at true scale, one Blender unit per planet radius, at the planet's vernal equinox. The star has its real colour, angular size and brightness, with exposure adapted the way an eye would, so a world around a dim red star looks as bright as Earth, only redder. The surface is `map.png` over a grey of the albedo, with height as relief, glossy oceans below sea level, city lights on the night side, clouds 10 km up and an atmosphere glowing at the limb in its computed sky colour. 240 frames at 24 fps cover one orbit of the outermost moon. Cameras: *close*, *wide*, and one *locked* to each body, placed by `camera: {lat, lon, distance}` in its `map.yml`.
+- **observer on Earth** (one per body): someone standing there (`observer: {lat, lon, azimuth}` in `map.yml`) watching one of its days, with a physical sky. Render a moment with `blender -b blender/scene.blend -S "observer on Earth" -f 5431`.
 
-Rebuilding `scene.blend` starts from scratch; keep your own Blender work in a separate `.blend` that links from it.
+The planet's scenes need exactly one mapped planet. Rebuilding `scene.blend` starts from scratch; keep your own Blender work in a separate `.blend` that links from it.
 
-## 11. The loop: change something, see it everywhere
+## 13. The loop: change something, see it everywhere
+
+```bash
+shamash map build                    # everything, in order
+shamash map build --layers           # only the export, georeferencing, QGIS and Blender
+shamash map build --steps terrain climate
+```
+
+`map build` runs tectonics, refresh, terrain, climate, erosion, hydrology, deserts, networks, the export (only where the drawing is newer than its PNGs), georeference, QGIS and Blender, announcing each as `[n/steps]`, and stops at the first that fails. It does not run `map plates`, which would replace your plates. It rebuilds the `.qgz` files and `scene.blend` from scratch.
 
 | You changed | Run |
 |---|---|
-| a painted layer | `./export.sh`: QGIS and Blender read the PNGs, so reopening shows it (Blender: *Image → Reload*) |
-| a channel, exported for the first time | `shamash map georeference`, then `shamash map blender` and the Blender script |
-| plates or arrows | `shamash map tectonics`, `map refresh` (the guide layer), `map terrain`, `map climate` |
-| the world (tilt, star, day length, a moon) | `./build.sh` |
-| shamash itself, after an update | `shamash map refresh`, then `./build.sh` |
+| a painted layer | `map build --layers`; Blender then needs *Image → Reload*, QGIS reloads by itself |
+| plates or their motion | `map build` |
+| a step's settings in `map.yml` | `map build --steps` with that step and the ones after it, or `map build` |
+| the world (tilt, star, day length, a moon) | `map build` |
+| shamash itself, after an update | `map build` |
 
-`./build.sh` runs, in order: `map tectonics`, `map refresh`, `map terrain`, `map climate`, `export.sh`, `map georeference`, `map qgis` with its script, `map blender` with its script. It rebuilds the `.qgz` files and `scene.blend` from scratch, and uses the same shamash that created the project.
+**Previews.** `shamash map preview tectonics` (or `terrain`, `climate`, `hydrology`, `deserts`, `networks`, `texture`) runs that step and whatever it needs at a coarse resolution into a `preview/` folder, in seconds, without touching what is built.
+
+**Taking it elsewhere.** `shamash map export qgis --to ~/out` copies a body's QGIS project with every file it names, so the folder opens on its own; `blender`, `inkscape`, `photoshop` and `png` work the same way. `--body`, `--snapshot` and `--overwrite` as usual.
 
 ## When something looks wrong
 
@@ -275,15 +326,20 @@ Rebuilding `scene.blend` starts from scratch; keep your own Blender work in a se
 |---|---|
 | `map tectonics` lists a large overlap as drawn | an edge wider than 180° of longitude, read the short way round; add a vertex in its middle |
 | `map tectonics` lists gaps "no plate" | the plates don't cover the globe there; snap the neighbours together |
-| `map terrain` or `map climate` does nothing but warn | nothing reconstructed yet (`map tectonics`), or no `dem.png` yet (`map terrain`) |
+| A step does nothing but warn | the step before it hasn't run: the warning names it |
+| `map plates` warns about the world | the planet has no `Tectonics`, or lacks the core fields its mantle needs; the warning names them |
 | The climate has no seasons | the planet has no `axial_tilt` in the world file |
-| Height is at the maximum where you painted nothing | the PNG came from Inkscape's Export dialog, not `export.sh` |
-| The grid shows on the Blender globe | same: export with `export.sh` |
-| A moon is plain grey in Blender | its `map.png` doesn't exist yet; export, then rebuild |
-| QGIS puts the map in the wrong place | `shamash map georeference` hasn't run since the export |
+| The terrain is nearly flat | the latest phase's plates stand still: give them a speed |
+| Rivers run through the sea after an area run | the terrain changed in that area; rerun hydrology, deserts and networks for it |
+| Height is at the maximum where you painted nothing | the PNG came from Inkscape's Export dialog, not `map build` |
+| The grid shows on the Blender globe | same: export with `map build` |
+| A moon is plain grey in Blender | nothing painted on it yet; paint, then `map build --layers` |
+| QGIS puts the map in the wrong place | `map build --steps georeference` hasn't run since the export |
 | `build_project.py` says "not georeferenced" | same |
 | The Blender build "succeeded" but nothing changed | it refused to overwrite and `--python-exit-code 1` was missing |
-| `georeference` says a `map.png` is blank | nothing painted outside shamash's layers and the channels |
+| `georeference` says a `map.png` is blank | nothing painted outside shamash's layers and the channels, and no texture yet |
 | `georeference` says a PNG is "not 2:1" | the drawing was exported instead of the page |
+| `-w` is refused in a project | a project reads its own `world.yml`; edit that one |
+| QGIS prints `ERROR 1: map.png, band 1: Failed to compute statistics` | QGIS looking at an empty map; harmless |
 | Blender prints `No module named 'cattrs'` and `already registered` tracebacks, and the scene builds anyway | Blender's own extensions add-on is missing a dependency of the distribution's package (seen on Arch); not shamash's |
 | QGIS treats a near-Earth-sized world as Earth | PROJ guesses the body from the radius; 6,330–6,423 km looks like Earth to it |

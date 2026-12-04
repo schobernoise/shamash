@@ -1,6 +1,11 @@
+<p align="center">
 <img src="desktop/public/logo.png" alt="shamash" width="240">
+<h2  align="center">Physically accurate worldbuilding.</h2>
+<p  align="center">
+<img  src="desktop/screenshots/01_sigma_sol_foundation.png" alt="shamash" width="800">
+</p>
+</p>
 
-# shamash
 
 > A toolbox for building a physically modelled world: stars, planets, moons and their atmospheres, then the planet's plates, terrain, climate, rivers and cities, mapped in Inkscape, QGIS and Blender. A lot of these calculations are rather educated guesses than well-founded scientific principals, but they all have their foundation in recent scientific discoveries and laws of nature.
 

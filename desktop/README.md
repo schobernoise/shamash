@@ -6,14 +6,30 @@ shamash's frontend: Electron around an Angular UI, with [shamash-server](../serv
 
 ## Screenshots
 
-Σ, Earth's magnetosphere, and φ, the tectonics layer (desktop):
+Click an image for the full size.
 
-![Σ · Earth · Magnetosphere](screenshots/desktop-sigma-magnetosphere.png)
-![φ · Tectonics](screenshots/desktop-phi-tectonics.png)
-
-Earth's foundation on a tablet and the terrain layer on a phone:
-
-<img src="screenshots/tablet-sigma-foundation.png" alt="Σ · Earth · Foundation, tablet" width="384"> <img src="screenshots/mobile-phi-terrain.png" alt="φ · Terrain, mobile" width="195">
+<table>
+  <tr>
+    <td align="center"><a href="screenshots/01_sigma_sol_foundation.png"><img src="screenshots/01_sigma_sol_foundation.png" alt="Σ · Sol · Foundation" width="400"></a><br><sub>Σ · Sol · Foundation</sub></td>
+    <td align="center"><a href="screenshots/02_sigma_sol_main-sequence.png"><img src="screenshots/02_sigma_sol_main-sequence.png" alt="Σ · Sol · Main sequence" width="400"></a><br><sub>Σ · Sol · Main sequence</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="screenshots/04_sigma_earth_magnetosphere.png"><img src="screenshots/04_sigma_earth_magnetosphere.png" alt="Σ · Earth · Magnetosphere" width="400"></a><br><sub>Σ · Earth · Magnetosphere</sub></td>
+    <td align="center"><a href="screenshots/06_sigma_earth_tectonics.png"><img src="screenshots/06_sigma_earth_tectonics.png" alt="Σ · Earth · Tectonics" width="400"></a><br><sub>Σ · Earth · Tectonics</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="screenshots/09_sigma_earth_plant-colour.png"><img src="screenshots/09_sigma_earth_plant-colour.png" alt="Σ · Earth · Plant colour" width="400"></a><br><sub>Σ · Earth · Plant colour</sub></td>
+    <td align="center"><a href="screenshots/12_lens_solar_system.png"><img src="screenshots/12_lens_solar_system.png" alt="Lens · Solar system" width="400"></a><br><sub>Lens · Solar system</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="screenshots/14_lens_stellar_neighbourhood.png"><img src="screenshots/14_lens_stellar_neighbourhood.png" alt="Lens · Stellar neighbourhood" width="400"></a><br><sub>Lens · Stellar neighbourhood</sub></td>
+    <td align="center"><a href="screenshots/16_phi_tectonics.png"><img src="screenshots/16_phi_tectonics.png" alt="φ · Tectonics" width="400"></a><br><sub>φ · Tectonics</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="screenshots/18_phi_climate.png"><img src="screenshots/18_phi_climate.png" alt="φ · Climate" width="400"></a><br><sub>φ · Climate</sub></td>
+    <td align="center"><a href="screenshots/23_phi_texture.png"><img src="screenshots/23_phi_texture.png" alt="φ · Texture" width="400"></a><br><sub>φ · Texture</sub></td>
+  </tr>
+</table>
 
 ## Building an executable
 

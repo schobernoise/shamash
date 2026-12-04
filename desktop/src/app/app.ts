@@ -79,5 +79,19 @@ export class App {
       event.preventDefault();
       (this.project.info() || !desktop ? this.project.save() : this.project.saveAs()).catch((error: Error) => this.world.failure.set(error));
     }
+    const key = event.key.toLowerCase();
+    if ((key === "z" || key === "y") && (event.ctrlKey || event.metaKey) && !event.altKey && !typing(event.target)) {
+      event.preventDefault();
+      if (key === "y" || event.shiftKey) this.world.redo();
+      else this.world.undo();
+    }
   }
+}
+
+// Text fields and contenteditable titles keep the browser's own undo.
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  return target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(target.type);
 }

@@ -104,6 +104,14 @@ class ClimateService:
                 body_id,
                 summary["annual_gradient"],
             )
+        elif summary.get("nearly_uniform"):
+            sh.logger.warning(
+                "%s: the tropics are only %.3g K warmer than the poles over a year, "
+                "too little for separate Hadley cells, so one cell reaches "
+                "each pole",
+                body_id,
+                summary["equator_pole_contrast_k"],
+            )
 
 
 def planet_parameters(body_id: str, ocean: bool) -> dict:

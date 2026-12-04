@@ -14,6 +14,20 @@ import type { Entity, EntityValue, Envelope } from "@src/api/types";
 import { fieldsOf } from "@src/api/generated/entities";
 
 const DEBOUNCE_MS = 120;
+// Edits to the same field closer together than this are one history step
+// (a slider drag, typing a number).
+const MERGE_MS = 1000;
+
+// One parameter change, for the History popover and ctrl+z (round 0.3).
+// Session only; created and removed objects are not changes.
+export interface Change {
+  id: number;
+  at: Date;
+  entityId: string;
+  key: string;
+  before: EntityValue | undefined;
+  after: EntityValue;
+}
 
 export function toDraft(envelope: Envelope): Envelope {
   const entities = envelope.world.entities.map((entity) => {
@@ -33,6 +47,12 @@ export class WorldState {
   readonly selectedId = signal<string | null>(null);
   readonly systemId = signal<string | null>(null);
   readonly failure = signal<Error | null>(null);
+
+  /** Oldest first. */
+  readonly history = signal<Change[]>([]);
+  /** Undone changes, the next to redo last. Cleared by a new edit. */
+  readonly undone = signal<Change[]>([]);
+  private nextChange = 1;
 
   private readonly settled = signal<Envelope | null>(null);
   private timer?: ReturnType<typeof setTimeout>;
@@ -94,10 +114,51 @@ export class WorldState {
   }
 
   edit(entityId: string, key: string, value: EntityValue): void {
+    const before = this.draftEntity(entityId)?.[key];
+    const now = new Date();
+    this.history.update((list) => {
+      const last = list.at(-1);
+      if (last && last.entityId === entityId && last.key === key && now.getTime() - last.at.getTime() < MERGE_MS) {
+        const merged = { ...last, at: now, after: value };
+        return same(merged.before, value) ? list.slice(0, -1) : [...list.slice(0, -1), merged];
+      }
+      return same(before, value) ? list : [...list, { id: this.nextChange++, at: now, entityId, key, before, after: value }];
+    });
+    this.undone.set([]);
+    this.apply(entityId, key, value);
+  }
+
+  /** Undo the newest change. */
+  undo(): void {
+    const last = this.history().at(-1);
+    if (last) this.revert(last.id);
+  }
+
+  /** Redo the change undone last. */
+  redo(): void {
+    const next = this.undone().at(-1);
+    if (!next) return;
+    this.undone.update((list) => list.slice(0, -1));
+    this.history.update((list) => [...list, next]);
+    this.apply(next.entityId, next.key, next.after);
+  }
+
+  /** Back to just before change `id`: it and every later change are undone. */
+  revert(id: number): void {
+    const list = this.history();
+    const from = list.findIndex((change) => change.id === id);
+    if (from < 0) return;
+    const undoing = list.slice(from).reverse();
+    this.history.set(list.slice(0, from));
+    this.undone.update((stack) => [...stack, ...undoing]);
+    for (const change of undoing) this.apply(change.entityId, change.key, change.before);
+  }
+
+  private apply(entityId: string, key: string, value: EntityValue | undefined): void {
     this.draft.update((draft) => draft && {
       world: {
         ...draft.world,
-        entities: draft.world.entities.map((e) => (e.id === entityId ? { ...e, [key]: value } : e)),
+        entities: draft.world.entities.map((e) => (e.id === entityId ? withField(e, key, value) : e)),
       },
     });
     clearTimeout(this.timer);
@@ -139,6 +200,9 @@ export class WorldState {
     this.failure.set(null);
     this.draft.set(toDraft(envelope));
     this.settled.set(this.draft());
+    const alive = new Set(envelope.world.entities.map((e) => e.id));
+    this.history.update((list) => list.filter((change) => alive.has(change.entityId)));
+    this.undone.update((list) => list.filter((change) => alive.has(change.entityId)));
   }
 
   load(loading: Promise<Envelope>): Promise<void> {
@@ -147,9 +211,21 @@ export class WorldState {
         this.failure.set(null);
         this.draft.set(toDraft(envelope));
         this.settled.set(this.draft());
+        this.history.set([]);
+        this.undone.set([]);
         this.selectedId.set(envelope.world.entities.find((e) => e.type === "Star")?.id ?? null);
       },
       (error: Error) => this.failure.set(error),
     );
   }
+}
+
+function withField(entity: Entity, key: string, value: EntityValue | undefined): Entity {
+  if (value !== undefined) return { ...entity, [key]: value };
+  const { [key]: _, ...rest } = entity;
+  return rest as Entity;
+}
+
+function same(a: EntityValue | undefined, b: EntityValue | undefined): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

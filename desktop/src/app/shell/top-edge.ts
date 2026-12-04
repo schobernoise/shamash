@@ -3,7 +3,7 @@ import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, un
 import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
-import type { Entity } from "@src/api/types";
+import type { Entity, EntityValue } from "@src/api/types";
 import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
 import { lastLens, lastPhiRoute, rememberLens, rememberPhiRoute } from "../state/preferences";
 import { JobState } from "../state/jobs";
@@ -12,6 +12,7 @@ import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
 import { WorldState } from "../state/world";
+import { formatValue, labelOf, unitOf } from "@src/lib/format";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
 import { Select } from "./select";
@@ -54,6 +55,9 @@ const SYSTEM_LENSES = [
             <button role="menuitem" [disabled]="!project.info() && !bridge" (click)="act(project.info() ? project.save() : project.saveAs())">Save <span class="sub">ctrl+s</span></button>
             @if (bridge) { <button role="menuitem" [disabled]="!world.draft()" (click)="act(project.saveAs())">Save world as…</button> }
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
+            <hr />
+            <button role="menuitem" [disabled]="!world.history().length" (click)="undo()">Undo <span class="sub">ctrl+z</span></button>
+            <button role="menuitem" [disabled]="!world.undone().length" (click)="redo()">Redo <span class="sub">ctrl+shift+z</span></button>
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
             @if (project.info()) { <button role="menuitem" (click)="sheet('log')">Build…</button> }
@@ -162,6 +166,25 @@ const SYSTEM_LENSES = [
         }
       </div>
 
+      <div class="sh-mode sh-grid history-anchor" role="group" aria-label="History">
+        <button [attr.aria-pressed]="menu() === 'history'" aria-label="History" [innerHTML]="glyph.history" (click)="toggle('history')"></button>
+        @if (menu() === "history") {
+          <div class="log-pop history-pop" role="menu" aria-label="Parameter changes">
+            @for (change of changes(); track change.id) {
+              <button class="row change" role="menuitem" shTip="Undo back to before this change" (click)="world.revert(change.id)">
+                <span class="at">{{ change.at.toTimeString().slice(0, 5) }}</span>
+                <span><span class="what">{{ change.body }} · {{ change.field }}</span><span class="values">{{ change.before }} → {{ change.after }}</span></span>
+              </button>
+            } @empty {
+              <p class="none">No changes yet</p>
+            }
+            @if (world.undone().length) {
+              <button class="all" role="menuitem" (click)="world.redo()">redo {{ world.undone().length === 1 ? "the undone change" : "one of " + world.undone().length + " undone changes" }}</button>
+            }
+          </div>
+        }
+      </div>
+
       <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
         <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
         @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
@@ -210,7 +233,12 @@ const SYSTEM_LENSES = [
     }
   `,
   styles: `
-    .log-anchor { position: relative; }
+    .log-anchor, .history-anchor { position: relative; }
+    .history-pop { max-height: 60vh; overflow-y: auto; }
+    .history-pop .change { all: unset; display: grid; grid-template-columns: 6ch 1fr; gap: 8px; width: 100%; padding: 4px 0; border-bottom: 1px solid var(--hair); cursor: pointer; box-sizing: border-box; }
+    .history-pop .change:hover .what, .history-pop .change:focus-visible .what { color: var(--accent-ink); }
+    .history-pop .values { margin-left: 8px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+    .history-pop .none { margin: 2px 0; color: var(--ink-dim); }
     .log-spin { position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); pointer-events: none; animation: log-turn 1s linear infinite; }
     .log-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 1.5px var(--surface-raised); pointer-events: none; }
     @keyframes log-turn { to { transform: rotate(360deg); } }
@@ -256,10 +284,24 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
+  protected readonly changes = computed(() =>
+    this.world.history().map((change) => {
+      const entity = this.world.draftEntity(change.entityId);
+      const name = entity?.["name"];
+      return {
+        id: change.id,
+        at: change.at,
+        body: typeof name === "string" && name ? name : change.entityId,
+        field: labelOf(change.key),
+        before: withUnit(change.before),
+        after: withUnit(change.after),
+      };
+    }).reverse(),
+  );
   protected readonly placing = signal<Placement | null>(null);
   protected readonly placeTypes = computed((): [string, string][] => (this.planets().length ? [["Planet", "Planet"], ["Moon", "Moon"]] : [["Planet", "Planet"]]));
   protected readonly planetChoices = computed(() => this.planets().map((planet): [string, string] => [planet.entity.id, planet.name]));
@@ -276,6 +318,7 @@ export class TopEdge {
       phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
       docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
       log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
+      history: trust.bypassSecurityTrustHtml(MODE_GLYPH.history),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
     };
   })();
@@ -386,21 +429,31 @@ export class TopEdge {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log"): void {
+  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history"): void {
     if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
-    if (!button || button.matches(".sh-logo, .sh-chooser, .more, [aria-label=Log]")) return;
+    if (!button || button.matches(".sh-logo, .sh-chooser, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
     if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor, .history-anchor")) this.menu.set(null);
+  }
+
+  protected undo(): void {
+    this.menu.set(null);
+    this.world.undo();
+  }
+
+  protected redo(): void {
+    this.menu.set(null);
+    this.world.redo();
   }
 
   protected act(action: Promise<unknown>): void {
@@ -455,6 +508,11 @@ export class TopEdge {
   protected openMorph(o: StellarObject, morph: string): void {
     this.router.navigate(["/sigma", o.entity.id, morph]);
   }
+}
+
+function withUnit(value: EntityValue | undefined): string {
+  const unit = unitOf(value);
+  return unit ? `${formatValue(value)} ${unit}` : formatValue(value);
 }
 
 const THEME_KEY = "shamash-desktop.theme";

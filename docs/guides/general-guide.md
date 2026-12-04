@@ -2,7 +2,7 @@
 
 shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape or Photoshop, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
 
-The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the Log and the docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
+The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the History, Log and docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
 
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:
@@ -48,6 +48,7 @@ A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coa
 ### Indicators
 - **the layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
 - **unsaved**: the world in the window differs from `world.yml`.
+- **History** (the clock button before the Log): the parameter changes of this session, newest first, with their old and new values. A click on a change takes the world back to before it; **ctrl+z** undoes the last change and **ctrl+shift+z** redoes it, also as Undo and Redo in the logo menu. Maps are not part of it.
 - **Log** (the button beside the docs): every notification and everything a build reports, in time order. Lines with `!` are warnings, red lines are errors. Failures also show at the bottom right for 7 seconds, other news for 4.
 
 ### Programs

@@ -17,6 +17,11 @@ EARTH_MOLAR_MASS = 0.028964
 EARTH_ROTATION_RATE = 7.2921e-5
 EARTH_RADIUS = 6.371e6
 EARTH_HADLEY = 30.0
+# Below this width a planet counts as almost equally warm everywhere and gets
+# one cell per hemisphere (2026-12-04). Held & Hou give a Jupiter-like fast
+# rotator about 4 deg, so banded planets keep their cells; the failures seen
+# were 0.008 and 0.08 deg, which would have made hundreds of cells.
+MIN_HADLEY = 1.0
 
 EARTH_DIFFUSION = 0.2
 
@@ -101,6 +106,12 @@ def build(
             "warning: the poles are as warm as the tropics over a year (gradient {:.3f}); "
             "Hadley cells reach the poles".format(circulation["gradient"])
         )
+    elif circulation["uniform"]:
+        print(
+            "warning: the tropics are only {:.3g} K warmer than the poles over a year; "
+            "too little for separate Hadley cells, so one cell reaches each "
+            "pole".format(circulation["contrast"])
+        )
     rain = precipitation(
         model["months"], winds, circulation, land, height, grid, planet, settings
     )
@@ -124,6 +135,8 @@ def build(
         "converged": model["converged"],
         "hadley_width": circulation["hadley"],
         "annual_gradient": round(circulation["gradient"], 3),
+        "nearly_uniform": circulation["uniform"],
+        "equator_pole_contrast_k": round(circulation["contrast"], 4),
         "cells_per_hemisphere": len(circulation["edges"]),
         "gyre_transport_sv": round(model["gyre_sv"], 1),
         "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
@@ -549,6 +562,15 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
     hadley = (
         90.0 if gradient <= 0 else float(min(90.0, EARTH_HADLEY * math.sqrt(ratio)))
     )
+    # Almost equally warm everywhere (e.g. a thick hot atmosphere): one cell per
+    # hemisphere reaching the pole, as for a gradient at or below zero. Clamping
+    # instead would split each hemisphere into hundreds of thin cells (Fabian,
+    # 2026-12-04).
+    uniform = gradient > 0 and (
+        hadley < MIN_HADLEY or not (numpy.abs(lats) <= itcz_reach * hadley).any()
+    )
+    if uniform:
+        hadley = 90.0
     if not (numpy.abs(lats) <= itcz_reach * hadley).any():
         raise ValueError(
             "no latitude lies within itcz_reach {} x the Hadley cell of {:.3g} deg, "
@@ -597,6 +619,8 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
         "itcz": itcz,
         "storms": storms,
         "gradient": float(gradient),
+        "uniform": bool(uniform),
+        "contrast": float(tropics - poles),
     }
 
 

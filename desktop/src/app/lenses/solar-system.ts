@@ -54,15 +54,31 @@ function pair(entity: Entity | undefined, key: string): [number, number] | null 
   return Array.isArray(raw) && typeof raw[0] === "number" && typeof raw[1] === "number" ? [raw[0], raw[1]] : null;
 }
 
+// The scale's labels are .micro-text (11 px, monospace, 0.14 em tracking) in
+// viewBox units: about 8.5 a character, and a gap so neighbours never touch.
+const LABEL_CHAR = 8.5;
+const LABEL_GAP = 12;
+
+// Major ticks every power of ten, minor every tenth of it. The labels carry
+// only the number, the unit follows the last one, and they thin to every 2nd,
+// 5th or 10th major tick until they no longer overlap (round 0.3).
 function ticksFor(widest: number, px: number, unit: string): Tick[] {
   const major = 10 ** Math.floor(Math.log10(widest));
   const minor = major / 10;
   const count = Math.floor(widest / minor);
-  return Array.from({ length: count + 1 }, (_, i) => ({
-    x: CX + i * minor * px,
-    major: i % 10 === 0,
-    label: i % 10 === 0 ? `${formatNumber(i * minor)} ${unit}` : "",
-  }));
+  const majors = Math.floor(count / 10);
+  const longest = Math.max(...Array.from({ length: majors + 1 }, (_, k) => formatNumber(k * major).length));
+  const every = [1, 2, 5, 10].find((k) => k * major * px >= longest * LABEL_CHAR + LABEL_GAP) ?? 10;
+  const last = Math.floor(majors / every) * every;
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const k = i / 10;
+    const labelled = i % 10 === 0 && k % every === 0;
+    return {
+      x: CX + i * minor * px,
+      major: i % 10 === 0,
+      label: labelled ? formatNumber(k * major) + (k === last ? ` ${unit}` : "") : "",
+    };
+  });
 }
 
 @Component({

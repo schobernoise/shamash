@@ -107,6 +107,36 @@ class HighObliquity(unittest.TestCase):
         self.assertLessEqual(summary["annual_gradient"], 0)
 
 
+class NearlyUniform(unittest.TestCase):
+    def test_a_planet_almost_equally_warm_everywhere_gets_one_cell_per_hemisphere(self):
+        earth = {"radius": 6.371e6, "rotation_rate": 7.2921e-5, "molar_mass": 0.029}
+        for resolution in (1.0, 0.25):
+            with self.subTest(resolution=resolution):
+                grid = orogen.grid.Grid(resolution)
+                lat = grid.centres()[1]
+                months = numpy.broadcast_to(
+                    400.0 + 0.05 * numpy.cos(numpy.radians(lat)), (12,) + lat.shape
+                )
+                winds, circulation = orogen.climate.circulate(months, earth, grid, 1.0)
+                self.assertTrue(circulation["uniform"])
+                self.assertEqual(circulation["hadley"], 90.0)
+                self.assertEqual(circulation["edges"], [90.0])
+                self.assertAlmostEqual(circulation["contrast"], 0.05, delta=0.01)
+                self.assertTrue(numpy.isfinite(winds).all())
+                self.assertLess(numpy.abs(circulation["itcz"]).max(), 90)
+
+    def test_an_earth_like_gradient_is_not_touched(self):
+        earth = {"radius": 6.371e6, "rotation_rate": 7.2921e-5, "molar_mass": 0.029}
+        grid = orogen.grid.Grid(1.0)
+        lat = grid.centres()[1]
+        months = numpy.broadcast_to(
+            250.0 + 50.0 * numpy.cos(numpy.radians(lat)), (12,) + lat.shape
+        )
+        circulation = orogen.climate.circulate(months, earth, grid, 1.0)[1]
+        self.assertFalse(circulation["uniform"])
+        self.assertLess(circulation["hadley"], 90.0)
+
+
 class Currents(unittest.TestCase):
 
     def test_the_gyre_returns_north_along_the_basins_western_side(self):

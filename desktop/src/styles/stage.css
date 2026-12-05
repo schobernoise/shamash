@@ -13,7 +13,7 @@ body {
   user-select: none;
 }
 input, textarea, [contenteditable], pre, .about { user-select: text; }
-:root, :root[data-theme] { --titlebar: var(--ground); }
+:root, :root[data-theme] { --titlebar: var(--ground); --hover-wash: color-mix(in srgb, var(--ink) 5%, transparent); }
 sh-root {
   --top-row: 76px;
   --foot-row: 0px;
@@ -101,6 +101,7 @@ sh-root {
 .fig .wedge-label { font-family: var(--font-micro); font-size: calc(8px * var(--k, 1)); letter-spacing: 0.12em; text-transform: uppercase; fill: var(--ink); }
 .fig text.big { font-family: var(--font-ui); font-size: calc(15px * var(--k, 1)); letter-spacing: 0; fill: var(--ink); text-transform: none; font-variant-numeric: tabular-nums; }
 .fig text.ink { fill: var(--ink); }
+.fig text.end { font-size: calc(9px * var(--k, 1)); letter-spacing: 0.04em; text-transform: none; fill: var(--ink-faint); }
 .handle { cursor: grab; }
 .handle .hit { fill: transparent; }
 .handle .stem { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
@@ -116,7 +117,7 @@ sh-root {
 .panel {
   min-width: 0;
   overflow: auto;
-  padding: 26px 28px 40px;
+  padding: 26px 8px 40px 28px;
   scrollbar-width: thin;
   scrollbar-color: var(--hair-strong) transparent;
 }
@@ -277,3 +278,13 @@ sh-root {
 
 @media (hover: none) { :root { --near: 1; } }
 @media (prefers-reduced-motion: reduce) { :root { --near: 1; } }
+
+@media print {
+  :root.printing-matrix, :root.printing-matrix body, :root.printing-matrix sh-root { height: auto; overflow: visible; background: white; }
+  :root.printing-matrix body * { visibility: hidden; }
+  :root.printing-matrix sh-matrix-lens, :root.printing-matrix sh-matrix-lens * { visibility: visible; }
+  :root.printing-matrix sh-matrix-lens { position: absolute; left: 0; top: 0; width: 100%; height: auto; color: black; }
+  :root.printing-matrix sh-matrix-lens .toolbar { display: none; }
+  :root.printing-matrix sh-matrix-lens .wrap { overflow: visible; }
+  :root.printing-matrix sh-matrix-lens th { position: static; background: none; }
+}

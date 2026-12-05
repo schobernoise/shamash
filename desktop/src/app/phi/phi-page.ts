@@ -1,8 +1,7 @@
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
-import { LENS_ICONS } from "./lens-icons";
+import { LENS_HELP, LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
-import { NgTemplateOutlet } from "@angular/common";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
@@ -48,11 +47,12 @@ import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
-import { BASEMAP_PREFERENCE, STACK, lensesOf, type StackLayer } from "./layers";
+import { BASEMAP_PREFERENCE, MERGED_INTO, STACK, lensesOf, stackIdOf, type StackLayer } from "./layers";
 import { clamp } from "../sigma/drawing";
 import { SettingControl, type Control } from "./setting-control";
 import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
+const STATE_RANK = ["blocked", "stale", "ready", "built", "off"];
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
 const COMMANDS: Record<string, string> = {
@@ -140,7 +140,6 @@ const VIEW_ICONS: Record<ViewName, string> = {
 
 const PHASE_ICONS = {
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
-  regenerate: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.7 8A6.3 6.3 0 0 1 14 4.2M15.3 10A6.3 6.3 0 0 1 4 13.8" /><path d="M14.4 1.2v3.4H11M3.6 16.8v-3.4H7" /></svg>',
 };
 
 const WELL_ICONS = {
@@ -153,7 +152,7 @@ const WELL_ICONS = {
 
 @Component({
   selector: "sh-phi",
-  imports: [Tip, Grid, Info, MapWidth, SettingControl, NgTemplateOutlet],
+  imports: [Tip, Grid, Info, MapWidth, SettingControl],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -234,11 +233,11 @@ const WELL_ICONS = {
               <div class="sh-grid build" role="group" aria-label="Build">
                 @if (cancellable()) {
                   <button class="sh-cell running" aria-label="Cancel" shTip="Cancel" (click)="jobs.cancel()">
-                    @if (current().perSnapshot) { <span class="hammer" [innerHTML]="HAMMER"></span> }<i class="spin" aria-hidden="true"></i><i class="cancel" aria-hidden="true">✕</i>
+                    <span class="hammer" [innerHTML]="HAMMER"></span><i class="spin" aria-hidden="true"></i><i class="cancel" aria-hidden="true">✕</i>
                   </button>
                 } @else {
                   <span class="sh-cell running" role="status" aria-label="a build is running" shTip="a build is running">
-                    @if (current().perSnapshot) { <span class="hammer" [innerHTML]="HAMMER"></span> }<i class="spin" aria-hidden="true"></i>
+                    <span class="hammer" [innerHTML]="HAMMER"></span><i class="spin" aria-hidden="true"></i>
                   </span>
                 }
               </div>
@@ -246,11 +245,17 @@ const WELL_ICONS = {
               <div class="sh-grid build" role="group" aria-label="Build">
                 <button class="sh-cell" [class.due]="buildDue()" [shTip]="buildLabel()" [attr.aria-label]="buildLabel()" [disabled]="viewedSnapshot() === null" [innerHTML]="HAMMER" (click)="buildLayer()"></button>
               </div>
+            } @else if (layer() === "tectonics") {
+              <div class="sh-grid build" role="group" aria-label="Build">
+                <button class="sh-cell" [class.due]="!platesExist() && !regenerateBlocked()" [shTip]="platesExist() ? 'Regenerate plates. ' + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
+                        [attr.aria-disabled]="regenerateBlocked()" [innerHTML]="HAMMER" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"></button>
+                <button class="sh-cell" [class.due]="!applyBlocked()" [shTip]="'Apply. ' + APPLY_HELP" aria-label="Apply" [attr.aria-disabled]="applyBlocked()" [innerHTML]="PHASE_ICONS.apply" (click)="applyBlocked() || applyPhases()"></button>
+              </div>
             }
             <div class="sh-grid multi" role="group" aria-label="Layer lenses">
               @for (lens of lenses(); track lens.name) {
                 @if (LENS_ICONS[lens.name]; as icon) {
-                  <button class="sh-cell lens" [attr.aria-pressed]="isShown(lens)" [attr.aria-label]="lens.name" [shTip]="lens.name" [innerHTML]="icon" (click)="toggle(lens)"></button>
+                  <button class="sh-cell lens" [attr.aria-pressed]="isShown(lens)" [attr.aria-label]="lens.name" [shTip]="LENS_HELP[lens.name] ?? lens.name" [innerHTML]="icon" (click)="toggle(lens)"></button>
                 } @else {
                   <button class="sh-cell lens" [attr.aria-pressed]="isShown(lens)" (click)="toggle(lens)">{{ lens.name }}</button>
                 }
@@ -268,7 +273,7 @@ const WELL_ICONS = {
         @if (frames().phase) {
           <div class="timeline phases">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="'Set a marker for ' + nextPhase()" [attr.aria-label]="'Set a marker for ' + nextPhase()" [disabled]="busy() || !canStartPhase()" (click)="addMarker()">+</button>
+            <button class="sh-button marker" [shTip]="'Plan ' + snap(nextPhase())" [attr.aria-label]="'Plan ' + snap(nextPhase())" [disabled]="busy() || !canStartPhase()" (click)="addMarker()">+</button>
             <div class="track">
               @for (seg of segments(); track seg.phase) {
                 <span class="band" [class.applied]="seg.applied" [style.left.%]="seg.start" [style.width.%]="seg.end - seg.start"></span>
@@ -285,9 +290,9 @@ const WELL_ICONS = {
               @for (seg of segments(); track seg.phase; let k = $index) {
                 <span class="mark" [class.applied]="seg.applied" [class.up]="seg.up" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
                       (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.phase)" (pointercancel)="dropMark(null)">
-                  <span class="sh-micro">{{ seg.phase }}</span>
+                  @if (k > 0) { <span class="sh-micro">{{ snap(segments()[k - 1].phase) }}</span> }
                   @if (seg.planned) {
-                    <button class="remove-mark" [shTip]="'Remove ' + seg.phase" [attr.aria-label]="'Remove ' + seg.phase" [disabled]="busy()"
+                    <button class="remove-mark" [shTip]="'Remove ' + snap(seg.phase)" [attr.aria-label]="'Remove ' + snap(seg.phase)" [disabled]="busy()"
                             (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="removeMarker(k)">×</button>
                   }
                 </span>
@@ -311,13 +316,11 @@ const WELL_ICONS = {
               }
               @if (segments().length) {
                 <span class="end-mark" [class.draggable]="true" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
-                  <i class="bracket"></i><span class="sh-micro">0 Ma</span>
+                  <i class="bracket"></i><span class="sh-micro">{{ snap(segments().at(-1)!.phase) }} · 0 Ma</span>
                 </span>
               }
             </div>
-            @if (layer() === "tectonics") {
-              <ng-container [ngTemplateOutlet]="phaseActions" />
-            } @else if (!slots().length) {
+            @if (layer() !== "tectonics" && !slots().length) {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
           </div>
@@ -330,24 +333,14 @@ const WELL_ICONS = {
           }
         }
         @if (layer() === "tectonics") {
-          @if (!frames().phase) {
-            <div class="timeline-actions"><ng-container [ngTemplateOutlet]="phaseActions" /></div>
-          }
           @if (confirming()) {
             <div class="timeline-actions">
-              <button class="sh-button go" (click)="regenerate()">Replace phase-1's plates</button>
+              <button class="sh-button go" (click)="regenerate()">Replace the starting plates</button>
               <button class="sh-button" (click)="confirming.set(false)">Keep</button>
             </div>
             <p class="hint caution">{{ REGENERATE_CAUTION }}</p>
           }
         }
-        <ng-template #phaseActions>
-          <div class="phase-actions">
-            <button class="sh-cell go" [shTip]="'Apply Phases. ' + APPLY_HELP" aria-label="Apply Phases" [attr.aria-disabled]="applyBlocked()" [innerHTML]="PHASE_ICONS.apply" (click)="applyBlocked() || applyPhases()"></button>
-            <button class="sh-cell" [shTip]="platesExist() ? 'Regenerate plates. ' + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
-                    [attr.aria-disabled]="regenerateBlocked()" [innerHTML]="PHASE_ICONS.regenerate" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"></button>
-          </div>
-        </ng-template>
       </div>
 
       <aside class="mpanel">
@@ -360,10 +353,10 @@ const WELL_ICONS = {
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
-            <span class="title sh-micro">Phases · {{ frames().phases.length }}<sh-info [text]="phasesHelp()" docs="app/timeline" /></span>
+            <span class="title sh-micro">Snapshots · {{ frames().phases.length }}<sh-info [text]="phasesHelp()" docs="app/timeline" /></span>
             <ul class="list">
               @for (p of frames().phases; track p.phase) {
-                <li><span>{{ p.phase }}{{ p.phase === frames().phase ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.phase === frames().phase && frames().phases.length > 1) {<button class="remove-phase" [shTip]="'Remove ' + p.phase" [attr.aria-label]="'Remove ' + p.phase" [disabled]="busy()" (click)="removingPhase.set('card')">×</button>}</span></li>
+                <li><span>{{ snap(p.phase) }}{{ p.phase === frames().phase ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.phase === frames().phase && frames().phases.length > 1) {<button class="remove-phase" [shTip]="'Remove ' + snap(p.phase)" [attr.aria-label]="'Remove ' + snap(p.phase)" [disabled]="busy()" (click)="removingPhase.set('card')">×</button>}</span></li>
               }
             </ul>
             @if (removingPhase() === "card" && frames().phases.length > 1) {
@@ -390,8 +383,8 @@ const WELL_ICONS = {
           <section class="sh-card">
             <span class="title sh-micro">{{ card.title }}</span>
             @for (entry of card.entries; track entry[0]) {
-              <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0]); as help) {<sh-info [text]="help" [docs]="'layers/' + layer()" />}</span>
-                <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0])" [control]="controlOf(entry[0])" [areas]="areaIds()" (changed)="setSetting(entry[0], $event)" /></div>
+              <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0], card.section); as help) {<sh-info [text]="help" [docs]="'layers/' + card.section" />}</span>
+                <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areaIds()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
             }
           </section>
         }
@@ -487,7 +480,7 @@ const WELL_ICONS = {
     .defs { position: absolute; width: 0; height: 0; }
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
-    .marker, .play, .export-out { box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair-strong); }
+    .marker, .play, .export-out { box-shadow: var(--shadow-raise); }
     .export-out { position: absolute; left: -62px; bottom: 12px; padding: 0 12px; }
     .export-out ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .build .sh-cell.due:not(:disabled) { background: var(--accent); color: var(--on-accent); }
@@ -502,10 +495,10 @@ const WELL_ICONS = {
     .track { position: relative; flex: 1; height: 44px; margin-right: 56px; }
     .track .band { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: var(--hair); }
     .track .band.applied { background: var(--hair-strong); }
-    .track .erosion { position: absolute; top: 58px; height: 4px; border-radius: 2px; background: var(--m-hydrosphere); }
+    .track .erosion { position: absolute; top: 30px; height: 4px; border-radius: 2px; background: var(--m-hydrosphere); }
     .track .erosion .edge { position: absolute; left: -5px; top: -6px; width: 10px; height: 16px; cursor: ew-resize; touch-action: none; }
     .track .erosion .edge::after { content: ""; position: absolute; left: 4px; top: 0; width: 2px; height: 16px; background: var(--m-hydrosphere); }
-    .track .erosion .sh-micro { position: absolute; right: 0; top: 10px; white-space: nowrap; color: var(--ink-dim); }
+    .track .erosion .sh-micro { position: absolute; right: calc(100% + 10px); top: -4px; white-space: nowrap; color: var(--ink-dim); }
     .ruler { position: absolute; left: 0; right: 0; top: 4px; height: 16px; cursor: pointer; }
     .tick { position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--hair-strong); }
     .tick.major { height: 8px; background: var(--ink-dim); }
@@ -556,10 +549,8 @@ const WELL_ICONS = {
     .sources a { font-family: var(--font-micro); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
     .build ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
-    .phase-actions { display: flex; gap: 8px; }
-    .phase-actions .sh-cell { width: 34px; padding: 0; border: var(--hairline) solid var(--hair-strong); box-shadow: var(--shadow-raise); }
-    .phase-actions .sh-cell.go { color: var(--accent); }
-    .phase-actions .sh-cell[aria-disabled="true"], .export-go .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .build .sh-cell.go { color: var(--accent); }
+    .build .sh-cell[aria-disabled="true"], .export-go .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
     .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
     .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
@@ -579,7 +570,7 @@ const WELL_ICONS = {
       .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
       .timeline.phases .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
     }
-    .phase-actions ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+    .build ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .caution { text-align: center; color: var(--warn); }
     .remove-phase { all: unset; margin-left: 8px; cursor: pointer; color: var(--ink-dim); }
     .remove-phase:hover { color: var(--bad); }
@@ -673,6 +664,9 @@ export class PhiPage {
       this.stateOf("tectonics")?.state === "stale",
   );
   protected readonly laterPhases = computed(() => this.frames().phases.length > 1);
+  protected snap(phase: string): string {
+    return phase.replace("phase-", "snapshot-");
+  }
   protected readonly nextPhase = computed(() => `phase-${Number(this.frames().phase.replace("phase-", "") || 1) + this.planned().length + 1}`);
   protected readonly canStartPhase = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
   protected readonly removingPhase = signal<"timeline" | "card" | null>(null);
@@ -695,13 +689,14 @@ export class PhiPage {
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
   protected readonly REMOVE_SNAPSHOT_HINT = (n: number) =>
-    `Removes snapshot-${n} with phase-${n} and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
+    `Removes snapshot-${n}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
+  protected readonly LENS_HELP = LENS_HELP;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
   protected readonly PHASE_ICONS = Object.fromEntries(Object.entries(PHASE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof PHASE_ICONS, SafeHtml>;
   protected readonly WELL_ICONS = Object.fromEntries(Object.entries(WELL_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof WELL_ICONS, SafeHtml>;
   protected readonly APPLY_HELP =
-    "Computes how the plates move through each phase that is not applied yet: a phase starts from the present of the one before and runs for its duration. Applied phases stay as they are, except the latest when its duration changed.";
-  protected readonly REGENERATE_CAUTION = "New plates replace phase-1's. A drawn plates.gpkg is kept as plates.gpkg.bak; then the phases are applied again.";
+    "Computes how the plates move up to each snapshot that is not applied yet: the motion starts at the snapshot before and runs for the time between them. Applied snapshots stay as they are, except the latest when its time changed.";
+  protected readonly REGENERATE_CAUTION = "New plates replace the starting plates, the ones before snapshot-1. A drawn plates.gpkg is kept as plates.gpkg.bak; then the snapshots are applied again.";
 
   protected placeholderPattern(index: number): string {
     return PLACEHOLDER_PATTERNS[index % PLACEHOLDER_PATTERNS.length].id;
@@ -728,7 +723,10 @@ export class PhiPage {
     const project = this.project();
     return project?.bodies.find((b) => b.id === this.bodyParam()) ?? project?.bodies.find((b) => b.id === project.planet) ?? null;
   });
-  protected readonly layer = computed(() => (STACK.some((s) => s.id === this.layerParam()) ? this.layerParam() : "tectonics"));
+  protected readonly layer = computed(() => {
+    const id = stackIdOf(this.layerParam());
+    return STACK.some((s) => s.id === id) ? id : "tectonics";
+  });
   protected readonly current = computed<StackLayer>(() => STACK.find((s) => s.id === this.layer())!);
   protected readonly lenses = computed(() => lensesOf(this.current(), this.body()?.layers ?? []));
   protected readonly viewedSnapshot = computed(() => {
@@ -740,7 +738,7 @@ export class PhiPage {
     return number > 1 && slot.time === start ? number - 1 : null;
   });
   protected readonly latestNumber = computed(() => Number(this.frames().phase.replace("phase-", "")) || 1);
-  protected readonly builtHere = computed(() => this.stepsOf(this.viewedSnapshot()).includes(this.layer()));
+  protected readonly builtHere = computed(() => this.builtAt(this.layer(), this.viewedSnapshot()));
   protected readonly buildDue = computed(() => {
     const state = this.layerState()?.state;
     return !this.busy() && this.viewedSnapshot() !== null && state !== "blocked" && state !== "off" && (!this.builtHere() || state === "stale");
@@ -780,7 +778,7 @@ export class PhiPage {
   protected readonly stackTopDown = computed(() =>
     [...STACK].reverse().map((layer) => {
       const state = this.stateOf(layer.id);
-      const here = this.stepsOf(this.viewedSnapshot()).includes(layer.id);
+      const here = this.builtAt(layer.id, this.viewedSnapshot());
       const title = state ? `${layer.name} · ${state.state}${state.reason ? ": " + state.reason : ""}` : layer.name;
       return { layer, title, state: state?.state ?? "", dot: this.dotOf(layer.id, state, here) };
     }),
@@ -806,33 +804,46 @@ export class PhiPage {
   }
 
   private stateOf(layer: string): StepState | undefined {
-    const state = this.states().find((s) => s.step === layer);
+    const state = this.mergedState(layer);
     return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
+  }
+  private mergedState(layer: string): StepState | undefined {
+    const own = this.states().find((s) => s.step === layer);
+    const merged = this.stepsToBuild(layer).slice(1).map((step) => this.states().find((s) => s.step === step)).filter((s): s is StepState => !!s);
+    if (!own || own.state === "blocked") return own;
+    const worst = [own, ...merged].sort((a, b) => STATE_RANK.indexOf(a.state) - STATE_RANK.indexOf(b.state))[0];
+    return worst.step === layer ? own : { ...own, state: worst.state, reason: worst.reason ? `${worst.step}: ${worst.reason}` : worst.step };
   }
   private readonly settingSpecs = resource({ loader: readSettingSpecs });
   private readonly mapSources = resource({ loader: readMapSources });
-  protected readonly layerSources = computed(() => (this.mapSources.hasValue() ? (this.mapSources.value()[this.layer()] ?? []) : []));
-  protected settingHelp(key: string): string {
-    const spec = this.settingSpecs.hasValue() ? this.settingSpecs.value()[this.layer()]?.[key] : undefined;
+  protected readonly layerSources = computed(() =>
+    this.mapSources.hasValue() ? [this.layer(), ...this.mergedSteps()].flatMap((step) => this.mapSources.value()?.[step] ?? []) : [],
+  );
+  protected settingHelp(key: string, section = this.layer()): string {
+    const spec = this.settingSpecs.hasValue() ? this.settingSpecs.value()[section]?.[key] : undefined;
     if (!spec) return "";
     const range = spec.span && `${spec.span.low} – ${spec.span.high}${spec.unit ? " " + spec.unit : ""}`;
     const choices = spec.choices && spec.choices.map(([value, label]) => `${value} ${label}`).join(", ");
     return [spec.description, choices ?? range ?? (spec.unit ? `in ${spec.unit}` : null)].filter(Boolean).join(" · ");
   }
   protected readonly settingCards = computed(() => {
-    const section = this.settings()?.[this.layer()];
-    const entries = section ? Object.entries(section).filter(([key]) => !(this.layer() === "tectonics" && key === "duration")) : [];
+    const layer = this.layer();
+    const section = this.settings()?.[layer];
+    const entries = section ? Object.entries(section).filter(([key]) => !(layer === "tectonics" && key === "duration")) : [];
+    const merged = this.mergedSteps().map((step) => ({ title: step, section: step, entries: Object.entries(this.settings()?.[step] ?? {}) }));
     return [
-      { title: "technical", entries: entries.filter(([key]) => TECHNICAL.includes(key)) },
-      { title: "algorithmic", entries: entries.filter(([key]) => !TECHNICAL.includes(key)) },
+      { title: "technical", section: layer, entries: entries.filter(([key]) => TECHNICAL.includes(key)) },
+      { title: "algorithmic", section: layer, entries: entries.filter(([key]) => !TECHNICAL.includes(key)) },
+      ...merged,
     ].filter((card) => card.entries.length);
   });
+  protected readonly mergedSteps = computed(() => Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === this.layer()));
   protected readonly areaIds = signal<number[]>([]);
-  protected settingSpec(key: string): SettingSpec | null {
-    return this.settingSpecs.hasValue() ? (this.settingSpecs.value()[this.layer()]?.[key] ?? null) : null;
+  protected settingSpec(key: string, section = this.layer()): SettingSpec | null {
+    return this.settingSpecs.hasValue() ? (this.settingSpecs.value()[section]?.[key] ?? null) : null;
   }
-  protected controlOf(key: string): Control {
-    return CONTROLS[this.layer()]?.[key] ?? "stepper";
+  protected controlOf(key: string, section = this.layer()): Control {
+    return CONTROLS[section]?.[key] ?? "stepper";
   }
   protected readonly busy = computed(() => this.jobs.running());
   protected readonly layerHelp = computed(() =>
@@ -844,11 +855,11 @@ export class PhiPage {
   );
   protected readonly phasesHelp = computed(
     () =>
-      `+ beside play sets a marker for ${this.nextPhase()} after ${this.segments().at(-1)?.phase ?? this.frames().phase}'s present. Drag a marker or the 0 Ma end to set the duration of the phase it ends; Apply Phases runs what is not applied yet. × above the latest mark, or in this card, removes the latest phase.`,
+      `A snapshot is the planet at one moment: the plates have moved from the snapshot before it. + beside play plans ${this.snap(this.nextPhase())} after ${this.snap(this.segments().at(-1)?.phase ?? this.frames().phase)}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
   );
   protected readonly wellsHelp = computed(() =>
     this.laterPhases()
-      ? "Plates are generated for phase-1 only; a later phase exists."
+      ? "Plates are generated before snapshot-1 only; a later snapshot exists."
       : this.built()
         ? "Drag a well on the map, save, then regenerate the plates to let them follow."
         : "The preview follows the wells by itself; Regenerate plates builds them at full resolution.",
@@ -1022,7 +1033,16 @@ export class PhiPage {
       this.notes.fail(refusal);
       return;
     }
-    this.jobs.start([this.layer()], this.viewedSnapshot());
+    this.jobs.start(this.stepsToBuild(this.layer()), this.viewedSnapshot());
+  }
+
+  private stepsToBuild(layer: string): string[] {
+    return [layer, ...Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === layer && this.states().find((s) => s.step === step)?.state !== "off")];
+  }
+
+  private builtAt(layer: string, snapshot: number | null): boolean {
+    const steps = this.stepsOf(snapshot);
+    return this.stepsToBuild(layer).every((step) => steps.includes(step));
   }
 
   protected togglePlay(): void {
@@ -1082,7 +1102,7 @@ export class PhiPage {
 
   protected readonly erosionDraft = signal<number | null>(null);
   protected readonly erosionBand = computed(() => {
-    if (this.layer() !== "erosion" || !this.segments().length) return null;
+    if (this.layer() !== "terrain" || !this.segments().length) return null;
     const duration = this.erosionDraft() ?? this.settings()?.["erosion"]?.["duration"] ?? 0;
     const end = this.segments().at(-1)!.end;
     return { duration, end, start: Math.max(0, end - (100 * duration) / this.timelineSpan()) };
@@ -1097,7 +1117,7 @@ export class PhiPage {
 
   protected moveErosion(event: PointerEvent): void {
     const grab = this.erosionGrab;
-    const span = this.settingSpec("duration")?.span;
+    const span = this.settingSpec("duration", "erosion")?.span;
     if (!grab || !span) return;
     const duration = grab.duration - (event.clientX - grab.x) * grab.myrPerPx;
     this.erosionDraft.set(Math.round(Math.min(span.high, Math.max(span.low, duration)) * 10) / 10);
@@ -1107,7 +1127,7 @@ export class PhiPage {
     const duration = this.erosionDraft();
     this.erosionGrab = null;
     this.erosionDraft.set(null);
-    if (duration !== null && duration !== this.settings()?.["erosion"]?.["duration"]) this.setSetting("duration", duration);
+    if (duration !== null && duration !== this.settings()?.["erosion"]?.["duration"]) this.setSetting("duration", duration, "erosion");
   }
 
   protected grabMark(event: PointerEvent, mark: number): void {
@@ -1377,11 +1397,11 @@ export class PhiPage {
 
 
 
-  protected setSetting(key: string, value: number): void {
+  protected setSetting(key: string, value: number, section = this.layer()): void {
     const [project, body] = [this.project(), this.body()];
     if (!project || !body) return;
     this.run(
-      changeSettings(project.name, body.id, this.layer(), { [key]: value }).then((settings) => {
+      changeSettings(project.name, body.id, section, { [key]: value }).then((settings) => {
         this.settings.set(settings);
         if (this.previewable() && !this.built()) this.requestPreview(body.id, this.layer());
       }),

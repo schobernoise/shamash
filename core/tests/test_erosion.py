@@ -177,6 +177,15 @@ class Service(unittest.TestCase):
             next(iter(height[0].attrib.values()), "")
             + "".join(height[0].attrib.values()),
         )
+        (self.terrain / "dem_8bit.png").write_bytes(b"")
+        names = {
+            layer.name: layer
+            for layer in sh.services.cartography.map_layers(
+                self.directory, "earth", self.entry()
+            )
+        }
+        self.assertEqual(names["dem"].step, "erosion")
+        self.assertEqual(names["terrain-dem"].path, self.terrain / "dem_8bit.png")
         later = time.time() + 5
         os.utime(self.terrain / "dem.png", (later, later))
         self.assertEqual(

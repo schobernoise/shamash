@@ -23,3 +23,30 @@ export const LENS_ICONS: Record<string, string> = {
   "fixed-cities": svg('<path d="M9 16s5-4.5 5-9a5 5 0 00-10 0c0 4.5 5 9 5 9z" /><rect x="7.3" y="5.3" width="3.4" height="3.4" class="fill" />'),
   texture: svg('<rect x="2.5" y="2.5" width="13" height="13" /><path d="M2.5 8.5l6-6M2.5 14.5l12-12M8.5 15.5l7-7" />'),
 };
+
+LENS_ICONS["terrain-dem"] = svg('<path d="M1.5 14.5L6.5 6l3 5 2-3 4.5 6.5z" stroke-dasharray="2 1.5" />');
+
+export const LENS_HELP: Record<string, string> = {
+  dem: "height · the elevation, eroded when erosion is on",
+  "terrain-dem": "height before erosion · the terrain as built, without the rivers' and glaciers' carving",
+  continents: "continents · the land: the latest snapshot's, or the ones you drew",
+  areas: "areas · regions you drew, to build a layer inside one only",
+  plates: "plates · the tectonic plates and their boundaries",
+  "plate-continents": "plate continents · the continental crust each plate carries",
+  flow: "flow · the mantle's convection, the current that drives the plates",
+  koppen: "Köppen · climate zones, from rainforest to ice cap",
+  temperature: "temperature · the yearly mean at the surface",
+  precipitation: "precipitation · rain and snow over a year",
+  currents: "currents · the ocean's surface currents",
+  "winds-summer": "winds in summer · the prevailing winds in the northern summer",
+  "winds-winter": "winds in winter · the prevailing winds in the northern winter",
+  rivers: "rivers · where the water runs to the sea or a lake",
+  lakes: "lakes · water held in basins",
+  ergs: "ergs · sand seas: wide fields of wind-blown sand in the hot and cold deserts (Köppen BWh, BWk)",
+  crests: "crests · the ridgelines of the dunes in each erg, laid across the prevailing winds",
+  roads: "roads · the cheapest routes between the cities, overland, along rivers and by sea",
+  cities: "cities · placed on the best ground and sized by rank, the largest first",
+  suitability: "suitability · how well the ground suits settling: fertile, flat, near water, not too high",
+  "fixed-cities": "fixed cities · cities you placed yourself; the rest are placed around them",
+  texture: "texture · a painted look of the surface from climate, height and noise",
+};

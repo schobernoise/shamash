@@ -187,6 +187,13 @@ async function exportFromProject(relative) {
   return { path: target };
 }
 
+async function savePagePdf(contents, name) {
+  const { canceled, filePath } = await dialog.showSaveDialog(window, { defaultPath: name, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+  if (canceled || !filePath) return null;
+  writeFileSync(filePath, await contents.printToPDF({ landscape: true, printBackground: true }));
+  return filePath;
+}
+
 function useBridge() {
   ipcMain.handle("project:open", openProject);
   ipcMain.handle("project:new", newProject);
@@ -194,6 +201,7 @@ function useBridge() {
   ipcMain.handle("project:open-recent", (_event, folder) => openFolder(folder));
   ipcMain.handle("project:open-path", (_event, relative) => openInProject(String(relative)));
   ipcMain.handle("project:export", (_event, relative) => exportFromProject(String(relative)));
+  ipcMain.handle("page:pdf", (event, name) => savePagePdf(event.sender, String(name)));
   ipcMain.on("title-bar", (_event, color, symbolColor) =>
     window.setTitleBarOverlay({ color, symbolColor, height: TITLE_BAR_HEIGHT }),
   );

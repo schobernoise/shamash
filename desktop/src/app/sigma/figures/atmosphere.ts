@@ -13,6 +13,8 @@ const R0 = 120;
 const KPA_PER_ATM = 101.325;
 const TINY_LABEL_GAP = 48;
 const TINY_LABEL_STEP_Y = 24;
+const PX_PER_KM = 0.9;
+const SCALE_BAR_MIN = 60;
 export const COLOURS: Record<string, string> = { n_2: "m-atmosphere", o_2: "m-biosphere", ar: "m-foundation", co_2: "m-tectonics" };
 const SUBSCRIPT = "₀₁₂₃₄₅₆₇₈₉";
 const ELEMENTS = new Set(["ar", "he", "ne", "kr", "xe"]);
@@ -49,7 +51,7 @@ function valuesOf(entity: Entity, name: string): number[] {
       @if (f.sky) { <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.outer" [attr.fill]="f.sky" opacity="0.22" /> }
       @for (layer of f.layers; track layer.name) {
         <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="layer.r" class="faint dash" />
-        <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: calc(8px * var(--k, 1))">{{ layer.name }}</text>
+        <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: calc(8px * var(--k, 1))">{{ layer.name }} · {{ fmt(layer.km, 2) }} km</text>
       }
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="paper" />
       <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" fill="url(#stip)" opacity="0.25" />
@@ -70,7 +72,11 @@ function valuesOf(entity: Entity, name: string): number[] {
         <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure')" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
-      @if (f.scaleHeight !== null) { <text class="note" x="24" y="620"><tspan class="name">scale height</tspan> {{ fmt(f.scaleHeight) }} km</text> }
+      @if (f.scale; as bar) {
+        <rect class="mask" x="432" y="588" [attr.width]="bar.end - 432 + 52" height="24" rx="3" />
+        <path class="ln" [attr.d]="bar.d" />
+        <text [attr.x]="bar.end + 8" y="604">{{ bar.km }} km</text>
+      }
     </svg>
   `,
 })
@@ -127,7 +133,9 @@ export class AtmosphereFigure {
     });
     const heights = valuesOf(e, "scale_height");
     const scaleHeight = heights.length ? heights.reduce((x, y) => x + y, 0) / heights.length : null;
-    const layers = pressure && scaleHeight ? LAYERS.map(([name, k]) => ({ name, r: R0 + 4 + thick + k * scaleHeight * 0.9 })) : [];
+    const layers = pressure && scaleHeight ? LAYERS.map(([name, k]) => ({ name, km: k * scaleHeight, r: R0 + 4 + thick + k * scaleHeight * PX_PER_KM })) : [];
+    const km = scaleBarKm();
+    const end = 440 + km * PX_PER_KM;
     const kelvin = valuesOf(e, "temperature");
     return {
       pressure,
@@ -137,7 +145,7 @@ export class AtmosphereFigure {
       layers,
       sky: Array.isArray(e["sky_color"]) ? String(e["sky_color"][1]) : null,
       outer: layers.length ? layers[layers.length - 1].r + 12 : R0 + 4 + thick + 12,
-      scaleHeight,
+      scale: layers.length ? { km, end, d: `M440 600h${km * PX_PER_KM}M440 595v10M${end} 595v10` } : null,
       temperature: kelvin.map((k) => `${fmt(k - 273.15, 3)} °C`).join(" … "),
       handle: pt(CX, CY, R0 + 4 + thick, 135),
     };
@@ -161,5 +169,11 @@ export class AtmosphereFigure {
     const sweep = ((((pointer - segment.start) % 360) + 360) % 360) || 0.5;
     const share = clamp(segment.share * (sweep / segment.sweep), 0, segment.share + f.nitrogen);
     this.world.edit(this.entity().id, "atm_composition", { ...composition, [key]: Math.round(share * 100) / 100 } as EntityValue);
+  }
+}
+
+function scaleBarKm(): number {
+  for (let decade = 1; ; decade *= 10) {
+    for (const step of [1, 2, 5]) if (step * decade * PX_PER_KM >= SCALE_BAR_MIN) return step * decade;
   }
 }

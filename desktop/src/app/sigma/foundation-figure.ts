@@ -24,6 +24,10 @@ const LUMINOSITY_END_ANGLE = 263;
 const LOOP_FOOT_DEG = 6;
 const LOOP_BODY_DEG = 11;
 const LOOP_HEIGHT = 122;
+const WIND_RADIUS = 60;
+const WIND_GAP = [5, 34] as const;
+const WIND_ANGLE = -26;
+const END_GAP = 16;
 
 const GLOW_EDGE = 0.72;
 const LUMINOSITY_LABEL_ANGLE = (196 + LUMINOSITY_END_ANGLE) / 2;
@@ -66,7 +70,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path class="ln" [attr.d]="s.ageAxis" />
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
-        <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan> 0 – {{ fmt(s.ageHigh, 2) }} Ga</text>
+        <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan></text>
         <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" (pointerdown)="fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 26" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(s.massLine)" />
@@ -78,7 +82,9 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="acc" [attr.d]="s.windArcs[0]" />
           <path class="acc" [attr.d]="s.windArcs[1]" />
           <text class="note" [attr.transform]="s.windLabel"><tspan class="name">wind</tspan> {{ fmt(s.wind) }} km/s</text>
+          @if (s.windPin; as pin) { <g shPin [x]="pin[0]" [y]="pin[1]" [normal]="WIND_ANGLE" (pointerdown)="fig.grab($event, 'wind')" /> }
         }
+        @for (end of s.ends; track $index) { <text class="end" [attr.x]="end.x" [attr.y]="end.y" [attr.text-anchor]="end.anchor">{{ end.text }}</text> }
         <text class="note" x="26" y="60">{{ s.starClass }}</text>
       }
       @if (body(); as b) {
@@ -124,6 +130,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <g shPin [x]="m.at[0]" [y]="m.at[1]" [normal]="BODY_MASS_ANGLE + 90" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
+        @for (end of b.ends; track $index) { <text class="end" [attr.x]="end.x" [attr.y]="end.y" [attr.text-anchor]="end.anchor">{{ end.text }}</text> }
         @for (other of b.others; track other.id) {
           <g class="clickable" (click)="go.emit(other.id)">
             <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="paper" [style.fill]="other.sky" />
@@ -147,6 +154,7 @@ export class FoundationFigure {
   protected readonly fmt = fmt;
   protected readonly nameOf = nameOf;
 
+  protected readonly WIND_ANGLE = WIND_ANGLE;
   protected readonly star = computed(() => {
     const e = live(this.world, this.entity());
     if (e.type !== "Star") return null;
@@ -158,6 +166,8 @@ export class FoundationFigure {
     const age = numberOf(e, "current_age") ?? 0;
     const lifetime = numberOf(e, "max_age");
     const wind = numberOf(e, "wind_velocity");
+    const windSpan = spanOf(e, "wind_velocity");
+    const windGap = lerp(WIND_GAP[0], WIND_GAP[1], wind !== null && windSpan ? share(wind, windSpan) : 0.5);
     const ageSpan = spanOf(e, "current_age");
     const ageHigh = Math.max(ageSpan?.high ?? 15, lifetime ?? 0, age);
     const ageBot = cy - r - 16;
@@ -205,8 +215,15 @@ export class FoundationFigure {
       stableLabelY: (ageBot + Math.max(stableY, ageTop)) / 2,
       massTicks: lineTicks(mx0, my0, mx1, my1, 20, 5),
       massAt: [lerp(mx0, mx1, t), lerp(my0, my1, t)],
-      windArcs: [arcPath(cx, cy, r + 60, -50, -26), arcPath(cx, cy, r + 74, -50, -26)],
-      windLabel: `translate(${pt(cx, cy, r + 90, -48).join(" ")}) rotate(52)`,
+      windArcs: [arcPath(cx, cy, r + WIND_RADIUS, -50, -26), arcPath(cx, cy, r + WIND_RADIUS + windGap, -50, -26)],
+      windLabel: `translate(${pt(cx, cy, r + WIND_RADIUS + windGap + 24, -50).join(" ")}) rotate(52)`,
+      windPin: windSpan ? pt(cx, cy, r + WIND_RADIUS + windGap, WIND_ANGLE) : null,
+      ends: [
+        ...arcEnds(cx, cy, r + STAR_LUMINOSITY_GAP, 196, LUMINOSITY_END_ANGLE, "10⁻³", "10⁵ L☉"),
+        { x: cx + 12, y: ageBot + 4, text: "0", anchor: "start" },
+        { x: cx + 12, y: ageTop + 4, text: `${fmt(ageHigh, 2)} Ga`, anchor: "start" },
+        ...(massSpan ? lineEnds(massLine, fmt(massSpan.low, 2), `${fmt(massSpan.high, 2)} M☉`) : []),
+      ],
     };
   });
 
@@ -229,6 +246,7 @@ export class FoundationFigure {
     const dA = density !== null && densitySpan ? lerp(150, 215, share(density, densitySpan)) : null;
     const mt = mass !== null && massSpan ? share(mass, massSpan) : null;
     const top = pt(cx, cy, r + 70, -90 + (tilt ?? 0));
+    const massUnit = isQuantity(e["mass"]) ? e["mass"].unit : "";
     const entities = this.world.entities();
     const linked = e.type === "Planet"
       ? entities.filter((m) => m.type === "Moon" && m["parent_planet"] === e.id)
@@ -261,10 +279,14 @@ export class FoundationFigure {
       mass: mt === null ? null : {
         line,
         value: mass,
-        unit: isQuantity(e["mass"]) ? e["mass"].unit : "",
+        unit: massUnit,
         ticks: lineTicks(mx0, my0, mx1, my1, 20, 5),
         at: [lerp(mx0, mx1, mt), lerp(my0, my1, mt)],
       },
+      ends: [
+        ...(dA !== null && densitySpan ? arcEnds(cx, cy, r + 46, 150, 215, fmt(densitySpan.low, 2), `${fmt(densitySpan.high, 2)} kg/m³`) : []),
+        ...(mt !== null && massSpan ? lineEnds(line, fmt(massSpan.low, 2), `${fmt(massSpan.high, 2)} ${massUnit}`) : []),
+      ],
       others: linked.map((other, i) => ({
         id: other.id,
         name: nameOf(other),
@@ -295,6 +317,12 @@ export class FoundationFigure {
       const s = this.star();
       if (s) this.set("current_age", clamp(((STAR.cy - s.r - 16 - y) / STAR_AGE_LENGTH) * s.ageHigh, 0, s.ageHigh));
     }
+    if (handle === "wind") {
+      const span = spanOf(e, "wind_velocity");
+      const s = this.star();
+      const gap = Math.hypot(x - STAR.cx, y - STAR.cy) - (s?.r ?? 0) - WIND_RADIUS;
+      if (span && s) this.set("wind_velocity", valueAt(clamp((gap - WIND_GAP[0]) / (WIND_GAP[1] - WIND_GAP[0]), 0, 1), span));
+    }
     if (handle === "tilt") this.set("axial_tilt", clamp((Math.atan2(x - BODY.cx, BODY.cy - y) * 180) / Math.PI, 0, 90));
     if (handle === "density") {
       const span = spanOf(e, "density");
@@ -318,4 +346,30 @@ function starMassLine(r: number): readonly [number, number, number, number] {
 
 function drawnRadius(atOne: number, radius: number): number {
   return radius <= 1 ? atOne * radius ** DRAWN_RADIUS_EXPONENT : atOne * (1 + DRAWN_RADIUS_EXPONENT * Math.log(radius));
+}
+
+interface End {
+  x: number;
+  y: number;
+  text: string;
+  anchor: "start" | "middle" | "end";
+}
+
+function arcEnds(cx: number, cy: number, r: number, a0: number, a1: number, low: string, high: string): End[] {
+  const at = (a: number, text: string): End => {
+    const [x, y] = pt(cx, cy, r, a);
+    return { x, y: y + 4, text, anchor: Math.abs(x - cx) < 20 ? "middle" : x < cx ? "end" : "start" };
+  };
+  const beyond = (END_GAP / r) * (180 / Math.PI) * Math.sign(a1 - a0);
+  return [at(a0 - beyond, low), at(a1 + beyond, high)];
+}
+
+function lineEnds([x0, y0, x1, y1]: readonly number[], low: string, high: string): End[] {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const [ux, uy] = [(x1 - x0) / length, (y1 - y0) / length];
+  const at = (x: number, y: number, sign: number, text: string): End => {
+    const [px, py] = [x + sign * ux * END_GAP, y + sign * uy * END_GAP];
+    return { x: px, y: py + 4, text, anchor: px < x - 2 ? "end" : px > x + 2 ? "start" : "middle" };
+  };
+  return [at(x0, y0, -1, low), at(x1, y1, 1, high)];
 }

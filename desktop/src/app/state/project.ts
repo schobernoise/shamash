@@ -15,6 +15,7 @@ export interface DesktopBridge {
   openRecent(folder: string): Promise<boolean>;
   openInProject(relative: string): Promise<string>;
   exportFromProject(relative: string): Promise<{ path: string | null; error?: string }>;
+  savePdf(name: string): Promise<string | null>;
   setTitleBar(color: string, symbolColor: string): void;
 }
 

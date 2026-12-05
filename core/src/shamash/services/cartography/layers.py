@@ -111,6 +111,9 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             "dem", dem.with_name("dem_8bit.png"), "raster", step=dem.parent.parent.name
         )
     )
+    raw = sh.services.terrain.terrain_directory(directory, body_id) / "dem_8bit.png"
+    if dem.parent != raw.parent:
+        found.append(Layer("terrain-dem", raw, "raster", step="terrain"))
     found += [
         Layer(
             name,

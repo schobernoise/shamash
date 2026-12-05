@@ -6,6 +6,7 @@ import { isQuantity } from "@src/api/types";
 import { isComputed, unitSpec } from "@src/api/generated/entities";
 import { formatQuantityValue, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { WorldState } from "../state/world";
+import { desktop } from "../state/project";
 
 interface Row {
   entity: string;
@@ -73,6 +74,11 @@ function compare(a: Row, b: Row, column: Column): number {
     <div class="toolbar">
       <input class="filter" placeholder="filter: entity, key, unit, dimension…" [value]="filter()" (input)="filter.set($any($event.target).value)" />
       <label class="sh-micro"><input type="checkbox" [checked]="hideUnavailable()" (change)="hideUnavailable.set($any($event.target).checked)" /> hide unavailable</label>
+      <div class="sh-grid saves" role="group" aria-label="Export the table">
+        <button class="sh-cell" shTip="Save the rows shown as CSV" (click)="saveCsv()"><span class="sh-micro">csv</span></button>
+        <button class="sh-cell" shTip="Save the rows shown as YAML" (click)="saveYaml()"><span class="sh-micro">yml</span></button>
+        <button class="sh-cell" shTip="Save the rows shown as a PDF" (click)="savePdf()"><span class="sh-micro">pdf</span></button>
+      </div>
       <span class="sh-micro count">{{ shown().length }} / {{ rows().length }} values</span>
     </div>
     <div class="wrap">
@@ -107,7 +113,9 @@ function compare(a: Row, b: Row, column: Column): number {
     :host { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
     .toolbar { display: flex; gap: 16px; align-items: center; }
     .filter { flex: 0 1 420px; font: inherit; color: inherit; background: var(--surface-inset); border: 1px solid var(--hair); border-radius: var(--radius-pill); padding: 6px 12px; }
-    .count { margin-left: auto; color: var(--ink-dim); }
+    .saves { margin-left: auto; }
+    .saves .sh-cell { min-width: 40px; }
+    .count { color: var(--ink-dim); }
     .wrap { flex: 1; min-height: 0; overflow: auto; }
     table { border-collapse: collapse; width: 100%; font-size: 12px; }
     th { position: sticky; top: 0; background: var(--ground); text-align: left; cursor: pointer; padding: 6px 10px; border-bottom: 1px solid var(--hair-strong); white-space: nowrap; }
@@ -125,6 +133,36 @@ export class MatrixLens {
   protected readonly hideUnavailable = signal(false);
   protected readonly sort = signal<{ column: Column; descending: boolean } | null>(null);
   protected readonly label = labelOf;
+
+  protected saveCsv(): void {
+    const cell = (text: string) => (/[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+    const lines = [EXPORTED.join(","), ...this.shown().map((row) => exportedOf(row).map(cell).join(","))];
+    download(`${this.fileName()}.csv`, lines.join("\n") + "\n", "text/csv");
+  }
+
+  protected saveYaml(): void {
+    const items = this.shown().map((row) =>
+      exportedOf(row)
+        .map((value, i) => `${i ? "  " : "- "}${EXPORTED[i]}: ${row.numeric !== null && EXPORTED[i] === "value" ? value : JSON.stringify(value)}`)
+        .join("\n"),
+    );
+    download(`${this.fileName()}.yml`, (items.length ? items.join("\n") : "[]") + "\n", "application/yaml");
+  }
+
+  protected async savePdf(): Promise<void> {
+    const root = document.documentElement;
+    root.classList.add("printing-matrix");
+    try {
+      if (desktop) await desktop.savePdf(`${this.fileName()}.pdf`);
+      else window.print();
+    } finally {
+      root.classList.remove("printing-matrix");
+    }
+  }
+
+  private fileName(): string {
+    return `${this.world.draft()?.world.name || "world"}-matrix`;
+  }
 
   protected readonly rows = computed(() => buildRows(this.world.entities()));
   protected readonly shown = computed(() => {
@@ -146,4 +184,18 @@ export class MatrixLens {
     const sort = this.sort();
     this.sort.set(sort?.column === column ? (sort.descending ? null : { column, descending: true }) : { column, descending: false });
   }
+}
+
+const EXPORTED = ["entity", "type", "property", "source", "value", "unit", "dimension"];
+
+function exportedOf(row: Row): string[] {
+  return [row.entity, row.type, row.key, row.source, row.numeric !== null ? String(row.numeric) : row.text, row.unit, row.dimension];
+}
+
+function download(name: string, text: string, type: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }

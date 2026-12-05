@@ -15,16 +15,16 @@ The world is saved as `world.yml` in the folder a second after each change, or a
 ### 2. Σ: the objects
 Pick a body in the top bar; hovering it unfolds its objects (magnetosphere, atmosphere, tectonics, biosphere). The column on the left switches between its objects and its lenses, and **+** adds the objects that are missing. Each object has a drawing and a panel: the cards on the left are what you set, the cards on the right what follows from it, and both update as you type. Drag a slider, a handle in the drawing, or step a value with ‹ ›; a precise value is still typed. The name and description are edited in the panel's header. **Remove** deletes the object, and with confirmation everything that hangs off it.
 
-The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value, the stellar neighborhood and the galaxy.
+The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value (saved as CSV, YAML or PDF from its top right), the stellar neighborhood and the galaxy.
 
 ### 3. Maps
 A new project starts its maps at once. A folder that holds only a `world.yml` offers **Start maps** in φ: one `map.yml` and Inkscape template per body, its moons included.
 
 ### 4. Plates
-In φ, **Tectonics** comes first. **Regenerate plates** creates phase-1 plates, their motion and continents from the planet's Tectonics, following the convection wells you place on the map; or draw the plates yourself in phase-1's `plates.gpkg`. The timeline plays the reconstruction; **+** under the map starts the next phase from the present one. Terrain, climate, erosion, rivers, sand seas, cities and the texture all start from the plates.
+In φ, **Tectonics** comes first. Its hammer, at the left of the bar under the map, creates the starting plates, their motion and continents from the planet's Tectonics, following the convection wells you place on the map; or draw the plates yourself in `phase-1/plates.gpkg`. The timeline plays the reconstruction from snapshot to snapshot; **+** beside play plans the next snapshot after the latest, and **Apply** beside the hammer computes it. Terrain, climate, erosion, rivers, sand seas, cities and the texture all start from the plates.
 
 ### 5. The layers
-The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Erosion, Hydrology, Deserts, Networks, Texture and Painted. Each layer's settings are in the panel, its lenses under the map, its variants beside them: **+** generates a new variant at the settings' resolution, a click chooses one. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.
+The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Hydrology, Deserts, Networks, Texture and Painted. Erosion is part of Terrain: its settings are a card there, its duration a band on the timeline, and Terrain's hammer erodes the terrain it builds whenever the duration is above 0; the dashed height lens shows the terrain before erosion. Each layer's settings are in the panel and its lenses under the map; hover a lens button to see what it shows. The hammer at the left of the lenses builds the layer for the snapshot under the playhead. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.
 
 ### 6. Build everything
 **Build…** in the logo menu runs every step in order, with the progress shown in the Log:

@@ -66,8 +66,8 @@ async function text(url: string): Promise<string> {
   styles: `
     :host { display: block; height: 100%; overflow: auto; }
     .about { max-width: 760px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    header { display: flex; align-items: center; gap: 18px; }
-    .logo { margin: 0; color: var(--ink); line-height: 0; }
+    header { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .logo { margin: 0; color: var(--ink); line-height: 0; display: flex; justify-content: center; }
     .logo ::ng-deep svg { width: 240px; height: auto; }
     dl { display: grid; grid-template-columns: max-content max-content; gap: 8px 18px; align-items: center; margin: 0; }
     dd { margin: 0; }

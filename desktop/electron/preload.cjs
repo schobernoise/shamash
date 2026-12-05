@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld("shamashDesktop", {
   openRecent: (folder) => ipcRenderer.invoke("project:open-recent", folder),
   openInProject: (relative) => ipcRenderer.invoke("project:open-path", relative),
   exportFromProject: (relative) => ipcRenderer.invoke("project:export", relative),
+  savePdf: (name) => ipcRenderer.invoke("page:pdf", name),
   setTitleBar: (color, symbolColor) => ipcRenderer.send("title-bar", color, symbolColor),
 });

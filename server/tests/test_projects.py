@@ -284,6 +284,9 @@ class Projects(unittest.TestCase):
             [(s["snapshot"], s["steps"]) for s in summary["snapshots"]],
             [("earth-4800000000", []), ("earth-4850000000", ["terrain"])],
         )
+        self.assertEqual(
+            summary["snapshots"][0]["folder"], str(Path("earth") / "tectonics" / "earth-4800000000")
+        )
         refused = self.client.delete(snapshots + "/earth-4800000000")
         self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "SNAPSHOT_REJECTED"))
         removed = self.client.delete(snapshots + "/earth-4850000000")

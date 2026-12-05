@@ -1115,7 +1115,7 @@ async def body_states(
     responses=_PROJECT_ERRORS,
 )
 async def body_snapshots(project: str, body: str) -> dict:
-    """Each snapshot (<body>-<years>, the star's age at its end) with the steps built for it, oldest first, and the latest one's id."""
+    """Each snapshot (<body>-<years>, the star's age at its end) with the steps built for it and its folder (relative to the project: its tectonics folder, else its first build's, else the body's), oldest first, and the latest one's id."""
     return await run_in_threadpool(srv.projects.snapshots, project, body)
 
 

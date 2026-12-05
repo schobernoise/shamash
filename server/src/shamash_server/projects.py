@@ -358,8 +358,19 @@ def snapshots(name: str, body_id: str) -> Dict[str, Any]:
     with _project_world(directory):
         return {
             "latest": sh.services.snapshots.latest(directory, body_id),
-            "snapshots": sh.services.snapshots.built(directory, body_id),
+            "snapshots": [
+                {**entry, "folder": str(_snapshot_folder(directory, body_id, entry))}
+                for entry in sh.services.snapshots.built(directory, body_id)
+            ],
         }
+
+
+def _snapshot_folder(directory: Path, body_id: str, entry: dict) -> Path:
+    body = Path(body_id)
+    candidates = [body / "tectonics" / entry["snapshot"]] + [
+        body / step / entry["snapshot"] for step in entry["steps"]
+    ]
+    return next((c for c in candidates if (directory / c).is_dir()), body)
 
 
 def settings(name: str, body_id: str) -> Dict[str, Dict[str, Any]]:

@@ -73,6 +73,7 @@ export interface SnapshotBuilds {
   snapshot: string;
   years: number;
   steps: string[];
+  folder: string;
 }
 
 export interface Snapshots {

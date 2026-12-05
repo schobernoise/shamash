@@ -303,6 +303,7 @@ const WELL_ICONS = {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
                   <span class="built-dots">
                     @for (step of point.steps; track step) { <i [shTip]="step + ' · ' + point.snapshot" [attr.aria-label]="step"></i> }
+                    @if (point.snapshot !== TEMP) { <span class="snap-s" tabindex="0" [shTip]="point.snapshot" [attr.aria-label]="point.snapshot">S</span> }
                   </span>
                   @if (point.latest && !point.first) {
                     <button class="remove-snapshot" [shTip]="'Remove ' + point.snapshot" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
@@ -526,6 +527,8 @@ const WELL_ICONS = {
     .built-dots { position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; align-items: center; pointer-events: auto; }
     .built-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); cursor: default; }
     .snapshot.viewed .built-dots i { background: var(--accent); }
+    .snap-s { margin-bottom: 2px; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: default; }
+    .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
     .remove-snapshot { all: unset; position: absolute; top: calc(100% + 2px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
     .build .sh-cell { min-width: 34px; }
@@ -697,6 +700,7 @@ export class PhiPage {
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
   protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
     `Removes ${snapshot}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
+  protected readonly TEMP = TEMP;
   protected readonly LENS_HELP = LENS_HELP;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
   protected readonly TIMELINE_ICONS = Object.fromEntries(Object.entries(TIMELINE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof TIMELINE_ICONS, SafeHtml>;
@@ -991,7 +995,15 @@ export class PhiPage {
       if (!ready || !project || !body) return;
       untracked(() => this.editor?.setFrame(tectonic && slot ? this.frameOf(project.name, body.id, slot) : null));
     });
-    destroyRef.onDestroy(() => clearInterval(this.player));
+    effect(() => {
+      const [body, id] = [this.body(), this.viewedSnapshot()];
+      const found = this.snapshots()?.snapshots.find((s) => s.snapshot === id);
+      this.sheets.selectedSnapshot.set(body && found ? { body: body.id, id: found.snapshot, folder: found.folder } : null);
+    });
+    destroyRef.onDestroy(() => {
+      clearInterval(this.player);
+      this.sheets.selectedSnapshot.set(null);
+    });
   }
 
   protected pick(layer: string): void {

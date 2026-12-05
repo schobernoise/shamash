@@ -15,7 +15,7 @@ import { ViewportState } from "../state/viewport";
 import { WatchState, datumLocked, newestSnapshot } from "../state/watch";
 import { WorldState } from "../state/world";
 import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
-import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
+import { COPY_GLYPH, LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
 import { Select } from "./select";
 
@@ -34,6 +34,8 @@ const SYSTEM_LENSES = [
   { id: "system", name: "Solar system", ready: true },
   { id: "matrix", name: "Matrix", ready: true },
 ];
+
+const COPIED_MS = 1500;
 
 @Component({
   selector: "sh-top-edge",
@@ -188,7 +190,21 @@ const SYSTEM_LENSES = [
       </div>
 
       <div class="datum-anchor">
+        @if (sheets.selectedSnapshot(); as s) {
+          <button class="sh-pill snap" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="s.id" (click)="toggle('snapshot')">S</button>
+        }
         <button class="sh-pill datum" aria-label="Datum" [attr.aria-expanded]="menu() === 'datum'" [disabled]="!datum()" (click)="toggle('datum')">Datum {{ datum()?.age ?? "—" }}<small>Gyr</small></button>
+        @if (menu() === "snapshot" && sheets.selectedSnapshot(); as s) {
+          <div class="sh-menu snapshot-pop" role="dialog" aria-label="Snapshot">
+            <span class="sh-micro">snapshot</span>
+            <span class="id">{{ s.id }}</span>
+            <span class="path">{{ absolute(s.folder) }}</span>
+            <div class="actions">
+              @if (bridge) { <button class="sh-button" (click)="openFolder(s.folder)">open folder</button> }
+              <button class="sh-cell copy" aria-label="copy path" [shTip]="copied() ? 'copied' : 'copy path'" [innerHTML]="glyph.copy" (click)="copyPath(s.folder)"></button>
+            </div>
+          </div>
+        }
         @if (menu() === "datum" && datum(); as d) {
           <div class="sh-menu datum-pop" role="dialog" aria-label="Datum">
             <label><span class="sh-micro">age</span><span class="age" [shTip]="d.newest ? datumLocked(d.newest) : ''"><input type="text" [value]="d.age" [readOnly]="!!d.newest" (change)="setAge($any($event.target).value)" /> Gyr</span></label>
@@ -245,6 +261,15 @@ const SYSTEM_LENSES = [
   `,
   styles: `
     .log-anchor, .history-anchor, .datum-anchor { position: relative; }
+    .datum-anchor { display: flex; }
+    .snap { cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .snap + .datum { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .snapshot-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 8px; padding: 14px; }
+    .snapshot-pop .id { font-size: 15px; }
+    .snapshot-pop .path { font-size: 12px; color: var(--ink-dim); overflow-wrap: anywhere; }
+    .snapshot-pop .actions { display: flex; align-items: center; gap: 8px; }
+    .snapshot-pop .copy { width: 32px; height: 28px; display: grid; place-items: center; }
+    .snapshot-pop .copy ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .datum { cursor: pointer; white-space: nowrap; }
     .datum:disabled { cursor: default; opacity: 0.4; }
     .datum small { margin-left: 4px; }
@@ -303,7 +328,7 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
@@ -338,6 +363,7 @@ export class TopEdge {
       docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
       log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
       history: trust.bypassSecurityTrustHtml(MODE_GLYPH.history),
+      copy: trust.bypassSecurityTrustHtml(COPY_GLYPH),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
     };
   })();
@@ -461,6 +487,28 @@ export class TopEdge {
     return 2 * SIZES[o.kind];
   }
 
+  protected readonly copied = signal(false);
+
+  protected absolute(folder: string): string {
+    const root = this.project.info()?.path ?? "";
+    const separator = root.includes("\\") ? "\\" : "/";
+    return root ? root + separator + folder.replaceAll(/[\\/]/g, separator) : folder;
+  }
+
+  protected openFolder(folder: string): void {
+    desktop!.openInProject(folder).then((error) => error && this.world.failure.set(new Error(error)));
+  }
+
+  protected copyPath(folder: string): void {
+    navigator.clipboard.writeText(this.absolute(folder)).then(
+      () => {
+        this.copied.set(true);
+        setTimeout(() => this.copied.set(false), COPIED_MS);
+      },
+      (error: Error) => this.world.failure.set(error),
+    );
+  }
+
   protected setAge(text: string): void {
     const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
     if (!star) return;
@@ -468,14 +516,14 @@ export class TopEdge {
     this.world.edit(star.id, "current_age", { value, unit: "Gyr" });
   }
 
-  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum"): void {
+  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot"): void {
     if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
-    if (!button || button.matches(".sh-logo, .sh-chooser, .datum, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
+    if (!button || button.matches(".sh-logo, .sh-chooser, .datum, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
     if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);

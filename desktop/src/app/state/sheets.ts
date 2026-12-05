@@ -6,6 +6,7 @@ export class SheetState {
   readonly open = signal<"project" | "log" | "settings" | "docs" | null>(null);
   readonly docsPath = signal("");
   readonly exporting = signal<ExportKind | null>(null);
+  readonly selectedSnapshot = signal<{ body: string; id: string; folder: string } | null>(null);
 
   toggleDocs(): void {
     if (this.open() === "docs") this.open.set(null);

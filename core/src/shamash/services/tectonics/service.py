@@ -23,7 +23,7 @@ POLAR_LIMIT = 89.99
 LAYERS = ("plates", "motion", "continents")
 
 
-PHASE = "phase-"
+TEMP = "temp"
 
 
 def tectonics_directory(directory: Path, body_id: str) -> Path:
@@ -32,51 +32,73 @@ def tectonics_directory(directory: Path, body_id: str) -> Path:
     return directory / body_id / "tectonics"
 
 
-def frames_phase(directory: Path, body_id: str) -> Path:
-    preview = sh.services.previews.folder(directory, body_id, "tectonics") / (PHASE + "1")
+def snapshot_folders(directory: Path, body_id: str) -> list:
+    root = tectonics_directory(directory, body_id)
+    if not root.is_dir():
+        return []
+    found = [
+        path
+        for path in root.iterdir()
+        if path.is_dir() and sh.services.snapshots.is_snapshot_id(path.name, body_id)
+    ]
+    return sorted(found, key=lambda path: sh.services.snapshots.years_of(path.name))
+
+
+def tectonic_folders(directory: Path, body_id: str) -> list:
+    temp = tectonics_directory(directory, body_id) / TEMP
+    snapshots = snapshot_folders(directory, body_id)
+    return snapshots + [temp] if temp.is_dir() or not snapshots else snapshots
+
+
+def working_folder(directory: Path, body_id: str) -> Path:
+    return tectonic_folders(directory, body_id)[-1]
+
+
+def frames_folder(directory: Path, body_id: str) -> Path:
+    preview = sh.services.previews.folder(directory, body_id, "tectonics") / TEMP
     if reconstruction(directory, body_id) is None and (preview / "reconstructed").is_dir():
         return preview
-    return phases(directory, body_id)[-1]
+    return working_folder(directory, body_id)
 
 
-def frame_times(phase: Path) -> list:
+def frame_times(folder: Path) -> list:
     return sorted(
         int(path.name[len("plates_") : -len("Ma.geojson")])
-        for path in (phase / "reconstructed").glob("plates_*Ma.geojson")
+        for path in (folder / "reconstructed").glob("plates_*Ma.geojson")
         if path.name[len("plates_") : -len("Ma.geojson")].isdigit()
     )
 
 
 def frames(directory: Path, body_id: str) -> dict:
-    latest = frames_phase(directory, body_id)
+    latest = frames_folder(directory, body_id)
     preview = latest.parent.name == sh.services.previews.FOLDER
     listed, offset = [], 0.0
-    for phase in reversed([latest] if preview else phases(directory, body_id)):
-        times = frame_times(phase)
-        duration = reconstructed_duration(phase) if times else None
+    for folder in reversed([latest] if preview else tectonic_folders(directory, body_id)):
+        times = frame_times(folder)
+        duration = reconstructed_duration(folder) if times else None
         listed.append(
-            {"phase": phase.name, "duration": duration, "offset": offset, "times": times}
+            {"snapshot": folder.name, "duration": duration, "offset": offset, "times": times}
         )
         offset += duration or 0.0
     return {
-        "phase": latest.name,
+        "snapshot": latest.name,
         "times": frame_times(latest),
         "preview": preview,
-        "phases": listed[::-1],
+        "snapshots": listed[::-1],
     }
 
 
-def reconstructed_duration(phase: Path) -> float:
-    record = phase / "gplates" / "tectonics.json"
+def reconstructed_duration(folder: Path) -> float:
+    record = folder / "gplates" / "tectonics.json"
     return float(json.loads(record.read_text(encoding="utf-8"))["duration"])
 
 
-def remove_latest_phase(directory: Path, body_id: str) -> Path:
-    found = phases(directory, body_id)
+def remove_latest_folder(directory: Path, body_id: str) -> Path:
+    found = tectonic_folders(directory, body_id)
     if len(found) < 2:
         raise sh.core.exceptions.MapProjectError(
             str(found[-1]),
-            "the first phase cannot be removed; regenerate or redraw its plates instead",
+            "the first snapshot cannot be removed; regenerate or redraw its plates instead",
         )
     removed = found[-1].with_name(found[-1].name + ".removed")
     if removed.exists():
@@ -93,50 +115,36 @@ def wells_of(entry: dict) -> list:
     ]
 
 
-def phases(directory: Path, body_id: str) -> list:
-    root = tectonics_directory(directory, body_id)
-    if (root / "plates.gpkg").is_file():
-        raise sh.core.exceptions.MapProjectError(
-            str(root / "plates.gpkg"),
-            "plates are drawn per phase now; move it to {}".format(
-                root / (PHASE + "1") / "plates.gpkg"
-            ),
-        )
-    found = sorted(
-        (int(path.name[len(PHASE) :]), path)
-        for path in root.glob(PHASE + "*")
-        if path.is_dir() and path.name[len(PHASE) :].isdigit()
-    )
-    return [path for _, path in found] or [root / (PHASE + "1")]
-
-
-def reconstructed(phase: Path) -> bool:
-    return (phase / "reconstructed" / "plates_0Ma.geojson").is_file() and (
-        phase / "next" / "plates.geojson"
+def reconstructed(folder: Path) -> bool:
+    return (folder / "reconstructed" / "plates_0Ma.geojson").is_file() and (
+        folder / "next" / "plates.geojson"
     ).is_file()
 
 
 def latest_reconstruction(directory: Path, body_id: str) -> Path | None:
     return next(
         (
-            phase
-            for phase in reversed(phases(directory, body_id))
-            if reconstructed(phase)
+            folder
+            for folder in reversed(snapshot_folders(directory, body_id))
+            if reconstructed(folder)
         ),
         None,
     )
 
 
 def reconstruction(directory: Path, body_id: str) -> Path | None:
-    number = sh.services.snapshots.chosen_number()
-    if number is None:
+    if sh.services.previews.previewed("tectonics"):
+        preview = tectonics_directory(directory, body_id) / TEMP
+        return preview if reconstructed(preview) else None
+    chosen = sh.services.snapshots.chosen_snapshot()
+    if chosen is None or not sh.services.snapshots.is_snapshot_id(chosen, body_id):
         return latest_reconstruction(directory, body_id)
-    phase = tectonics_directory(directory, body_id) / (PHASE + str(number))
-    return phase if reconstructed(phase) else None
+    folder = tectonics_directory(directory, body_id) / chosen
+    return folder if reconstructed(folder) else None
 
 
 def plate_source(directory: Path, body_id: str) -> tuple | None:
-    latest = phases(directory, body_id)[-1]
+    latest = working_folder(directory, body_id)
     if (latest / "plates.gpkg").is_file():
         return latest / "plates.gpkg", sh.services.tectonics.gpkg.read_layer
     if (latest / "seed" / "plates.geojson").is_file():
@@ -161,16 +169,16 @@ def generation_needs(body_id: str) -> str | None:
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     found = plate_source(directory, body_id)
     if found is None or not any(f["geometry"] for f in found[1](found[0], "plates")):
-        phase = phases(directory, body_id)[-1].relative_to(directory).as_posix()
+        folder = working_folder(directory, body_id).relative_to(directory).as_posix()
         needs = generation_needs(body_id)
         if needs:
-            return "no plates drawn in {}: draw them in QGIS, or add {} to generate them".format(phase, needs)
-        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(phase)
+            return "no plates drawn in {}: draw them in QGIS, or add {} to generate them".format(folder, needs)
+        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(folder)
     return None
 
 
 def output(directory: Path, body_id: str) -> Path:
-    return phases(directory, body_id)[-1] / "reconstructed" / "plates_0Ma.geojson"
+    return working_folder(directory, body_id) / "reconstructed" / "plates_0Ma.geojson"
 
 
 class TectonicsService:
@@ -187,18 +195,24 @@ class TectonicsService:
             timeline = sh.services.cartography.placement(
                 entry, "tectonics", sh.services.cartography.TECTONICS
             )
+            end = sh.services.snapshots.end_of(
+                directory, body_id, float(timeline["duration"])
+            )
             self._prepare_body(directory, body_id, source, read, timeline)
-            prepared.append(body_id)
+            prepared.append((body_id, end))
         if not prepared:
             sh.logger.warning(
-                "%s: no body has plates drawn in its latest tectonics phase; run "
-                "`shamash map qgis` and <body>/qgis/build_project.py to create one, then "
-                "draw the plates in it",
+                "%s: no body has plates drawn in its tectonics/%s or latest snapshot; "
+                "run `shamash map qgis` and <body>/qgis/build_project.py to create "
+                "one, then draw the plates in it",
                 directory,
+                TEMP,
             )
-        for body_id in prepared:
-            orogen.reconstruction.build(phases(directory, body_id)[-1], overwrite=True)
-        return prepared
+        for body_id, end in prepared:
+            folder = working_folder(directory, body_id)
+            orogen.reconstruction.build(folder, overwrite=True)
+            sh.services.snapshots.settle(directory, body_id, folder, end)
+        return [body_id for body_id, _ in prepared]
 
     def generate(self, directory: Path, overwrite: bool = False) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
@@ -218,13 +232,13 @@ class TectonicsService:
         return generated
 
     def _generate_body(self, directory, body_id, entry, tectonics, overwrite) -> None:
-        found = phases(directory, body_id)
-        if len(found) > 1:
+        found = snapshot_folders(directory, body_id)
+        if found:
             raise sh.core.exceptions.MapProjectError(
                 str(found[-1]),
-                "plates are generated for phase-1 only, and later phases exist",
+                "plates are generated for the first snapshot only, and snapshots exist",
             )
-        first = found[0]
+        first = tectonics_directory(directory, body_id) / TEMP
         drawn, seed = first / "plates.gpkg", first / "seed"
         is_drawn = drawn.is_file() and any(
             f["geometry"]
@@ -233,7 +247,7 @@ class TectonicsService:
         if (is_drawn or seed.exists()) and not overwrite:
             raise sh.core.exceptions.MapProjectError(
                 str(first),
-                "phase-1 is drawn or seeded already; pass --overwrite to replace "
+                "the first snapshot is drawn or seeded already; pass --overwrite to replace "
                 "it (a drawn plates.gpkg is kept as plates.gpkg.bak)",
             )
         settings = sh.services.cartography.placement(
@@ -292,17 +306,15 @@ class TectonicsService:
             planet["plate_speed"],
         )
 
-    def next_phase(self, directory: Path) -> list:
+    def next_snapshot(self, directory: Path) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         started = []
         for body_id in manifest["bodies"]:
-            latest = phases(directory, body_id)[-1]
+            latest = working_folder(directory, body_id)
             present = latest / "next"
             if not (present / "plates.geojson").is_file():
                 continue
-            following = latest.with_name(
-                PHASE + str(int(latest.name[len(PHASE) :]) + 1)
-            )
+            following = latest.with_name(TEMP)
             following.mkdir()
             shutil.copytree(present, following / "seed")
             carry_motion(latest, following / "seed" / "plates.geojson")
@@ -311,8 +323,8 @@ class TectonicsService:
         if not started:
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
-                "no body's latest tectonics phase has been reconstructed; run "
-                "`shamash map tectonics` first",
+                "no body's latest snapshot is reconstructed without a {} beside it; "
+                "run `shamash map tectonics` first".format(TEMP),
             )
         return started
 
@@ -411,7 +423,6 @@ class TectonicsService:
                     "radius": body.radius,
                     "duration": duration,
                     "step": float(timeline["step"]),
-                    "phase": gpkg.parent.name,
                     "polar_limit": POLAR_LIMIT,
                     "reconstructed": "../reconstructed",
                     "next": "../next",
@@ -612,9 +623,9 @@ def _store_motion(path: Path, plates: dict, converted: dict) -> None:
     )
 
 
-def carry_motion(phase: Path, seed: Path) -> None:
+def carry_motion(folder: Path, seed: Path) -> None:
     reconstructed = json.loads(
-        (phase / "gplates" / "tectonics.json").read_text(encoding="utf-8")
+        (folder / "gplates" / "tectonics.json").read_text(encoding="utf-8")
     )
     duration, radius = reconstructed["duration"], reconstructed["radius"]
     spins = {

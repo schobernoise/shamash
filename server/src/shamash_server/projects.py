@@ -173,16 +173,21 @@ def fingerprint() -> Dict[str, Any]:
     if _is_map_project(directory):
         cartography = sh.services.cartography
         manifest = cartography.read_manifest(directory)
-        bodies = {
-            body_id: {
-                "map": etag(cartography.manifest_path(directory, body_id)),
-                "layers": {
-                    layer.name: etag(layer.path)
-                    for layer in cartography.map_layers(directory, body_id, entry)
-                },
+        with _project_world(directory):
+            bodies = {
+                body_id: {
+                    "map": etag(cartography.manifest_path(directory, body_id)),
+                    "snapshots": [
+                        folder.name
+                        for folder in sh.services.tectonics.snapshot_folders(directory, body_id)
+                    ],
+                    "layers": {
+                        layer.name: etag(layer.path)
+                        for layer in cartography.map_layers(directory, body_id, entry)
+                    },
+                }
+                for body_id, entry in manifest["bodies"].items()
             }
-            for body_id, entry in manifest["bodies"].items()
-        }
     return {"world": etag(_world_file(directory)), "bodies": bodies}
 
 
@@ -190,7 +195,7 @@ def _world_file(directory: Path) -> Path:
     return directory / sh.services.cartography.WORLD_FILE
 
 
-def describe(name: str, snapshot: int | None = None) -> Dict[str, Any]:
+def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
     directory, manifest = _project(name)
     with _project_world(directory), sh.services.snapshots.chosen(snapshot):
         bodies = [
@@ -220,7 +225,7 @@ def _shown_planet(manifest: dict) -> str:
         return next(iter(manifest["bodies"]))
 
 
-def raster(name: str, body_id: str, layer_name: str, snapshot: int | None = None) -> Path:
+def raster(name: str, body_id: str, layer_name: str, snapshot: str | None = None) -> Path:
     with sh.services.snapshots.chosen(snapshot):
         layer = _layer(name, body_id, layer_name)
     if layer.kind != "raster":
@@ -228,11 +233,11 @@ def raster(name: str, body_id: str, layer_name: str, snapshot: int | None = None
     return layer.path
 
 
-def koppen(name: str, body_id: str, snapshot: int | None = None) -> list:
+def koppen(name: str, body_id: str, snapshot: str | None = None) -> list:
     return sh.services.climate.koppen_legend(raster(name, body_id, "koppen", snapshot).parent)
 
 
-def vector(name: str, body_id: str, layer_name: str, snapshot: int | None = None) -> tuple:
+def vector(name: str, body_id: str, layer_name: str, snapshot: str | None = None) -> tuple:
     with sh.services.snapshots.chosen(snapshot):
         layer = _layer(name, body_id, layer_name)
     if layer.kind != "vector":
@@ -336,7 +341,7 @@ def _editing(name: str, body_id: str, layer_name: str, if_match: str | None):
             ) from error
 
 
-def states(name: str, body_id: str, snapshot: int | None = None) -> Dict[str, Any]:
+def states(name: str, body_id: str, snapshot: str | None = None) -> Dict[str, Any]:
     directory, entry = _body(name, body_id)
     with _project_world(directory), sh.services.snapshots.chosen(snapshot):
         found = sh.services.pipeline.states(directory, body_id, entry)
@@ -350,10 +355,11 @@ def states(name: str, body_id: str, snapshot: int | None = None) -> Dict[str, An
 
 def snapshots(name: str, body_id: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
-    return {
-        "latest": sh.services.snapshots.latest(directory, body_id),
-        "snapshots": sh.services.snapshots.built(directory, body_id),
-    }
+    with _project_world(directory):
+        return {
+            "latest": sh.services.snapshots.latest(directory, body_id),
+            "snapshots": sh.services.snapshots.built(directory, body_id),
+        }
 
 
 def settings(name: str, body_id: str) -> Dict[str, Dict[str, Any]]:
@@ -413,48 +419,46 @@ def set_painter(name: str, body_id: str, painter: str) -> str:
 
 def frames(name: str, body_id: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
-    return sh.services.tectonics.frames(directory, body_id)
+    with _project_world(directory):
+        start = sh.services.snapshots.start_of(directory, body_id)
+    return {**sh.services.tectonics.frames(directory, body_id), "start": start}
 
 
 def frame(
-    name: str, body_id: str, time: int, layer: str, phase: str | None = None
+    name: str, body_id: str, time: int, layer: str, snapshot: str | None = None
 ) -> Path:
     directory, _ = _body(name, body_id)
-    latest = sh.services.tectonics.frames_phase(directory, body_id)
-    known = {p.name: p for p in sh.services.tectonics.phases(directory, body_id)}
+    latest = sh.services.tectonics.frames_folder(directory, body_id)
+    known = {p.name: p for p in sh.services.tectonics.tectonic_folders(directory, body_id)}
     known[latest.name] = latest
-    folder = known.get(phase or latest.name)
+    folder = known.get(snapshot or latest.name)
     path = folder and folder / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
     if layer not in ("plates", "continents") or not path or not path.is_file():
         raise srv.errors.LayerNotFoundError(
             name,
             body_id,
-            "{} at {} Ma of {}".format(layer, time, phase or latest.name),
+            "{} at {} Ma of {}".format(layer, time, snapshot or latest.name),
             "frame",
         )
     return path
 
 
-def remove_snapshot(name: str, body_id: str, number: int) -> Dict[str, Any]:
+def remove_snapshot(name: str, body_id: str, snapshot: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
-    latest = sh.services.tectonics.phases(directory, body_id)[-1]
-    phase = "snapshot-{}".format(number)
-    if number != sh.services.snapshots.number_of(latest):
-        raise srv.errors.PhaseRejectedError(
-            phase,
-            "only the latest snapshot, snapshot-{}, can be removed".format(
-                sh.services.snapshots.number_of(latest)
-            ),
+    latest = sh.services.tectonics.working_folder(directory, body_id).name
+    if snapshot != latest:
+        raise srv.errors.SnapshotRejectedError(
+            snapshot, "only the latest snapshot, {}, can be removed".format(latest)
         )
     active = srv.jobs.running()
     if active:
         raise srv.errors.JobRunningError(active.id)
-    with _writes:
+    with _writes, _project_world(directory):
         try:
             sh.services.snapshots.remove_latest(directory, body_id)
         except sh.core.exceptions.MapProjectError as error:
-            raise srv.errors.PhaseRejectedError(
-                phase, _relative(error.message)
+            raise srv.errors.SnapshotRejectedError(
+                snapshot, _relative(error.message)
             ) from error
     return frames(name, body_id)
 
@@ -482,9 +486,11 @@ def _layer(name: str, body_id: str, layer_name: str):
     directory, manifest = _project(name)
     if body_id not in manifest["bodies"]:
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "body")
-    for layer in sh.services.cartography.map_layers(
-        directory, body_id, manifest["bodies"][body_id]
-    ):
+    with _project_world(directory):
+        layers = sh.services.cartography.map_layers(
+            directory, body_id, manifest["bodies"][body_id]
+        )
+    for layer in layers:
         if layer.name == layer_name and layer.path.resolve().is_relative_to(directory):
             return layer
     raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "layer")

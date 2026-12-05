@@ -1019,8 +1019,8 @@ async def list_projects() -> dict:
 )
 async def describe_project(
     project: str,
-    snapshot: int | None = Query(
-        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> dict:
     """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable."""
@@ -1038,8 +1038,8 @@ async def project_raster(
     project: str,
     body: str,
     layer: str,
-    snapshot: int | None = Query(
-        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> FileResponse:
     """The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°."""
@@ -1059,8 +1059,8 @@ async def project_raster(
 async def project_koppen(
     project: str,
     body: str,
-    snapshot: int | None = Query(
-        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> list:
     """Each class with its code, name, description and colour, and whether it occurs on the snapshot's map."""
@@ -1078,8 +1078,8 @@ async def project_vector(
     project: str,
     body: str,
     layer: str,
-    snapshot: int | None = Query(
-        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> Response:
     """A FeatureCollection in lon/lat; an editable layer's fids are the feature ids."""
@@ -1100,8 +1100,8 @@ async def project_vector(
 async def body_states(
     project: str,
     body: str,
-    snapshot: int | None = Query(
-        None, ge=1, description="The snapshot, the end of phase-N, whose builds to read; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> dict:
     """Per step, in build order: built, stale, ready, blocked or off, with core's reason."""
@@ -1115,7 +1115,7 @@ async def body_states(
     responses=_PROJECT_ERRORS,
 )
 async def body_snapshots(project: str, body: str) -> dict:
-    """Each snapshot (the end of a phase) with the steps built for it, oldest first, and the latest one's number."""
+    """Each snapshot (<body>-<years>, the star's age at its end) with the steps built for it, oldest first, and the latest one's id."""
     return await run_in_threadpool(srv.projects.snapshots, project, body)
 
 
@@ -1172,7 +1172,7 @@ async def replace_wells(project: str, body: str, given: srv.schemas.Wells) -> di
     responses=_PROJECT_ERRORS,
 )
 async def tectonic_frames(project: str, body: str) -> dict:
-    """The latest phase and the times (Ma, ascending) its reconstruction wrote."""
+    """The latest snapshot and the times (Ma, ascending) its reconstruction wrote, each snapshot's duration and offset, and start: the star's age in years where the latest snapshot's motion begins."""
     return await run_in_threadpool(srv.projects.frames, project, body)
 
 
@@ -1188,21 +1188,21 @@ async def tectonic_frame(
     body: str,
     time: int,
     layer: str,
-    phase: str | None = Query(
-        None, description="A phase as frames lists it, phase-2; left out: the latest."
+    snapshot: str | None = Query(
+        None, description="A snapshot as frames lists it, earth-4800000000; left out: the latest."
     ),
 ) -> FileResponse:
     """The plates or continents of that moment as GeoJSON."""
     return FileResponse(
-        await run_in_threadpool(srv.projects.frame, project, body, time, layer, phase),
+        await run_in_threadpool(srv.projects.frame, project, body, time, layer, snapshot),
         media_type=_GEOJSON,
     )
 
 
 @v1.delete(
-    "/projects/{project}/bodies/{body}/snapshots/{number}",
+    "/projects/{project}/bodies/{body}/snapshots/{snapshot}",
     tags=["projects"],
-    summary="Remove the latest snapshot, with its phase and its builds",
+    summary="Remove the latest snapshot, with its plates and its builds",
     responses={
         **_PROJECT_ERRORS,
         409: {
@@ -1211,13 +1211,13 @@ async def tectonic_frame(
         },
         422: {
             "model": srv.schemas.ErrorResponse,
-            "description": "Not the latest snapshot, or the first one (PHASE_REJECTED).",
+            "description": "Not the latest snapshot, or the first one (SNAPSHOT_REJECTED).",
         },
     },
 )
-async def remove_snapshot(project: str, body: str, number: int) -> dict:
-    """Delete it, or keep it as .removed by the keep_removed_snapshots setting; the phase before becomes the latest. Answers the frames as they are now."""
-    return await run_in_threadpool(srv.projects.remove_snapshot, project, body, number)
+async def remove_snapshot(project: str, body: str, snapshot: str) -> dict:
+    """Delete it, or keep it as .removed by the keep_removed_snapshots setting; the snapshot before becomes the latest and the star's age goes back to the newest one left. Answers the frames as they are now."""
+    return await run_in_threadpool(srv.projects.remove_snapshot, project, body, snapshot)
 
 
 @v1.get(
@@ -1530,7 +1530,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_phase, asked.export, asked.body
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body
     )
     return job.describe()
 

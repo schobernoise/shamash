@@ -104,6 +104,8 @@ function dotGrid(size: number, offsets: [number, number][]): [number, number][] 
   return offsets.map(([x, y]) => [x * size, y * size]);
 }
 
+const TEMP = "temp";
+
 const PLACEHOLDER_PATTERNS = [
   { id: "pl-dense4", size: 4, dots: dotGrid(4, [[0, 0], [0.5, 0.5]]), path: "" },
   { id: "pl-dense5", size: 6, dots: dotGrid(6, [[0, 0], [0.5, 0.5]]), path: "" },
@@ -138,7 +140,7 @@ const VIEW_ICONS: Record<ViewName, string> = {
   globe: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><ellipse cx="9" cy="9" rx="3" ry="7" /><path d="M2 9h14" /></svg>',
 };
 
-const PHASE_ICONS = {
+const TIMELINE_ICONS = {
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
 };
 
@@ -249,7 +251,7 @@ const WELL_ICONS = {
               <div class="sh-grid build" role="group" aria-label="Build">
                 <button class="sh-cell" [class.due]="!platesExist() && !regenerateBlocked()" [shTip]="platesExist() ? 'Regenerate plates. ' + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
                         [attr.aria-disabled]="regenerateBlocked()" [innerHTML]="HAMMER" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"></button>
-                <button class="sh-cell" [class.due]="!applyBlocked()" [shTip]="'Apply. ' + APPLY_HELP" aria-label="Apply" [attr.aria-disabled]="applyBlocked()" [innerHTML]="PHASE_ICONS.apply" (click)="applyBlocked() || applyPhases()"></button>
+                <button class="sh-cell" [class.due]="!applyBlocked()" [shTip]="'Apply. ' + APPLY_HELP" aria-label="Apply" [attr.aria-disabled]="applyBlocked()" [innerHTML]="TIMELINE_ICONS.apply" (click)="applyBlocked() || applySnapshots()"></button>
               </div>
             }
             <div class="sh-grid multi" role="group" aria-label="Layer lenses">
@@ -270,12 +272,12 @@ const WELL_ICONS = {
             </div>
           </div>
         </div>
-        @if (frames().phase) {
-          <div class="timeline phases">
+        @if (frames().snapshot) {
+          <div class="timeline snapshots">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="'Plan ' + snap(nextPhase())" [attr.aria-label]="'Plan ' + snap(nextPhase())" [disabled]="busy() || !canStartPhase()" (click)="addMarker()">+</button>
+            <button class="sh-button marker" [shTip]="'Plan ' + nextSnapshot()" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
             <div class="track">
-              @for (seg of segments(); track seg.phase) {
+              @for (seg of segments(); track seg.snapshot) {
                 <span class="band" [class.applied]="seg.applied" [style.left.%]="seg.start" [style.width.%]="seg.end - seg.start"></span>
               }
               <div class="ruler" (pointerdown)="scrubAt($event)">
@@ -287,12 +289,12 @@ const WELL_ICONS = {
                 <span class="playhead" role="slider" tabindex="0" aria-label="Moment" [attr.aria-valuenow]="moment()" [style.left.%]="playheadAt()"
                       (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="playheadGrabbed = false" (keydown)="stepPlayhead($event)"><i></i></span>
               }
-              @for (seg of segments(); track seg.phase; let k = $index) {
+              @for (seg of segments(); track seg.snapshot; let k = $index) {
                 <span class="mark" [class.applied]="seg.applied" [class.up]="seg.up" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
-                      (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.phase)" (pointercancel)="dropMark(null)">
-                  @if (k > 0) { <span class="sh-micro">{{ snap(segments()[k - 1].phase) }}</span> }
+                      (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.snapshot)" (pointercancel)="dropMark(null)">
+                  @if (k > 0) { <span class="sh-micro">{{ segments()[k - 1].label }}</span> }
                   @if (seg.planned) {
-                    <button class="remove-mark" [shTip]="'Remove ' + snap(seg.phase)" [attr.aria-label]="'Remove ' + snap(seg.phase)" [disabled]="busy()"
+                    <button class="remove-mark" [shTip]="'Remove ' + seg.label" [attr.aria-label]="'Remove ' + seg.label" [disabled]="busy()"
                             (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="removeMarker(k)">×</button>
                   }
                 </span>
@@ -300,11 +302,11 @@ const WELL_ICONS = {
               @for (point of snapshotPoints(); track point.snapshot) {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
                   <span class="built-dots">
-                    @for (step of point.steps; track step) { <i [shTip]="step + ' · snapshot-' + point.snapshot" [attr.aria-label]="step"></i> }
+                    @for (step of point.steps; track step) { <i [shTip]="step + ' · ' + point.snapshot" [attr.aria-label]="step"></i> }
                   </span>
-                  @if (point.latest && point.snapshot > 1) {
-                    <button class="remove-snapshot" [shTip]="'Remove snapshot-' + point.snapshot" [attr.aria-label]="'Remove snapshot-' + point.snapshot" [disabled]="busy()"
-                            (click)="removingPhase.set('timeline')">×</button>
+                  @if (point.latest && !point.first) {
+                    <button class="remove-snapshot" [shTip]="'Remove ' + point.snapshot" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
+                            (click)="removingSnapshot.set('timeline')">×</button>
                   }
                 </span>
               }
@@ -316,7 +318,7 @@ const WELL_ICONS = {
               }
               @if (segments().length) {
                 <span class="end-mark" [class.draggable]="true" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
-                  <i class="bracket"></i><span class="sh-micro">{{ snap(segments().at(-1)!.phase) }} · 0 Ma</span>
+                  <i class="bracket"></i><span class="sh-micro">{{ segments().at(-1)!.label }} · 0 Ma</span>
                 </span>
               }
             </div>
@@ -324,11 +326,11 @@ const WELL_ICONS = {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
           </div>
-          @if (removingPhase() === "timeline" && frames().phases.length > 1) {
+          @if (removingSnapshot() === "timeline" && frames().snapshots.length > 1) {
             <div class="timeline-actions">
-              <span class="hint">{{ REMOVE_SNAPSHOT_HINT(latestNumber()) }}</span>
-              <button class="sh-button danger" (click)="dropPhase()">Remove snapshot-{{ latestNumber() }}</button>
-              <button class="sh-button" (click)="removingPhase.set(null)">Keep</button>
+              <span class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</span>
+              <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ frames().snapshot }}</button>
+              <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
             </div>
           }
         }
@@ -353,17 +355,17 @@ const WELL_ICONS = {
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
-            <span class="title sh-micro">Snapshots · {{ frames().phases.length }}<sh-info [text]="phasesHelp()" docs="app/timeline" /></span>
+            <span class="title sh-micro">Snapshots · {{ frames().snapshots.length }}<sh-info [text]="snapshotsHelp()" docs="app/timeline" /></span>
             <ul class="list">
-              @for (p of frames().phases; track p.phase) {
-                <li><span>{{ snap(p.phase) }}{{ p.phase === frames().phase ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.phase === frames().phase && frames().phases.length > 1) {<button class="remove-phase" [shTip]="'Remove ' + snap(p.phase)" [attr.aria-label]="'Remove ' + snap(p.phase)" [disabled]="busy()" (click)="removingPhase.set('card')">×</button>}</span></li>
+              @for (p of frames().snapshots; track p.snapshot) {
+                <li><span>{{ p.snapshot }}{{ p.snapshot === frames().snapshot ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.snapshot === frames().snapshot && frames().snapshots.length > 1) {<button class="remove-listed" [shTip]="'Remove ' + p.snapshot" [attr.aria-label]="'Remove ' + p.snapshot" [disabled]="busy()" (click)="removingSnapshot.set('card')">×</button>}</span></li>
               }
             </ul>
-            @if (removingPhase() === "card" && frames().phases.length > 1) {
-              <p class="hint">{{ REMOVE_SNAPSHOT_HINT(latestNumber()) }}</p>
+            @if (removingSnapshot() === "card" && frames().snapshots.length > 1) {
+              <p class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</p>
               <div class="row-buttons">
-                <button class="sh-button danger" (click)="dropPhase()">Remove snapshot-{{ latestNumber() }}</button>
-                <button class="sh-button" (click)="removingPhase.set(null)">Keep</button>
+                <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ frames().snapshot }}</button>
+                <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
               </div>
             }
           </section>
@@ -371,9 +373,9 @@ const WELL_ICONS = {
             <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" docs="app/wells" /></span>
             <div class="sh-grid wells" role="group" aria-label="Convection wells">
               <button class="sh-cell" [attr.aria-pressed]="showWells()" [attr.aria-label]="(showWells() ? 'hide' : 'show') + ' on the map'" [shTip]="(showWells() ? 'hide' : 'show') + ' on the map'" [innerHTML]="WELL_ICONS.eye" (click)="toggleWells()"></button>
-              <button class="sh-cell" aria-label="+ upwelling" shTip="+ upwelling" [disabled]="laterPhases()" [innerHTML]="WELL_ICONS.up" (click)="addWell('up')"></button>
-              <button class="sh-cell" aria-label="+ downwelling" shTip="+ downwelling" [disabled]="laterPhases()" [innerHTML]="WELL_ICONS.down" (click)="addWell('down')"></button>
-              <button class="sh-cell" aria-label="remove the last" shTip="remove the last" [disabled]="!wells().length || laterPhases()" [innerHTML]="WELL_ICONS.bin" (click)="removeWell()"></button>
+              <button class="sh-cell" aria-label="+ upwelling" shTip="+ upwelling" [disabled]="laterSnapshots()" [innerHTML]="WELL_ICONS.up" (click)="addWell('up')"></button>
+              <button class="sh-cell" aria-label="+ downwelling" shTip="+ downwelling" [disabled]="laterSnapshots()" [innerHTML]="WELL_ICONS.down" (click)="addWell('down')"></button>
+              <button class="sh-cell" aria-label="remove the last" shTip="remove the last" [disabled]="!wells().length || laterSnapshots()" [innerHTML]="WELL_ICONS.bin" (click)="removeWell()"></button>
               <button class="sh-cell" aria-label="Save wells" shTip="Save wells" [disabled]="!wellsDirty()" [innerHTML]="WELL_ICONS.save" (click)="saveWells()"></button>
             </div>
           </section>
@@ -433,14 +435,14 @@ const WELL_ICONS = {
           }
         </div>
         <h2>{{ exportName(kind) }}<sh-info [text]="EXPORT_HELP[kind](body()?.id ?? '', viewedSnapshot())" docs="app/export" /></h2>
-        <span class="sh-micro">snapshot-{{ viewedSnapshot() ?? "—" }}</span>
+        <span class="sh-micro">{{ viewedSnapshot() ?? "—" }}</span>
         @if (kind === "qgis" || kind === "png") {
           @for (row of chosenRows(); track row.step) {
             <div class="row"><span>{{ row.step }}</span><span class="sh-pill" [class.warn]="!row.built">{{ row.built ? "built" : "not built" }}</span></div>
           }
         }
         @if (kind === "qgis") {
-          <div class="row"><span>tectonics</span><span class="sh-pill" [class.warn]="!frames().phases.length">{{ frames().phases.length ? "built" : "not built" }}</span></div>
+          <div class="row"><span>tectonics</span><span class="sh-pill" [class.warn]="!frames().snapshots.length">{{ frames().snapshots.length ? "built" : "not built" }}</span></div>
         }
         <div class="sh-grid export-go">
           <button class="sh-cell" [attr.aria-disabled]="exportBlocked()" [attr.aria-label]="exportLabel(kind)" [shTip]="jobs.refusal() ?? exportLabel(kind)" [innerHTML]="EXPORT_ICON" (click)="exportBlocked() || exportKind(kind)"></button>
@@ -519,7 +521,7 @@ const WELL_ICONS = {
     .remove-mark:hover { color: var(--bad); }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
-    .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
+    .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
     .built-dots { position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; align-items: center; pointer-events: auto; }
     .built-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); cursor: default; }
@@ -567,13 +569,13 @@ const WELL_ICONS = {
       .bottombar > * { flex: none; }
       :host ::ng-deep .sh-scale { bottom: 12px; }
       .cursor { bottom: 12px; }
-      .timeline.phases { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
-      .timeline.phases .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
+      .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
+      .timeline.snapshots .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
     }
     .build ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .caution { text-align: center; color: var(--warn); }
-    .remove-phase { all: unset; margin-left: 8px; cursor: pointer; color: var(--ink-dim); }
-    .remove-phase:hover { color: var(--bad); }
+    .remove-listed { all: unset; margin-left: 8px; cursor: pointer; color: var(--ink-dim); }
+    .remove-listed:hover { color: var(--bad); }
     .sh-grid.wells { display: flex; }
     .wells .sh-cell { flex: 1; min-width: 34px; }
     .wells ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -603,13 +605,13 @@ export class PhiPage {
   protected readonly basemap = signal<string | null>(null);
   protected readonly shown = signal<ReadonlySet<string>>(new Set());
   protected readonly cursor = signal<[number, number] | null>(null);
-  protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false, phases: [] });
+  protected readonly frames = signal<Frames>({ snapshot: "", times: [], preview: false, snapshots: [], start: 0 });
   protected readonly slots = computed(() =>
     this.frames()
-      .phases.flatMap((p) => p.times.map((time) => ({ phase: p.phase, time, age: time + p.offset })))
+      .snapshots.flatMap((p) => p.times.map((time) => ({ snapshot: p.snapshot, time, age: time + p.offset })))
       .sort((a, b) => b.age - a.age),
   );
-  protected readonly slot = computed((): { phase: string; time: number; age: number } | undefined => this.slots()[this.frameSlot()]);
+  protected readonly slot = computed((): { snapshot: string; time: number; age: number } | undefined => this.slots()[this.frameSlot()]);
   protected readonly planned = signal<number[]>([]);
   protected readonly latestDraft = signal<number | null>(null);
   private applying: number[] = [];
@@ -620,14 +622,16 @@ export class PhiPage {
   private zoomingOut = 0;
   private readonly heldSpan = signal<number | null>(null);
   protected readonly segments = computed(() => {
-    const phases = this.frames().phases;
-    const applied = phases.map((p, i) => {
-      const latest = i === phases.length - 1;
+    const listed = this.frames().snapshots;
+    let end = this.frames().start;
+    const applied = listed.map((p, i) => {
+      const latest = i === listed.length - 1;
       const draft = latest ? this.latestDraft() : null;
-      return { phase: p.phase, duration: draft ?? p.duration ?? this.duration(), applied: p.duration !== null && draft === null, editable: latest, planned: false };
+      const duration = draft ?? p.duration ?? this.duration();
+      const label = latest ? this.snapshotId((end += duration * 1e6)) : p.snapshot;
+      return { snapshot: p.snapshot, label, duration, applied: p.duration !== null && draft === null, editable: latest, planned: false };
     });
-    const last = Number((phases.at(-1)?.phase ?? "phase-0").replace("phase-", ""));
-    const planned = this.planned().map((duration, j) => ({ phase: `phase-${last + j + 1}`, duration, applied: false, editable: true, planned: true }));
+    const planned = this.planned().map((duration, j) => ({ snapshot: `planned-${j}`, label: this.snapshotId((end += duration * 1e6)), duration, applied: false, editable: true, planned: true }));
     const all = [...applied, ...planned];
     const total = Math.max(this.heldSpan() ?? 0, all.reduce((sum, s) => sum + s.duration, 0)) || 1;
     let at = 0;
@@ -641,9 +645,9 @@ export class PhiPage {
     });
   });
   protected readonly applyBlocked = computed(() => this.busy() || !this.pending());
-  protected readonly regenerateBlocked = computed(() => this.busy() || this.wellsDirty() || this.laterPhases() || this.confirming());
+  protected readonly regenerateBlocked = computed(() => this.busy() || this.wellsDirty() || this.laterSnapshots() || this.confirming());
   protected readonly timelineSpan = computed(() => Math.max(this.heldSpan() ?? 0, this.segments().reduce((sum, s) => sum + s.duration, 0)) || 1);
-  protected readonly appliedSpan = computed(() => this.frames().phases.reduce((sum, p) => sum + (p.duration ?? 0), 0));
+  protected readonly appliedSpan = computed(() => this.frames().snapshots.reduce((sum, p) => sum + (p.duration ?? 0), 0));
   protected readonly playheadAt = computed(() => (100 * (this.appliedSpan() - (this.slot()?.age ?? 0))) / this.timelineSpan());
   protected readonly rulerTicks = computed(() => {
     const step = this.settings()?.["tectonics"]?.["step"] || RULER_FALLBACK_STEP;
@@ -660,16 +664,19 @@ export class PhiPage {
     () =>
       this.latestDraft() !== null ||
       this.planned().length > 0 ||
-      (this.frames().phases.at(-1)?.duration ?? null) === null ||
+      (this.frames().snapshots.at(-1)?.duration ?? null) === null ||
       this.stateOf("tectonics")?.state === "stale",
   );
-  protected readonly laterPhases = computed(() => this.frames().phases.length > 1);
-  protected snap(phase: string): string {
-    return phase.replace("phase-", "snapshot-");
+  protected readonly laterSnapshots = computed(() => this.frames().snapshots.length > 1);
+  protected snapshotId(years: number): string {
+    return `${this.body()?.id}-${Math.round(years)}`;
   }
-  protected readonly nextPhase = computed(() => `phase-${Number(this.frames().phase.replace("phase-", "") || 1) + this.planned().length + 1}`);
-  protected readonly canStartPhase = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
-  protected readonly removingPhase = signal<"timeline" | "card" | null>(null);
+  protected readonly nextSnapshot = computed(() => {
+    const last = this.segments().at(-1);
+    return last ? this.snapshotId(Number(last.label.slice(last.label.lastIndexOf("-") + 1)) + this.duration() * 1e6) : "";
+  });
+  protected readonly canStartSnapshot = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
+  protected readonly removingSnapshot = signal<"timeline" | "card" | null>(null);
   private readonly framesVersion = signal(0);
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
   private previewTimer = 0;
@@ -683,20 +690,20 @@ export class PhiPage {
   protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
   protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
-  private lastJob: "plates" | "next-phase" | "export" | "other" = "other";
+  private lastJob: "plates" | "next-snapshot" | "export" | "other" = "other";
   protected readonly assembling = inject(SheetState).exporting;
   private exported: ExportKind | null = null;
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
-  protected readonly REMOVE_SNAPSHOT_HINT = (n: number) =>
-    `Removes snapshot-${n}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
+  protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
+    `Removes ${snapshot}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
   protected readonly LENS_HELP = LENS_HELP;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
-  protected readonly PHASE_ICONS = Object.fromEntries(Object.entries(PHASE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof PHASE_ICONS, SafeHtml>;
+  protected readonly TIMELINE_ICONS = Object.fromEntries(Object.entries(TIMELINE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof TIMELINE_ICONS, SafeHtml>;
   protected readonly WELL_ICONS = Object.fromEntries(Object.entries(WELL_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof WELL_ICONS, SafeHtml>;
   protected readonly APPLY_HELP =
     "Computes how the plates move up to each snapshot that is not applied yet: the motion starts at the snapshot before and runs for the time between them. Applied snapshots stay as they are, except the latest when its time changed.";
-  protected readonly REGENERATE_CAUTION = "New plates replace the starting plates, the ones before snapshot-1. A drawn plates.gpkg is kept as plates.gpkg.bak; then the snapshots are applied again.";
+  protected readonly REGENERATE_CAUTION = "New plates replace the starting plates, the ones before the first snapshot. A drawn plates.gpkg is kept as plates.gpkg.bak; then the snapshots are applied again.";
 
   protected placeholderPattern(index: number): string {
     return PLACEHOLDER_PATTERNS[index % PLACEHOLDER_PATTERNS.length].id;
@@ -732,26 +739,22 @@ export class PhiPage {
   protected readonly viewedSnapshot = computed(() => {
     const slot = this.slot();
     if (!slot) return this.snapshots()?.latest ?? null;
-    const number = Number(slot.phase.replace("phase-", ""));
-    if (slot.time === 0) return number;
-    const start = this.frames().phases.find((p) => p.phase === slot.phase)?.duration;
-    return number > 1 && slot.time === start ? number - 1 : null;
+    const listed = this.frames().snapshots;
+    const index = listed.findIndex((p) => p.snapshot === slot.snapshot);
+    if (slot.time === 0) return slot.snapshot === TEMP ? null : slot.snapshot;
+    return index > 0 && slot.time === listed[index].duration ? listed[index - 1].snapshot : null;
   });
-  protected readonly latestNumber = computed(() => Number(this.frames().phase.replace("phase-", "")) || 1);
   protected readonly builtHere = computed(() => this.builtAt(this.layer(), this.viewedSnapshot()));
   protected readonly buildDue = computed(() => {
     const state = this.layerState()?.state;
     return !this.busy() && this.viewedSnapshot() !== null && state !== "blocked" && state !== "off" && (!this.builtHere() || state === "stale");
   });
   protected readonly buildLabel = computed(() =>
-    this.viewedSnapshot() === null ? "Move the playhead onto a snapshot to build" : `Build ${this.layer()} for snapshot-${this.viewedSnapshot()}`,
+    this.viewedSnapshot() === null ? "Move the playhead onto a snapshot to build" : `Build ${this.layer()} for ${this.viewedSnapshot()}`,
   );
   protected readonly snapshotPoints = computed(() => {
     const applied = this.segments().filter((s) => !s.planned);
-    return applied.map((seg, i) => {
-      const snapshot = Number(seg.phase.replace("phase-", ""));
-      return { snapshot, at: seg.end, steps: this.stepsOf(snapshot), latest: i === applied.length - 1 };
-    });
+    return applied.map((seg, i) => ({ snapshot: seg.snapshot, at: seg.end, steps: this.stepsOf(seg.snapshot), latest: i === applied.length - 1, first: i === 0 }));
   });
   protected readonly states = signal<StepState[]>([]);
   protected readonly layerState = computed(() => this.stateOf(this.layer()));
@@ -798,8 +801,8 @@ export class PhiPage {
     return previewed ? "preview" : "ready";
   }
 
-  protected jumpTo(phase: string): void {
-    const slot = this.slots().findIndex((s) => s.phase === phase);
+  protected jumpTo(snapshot: string): void {
+    const slot = this.slots().findIndex((s) => s.snapshot === snapshot);
     if (slot >= 0) this.frameSlot.set(slot);
   }
 
@@ -853,13 +856,13 @@ export class PhiPage {
         : "",
     ].filter(Boolean).join(" "),
   );
-  protected readonly phasesHelp = computed(
+  protected readonly snapshotsHelp = computed(
     () =>
-      `A snapshot is the planet at one moment: the plates have moved from the snapshot before it. + beside play plans ${this.snap(this.nextPhase())} after ${this.snap(this.segments().at(-1)?.phase ?? this.frames().phase)}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
+      `A snapshot is the planet at one moment, named by its star's age in years: the plates have moved from the snapshot before it. + beside play plans ${this.nextSnapshot()} after ${this.segments().at(-1)?.label ?? this.frames().snapshot}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
   );
   protected readonly wellsHelp = computed(() =>
-    this.laterPhases()
-      ? "Plates are generated before snapshot-1 only; a later snapshot exists."
+    this.laterSnapshots()
+      ? "Plates are generated before the first snapshot only; a later snapshot exists."
       : this.built()
         ? "Drag a well on the map, save, then regenerate the plates to let them follow."
         : "The preview follows the wells by itself; Regenerate plates builds them at full resolution.",
@@ -885,7 +888,7 @@ export class PhiPage {
     if (state === "blocked" || state === "off") return state;
     if (!this.current().perSnapshot) return state === "stale" ? `${this.current().name} · stale` : this.current().name;
     if (this.viewedSnapshot() === null) return "between snapshots";
-    return this.builtHere() ? `snapshot-${this.viewedSnapshot()} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
+    return this.builtHere() ? `${this.viewedSnapshot()} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
   });
   protected readonly legend = computed(() =>
     this.lenses()
@@ -938,7 +941,7 @@ export class PhiPage {
     });
     effect(() => {
       const [project, body, layer, built, running] = [this.project(), this.body(), this.layer(), this.built(), this.jobs.running()];
-      const known = layer === "tectonics" ? this.frames().phase !== "" : this.snapshots() !== null;
+      const known = layer === "tectonics" ? this.frames().snapshot !== "" : this.snapshots() !== null;
       const onLatest = layer === "tectonics" || this.viewedSnapshot() === this.snapshots()?.latest;
       if (!project || !body || running || built || !known || !onLatest || !PREVIEWED.includes(layer)) return;
       const key = `${project.name}/${body.id}/${layer}`;
@@ -999,7 +1002,7 @@ export class PhiPage {
   protected cancellable(): boolean {
     const steps = this.jobs.job()?.steps;
     if (steps?.length === 1 && steps[0] === this.layer()) return true;
-    return this.layer() === "tectonics" && (this.lastJob === "plates" || this.lastJob === "next-phase");
+    return this.layer() === "tectonics" && (this.lastJob === "plates" || this.lastJob === "next-snapshot");
   }
 
   protected isShown(lens: LayerInfo): boolean {
@@ -1023,7 +1026,7 @@ export class PhiPage {
     else this.editor?.setGenerated(lens.name, visible);
   }
 
-  private stepsOf(snapshot: number | null): string[] {
+  private stepsOf(snapshot: string | null): string[] {
     return this.snapshots()?.snapshots.find((s) => s.snapshot === snapshot)?.steps ?? [];
   }
 
@@ -1040,7 +1043,7 @@ export class PhiPage {
     return [layer, ...Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === layer && this.states().find((s) => s.step === step)?.state !== "off")];
   }
 
-  private builtAt(layer: string, snapshot: number | null): boolean {
+  private builtAt(layer: string, snapshot: string | null): boolean {
     const steps = this.stepsOf(snapshot);
     return this.stepsToBuild(layer).every((step) => steps.includes(step));
   }
@@ -1092,7 +1095,7 @@ export class PhiPage {
   }
 
   protected removeMarker(segment: number): void {
-    const planned = segment - this.frames().phases.length;
+    const planned = segment - this.frames().snapshots.length;
     this.planned.update((markers) => markers.filter((_, j) => j !== planned));
   }
 
@@ -1171,24 +1174,24 @@ export class PhiPage {
     this.setDuration(grabbed.index, Math.max(step, Math.round((share * (this.heldSpan() ?? 0) - grabbed.start) / step) * step));
   }
 
-  protected dropMark(phase: string | null): void {
+  protected dropMark(snapshot: string | null): void {
     const moved = this.grabbed?.moved ?? false;
     this.stopZoomingOut();
     this.grabbed = null;
     this.heldSpan.set(null);
-    if (!moved && phase) this.jumpTo(phase);
+    if (!moved && snapshot) this.jumpTo(snapshot);
   }
 
   private setDuration(index: number, duration: number): void {
-    const phases = this.frames().phases;
-    if (index < phases.length) {
-      this.latestDraft.set(duration === phases[index].duration ? null : duration);
+    const listed = this.frames().snapshots;
+    if (index < listed.length) {
+      this.latestDraft.set(duration === listed[index].duration ? null : duration);
       return;
     }
-    this.planned.update((planned) => planned.map((d, j) => (j === index - phases.length ? duration : d)));
+    this.planned.update((planned) => planned.map((d, j) => (j === index - listed.length ? duration : d)));
   }
 
-  protected applyPhases(): void {
+  protected applySnapshots(): void {
     const [project, body] = [this.project(), this.body()];
     if (!project || !body) return;
     const draft = this.latestDraft();
@@ -1207,7 +1210,7 @@ export class PhiPage {
     const refusal = this.jobs.refusal();
     if (refusal) return this.notes.fail(refusal);
     this.applying = [...this.planned()];
-    const latest = this.frames().phases.at(-1);
+    const latest = this.frames().snapshots.at(-1);
     if (draft === null && latest?.duration != null && this.stateOf("tectonics")?.state !== "stale") return this.nextPlanned();
     this.run(
       changeSettings(project.name, body.id, "tectonics", { duration: draft ?? this.duration() }).then((settings) => {
@@ -1227,7 +1230,7 @@ export class PhiPage {
       changeSettings(project.name, body.id, "tectonics", { duration }).then((settings) => {
         this.settings.set(settings);
         this.planned.update((planned) => planned.slice(1));
-        this.lastJob = "next-phase";
+        this.lastJob = "next-snapshot";
         this.jobs.start(null, null, false, true);
       }),
     );
@@ -1272,24 +1275,24 @@ export class PhiPage {
   }
 
 
-  protected dropPhase(): void {
+  protected dropSnapshot(): void {
     const [project, body] = [this.project(), this.body()];
-    this.removingPhase.set(null);
+    this.removingSnapshot.set(null);
     if (!project || !body) return;
     this.playing.set(false);
     clearInterval(this.player);
     this.run(
-      removeSnapshot(project.name, body.id, this.latestNumber()).then((frames) => {
+      removeSnapshot(project.name, body.id, this.frames().snapshot).then((frames) => {
         this.showFrames(frames);
         this.load();
       }),
     );
   }
 
-  private frameOf(project: string, body: string, slot: { phase: string; time: number }) {
+  private frameOf(project: string, body: string, slot: { snapshot: string; time: number }) {
     return {
-      plates: frameUrl(project, body, slot.phase, slot.time, "plates", this.framesVersion()),
-      continents: frameUrl(project, body, slot.phase, slot.time, "continents", this.framesVersion()),
+      plates: frameUrl(project, body, slot.snapshot, slot.time, "plates", this.framesVersion()),
+      continents: frameUrl(project, body, slot.snapshot, slot.time, "continents", this.framesVersion()),
     };
   }
 
@@ -1303,7 +1306,7 @@ export class PhiPage {
 
   private afterJob(): void {
     const succeeded = this.jobs.job()?.state === "succeeded";
-    if ((this.lastJob === "plates" || this.lastJob === "next-phase") && succeeded) {
+    if ((this.lastJob === "plates" || this.lastJob === "next-snapshot") && succeeded) {
       this.lastJob = "other";
       this.jobs.start(["tectonics"]);
       return;
@@ -1370,7 +1373,7 @@ export class PhiPage {
 
   protected exportLabel(kind: ExportKind): string {
     const snapshot = this.viewedSnapshot();
-    return snapshot === null ? "Move the playhead onto a snapshot to export" : `Export ${this.exportName(kind)} of snapshot-${snapshot}`;
+    return snapshot === null ? "Move the playhead onto a snapshot to export" : `Export ${this.exportName(kind)} of ${snapshot}`;
   }
 
   protected readonly exportBlocked = computed(() => !!this.jobs.refusal() || this.viewedSnapshot() === null);
@@ -1449,7 +1452,7 @@ export class PhiPage {
   }
 
   private betweenSnapshots(project: ProjectInfo): ProjectInfo {
-    if (!this.frames().phase || this.viewedSnapshot() !== null) return project;
+    if (!this.frames().snapshot || this.viewedSnapshot() !== null) return project;
     const kept = (layer: LayerInfo) => layer.editable || layer.step === "tectonics" || layer.preview;
     return { ...project, bodies: project.bodies.map((b) => ({ ...b, layers: b.layers.filter(kept) })) };
   }

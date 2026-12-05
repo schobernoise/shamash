@@ -475,8 +475,8 @@ class CartographyService:
             "name": self._surface(body_id).name or body_id,
             "raster": seen_from_qgis(folder / "map.png"),
             "tectonics": [
-                _qgis_phase(seen_from_qgis(phase), phase.name)
-                for phase in sh.services.tectonics.phases(directory, body_id)
+                _qgis_tectonics(seen_from_qgis(folder), folder.name)
+                for folder in sh.services.tectonics.tectonic_folders(directory, body_id)
             ],
             "terrain": seen_from_qgis(
                 sh.services.terrain.current_dem(directory, body_id, entry)
@@ -549,9 +549,9 @@ class CartographyService:
     def _tectonics(self, directory: Path, body_id: str, width: int):
         reconstructed = next(
             (
-                phase / "reconstructed"
-                for phase in reversed(sh.services.tectonics.phases(directory, body_id))
-                if any((phase / "reconstructed").glob("*_0Ma.geojson"))
+                folder / "reconstructed"
+                for folder in reversed(sh.services.tectonics.tectonic_folders(directory, body_id))
+                if any((folder / "reconstructed").glob("*_0Ma.geojson"))
             ),
             None,
         )
@@ -1005,7 +1005,7 @@ def world_file(radius: float, width: int) -> tuple:
     )
 
 
-def _qgis_phase(base: str, name: str) -> dict:
+def _qgis_tectonics(base: str, name: str) -> dict:
     return {
         "name": name,
         "gpkg": base + "/plates.gpkg",
@@ -1055,8 +1055,6 @@ def read_manifest(directory: Path) -> dict:
             "no <body>/{}; start a project with `shamash map init`".format(MANIFEST),
         )
     moved = [body_id for body_id in bodies if move_into_app_folders(directory, body_id)]
-    for body_id in bodies:
-        sh.services.snapshots.move_into_snapshots(directory, body_id)
     if moved and (directory / "qgis").is_dir():
         sh.logger.warning(
             "%s is no longer read: each body's QGIS project is built in <body>/qgis/ "

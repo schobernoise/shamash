@@ -27,7 +27,7 @@ export interface ProjectInfo {
   name: string;
   planet: string;
   bodies: BodyInfo[];
-  snapshot?: number | null;
+  snapshot?: string | null;
 }
 
 export interface GeoFeature {
@@ -56,7 +56,7 @@ export function bodyUrl(project: string, body: string): string {
 export function layerUrl(project: ProjectInfo, body: BodyInfo, kind: "raster" | "vector", name: string): string {
   const layer = body.layers.find((l) => l.name === name);
   const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
-  const snapshot = project.snapshot ? `&snapshot=${project.snapshot}` : "";
+  const snapshot = project.snapshot ? `&snapshot=${encodeURIComponent(project.snapshot)}` : "";
   return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}${snapshot}`;
 }
 
@@ -64,19 +64,19 @@ export async function listProjects(): Promise<{ name: string; bodies: string[] }
   return (await request<{ projects: { name: string; bodies: string[] }[] }>(BASE)).body.projects;
 }
 
-export async function describeProject(project: string, snapshot: number | null = null): Promise<ProjectInfo> {
-  const query = snapshot ? `?snapshot=${snapshot}` : "";
+export async function describeProject(project: string, snapshot: string | null = null): Promise<ProjectInfo> {
+  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
   return { ...(await request<ProjectInfo>(`${BASE}/${encodeURIComponent(project)}${query}`)).body, snapshot };
 }
 
 export interface SnapshotBuilds {
-  snapshot: number;
-  phase: string;
+  snapshot: string;
+  years: number;
   steps: string[];
 }
 
 export interface Snapshots {
-  latest: number;
+  latest: string;
   snapshots: SnapshotBuilds[];
 }
 
@@ -92,13 +92,13 @@ export interface KoppenClass {
   present: boolean;
 }
 
-export async function readKoppen(project: string, body: string, snapshot: number | null): Promise<KoppenClass[]> {
-  const query = snapshot ? `?snapshot=${snapshot}` : "";
+export async function readKoppen(project: string, body: string, snapshot: string | null): Promise<KoppenClass[]> {
+  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
   return (await request<KoppenClass[]>(`${bodyUrl(project, body)}/koppen${query}`)).body;
 }
 
-export async function removeSnapshot(project: string, body: string, number: number): Promise<Frames> {
-  return (await request<Frames>(`${bodyUrl(project, body)}/snapshots/${number}`, { method: "DELETE" })).body;
+export async function removeSnapshot(project: string, body: string, snapshot: string): Promise<Frames> {
+  return (await request<Frames>(`${bodyUrl(project, body)}/snapshots/${encodeURIComponent(snapshot)}`, { method: "DELETE" })).body;
 }
 
 export type Settings = Record<string, Record<string, number>>;
@@ -109,18 +109,19 @@ export interface Well {
   kind: "up" | "down";
 }
 
-export interface PhaseFrames {
-  phase: string;
+export interface SnapshotFrames {
+  snapshot: string;
   duration: number | null;
   offset: number;
   times: number[];
 }
 
 export interface Frames {
-  phase: string;
+  snapshot: string;
   times: number[];
   preview: boolean;
-  phases: PhaseFrames[];
+  snapshots: SnapshotFrames[];
+  start: number;
 }
 
 export interface StepState {
@@ -129,8 +130,8 @@ export interface StepState {
   reason: string | null;
 }
 
-export async function readStates(project: string, body: string, snapshot: number | null = null): Promise<StepState[]> {
-  const query = snapshot ? `?snapshot=${snapshot}` : "";
+export async function readStates(project: string, body: string, snapshot: string | null = null): Promise<StepState[]> {
+  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
   return (await request<{ states: StepState[] }>(`${bodyUrl(project, body)}/states${query}`)).body.states;
 }
 
@@ -167,8 +168,8 @@ export async function readFrames(project: string, body: string): Promise<Frames>
   return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
 }
 
-export function frameUrl(project: string, body: string, phase: string, time: number, layer: "plates" | "continents", version: number): string {
-  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?phase=${encodeURIComponent(phase)}&v=${version}`;
+export function frameUrl(project: string, body: string, snapshot: string, time: number, layer: "plates" | "continents", version: number): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?snapshot=${encodeURIComponent(snapshot)}&v=${version}`;
 }
 
 

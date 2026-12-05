@@ -283,18 +283,19 @@ def parse_args(argv=None) -> argparse.Namespace:
         prog="orogen",
         description="One verb per algorithm, each reading a shamash-core "
         "tectonics phase directory and writing ESRI ASCII grids into OUT. "
-        "reconstruct writes the phase's own snapshots instead, so takes no "
+        "reconstruct writes the phase's own frames (reconstructed/) instead, so takes no "
         "OUT; climate, hydrology, erosion, deserts, settlements and networks read a "
         "dem.png and "
         "--planet planet.json instead of a phase; lights reads the networks "
-        "directory settlements and networks wrote; plates generates a phase-1 seed into the directory given, from "
+        "directory settlements and networks wrote; plates generates the first phase's seed into the directory given, from "
         "--planet plates.json.",
     )
     parser.add_argument("verb", choices=VERBS)
     parser.add_argument(
         "phase",
         type=Path,
-        help="<body>/tectonics/phase-N; for climate, hydrology, erosion, deserts "
+        help="a phase directory: in shamash <body>/tectonics/temp while drawn, then "
+        "the snapshot the phase ends in, <body>/tectonics/<body>-<years>; for climate, hydrology, erosion, deserts "
         "and settlements, the dem.png to read; for lights, the networks directory; "
         "for plates, the directory to write",
     )

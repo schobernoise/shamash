@@ -9,6 +9,16 @@ collection of such algorithms.
 
 Released as 0.3.0 (2026-10-20): `plates`, the hydrology modules, `erosion` (with an AOI), `deserts`, `suitability`, `settlements`, `networks` and `lights`; since 2026-10-20 dem, erosion, hydrology, deserts and settlements take an `area` (see *Areas*). shamash-core's main needs them, so orogen 0.3 goes out before core 2026.6.0 (naturedynamics 1.4 first). gui's CLAUDE.md had the cross-package handoff (gui/ removed 2026-11-20; see `git log -- gui`). 0.3.1 (2026-10-31) is the `plates.cell_boxes` fix under *Cell boxes must share their edges exactly* alone. 0.4.0 (2026-11-02) is the climate work of 2026-10-31 and 2026-11-01: dry land runs hotter, the rain belt reaches the Hadley edge, and six constants became `TUNING` settings recorded in climate.json. The default climate's output changed, and shamash-core 2026.8.0 needs `build(settings=)`. 0.5.0 (2026-11-04): `dem.build(fresh=)` (and `--fresh`) builds a new DEM that blends into `sea_level()` instead of the previous one, and `climate.sampled` gives each grid cell the DEM cell it lies in when the DEM is coarser than the grid (the sample Earth at 1° had no roads); shamash-core 2026.9.0 needs `fresh=`. 0.6.0 (2026-11-19): `plates.generate(wells=)`, see *Convection wells*; shamash-core needs it. 0.7.0 (2026-11-20): `texture`, see *Texture*; shamash-core 2026.11.0 needs it.
 
+## Phases and snapshots
+
+A *phase* is a motion over time: one directory that `reconstruct` turns from its
+`plates.gpkg` (or `seed/`) into frames under `reconstructed/`. A *snapshot* is a
+fixed point in time, the planet at the end of a phase. orogen works in phases and
+keeps the word in its code (`phase.py`, the `phase` argument); shamash-core names
+the directories after snapshots since 2026-12-05: `<body>/tectonics/temp` while a
+phase is drawn, then `<body>/tectonics/<body>-<years>`, the star's age at the
+snapshot. Never call reconstruction frames snapshots here.
+
 ## Structure
 
 - **One module per algorithm** (`seafloor.py`, `history.py`, ...), each with one

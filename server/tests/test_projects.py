@@ -228,13 +228,14 @@ class Projects(unittest.TestCase):
         self.assertEqual(
             self.client.get(frames).json(),
             {
-                "phase": "phase-1",
+                "snapshot": "temp",
                 "times": [],
                 "preview": False,
-                "phases": [{"phase": "phase-1", "duration": None, "offset": 0.0, "times": []}],
+                "snapshots": [{"snapshot": "temp", "duration": None, "offset": 0.0, "times": []}],
+                "start": 4_600_000_000,
             },
         )
-        self.reconstruct(1, 10)
+        self.reconstruct(4_610_000_000, 10)
         self.assertEqual(self.client.get(frames).json()["times"], [0, 10])
         served = self.client.get(frames + "/10/plates")
         self.assertEqual((served.status_code, served.json()["type"]), (200, "FeatureCollection"))
@@ -242,45 +243,58 @@ class Projects(unittest.TestCase):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
 
-    def reconstruct(self, number, duration):
-        phase = self.root / "earth" / "earth" / "tectonics" / "phase-{}".format(number)
+    def reconstruct(self, years, duration):
+        snapshot = self.root / "earth" / "earth" / "tectonics" / "earth-{}".format(years)
         for folder in ("reconstructed", "gplates", "next"):
-            (phase / folder).mkdir(parents=True, exist_ok=True)
+            (snapshot / folder).mkdir(parents=True, exist_ok=True)
         for t in (0, duration):
-            (phase / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text(
-                '{"type": "FeatureCollection", "features": [], "phase": %d}' % number
+            (snapshot / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text(
+                '{"type": "FeatureCollection", "features": [], "years": %d}' % years
             )
-        (phase / "next" / "plates.geojson").write_text("{}")
-        (phase / "gplates" / "tectonics.json").write_text('{"duration": %d}' % duration)
+        (snapshot / "next" / "plates.geojson").write_text("{}")
+        (snapshot / "gplates" / "tectonics.json").write_text('{"duration": %d}' % duration)
 
-    def test_an_earlier_phase_is_served_by_name_and_the_latest_snapshot_can_be_removed(self):
+    def test_an_earlier_snapshot_is_served_by_name_and_the_latest_can_be_removed(self):
         frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
         snapshots = "/v1/projects/earth/bodies/earth/snapshots"
-        self.reconstruct(1, 200)
-        self.reconstruct(2, 50)
-        built = self.root / "earth" / "earth" / "terrain" / "snapshot-2"
+        self.reconstruct(4_800_000_000, 200)
+        self.reconstruct(4_850_000_000, 50)
+        built = self.root / "earth" / "earth" / "terrain" / "earth-4850000000"
         built.mkdir(parents=True)
         (built / "dem.png").write_bytes(b"png")
-        listed = self.client.get(frames).json()["phases"]
-        self.assertEqual([(p["phase"], p["offset"]) for p in listed], [("phase-1", 50.0), ("phase-2", 0.0)])
-        self.assertEqual(self.client.get(frames + "/200/plates?phase=phase-1").json()["phase"], 1)
-        self.assertEqual(self.client.get(frames + "/50/plates").json()["phase"], 2)
-        for missing in ("/200/plates", "/200/plates?phase=phase-3", "/200/plates?phase=..%2Fphase-1"):
+        listed = self.client.get(frames).json()["snapshots"]
+        self.assertEqual(
+            [(p["snapshot"], p["offset"]) for p in listed],
+            [("earth-4800000000", 50.0), ("earth-4850000000", 0.0)],
+        )
+        self.assertEqual(
+            self.client.get(frames + "/200/plates?snapshot=earth-4800000000").json()["years"], 4_800_000_000
+        )
+        self.assertEqual(self.client.get(frames + "/50/plates").json()["years"], 4_850_000_000)
+        for missing in (
+            "/200/plates",
+            "/200/plates?snapshot=earth-4900000000",
+            "/200/plates?snapshot=..%2Fearth-4800000000",
+        ):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
         summary = self.client.get(snapshots).json()
-        self.assertEqual(summary["latest"], 2)
-        self.assertEqual([(s["snapshot"], s["steps"]) for s in summary["snapshots"]], [(1, []), (2, ["terrain"])])
-        refused = self.client.delete(snapshots + "/1")
-        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "PHASE_REJECTED"))
-        removed = self.client.delete(snapshots + "/2")
+        self.assertEqual(summary["latest"], "earth-4850000000")
+        self.assertEqual(
+            [(s["snapshot"], s["steps"]) for s in summary["snapshots"]],
+            [("earth-4800000000", []), ("earth-4850000000", ["terrain"])],
+        )
+        refused = self.client.delete(snapshots + "/earth-4800000000")
+        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "SNAPSHOT_REJECTED"))
+        removed = self.client.delete(snapshots + "/earth-4850000000")
         self.assertEqual(removed.status_code, 200, removed.text)
-        self.assertEqual([p["phase"] for p in removed.json()["phases"]], ["phase-1"])
-        self.assertFalse((self.root / "earth" / "earth" / "tectonics" / "phase-2.removed").exists())
+        self.assertEqual([p["snapshot"] for p in removed.json()["snapshots"]], ["earth-4800000000"])
+        self.assertFalse((self.root / "earth" / "earth" / "tectonics" / "earth-4850000000.removed").exists())
         self.assertFalse(built.exists())
-        first = self.client.delete(snapshots + "/1")
-        self.assertEqual((first.status_code, first.json()["error"]["code"]), (422, "PHASE_REJECTED"))
-        self.assertIn("first phase cannot be removed", first.json()["error"]["message"])
+        self.assertIn("value: 4.8\n", (self.root / "earth" / "world.yml").read_text())
+        first = self.client.delete(snapshots + "/earth-4800000000")
+        self.assertEqual((first.status_code, first.json()["error"]["code"]), (422, "SNAPSHOT_REJECTED"))
+        self.assertIn("first snapshot cannot be removed", first.json()["error"]["message"])
         self.assertNotIn(str(self.root), first.json()["error"]["message"])
 
     def test_a_project_outside_the_root_is_never_opened(self):

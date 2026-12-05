@@ -59,7 +59,7 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
 
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     if sh.services.tectonics.reconstruction(directory, body_id) is None:
-        return "no reconstructed tectonics phase: run `shamash map tectonics` first"
+        return "no reconstructed snapshot: run `shamash map tectonics` first"
     return None
 
 
@@ -89,18 +89,18 @@ class TerrainService:
         }
         if not sources:
             sh.logger.warning(
-                "%s: no body has a reconstructed tectonics phase; run `shamash map "
+                "%s: no body has a reconstructed snapshot; run `shamash map "
                 "tectonics` first",
                 directory,
             )
             return []
-        for body_id, phase in sources.items():
+        for body_id, tectonics in sources.items():
             entry = manifest["bodies"][body_id]
             area = sh.services.areas.chosen_area(entry, "terrain", body_id, areas)
-            self._build_body(directory, body_id, entry, phase, area)
+            self._build_body(directory, body_id, entry, tectonics, area)
         return list(sources)
 
-    def _build_body(self, directory, body_id, entry, phase, area=0) -> None:
+    def _build_body(self, directory, body_id, entry, tectonics, area=0) -> None:
         cartography = sh.services.CartographyService()
         body = sh.god.summons(body_id)
         settings = sh.services.cartography.placement(
@@ -122,7 +122,7 @@ class TerrainService:
         sh.logger.info(
             "%s: building the terrain of %s %s%s, on %s",
             body_id,
-            phase,
+            tectonics,
             sh.services.areas.described(directory, body_id, area),
             "" if polygons is None else " as a new DEM, at sea level outside" if fresh else " on the existing DEM",
             (
@@ -134,7 +134,7 @@ class TerrainService:
             ),
         )
         heights = orogen.dem.build(
-            phase,
+            tectonics,
             out,
             orogen.grid.Grid(float(settings["resolution"])),
             planetary.planetary_surface_gravity(body.mass, body.radius),

@@ -27,7 +27,7 @@ class Missing(unittest.TestCase):
                 "earth", self.directory, width=720, moon_width=360
             )
         self.entry = sh.services.cartography.read_manifest(self.directory)["bodies"]["earth"]
-        self.phase = sh.services.tectonics.phases(self.directory, "earth")[-1]
+        self.temp = sh.services.tectonics.working_folder(self.directory, "earth")
 
     def missing(self, step, body_id="earth"):
         return step.missing(self.directory, body_id, self.entry)
@@ -38,8 +38,8 @@ class Missing(unittest.TestCase):
 
     def test_tectonics_needs_a_plate_with_geometry_not_just_a_file(self):
         self.assertIn("no plates drawn", self.missing(sh.services.tectonics))
-        self.phase.mkdir(parents=True)
-        drawing = self.phase / "plates.gpkg"
+        self.temp.mkdir(parents=True)
+        drawing = self.temp / "plates.gpkg"
         shutil.copy(FIXTURE, drawing)
         self.assertIsNone(self.missing(sh.services.tectonics))
         with contextlib.closing(sqlite3.connect(drawing)) as database, database:
@@ -54,18 +54,19 @@ class Missing(unittest.TestCase):
         del sh.god.world[tectonics._id]
         self.assertIn("a Tectonics companion on earth", self.missing(sh.services.tectonics))
 
-    def test_terrain_needs_a_reconstructed_phase(self):
+    def test_terrain_needs_a_reconstructed_snapshot(self):
         self.assertIn("map tectonics", self.missing(sh.services.terrain))
-        self.touch(self.phase / "reconstructed" / "plates_0Ma.geojson")
-        self.touch(self.phase / "next" / "plates.geojson")
+        snapshot = self.temp.with_name("earth-4800000000")
+        self.touch(snapshot / "reconstructed" / "plates_0Ma.geojson")
+        self.touch(snapshot / "next" / "plates.geojson")
         self.assertIsNone(self.missing(sh.services.terrain))
 
     def test_climate_needs_a_dem_and_an_atmosphere(self):
         self.assertIn("no DEM", self.missing(sh.services.climate))
         self.touch(sh.services.terrain.output(self.directory, "earth"))
         self.assertIsNone(self.missing(sh.services.climate))
-        self.touch(sh.services.terrain.output(self.directory, "moon"))
-        self.assertIn("no atmosphere", self.missing(sh.services.climate, "moon"))
+        self.touch(sh.services.terrain.output(self.directory, "earth_moon_1"))
+        self.assertIn("no atmosphere", self.missing(sh.services.climate, "earth_moon_1"))
 
     def test_a_climate_that_never_finished_is_no_climate(self):
         self.touch(sh.services.terrain.output(self.directory, "earth"))

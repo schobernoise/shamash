@@ -32,7 +32,7 @@ class States(unittest.TestCase):
             }
 
     def build_through_climate(self) -> None:
-        seed = sh.services.tectonics.phases(self.project, "earth")[-1] / "seed"
+        seed = self.project / "earth" / "tectonics" / "earth-4800000000" / "seed"
         seed.mkdir(parents=True)
         plate = {
             "type": "Polygon",
@@ -69,7 +69,7 @@ class States(unittest.TestCase):
         after = self.states()
         self.assertEqual(after["terrain"].state, pipeline.BUILT)
         self.assertEqual(after["climate"].state, pipeline.STALE)
-        self.assertEqual(after["climate"].reason, "earth/terrain/snapshot-1/dem.png is newer")
+        self.assertEqual(after["climate"].reason, "earth/terrain/earth-4800000000/dem.png is newer")
         self.assertEqual(after["hydrology"].state, pipeline.STALE)
         self.assertEqual(after["hydrology"].reason, "climate is stale")
 

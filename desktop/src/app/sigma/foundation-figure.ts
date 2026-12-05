@@ -1,4 +1,6 @@
 import { Pin } from "./handles";
+import { Tip } from "../shell/tooltip";
+import { WatchState, datumLocked, newestSnapshot } from "../state/watch";
 import { Component, computed, inject, input, output } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
@@ -37,7 +39,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 
 @Component({
   selector: "sh-foundation-figure",
-  imports: [FigureDefs, FigureFit, FigureDrag, Pin],
+  imports: [FigureDefs, FigureFit, FigureDrag, Pin, Tip],
   styles: FIGURE_HOST,
   template: `
     <svg class="fig" viewBox="0 0 640 640" shFit role="img" [attr.aria-label]="nameOf(entity()) + ' drawing'" shFigure #fig="figure" (dragged)="drag($event)">
@@ -71,7 +73,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
         <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan></text>
-        <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" (pointerdown)="fig.grab($event, 'age')" />
+        <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? datumLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age')" />
         <text class="big" [attr.x]="S.cx - 26" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(s.massLine)" />
         @for (tick of s.massTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
@@ -145,6 +147,8 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
 })
 export class FoundationFigure {
   private readonly world = inject(WorldState);
+  private readonly watch = inject(WatchState);
+  protected readonly datumLocked = datumLocked;
   readonly entity = input.required<Entity>();
   readonly go = output<string>();
   protected readonly S = STAR;
@@ -195,6 +199,7 @@ export class FoundationFigure {
       mass,
       luminosity,
       age,
+      newest: newestSnapshot(this.watch.fingerprint(), this.world.entities(), e.id),
       ageHigh,
       ageTop,
       ageY,

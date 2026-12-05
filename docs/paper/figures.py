@@ -90,8 +90,15 @@ def save(figure, out: Path, name: str) -> None:
     print("wrote", out / name)
 
 
+def first_snapshot(body: Path) -> Path:
+    found = [p for p in (body / "tectonics").glob(body.name + "-*") if p.name.rsplit("-", 1)[1].isdigit()]
+    if not found:
+        raise SystemExit("no snapshot in {}".format(body / "tectonics"))
+    return min(found, key=lambda p: int(p.name.rsplit("-", 1)[1]))
+
+
 def plates(body: Path, out: Path) -> None:
-    phase = body / "tectonics" / "phase-1"
+    phase = first_snapshot(body)
     figure, axes = plt.subplots(1, 2, figsize=(FULL_WIDTH, 2.2))
     states = (
         ("(a) erzeugt, 200 Ma", phase / "seed" / "plates.geojson", phase / "seed" / "continents.geojson"),
@@ -119,7 +126,7 @@ def plates(body: Path, out: Path) -> None:
 
 
 def boundaries(body: Path, out: Path) -> None:
-    phase = body / "tectonics" / "phase-1"
+    phase = first_snapshot(body)
     figure, ax = plt.subplots(figsize=(FULL_WIDTH, 3.4))
     ax.set_facecolor(SEA)
     fill(ax, features(phase / "reconstructed" / "continents_0Ma.geojson"), facecolor=LAND, edgecolor="none")

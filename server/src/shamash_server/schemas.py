@@ -156,14 +156,14 @@ class JobRequest(BaseModel):
     plates: bool = Field(
         default=False,
         description="Run `shamash map plates <dir> --overwrite` instead of a build: "
-        "phase-1's plates generated anew from the convection and its wells; a "
+        "the first snapshot's plates generated anew from the convection and its wells; a "
         "drawn plates.gpkg is kept as plates.gpkg.bak. steps is ignored.",
     )
-    next_phase: bool = Field(
+    next_snapshot: bool = Field(
         default=False,
-        description="Run `shamash map next-phase <dir>` instead of a build: every "
-        "body's latest reconstructed phase starts the next one from its present. "
-        "steps is ignored.",
+        description="Run `shamash map next-snapshot <dir>` instead of a build: every "
+        "body's latest snapshot starts the next one's drawing, <body>/tectonics/temp, "
+        "from its present. steps is ignored.",
     )
     export: str | None = Field(
         default=None,
@@ -172,11 +172,11 @@ class JobRequest(BaseModel):
         "a build; steps is ignored.",
     )
     body: str | None = Field(default=None, description="The body to export.")
-    snapshot: int | None = Field(
+    snapshot: str | None = Field(
         default=None,
-        ge=1,
-        description="Build for this snapshot (the end of phase-N) with `--snapshot N`; "
-        "left out: the latest.",
+        pattern=r"^[A-Za-z0-9_]+-[0-9]+$",
+        description="Build for this snapshot (<body>-<years>, the star's age at its "
+        "end) with `--snapshot ID`; left out: the latest.",
     )
 
 

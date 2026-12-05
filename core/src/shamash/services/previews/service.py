@@ -102,18 +102,18 @@ def _tectonics(directory: Path, body_id: str, entry: dict) -> None:
     )
     tectonics._prepare_body(directory, body_id, source, read, timeline)
     orogen.reconstruction.build(
-        sh.services.tectonics.phases(directory, body_id)[-1], overwrite=True
+        sh.services.tectonics.working_folder(directory, body_id), overwrite=True
     )
 
 
 def _terrain(directory: Path, body_id: str, entry: dict) -> None:
-    phase = sh.services.tectonics.reconstruction(directory, body_id)
-    if phase is None:
+    tectonics = sh.services.tectonics.reconstruction(directory, body_id)
+    if tectonics is None:
         raise sh.core.exceptions.MapProjectError(
             str(folder(directory, body_id, "terrain")),
             "a terrain preview needs a reconstruction or a tectonics preview",
         )
-    sh.services.TerrainService()._build_body(directory, body_id, entry, phase)
+    sh.services.TerrainService()._build_body(directory, body_id, entry, tectonics)
 
 
 def _climate(directory: Path, body_id: str, entry: dict) -> None:

@@ -663,7 +663,7 @@ for s in plates tectonics terrain climate \
 done
 for v in seafloor boundaries; do
   python -m orogen $v \
-    run/earth/tectonics/phase-1 \
+    run/earth/tectonics/earth-[0-9]* \
     run/earth/orogen --resolution 0.5
 done
 make figures RUN=run/earth

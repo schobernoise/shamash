@@ -86,7 +86,7 @@ class Settings:
         keep_removed_snapshots: int = field(
             default=0,
             metadata={
-                "description": "What removing a snapshot does with its phase "
+                "description": "What removing a snapshot does with its plates "
                 "and its builds: 0 deletes them, 1 keeps them beside the "
                 "project as <name>.removed.",
                 "choices": ((0, "delete"), (1, "keep as .removed")),

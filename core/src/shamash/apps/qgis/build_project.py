@@ -663,21 +663,21 @@ def refreshed(project):
             layer.setAutoRefreshInterval(REFRESH_MS)
 
 
-def add_phase(project, body, phase, crs, latest):
-    gpkg = (HERE / phase["gpkg"]).resolve()
-    phase_group = project.layerTreeRoot().insertGroup(
-        0, "tectonics {}".format(phase["name"])
+def add_tectonics(project, body, folder, crs, latest):
+    gpkg = (HERE / folder["gpkg"]).resolve()
+    tectonics_group = project.layerTreeRoot().insertGroup(
+        0, "tectonics {}".format(folder["name"])
     )
-    phase_group.setItemVisibilityChecked(latest)
-    phase_group.setExpanded(latest)
-    reconstructed = (HERE / phase["reconstructed"]).resolve()
+    tectonics_group.setItemVisibilityChecked(latest)
+    tectonics_group.setExpanded(latest)
+    reconstructed = (HERE / folder["reconstructed"]).resolve()
     if reconstructed.is_dir():
         files = sorted(
             reconstructed.glob("*_*Ma.geojson"),
             key=lambda p: float(p.stem.split("_")[-1][:-2]),
         )
         if files:
-            group = phase_group.addGroup("reconstructed")
+            group = tectonics_group.addGroup("reconstructed")
             for path in files:
                 kind, time = path.stem.split("_")
                 layer = QgsVectorLayer(str(path), "{} {}".format(kind, time), "ogr")
@@ -688,7 +688,7 @@ def add_phase(project, body, phase, crs, latest):
                 node = group.addLayer(layer)
                 node.setItemVisibilityChecked(time == "0Ma")
             group.setExpanded(False)
-    drawn = phase_group.insertGroup(0, "drawn")
+    drawn = tectonics_group.insertGroup(0, "drawn")
     old_motion = QgsVectorLayer(
         "{}|layername=motion".format(gpkg),
         "{} motion (old arrows, no longer read)".format(body["name"]),
@@ -725,9 +725,9 @@ def add_phase(project, body, phase, crs, latest):
         layer.setReadOnly(not latest)
         project.addMapLayer(layer, False)
         drawn.addLayer(layer)
-    seed = (HERE / phase["seed"]).resolve()
+    seed = (HERE / folder["seed"]).resolve()
     if (seed / "plates.json").is_file():
-        generated = phase_group.insertGroup(1, "generated")
+        generated = tectonics_group.insertGroup(1, "generated")
         for name, _, _ in reversed(TECTONIC_LAYERS):
             layer = QgsVectorLayer(
                 str(seed / (name + ".geojson")), "generated {}".format(name), "ogr"
@@ -766,7 +766,7 @@ def build(overwrite):
         project.setTitle(body["name"])
         project.addMapLayer(layer)
         add_terrain(project, body)
-        phases = body.get("tectonics", [])
+        folders = body.get("tectonics", [])
         geographic = QgsCoordinateReferenceSystem.fromWkt(body["crs"]["geographic"])
         if "climate" in body:
             add_climate(project, body, geographic)
@@ -780,13 +780,13 @@ def build(overwrite):
             add_networks(project, body, geographic)
         if "convection" in body:
             add_convection(project, body, geographic)
-        for index, phase in enumerate(phases):
+        for index, folder in enumerate(folders):
             create_plates_gpkg(
-                (HERE / phase["gpkg"]).resolve(),
-                (HERE / phase["seed"]).resolve(),
+                (HERE / folder["gpkg"]).resolve(),
+                (HERE / folder["seed"]).resolve(),
                 geographic,
             )
-            add_phase(project, body, phase, geographic, index == len(phases) - 1)
+            add_tectonics(project, body, folder, geographic, index == len(folders) - 1)
         if "continents" in body:
             add_continents(project, body, geographic)
         if "areas" in body:

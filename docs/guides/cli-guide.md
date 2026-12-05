@@ -108,16 +108,16 @@ A refused value leaves the file as it was, and comments you wrote in it survive.
 shamash map plates
 ```
 
-This makes phase 1 from the planet's `Tectonics`: plates broken out of a mantle convection flow, each moving with its own direction, speed and spin, and continents gathered over the sinking mantle. On the seed world at 1°, it takes two seconds and gives 53 plates (16 large) and 16 continents on 29% of the surface. `tectonics: {seed, resolution}` in `map.yml` picks the layout and the grid it is computed on, in degrees, and `duration` and `step` the timeline in millions of years (200 and 10). `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning.
+This makes the starting plates, in `earth/tectonics/temp/`, from the planet's `Tectonics`: plates broken out of a mantle convection flow, each moving with its own direction, speed and spin, and continents gathered over the sinking mantle. On the seed world at 1°, it takes two seconds and gives 53 plates (16 large) and 16 continents on 29% of the surface. `tectonics: {seed, resolution}` in `map.yml` picks the layout and the grid it is computed on, in degrees, and `duration` and `step` the timeline in millions of years (200 and 10). `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning.
 
-**Or draw them**, or edit the generated ones. Build the QGIS project (step 11) and open `earth/qgis/earth.qgz`. The group **tectonics phase-1 / drawn** has two layers in `earth/tectonics/phase-1/plates.gpkg`, on the planet's own latitude and longitude:
+**Or draw them**, or edit the generated ones. Build the QGIS project (step 11) and open `earth/qgis/earth.qgz`. The group **tectonics temp / drawn** has two layers in `earth/tectonics/temp/plates.gpkg`, on the planet's own latitude and longitude:
 
 | Layer | Draw | Fields |
 |---|---|---|
 | **plates** | polygons that together cover the globe, without gaps or overlaps | `name`; `plate_id` if you want to choose it; the motion as `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above), all at the plate's centre. Empty means the plate stands still |
 | **continents** | polygons of continental crust, anywhere: they ride on the plates they lie on | `name` |
 
-QGIS labels every moving plate with its motion. The drawing is the planet `duration` Myr ago; each plate's motion carries it to the present. A generated phase also has a hidden **generated** group beside it, holding what `map plates` made, for comparison.
+QGIS labels every moving plate with its motion. The drawing is the planet `duration` Myr ago; each plate's motion carries it to the present. Generated plates also have a hidden **generated** group beside it, holding what `map plates` made, for comparison.
 
 Use snapping (*Project → Snapping Options*, snap to vertices and segments) so neighbouring plates share their edges. Small slivers where they don't meet exactly are fixed for you; larger gaps and overlaps are listed when you reconstruct.
 
@@ -139,17 +139,17 @@ as drawn (200 Ma) the plates overlap on 0.00% of the surface and leave 0.00% unc
 at 0 Ma the plates overlap on 32.83% of the surface and leave 32.78% uncovered
 ```
 
-As drawn, both should be 0%. If not, the lines below the report name each overlap or gap, its plates and their feature ids, and where it is. A large overlap is usually an edge wider than 180°. At 0 Ma, plates that converged overlap and plates that diverged leave gaps, by the same area. That is the tectonics. Rebuild the QGIS project, and the group **tectonics phase-1 / reconstructed** has the plates and continents every 10 Myr. To look at it in GPlates instead, open the files `map tectonics` names at the end of its output.
+As drawn, both should be 0%. If not, the lines below the report name each overlap or gap, its plates and their feature ids, and where it is. A large overlap is usually an edge wider than 180°. At 0 Ma, plates that converged overlap and plates that diverged leave gaps, by the same area. That is the tectonics. The reconstruction renames `temp` after the snapshot it makes: the body and its star's age in years at its end, `earth-4800000000` for 200 Myr on a star of 4.6 Gyr, and the star's `current_age` in `world.yml` moves to that age. Rebuild the QGIS project, and the group **tectonics earth-4800000000 / reconstructed** has the plates and continents every 10 Myr. To look at it in GPlates instead, open the files `map tectonics` names at the end of its output.
 
-**Phases.** A world's history can come in chapters: a supercontinent, then its breakup.
+**Snapshots.** A world's history can come in chapters: a supercontinent, then its breakup. Each chapter ends in a snapshot of the planet.
 
 ```bash
-shamash map next-phase
+shamash map next-snapshot
 ```
 
-This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged, every plate still moving as it did. Change the plates' motion in QGIS and run `map tectonics` again. Only the latest phase is editable. Change `tectonics.duration` before reconstructing a phase to give it its own length.
+This starts a new `temp` from the latest snapshot's present, with overlaps resolved, gaps closed along mid-ocean ridges and collided continents merged, every plate still moving as it did. Change the plates' motion in QGIS and run `map tectonics` again: it becomes the next snapshot, `earth-4950000000` after 150 Myr. Change `tectonics.duration` before reconstructing to give it its own length; reconstructing the latest snapshot again with another duration renames it and everything built for it. Only the latest snapshot is editable.
 
-**Snapshots.** The end of each phase is a snapshot of the planet, and everything from step 5 on is built per snapshot, into `earth/<step>/snapshot-N/`. By default that is the latest phase's; `--snapshot N` on any later step builds for the end of phase N instead. Building a step again for the same snapshot replaces it.
+The star's age follows the snapshots: `map tectonics` refuses when `current_age` was changed by hand, and when a snapshot would end before one another body of the same star already reached. Everything from step 5 on is built per snapshot, into `earth/<step>/earth-4800000000/`. By default that is the latest snapshot; `--snapshot earth-4800000000` on any later step builds for that one instead. Building a step again for the same snapshot replaces it.
 
 ## 5. Terrain
 
@@ -157,7 +157,7 @@ This starts `phase-2` from the end of `phase-1`, with overlaps resolved, gaps cl
 shamash map terrain
 ```
 
-shamash-orogen turns the reconstruction into a global elevation map, `earth/terrain/snapshot-1/dem.png`, at 0.1° per pixel by default (`terrain.resolution`; 0.5° takes seconds, 0.1° about five minutes). It contains:
+shamash-orogen turns the reconstruction into a global elevation map, `earth/terrain/earth-4800000000/dem.png`, at 0.1° per pixel by default (`terrain.resolution`; 0.5° takes seconds, 0.1° about five minutes). It contains:
 
 - ocean floor from the age of the crust: shallow at the ridges, deep where it is old;
 - mountain ranges and plateaus where continents collided;
@@ -165,7 +165,7 @@ shamash-orogen turns the reconstruction into a global elevation map, `earth/terr
 - rifts where plates pulled apart;
 - fractal detail, rougher in the mountains, and relief scaled to the planet's gravity.
 
-A phase starts geologically fresh: the terrain is built from its present alone, so a phase whose plates stand still comes out nearly flat. In Inkscape the DEM is at the bottom of the **height** layer, under anything you paint there.
+A snapshot starts geologically fresh: the terrain is built from its present alone, so a snapshot whose plates stood still comes out nearly flat. In Inkscape the DEM is at the bottom of the **height** layer, under anything you paint there.
 
 Two settings change where the land is. `terrain.continents: 1` takes the land from your own drawing in `earth/continents.gpkg` (a layer at the top of QGIS) instead of the reconstruction, while the mountains still rise where the plates converge. `terrain.seed` rolls different detail.
 
@@ -184,7 +184,7 @@ shamash-orogen's climate model runs on the DEM and the world, in under a minute 
 5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
 6. It classifies every land cell by Köppen–Geiger.
 
-It writes grids and pictures into `earth/climate/snapshot-1/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
+It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
 
 It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by a fraction of a degree; the result is usable.
 
@@ -329,7 +329,7 @@ shamash map build --steps terrain climate
 | A step does nothing but warn | the step before it hasn't run: the warning names it |
 | `map plates` warns about the world | the planet has no `Tectonics`, or lacks the core fields its mantle needs; the warning names them |
 | The climate has no seasons | the planet has no `axial_tilt` in the world file |
-| The terrain is nearly flat | the latest phase's plates stand still: give them a speed |
+| The terrain is nearly flat | the latest snapshot's plates stand still: give them a speed |
 | Rivers run through the sea after an area run | the terrain changed in that area; rerun hydrology, deserts and networks for it |
 | Height is at the maximum where you painted nothing | the PNG came from Inkscape's Export dialog, not `map build` |
 | The grid shows on the Blender globe | same: export with `map build` |

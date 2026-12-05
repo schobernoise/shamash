@@ -96,9 +96,9 @@ def running() -> Job | None:
 
 def start(
     steps: List[str] | None,
-    snapshot: int | None = None,
+    snapshot: str | None = None,
     plates: bool = False,
-    next_phase: bool = False,
+    next_snapshot: bool = False,
     export: str | None = None,
     body: str | None = None,
 ) -> Job:
@@ -110,9 +110,9 @@ def start(
         command = [cli(), "map", "export", str(directory), export, "--to", str(target), "--body", body, "--overwrite"]
         chosen = ["export"]
         if snapshot is not None:
-            command += ["--snapshot", str(snapshot)]
-    elif next_phase:
-        command, chosen = [cli(), "map", "next-phase", str(directory)], ["next-phase"]
+            command += ["--snapshot", snapshot]
+    elif next_snapshot:
+        command, chosen = [cli(), "map", "next-snapshot", str(directory)], ["next-snapshot"]
     elif plates:
         command, chosen = [cli(), "map", "plates", str(directory), "--overwrite"], [
             "plates"
@@ -120,7 +120,7 @@ def start(
     else:
         command, chosen = _build(directory, _checked(steps)), steps
         if snapshot is not None:
-            command += ["--snapshot", str(snapshot)]
+            command += ["--snapshot", snapshot]
     with _starting:
         active = running()
         if active:

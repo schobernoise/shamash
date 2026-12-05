@@ -1,7 +1,9 @@
 import { Pin } from "../handles";
 import { Component, computed, inject, input } from "@angular/core";
 import { formatNumber } from "@src/lib/format";
+import { WatchState, datumLocked, newestSnapshot } from "../../state/watch";
 import { WorldState } from "../../state/world";
+import { Tip } from "../../shell/tooltip";
 import { arcPath, clamp, lerp, live, numberOf, share, spanOf, valueAt } from "../drawing";
 import { FigureDrag, editNumber, type Drag } from "../figures/frame";
 
@@ -13,7 +15,7 @@ const MASS = { y: 136, left: 14, right: 110 };
 
 @Component({
   selector: "sh-star-glyph",
-  imports: [FigureDrag, Pin],
+  imports: [FigureDrag, Pin, Tip],
   template: `
     @if (star(); as s) {
       <div class="glyph">
@@ -22,7 +24,7 @@ const MASS = { y: 136, left: 14, right: 110 };
           <path class="ln" [attr.d]="s.lumArc" />
           <path class="acc" [attr.d]="s.lumValue" />
           <path class="ln" [attr.d]="s.ageAxis" />
-          <g shPin [x]="AGE.x" [y]="s.ageY" [normal]="180" (pointerdown)="fig.grab($event, 'age')" />
+          <g shPin [x]="AGE.x" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? datumLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age')" />
           <path class="ln" [attr.d]="s.massAxis" />
           <g shPin [x]="s.massX" [y]="MASS.y" [normal]="-90" (pointerdown)="fig.grab($event, 'mass')" />
         </svg>
@@ -48,6 +50,8 @@ const MASS = { y: 136, left: 14, right: 110 };
 })
 export class StarGlyph {
   private readonly world = inject(WorldState);
+  private readonly watch = inject(WatchState);
+  protected readonly datumLocked = datumLocked;
   readonly starId = input.required<string>();
   protected readonly DISC = DISC;
   protected readonly AGE = AGE;
@@ -69,6 +73,7 @@ export class StarGlyph {
       colour: Array.isArray(e["star_color"]) ? String(e["star_color"][1]) : "var(--star)",
       mass,
       age,
+      newest: newestSnapshot(this.watch.fingerprint(), this.world.entities(), e.id),
       luminosity,
       temperature: numberOf(e, "temperature"),
       lumArc: arcPath(DISC.cx, DISC.cy, LUMINOSITY.r, LUMINOSITY.from, LUMINOSITY.to),

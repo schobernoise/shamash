@@ -62,10 +62,10 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 | `georeference`  | the PNGs `export.sh` wrote                            | `.pgw` + `.aux.xml` beside each, so GDAL and QGIS place them on the body's sphere; the height map in metres                                                                                                      |
 | `qgis`          |                                                       | `<body>/qgis/project.json` + `build_project.py` per body; run each with QGIS's Python for that body's `.qgz`                                                                                                     |
 | `blender`       |                                                       | `blender/scene.json` + `build_scene.py`; run that with `blender -b --python-exit-code 1 -P` for `scene.blend`                                                                                                    |
-| `plates`        | each body's `Tectonics`                               | `phase-1/seed/`: plates, arrows and continents generated from mantle convection, which QGIS turns into the drawing; `--overwrite` replaces one                                                                   |
-| `tectonics`     | `<body>/tectonics/phase-N/plates.gpkg`, drawn in QGIS | the latest phase reconstructed every `tectonics.step` Myr                                                                                                                                                        |
-| `next-phase`    | the latest phase's end                                | `phase-N+1/seed/`, which QGIS turns into the next drawing                                                                                                                                                        |
-| `terrain`       | the latest reconstructed phase                        | `<body>/terrain/v<n>/dem.png`, linked under the height channel                                                                                                                                                   |
+| `plates`        | each body's `Tectonics`                               | `temp/seed/`: plates, arrows and continents generated from mantle convection, which QGIS turns into the drawing; `--overwrite` replaces one                                                                   |
+| `tectonics`     | `<body>/tectonics/temp/plates.gpkg`, drawn in QGIS    | the snapshot `<body>-<years>` (the star's age at its end, which world.yml takes) reconstructed every `tectonics.step` Myr                                                                                                                                                        |
+| `next-snapshot` | the latest snapshot's end                             | `temp/seed/`, which QGIS turns into the next drawing                                                                                                                                                             |
+| `terrain`       | the latest snapshot                                   | `<body>/terrain/<body>-<years>/dem.png`, linked under the height channel                                                                                                                                                   |
 | `climate`       | `dem.png`, the world                                  | `<body>/climate/v<n>/`: temperatures, precipitation, Köppen-Geiger classes, winds, ocean currents                                                                                                                |
 | `variants`      | each body's step folders                              | lists every step's variants, the chosen one, what it was made from, and any chosen variant made from an upstream one no longer chosen                                                                            |
 | `choose STEP N` |                                                       | the body's `map.yml` (`variants:`), and its channels relinked to the chosen variants                                                                                                                             |
@@ -78,7 +78,7 @@ shamash computes a world from a world file (stars, planets, moons, orbits, atmos
 export.sh, build.sh   written by shamash; export.sh needs Inkscape
 <body>/map.yml       the body's settings
 <body>/inkscape/map.svg  the template you paint; map.png and one PNG per channel in <body>/ after export
-<body>/tectonics/     phase-1, phase-2, ...: plates.gpkg, reconstructed/, next/
+<body>/tectonics/     <body>-<years> per snapshot, temp while drawn: plates.gpkg, reconstructed/, next/
 <body>/terrain/v<n>/   dem.png: one folder per variant, the chosen one named in <body>/map.yml
 <body>/climate/v<n>/   *.asc grids, koppen.json, winds_*.geojson, currents.geojson, planet.json
                       (erosion, hydrology, deserts and networks likewise)
@@ -329,8 +329,8 @@ Tectonics, terrain and climate, and the 2026.4.1 work that was never tagged on i
 - [x] One command: `map tectonics` runs the reconstruction in-process;
       neither GPlates, pygplates nor a second Python is needed (pygplates did
       the reconstruction until 2026-10-16)
-- [x] Chainable phases: `map next-phase` starts `phase-N+1` from the latest
-      phase's present (overlaps resolved, continents merged)
+- [x] Chainable snapshots: `map next-snapshot` starts the next drawing from the latest
+      snapshot's present (overlaps resolved, continents merged)
 - [x] Valid lon/lat output for plates crossing the antimeridian or covering
       a pole; plate areas are conserved to 0.002% over ea's 200 Myr, where
       pygplates lost up to 0.1% at the antimeridian

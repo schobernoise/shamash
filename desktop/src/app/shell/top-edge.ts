@@ -4,6 +4,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { NavigationEnd, Router } from "@angular/router";
 import { CreateForm } from "../pages/create-form";
 import type { Entity, EntityValue } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
 import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
 import { lastLens, lastPhiRoute, rememberLens, rememberPhiRoute } from "../state/preferences";
 import { JobState } from "../state/jobs";
@@ -11,8 +12,9 @@ import { LogState } from "../state/log";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
+import { WatchState, datumLocked, newestSnapshot } from "../state/watch";
 import { WorldState } from "../state/world";
-import { formatValue, labelOf, unitOf } from "@src/lib/format";
+import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
 import { Select } from "./select";
@@ -114,7 +116,7 @@ const SYSTEM_LENSES = [
               <span class="body-wrap" [class.pressed]="o.entity.id === bodyId()">
                 <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()" [attr.aria-label]="o.name"
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
-                  <span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
+                  <span class="disc" [style.width.px]="rowSize(o)" [style.height.px]="rowSize(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
                 </button>
                 @if (mode() !== "phi") {
                   <span class="morphs" role="menu" [attr.aria-label]="o.name + ' objects'">
@@ -185,6 +187,15 @@ const SYSTEM_LENSES = [
         }
       </div>
 
+      <div class="datum-anchor">
+        <button class="sh-pill datum" aria-label="Datum" [attr.aria-expanded]="menu() === 'datum'" [disabled]="!datum()" (click)="toggle('datum')">Datum {{ datum()?.age ?? "—" }}<small>Gyr</small></button>
+        @if (menu() === "datum" && datum(); as d) {
+          <div class="sh-menu datum-pop" role="dialog" aria-label="Datum">
+            <label><span class="sh-micro">age</span><span class="age" [shTip]="d.newest ? datumLocked(d.newest) : ''"><input type="text" [value]="d.age" [readOnly]="!!d.newest" (change)="setAge($any($event.target).value)" /> Gyr</span></label>
+          </div>
+        }
+      </div>
+
       <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
         <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
         @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
@@ -233,7 +244,15 @@ const SYSTEM_LENSES = [
     }
   `,
   styles: `
-    .log-anchor, .history-anchor { position: relative; }
+    .log-anchor, .history-anchor, .datum-anchor { position: relative; }
+    .datum { cursor: pointer; white-space: nowrap; }
+    .datum:disabled { cursor: default; opacity: 0.4; }
+    .datum small { margin-left: 4px; }
+    .datum-pop { top: calc(100% + 10px); right: 0; width: 260px; gap: 12px; padding: 14px; }
+    .datum-pop label { display: grid; gap: 4px; }
+    .datum-pop .age { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .datum-pop input[type="text"] { width: 100%; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; box-shadow: var(--shadow-press); padding: 3px 10px; font-size: 15px; }
+    .datum-pop input[readonly] { opacity: 0.6; }
     .history-pop { max-height: 60vh; overflow-y: auto; }
     .history-pop .change { all: unset; display: grid; grid-template-columns: 6ch 1fr; gap: 8px; width: 100%; padding: 4px 0; border-bottom: 1px solid var(--hair); cursor: pointer; box-sizing: border-box; }
     .history-pop .change:hover .what, .history-pop .change:focus-visible .what { color: var(--accent-ink); }
@@ -284,7 +303,7 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
-  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
@@ -329,6 +348,15 @@ export class TopEdge {
   private readonly lastLensId = signal(lastLens());
   protected readonly shownLens = computed(() => this.lenses.find((lens) => lens.id === (this.lensId() ?? this.lastLensId())) ?? this.lenses[0]);
   protected readonly star = this.world.activeStar;
+  private readonly watch = inject(WatchState);
+  protected readonly datum = computed(() => {
+    const star = this.star();
+    if (!star) return null;
+    const age = (this.world.draftEntity(star.id) ?? star)["current_age"];
+    const gyr = isQuantity(age) && typeof age.value === "number" && age.unit === "Gyr" ? age.value : null;
+    return { age: gyr === null ? "—" : formatNumber(gyr, 4), newest: newestSnapshot(this.watch.fingerprint(), this.world.entities(), star.id) };
+  });
+  protected readonly datumLocked = datumLocked;
   protected readonly nameOf = nameOf;
   protected readonly objects = computed(() => stellarObjects(this.world.entities(), this.star()?.id));
   protected readonly groups = computed(() => {
@@ -429,21 +457,32 @@ export class TopEdge {
     return SIZES[o.kind];
   }
 
-  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history"): void {
+  protected rowSize(o: StellarObject): number {
+    return 2 * SIZES[o.kind];
+  }
+
+  protected setAge(text: string): void {
+    const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
+    if (!star) return;
+    if (text.trim() === "" || !Number.isFinite(value)) return this.world.failure.set(new Error(`age: "${text}" is not a number`));
+    this.world.edit(star.id, "current_age", { value, unit: "Gyr" });
+  }
+
+  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum"): void {
     if (menu === "log") this.log.seen();
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
-    if (!button || button.matches(".sh-logo, .sh-chooser, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
+    if (!button || button.matches(".sh-logo, .sh-chooser, .datum, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
     if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor, .history-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor, .history-anchor, .datum-anchor")) this.menu.set(null);
   }
 
   protected undo(): void {

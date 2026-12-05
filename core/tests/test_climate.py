@@ -240,7 +240,7 @@ class Build(unittest.TestCase):
         self.assertIn("no body has both a DEM and an atmosphere", logs.output[0])
 
     def test_a_body_with_a_dem_and_air_gets_every_map(self):
-        terrain = self.project / "earth" / "terrain"
+        terrain = self.project / "earth" / "terrain" / "earth-4600000000"
         terrain.mkdir(parents=True)
         lon, _ = orogen.grid.Grid(1.0).centres()
         heights = numpy.where(numpy.abs(lon) < 40, 500.0, -3000.0)

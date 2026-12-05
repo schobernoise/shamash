@@ -84,8 +84,9 @@ class Observer:
 class Tectonics:
     duration: float = setting(
         200.0,
-        "How long the phase being worked on lasts. The drawing is the state this "
-        "long ago; the plates turn at constant rates from there to 0 Ma.",
+        "How long the plates move until the snapshot being drawn. The drawing is "
+        "the state this long before it; the plates turn at constant rates from there "
+        "to 0 Ma, and the star ages by as much.",
         unit="Myr",
         plausible=sh.utils.span(10, 1000, scale=LOG),
     )
@@ -131,7 +132,7 @@ class Terrain:
     area: int = area()
     continents: int = setting(
         0,
-        "Where the land comes from: the latest phase's continents at 0 Ma, or "
+        "Where the land comes from: the latest snapshot's continents at 0 Ma, or "
         "your own drawing in the body's continents.gpkg. Mountains still rise "
         "where the reconstructed plates converge.",
         choices=((0, "reconstructed at 0 Ma"), (1, "drawn in continents.gpkg")),

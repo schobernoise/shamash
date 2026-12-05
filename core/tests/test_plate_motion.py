@@ -208,20 +208,20 @@ class Migration(unittest.TestCase):
         self.assertEqual(arrows, [])
 
 
-class NextPhase(unittest.TestCase):
+class NextSnapshot(unittest.TestCase):
     def setUp(self):
         quiet_logging(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.phase = Path(tmp.name) / "phase-1"
-        (self.phase / "gplates").mkdir(parents=True)
+        self.snapshot = Path(tmp.name) / "earth-4800000000"
+        (self.snapshot / "gplates").mkdir(parents=True)
         self.seed = Path(tmp.name) / "plates.geojson"
 
     def test_each_plate_keeps_turning_about_the_same_pole(self):
         omega = motion.omega(60.0, 45.0, 0.2, motion.unit(10.0, 5.0), RADIUS)
         rate = numpy.linalg.norm(omega)
         pole_lon, pole_lat = lonlat(omega / rate)
-        (self.phase / "gplates" / "tectonics.json").write_text(
+        (self.snapshot / "gplates" / "tectonics.json").write_text(
             json.dumps(
                 {
                     "duration": 50.0,
@@ -251,7 +251,7 @@ class NextPhase(unittest.TestCase):
                 }
             )
         )
-        tectonics.carry_motion(self.phase, self.seed)
+        tectonics.carry_motion(self.snapshot, self.seed)
         given = json.loads(self.seed.read_text())["features"][0]["properties"]
         at = motion.centre(tectonics._on_sphere(moved_on))
         back = motion.omega(

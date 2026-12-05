@@ -10,11 +10,11 @@ export const EXPORT_TABS: { kind: ExportKind; name: string; glyph: string }[] = 
   { kind: "png", name: "PNG images", glyph: glyph('<rect x="2.5" y="3.5" width="13" height="11" /><path d="M2.5 12l4-4 3 3 2-2 4 4" /><circle cx="12" cy="6.5" r="1" />') },
 ];
 
-export const EXPORT_HELP: Record<ExportKind, (body: string, snapshot: number | null) => string> = {
-  qgis: (body, snapshot) => `The QGIS project of ${body} for snapshot-${snapshot ?? "?"}, with every layer it reads, in a folder of its own.`,
+export const EXPORT_HELP: Record<ExportKind, (body: string, snapshot: string | null) => string> = {
+  qgis: (body, snapshot) => `The QGIS project of ${body} for ${snapshot ?? "a snapshot"}, with every layer it reads, in a folder of its own.`,
   blender: () =>
     "One solar-system scene per star first (orbits, habitable zone, frost line and belts, distances as square roots), then the orbit and observer scenes of the mapped planet, with the images they read.",
-  inkscape: (body, snapshot) => `An SVG of ${body} for snapshot-${snapshot ?? "?"} to paint in, with the images its layers link to.`,
-  photoshop: (body, snapshot) => `A PSD of ${body} for snapshot-${snapshot ?? "?"} to paint in.`,
-  png: (body, snapshot) => `The images of every layer built for ${body} at snapshot-${snapshot ?? "?"}, each with its georeference.`,
+  inkscape: (body, snapshot) => `An SVG of ${body} for ${snapshot ?? "a snapshot"} to paint in, with the images its layers link to.`,
+  photoshop: (body, snapshot) => `A PSD of ${body} for ${snapshot ?? "a snapshot"} to paint in.`,
+  png: (body, snapshot) => `The images of every layer built for ${body} at ${snapshot ?? "a snapshot"}, each with its georeference.`,
 };

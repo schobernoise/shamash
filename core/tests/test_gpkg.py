@@ -7,7 +7,7 @@ from pathlib import Path
 
 import shamash as sh
 from tests.test_areas import init_project
-from tests.worlds import quiet_logging
+from tests.worlds import computed, quiet_logging
 
 gpkg = sh.services.tectonics.gpkg
 cartography = sh.services.cartography
@@ -175,10 +175,11 @@ class Registry(unittest.TestCase):
         self.entry = cartography.read_manifest(self.directory)["bodies"]["earth"]
 
     def layers(self) -> dict:
-        return {
-            layer.name: layer
-            for layer in cartography.map_layers(self.directory, "earth", self.entry)
-        }
+        with computed():
+            return {
+                layer.name: layer
+                for layer in cartography.map_layers(self.directory, "earth", self.entry)
+            }
 
     def test_the_four_drawings_are_editable_even_before_they_exist(self):
         layers = self.layers()
@@ -198,15 +199,15 @@ class Registry(unittest.TestCase):
         layer = self.layers()["map"]
         self.assertEqual((layer.kind, layer.editable), ("raster", False))
 
-    def test_plates_are_drawn_in_the_latest_phase(self):
-        for phase in ("phase-1", "phase-2"):
-            (self.directory / "earth" / "tectonics" / phase).mkdir(parents=True)
+    def test_plates_are_drawn_in_temp_once_it_exists(self):
+        for folder in ("earth-4800000000", "temp"):
+            (self.directory / "earth" / "tectonics" / folder).mkdir(parents=True)
         layers = self.layers()
-        self.assertEqual(layers["plates"].path.parent.name, "phase-2")
+        self.assertEqual(layers["plates"].path.parent.name, "temp")
         self.assertEqual(layers["plates"].path, layers["plate-continents"].path)
 
     def test_a_generated_seed_becomes_the_editable_plates(self):
-        seed = self.directory / "earth" / "tectonics" / "phase-1" / "seed"
+        seed = self.directory / "earth" / "tectonics" / "temp" / "seed"
         seed.mkdir(parents=True)
         plate = {
             "type": "Feature",

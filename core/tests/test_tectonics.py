@@ -319,11 +319,14 @@ class SeedProject:
                 world_path=sh.services.BaseService.default_world_path(),
             )
 
-    def phase(self, number=1, body="earth"):
-        return self.project / body / "tectonics" / "phase-{}".format(number)
+    def temp(self, body="earth"):
+        return self.project / body / "tectonics" / "temp"
+
+    def snapshot_folder(self, years=4_800_000_000, body="earth"):
+        return self.project / body / "tectonics" / "{}-{}".format(body, years)
 
     def draw(self, body="earth"):
-        target = self.phase(body=body) / "plates.gpkg"
+        target = self.temp(body) / "plates.gpkg"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE, target)
 
@@ -334,9 +337,9 @@ class SeedProject:
 
 class Prepare(SeedProject, unittest.TestCase):
 
-    def next_phase(self):
+    def next_snapshot(self):
         with computed():
-            return sh.services.TectonicsService().next_phase(self.project)
+            return sh.services.TectonicsService().next_snapshot(self.project)
 
     def test_init_writes_the_default_timeline(self):
         manifest = sh.services.cartography.read_manifest(self.project)
@@ -353,9 +356,9 @@ class Prepare(SeedProject, unittest.TestCase):
     def test_the_reconstruction_is_rigid_and_starts_from_the_drawing(self):
         self.draw()
         self.prepare()
-        drawn = snapshot(self.phase() / "gplates" / "plates.geojson")
-        then = snapshot(self.phase() / "reconstructed" / "plates_200Ma.geojson")
-        now = snapshot(self.phase() / "reconstructed" / "plates_0Ma.geojson")
+        drawn = snapshot(self.snapshot_folder() / "gplates" / "plates.geojson")
+        then = snapshot(self.snapshot_folder() / "reconstructed" / "plates_200Ma.geojson")
+        now = snapshot(self.snapshot_folder() / "reconstructed" / "plates_0Ma.geojson")
         self.assertEqual(sorted(now), [101, 102, 201])
         for plate in (101, 102, 201):
             with self.subTest(plate=plate):
@@ -378,12 +381,12 @@ class Prepare(SeedProject, unittest.TestCase):
             now[102].contains(shapely.Point(lon, lat)), "Eastland moved 20 deg north"
         )
         self.assertFalse(now[102].contains(shapely.Point(60, -85)), "and left there")
-        self.assertTrue((self.phase() / "next" / "plates.geojson").is_file())
+        self.assertTrue((self.snapshot_folder() / "next" / "plates.geojson").is_file())
 
     def test_it_writes_the_rotations_the_arrows_draw(self):
         self.draw()
         self.assertEqual(self.prepare(), ["earth"])
-        out = self.phase() / "gplates"
+        out = self.snapshot_folder() / "gplates"
         lines = (out / "rotations.rot").read_text().splitlines()
         rows = {
             (int(l.split()[0]), float(l.split()[1])): [float(v) for v in l.split()[2:5]]
@@ -421,7 +424,7 @@ class Prepare(SeedProject, unittest.TestCase):
     def test_an_empty_drawing_is_skipped_and_the_timeline_read_from_map_yml(self):
         self.draw()
         self.draw("earth_moon_1")
-        empty = self.phase(body="earth_moon_1") / "plates.gpkg"
+        empty = self.temp("earth_moon_1") / "plates.gpkg"
         connection = sqlite3.connect(empty)
         connection.execute("DELETE FROM plates")
         connection.commit()
@@ -431,7 +434,7 @@ class Prepare(SeedProject, unittest.TestCase):
         body["tectonics"] = {"duration": 50}
         path.write_text(yaml.safe_dump(body))
         self.assertEqual(self.prepare(), ["earth"])
-        rot = (self.phase() / "gplates" / "rotations.rot").read_text()
+        rot = (self.snapshot_folder(4_650_000_000) / "gplates" / "rotations.rot").read_text()
         self.assertIn("102 50.0 ", rot)
 
     def test_a_timeline_whose_step_exceeds_it_is_refused(self):
@@ -454,51 +457,71 @@ class Prepare(SeedProject, unittest.TestCase):
             bodies[0]["tectonics"],
             [
                 {
-                    "name": "phase-1",
-                    "gpkg": "../tectonics/phase-1/plates.gpkg",
-                    "seed": "../tectonics/phase-1/seed",
-                    "reconstructed": "../tectonics/phase-1/reconstructed",
+                    "name": "temp",
+                    "gpkg": "../tectonics/temp/plates.gpkg",
+                    "seed": "../tectonics/temp/seed",
+                    "reconstructed": "../tectonics/temp/reconstructed",
                 }
             ],
         )
 
-    def test_a_drawing_outside_a_phase_is_refused_with_where_it_goes(self):
-        legacy = self.project / "earth" / "tectonics" / "plates.gpkg"
-        legacy.parent.mkdir(parents=True)
-        shutil.copyfile(FIXTURE, legacy)
+    def sol_age(self):
+        world = yaml.safe_load((self.project / "world.yml").read_text())
+        return next(e for e in world["world"]["entities"] if e["id"] == "sol")["current_age"]
+
+    def test_a_snapshot_is_named_by_the_stars_age_at_its_end_and_ages_the_star(self):
+        self.draw()
+        self.prepare()
+        self.assertEqual(
+            sh.services.tectonics.tectonic_folders(self.project, "earth"),
+            [self.snapshot_folder()],
+        )
+        self.assertEqual(self.sol_age(), {"value": 4.8, "unit": "Gyr"})
+
+    def test_an_age_changed_by_hand_is_refused(self):
+        (self.snapshot_folder(4_700_000_000) / "gplates").mkdir(parents=True)
+        self.draw()
         with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError,
-            re.escape(str(Path("phase-1") / "plates.gpkg")),
+            sh.core.exceptions.MapProjectError, "its newest snapshot is at 4700000000"
         ):
             self.prepare()
 
-    def test_the_next_phase_starts_from_the_latest_present(self):
-        with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError, "has been reconstructed"
-        ):
-            self.next_phase()
+    def test_a_snapshot_ending_before_another_bodys_is_refused(self):
+        self.snapshot_folder(4_600_000_000).mkdir(parents=True)
+        self.snapshot_folder(5_100_000_000, "earth_moon_1").mkdir(parents=True)
         self.draw()
-        present = self.phase() / "next"
+        older = seed_world(Star={"current_age": {"value": 5.1, "unit": "Gyr"}})
+        with computed(older), self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "let it last at least 500 Myr"
+        ):
+            sh.services.TectonicsService().prepare(self.project)
+
+    def test_the_next_snapshot_starts_from_the_latest_present(self):
+        with self.assertRaisesRegex(
+            sh.core.exceptions.MapProjectError, "is reconstructed without a temp"
+        ):
+            self.next_snapshot()
+        present = self.snapshot_folder() / "next"
         present.mkdir(parents=True)
         for kind in ("plates", "continents"):
             (present / (kind + ".geojson")).write_text('{"features": []}')
-        (self.phase() / "gplates").mkdir()
-        (self.phase() / "gplates" / "tectonics.json").write_text(
+        (self.snapshot_folder() / "gplates").mkdir()
+        (self.snapshot_folder() / "gplates" / "tectonics.json").write_text(
             json.dumps({"duration": 200.0, "radius": 6.371e6, "plates": []})
         )
-        self.assertEqual(self.next_phase(), [self.phase(2)])
+        self.assertEqual(self.next_snapshot(), [self.temp()])
         self.assertEqual(
-            sorted(p.name for p in (self.phase(2) / "seed").iterdir()),
+            sorted(p.name for p in (self.temp() / "seed").iterdir()),
             ["continents.geojson", "plates.geojson"],
         )
         self.assertEqual(
-            sh.services.tectonics.phases(self.project, "earth"),
-            [self.phase(1), self.phase(2)],
+            sh.services.tectonics.tectonic_folders(self.project, "earth"),
+            [self.snapshot_folder(), self.temp()],
         )
         self.assertEqual(self.prepare(), [], "an empty seed has nothing to turn")
 
     def test_the_present_day_reconstruction_becomes_a_locked_guide_layer(self):
-        reconstructed = self.phase() / "reconstructed"
+        reconstructed = self.temp() / "reconstructed"
         reconstructed.mkdir(parents=True)
         (reconstructed / "continents_0Ma.geojson").write_text(
             json.dumps(
@@ -567,7 +590,7 @@ class Generate(SeedProject, unittest.TestCase):
 
     def test_the_seed_holds_moving_plates_and_continents(self):
         self.assertEqual(self.generate(), ["earth"])
-        seed = self.phase() / "seed"
+        seed = self.temp() / "seed"
         read = lambda name: json.loads((seed / (name + ".geojson")).read_text())
         plates = [f["properties"] for f in read("plates")["features"]]
         self.assertGreater(len({p["PLATEID1"] for p in plates}), 10)
@@ -587,8 +610,8 @@ class Generate(SeedProject, unittest.TestCase):
         with self.assertRaises(sh.core.exceptions.MapProjectError):
             self.generate()
         self.generate(overwrite=True)
-        self.assertTrue((self.phase() / "plates.gpkg.bak").is_file())
-        self.assertFalse((self.phase() / "plates.gpkg").exists())
+        self.assertTrue((self.temp() / "plates.gpkg.bak").is_file())
+        self.assertFalse((self.temp() / "plates.gpkg").exists())
         with self.assertRaises(sh.core.exceptions.MapProjectError):
             self.generate()
 
@@ -618,58 +641,64 @@ class Generate(SeedProject, unittest.TestCase):
                 with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "wells is a list"):
                     sh.services.cartography.set_body_wells(self.project, "earth", wells)
 
-    def reconstructed(self, number, duration, times):
+    def reconstructed(self, years, duration, times):
+        snapshot = self.snapshot_folder(years)
         for folder in ("reconstructed", "gplates", "next"):
-            (self.phase(number) / folder).mkdir(parents=True, exist_ok=True)
+            (snapshot / folder).mkdir(parents=True, exist_ok=True)
         for t in times:
-            (self.phase(number) / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text("{}")
-        (self.phase(number) / "next" / "plates.geojson").write_text("{}")
-        (self.phase(number) / "gplates" / "tectonics.json").write_text(
+            (snapshot / "reconstructed" / "plates_{}Ma.geojson".format(t)).write_text("{}")
+        (snapshot / "next" / "plates.geojson").write_text("{}")
+        (snapshot / "gplates" / "tectonics.json").write_text(
             json.dumps({"duration": duration})
         )
 
     def test_the_frames_are_the_reconstructed_times_in_order(self):
-        self.reconstructed(1, 100, (100, 0, 10))
-        (self.phase() / "reconstructed" / "continents_0Ma.geojson").write_text("{}")
+        self.reconstructed(4_700_000_000, 100, (100, 0, 10))
+        (self.snapshot_folder(4_700_000_000) / "reconstructed" / "continents_0Ma.geojson").write_text("{}")
         self.assertEqual(
             sh.services.tectonics.frames(self.project, "earth"),
             {
-                "phase": "phase-1",
+                "snapshot": "earth-4700000000",
                 "times": [0, 10, 100],
                 "preview": False,
-                "phases": [
-                    {"phase": "phase-1", "duration": 100.0, "offset": 0.0, "times": [0, 10, 100]}
+                "snapshots": [
+                    {"snapshot": "earth-4700000000", "duration": 100.0, "offset": 0.0, "times": [0, 10, 100]}
                 ],
             },
         )
 
-    def test_an_earlier_phase_is_as_old_as_the_later_phases_last(self):
-        self.reconstructed(1, 200, (0, 100, 200))
-        self.reconstructed(2, 50, (0, 50))
-        self.reconstructed(3, 30, (0, 30))
-        (self.phase(4) / "seed").mkdir(parents=True)
-        listed = sh.services.tectonics.frames(self.project, "earth")["phases"]
+    def test_an_earlier_snapshot_is_as_old_as_the_later_ones_last(self):
+        self.reconstructed(4_800_000_000, 200, (0, 100, 200))
+        self.reconstructed(4_850_000_000, 50, (0, 50))
+        self.reconstructed(4_880_000_000, 30, (0, 30))
+        (self.temp() / "seed").mkdir(parents=True)
+        listed = sh.services.tectonics.frames(self.project, "earth")["snapshots"]
         self.assertEqual(
-            [(p["phase"], p["duration"], p["offset"]) for p in listed],
-            [("phase-1", 200.0, 80.0), ("phase-2", 50.0, 30.0), ("phase-3", 30.0, 0.0), ("phase-4", None, 0.0)],
+            [(p["snapshot"], p["duration"], p["offset"]) for p in listed],
+            [
+                ("earth-4800000000", 200.0, 80.0),
+                ("earth-4850000000", 50.0, 30.0),
+                ("earth-4880000000", 30.0, 0.0),
+                ("temp", None, 0.0),
+            ],
         )
 
-    def test_removing_the_latest_phase_brings_back_the_one_before(self):
-        self.reconstructed(1, 200, (0, 200))
-        self.reconstructed(2, 50, (0, 50))
-        removed = sh.services.tectonics.remove_latest_phase(self.project, "earth")
-        self.assertEqual(removed, self.phase(1).with_name("phase-2.removed"))
+    def test_removing_the_latest_snapshot_brings_back_the_one_before(self):
+        self.reconstructed(4_800_000_000, 200, (0, 200))
+        self.reconstructed(4_850_000_000, 50, (0, 50))
+        removed = sh.services.tectonics.remove_latest_folder(self.project, "earth")
+        self.assertEqual(removed, self.snapshot_folder().with_name("earth-4850000000.removed"))
         self.assertTrue((removed / "gplates" / "tectonics.json").is_file())
         frames = sh.services.tectonics.frames(self.project, "earth")
-        self.assertEqual((frames["phase"], frames["times"]), ("phase-1", [0, 200]))
-        self.assertEqual([p["phase"] for p in frames["phases"]], ["phase-1"])
-        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "first phase cannot be removed"):
-            sh.services.tectonics.remove_latest_phase(self.project, "earth")
-        self.assertTrue(self.phase(1).is_dir())
+        self.assertEqual((frames["snapshot"], frames["times"]), ("earth-4800000000", [0, 200]))
+        self.assertEqual([p["snapshot"] for p in frames["snapshots"]], ["earth-4800000000"])
+        with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "first snapshot cannot be removed"):
+            sh.services.tectonics.remove_latest_folder(self.project, "earth")
+        self.assertTrue(self.snapshot_folder().is_dir())
 
     def test_map_tectonics_reads_the_seed_without_qgis(self):
         self.generate()
-        seed = self.phase() / "seed"
+        seed = self.temp() / "seed"
         tectonics = sh.services.tectonics.service
         plates = tectonics.plate_ids(seed, tectonics.seed_layer(seed, "plates"))
         motions = tectonics.plate_motions(seed, plates, [], 6.371e6, 200.0)
@@ -680,7 +709,7 @@ class Generate(SeedProject, unittest.TestCase):
         with self.assertLogs(sh.logger, "WARNING") as logs:
             self.generate(seed_world(Tectonics={"yield_stress": 4e8}))
         self.assertIn("stagnant lid", logs.output[0])
-        seed = self.phase() / "seed"
+        seed = self.temp() / "seed"
         self.assertEqual(
             len(json.loads((seed / "plates.geojson").read_text())["features"]), 1
         )
@@ -729,10 +758,10 @@ class Generate(SeedProject, unittest.TestCase):
 
 class Terrain(SeedProject, unittest.TestCase):
 
-    def reconstruct(self, phase):
+    def reconstruct(self, folder):
         for path in (
-            phase / "reconstructed" / "plates_0Ma.geojson",
-            phase / "next" / "plates.geojson",
+            folder / "reconstructed" / "plates_0Ma.geojson",
+            folder / "next" / "plates.geojson",
         ):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('{"type": "FeatureCollection", "features": []}')
@@ -741,18 +770,20 @@ class Terrain(SeedProject, unittest.TestCase):
         with computed(), contextlib.redirect_stdout(io.StringIO()):
             return sh.services.TerrainService().build(self.project)
 
-    def test_only_a_phase_with_a_present_counts_as_reconstructed(self):
+    def test_only_a_snapshot_with_a_present_counts_as_reconstructed(self):
         reconstruction = sh.services.tectonics.reconstruction
         self.assertIsNone(reconstruction(self.project, "earth"))
-        self.reconstruct(self.phase(1))
-        (self.phase(2) / "seed").mkdir(parents=True)
-        self.assertEqual(reconstruction(self.project, "earth"), self.phase(1))
+        self.reconstruct(self.temp())
+        self.assertIsNone(reconstruction(self.project, "earth"), "temp is not a snapshot yet")
+        self.temp().rename(self.snapshot_folder())
+        (self.temp() / "seed").mkdir(parents=True)
+        self.assertEqual(reconstruction(self.project, "earth"), self.snapshot_folder())
 
     def test_nothing_to_build_is_a_warning(self):
         logging.disable(logging.NOTSET)
         with self.assertLogs(sh.logger, "WARNING") as logs:
             self.assertEqual(self.build(), [])
-        self.assertIn("no body has a reconstructed tectonics phase", logs.output[0])
+        self.assertIn("no body has a reconstructed snapshot", logs.output[0])
 
     def test_the_dem_spans_the_maps_range_and_is_linked_into_the_height_channel(self):
         self.draw()
@@ -777,7 +808,7 @@ class Terrain(SeedProject, unittest.TestCase):
         image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")
         self.assertEqual(
             image.get(sh.services.svg._q(sh.services.svg.XLINK, "href")),
-            "../terrain/snapshot-1/dem_8bit.png",
+            "../terrain/earth-4800000000/dem_8bit.png",
         )
 
     def built_dem(self, **settings) -> tuple:

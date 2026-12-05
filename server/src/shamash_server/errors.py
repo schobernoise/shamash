@@ -198,13 +198,13 @@ class SettingRejectedError(sh.core.exceptions.AppError):
         )
 
 
-class PhaseRejectedError(sh.core.exceptions.AppError):
-    def __init__(self, phase: str, reason: str) -> None:
+class SnapshotRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, snapshot: str, reason: str) -> None:
         super().__init__(
             message=reason,
-            error_code="PHASE_REJECTED",
+            error_code="SNAPSHOT_REJECTED",
             status_code=PROJECTS + 12,
-            details={"phase": phase},
+            details={"snapshot": snapshot},
             log_level=logging.DEBUG,
         )
 
@@ -333,7 +333,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     LayerChangedError: 412,
     FeatureRejectedError: 422,
     SettingRejectedError: 422,
-    PhaseRejectedError: 422,
+    SnapshotRejectedError: 422,
     NamesRejectedError: 422,
     JobRunningError: 409,
     JobNotFoundError: 404,

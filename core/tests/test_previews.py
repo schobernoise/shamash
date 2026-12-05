@@ -29,12 +29,13 @@ class Previews(unittest.TestCase):
 
     def layers(self) -> dict:
         entry = sh.services.cartography.read_manifest(self.project)["bodies"]["earth"]
-        return {
-            layer.name: layer
-            for layer in sh.services.cartography.map_layers(
-                self.project, "earth", entry
-            )
-        }
+        with computed():
+            return {
+                layer.name: layer
+                for layer in sh.services.cartography.map_layers(
+                    self.project, "earth", entry
+                )
+            }
 
     def test_a_terrain_preview_previews_the_missing_tectonics_and_touches_nothing_else(
         self,
@@ -61,11 +62,12 @@ class Previews(unittest.TestCase):
     def test_an_existing_upstream_preview_is_reused_and_a_built_step_wins(self):
         tectonics = (
             previews.folder(self.project, "earth", "tectonics")
-            / "phase-1"
+            / "temp"
             / "reconstructed"
         )
         tectonics.mkdir(parents=True)
-        real = sh.services.snapshots.folder(self.project, "earth", "terrain")
+        with computed():
+            real = sh.services.snapshots.folder(self.project, "earth", "terrain")
         real.mkdir(parents=True)
         (real / "dem_8bit.png").write_bytes(b"built")
         shown = self.layers()
@@ -105,7 +107,8 @@ class Previews(unittest.TestCase):
         shown = self.layers()
         self.assertTrue(shown["texture"].preview)
         self.assertEqual(shown["texture"].path, texture)
-        climate = sh.services.climate.output(self.project, "earth")
+        with computed():
+            climate = sh.services.climate.output(self.project, "earth")
         climate_preview = (
             previews.folder(self.project, "earth", "climate") / climate.name
         )

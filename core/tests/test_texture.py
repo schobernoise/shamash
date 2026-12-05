@@ -116,7 +116,7 @@ class Texture(unittest.TestCase):
         ]
         self.assertLess(layers.index("shamash-texture"), layers.index("surface"))
         self.assertNotIn("shamash-texture", sh.services.svg.generated_layers(document))
-        self.assertIn('href="../texture/snapshot-1/texture.png"', template.read_text())
+        self.assertIn('href="../texture/earth-4600000000/texture.png"', template.read_text())
         sh.services.cartography.set_body_painter(self.project, "earth", "photoshop")
         sh.services.CartographyService().refresh(self.project)
         psd = sh.services.psd.read(

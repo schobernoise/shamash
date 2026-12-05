@@ -369,11 +369,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "plates",
         help="Generate the plates, their motion and continents from the planet.",
         description="For each body whose world has a Tectonics entity, generate "
-        "phase-1's plates, each with its motion, and its continents from the "
-        "mantle's convection (shamash-orogen), into <id>/tectonics/phase-1/seed/; "
+        "the first snapshot's plates, each with its motion, and its continents from "
+        "the mantle's convection (shamash-orogen), into <id>/tectonics/temp/seed/; "
         "`map qgis` and <id>/qgis/build_project.py then turn them into plates.gpkg to "
         "edit. tectonics.seed and tectonics.resolution in <id>/map.yml choose the "
-        "layout and its grid. Refuses where phase-1 is drawn or seeded already.",
+        "layout and its grid. Refuses once a snapshot exists, or where temp/ is "
+        "drawn or seeded already.",
     )
     generate.add_argument(
         "directory",
@@ -386,20 +387,23 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     generate.add_argument(
         "--overwrite",
         action="store_true",
-        help="replace phase-1's drawing (kept as plates.gpkg.bak) or seed",
+        help="replace the first snapshot's drawing (kept as plates.gpkg.bak) or seed",
     )
     add_common_args(generate, suppress=True)
 
     tectonics = actions.add_parser(
         "tectonics",
-        help="Reconstruct the plates drawn in QGIS, in the latest tectonics phase.",
-        description="Read the plates.gpkg of each body's latest tectonics phase "
-        "(plates, each moving by its direction, speed and spin, and continents), "
-        "turn each plate's motion into a rotation about an Euler pole over the body's "
-        "tectonics.duration in <id>/map.yml, write the phase's gplates/ "
-        "(tectonics.json, rotations.rot, the plates and continents as GeoJSON) "
-        "and reconstruct it with shamash-orogen: reconstructed/ every "
-        "tectonics.step Myr, and next/, the present as a next phase's drawing.",
+        help="Reconstruct the plates drawn in QGIS into a snapshot.",
+        description="Read the plates.gpkg of each body's <id>/tectonics/temp/, or "
+        "else of its latest snapshot (plates, each moving by its direction, speed "
+        "and spin, and continents), turn each plate's motion into a rotation about "
+        "an Euler pole over the body's tectonics.duration in <id>/map.yml, write "
+        "gplates/ (tectonics.json, rotations.rot, the plates and continents as "
+        "GeoJSON) and reconstruct it with shamash-orogen: reconstructed/ every "
+        "tectonics.step Myr, and next/, the present as the next snapshot's drawing. "
+        "The folder is then named <id>-<years>, the star's age at its end, and the "
+        "star's current_age in world.yml moves there. Refused when current_age was "
+        "changed by hand, or when the snapshot would end before another body's.",
     )
     tectonics.add_argument(
         "directory",
@@ -411,16 +415,16 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     add_common_args(tectonics, suppress=True)
 
-    next_phase = actions.add_parser(
-        "next-phase",
-        help="Start a new tectonics phase from the end of the latest one.",
-        description="For each body whose latest phase (<id>/tectonics/phase-N) "
-        "has been reconstructed, start phase-N+1 with that phase's 0 Ma state "
-        "as its seed: plates made disjoint, collided continents merged, each "
-        "plate still turning as it did. <id>/qgis/build_project.py turns the seed "
-        "into the new phase's plates.gpkg, where its motion can be changed.",
+    next_snapshot = actions.add_parser(
+        "next-snapshot",
+        help="Start the next snapshot's drawing from the latest snapshot.",
+        description="For each body whose latest snapshot (<id>/tectonics/<id>-<years>) "
+        "has no temp/ beside it, start <id>/tectonics/temp/ with that snapshot's "
+        "0 Ma state as its seed: plates made disjoint, collided continents merged, "
+        "each plate still turning as it did. <id>/qgis/build_project.py turns the "
+        "seed into temp/plates.gpkg, where its motion can be changed.",
     )
-    next_phase.add_argument(
+    next_snapshot.add_argument(
         "directory",
         metavar="DIRECTORY",
         type=Path,
@@ -428,12 +432,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
-    add_common_args(next_phase, suppress=True)
+    add_common_args(next_snapshot, suppress=True)
 
     terrain = actions.add_parser(
         "terrain",
         help="Build each body's elevation map from its plate tectonics.",
-        description="For each body with a reconstructed tectonics phase, build "
+        description="For each body with a reconstructed snapshot, build "
         "a global DEM of the latest one's present with shamash-orogen, at the "
         "body's terrain.resolution in <id>/map.yml, over its elevation range: "
         "<id>/terrain/dem.png, georeferenced as a height map and linked into "
@@ -673,10 +677,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 def add_snapshot_argument(parser) -> None:
     parser.add_argument(
         "--snapshot",
-        metavar="N",
-        type=int,
-        help="build for snapshot N, the end of phase-N, into <id>/<step>/snapshot-N/ "
-        "(default: the latest reconstructed phase's)",
+        metavar="ID",
+        help="build for the snapshot ID (<id>-<years>, as `map tectonics` names it) "
+        "into <id>/<step>/ID/ (default: each body's latest snapshot)",
     )
 
 
@@ -978,8 +981,8 @@ MAP_ACTIONS = {
             directory, args.overwrite
         )
     )(args),
-    "next-phase": in_project_world(
-        lambda directory: sh.services.TectonicsService().next_phase(directory)
+    "next-snapshot": in_project_world(
+        lambda directory: sh.services.TectonicsService().next_snapshot(directory)
     ),
     "build": lambda args: in_project_world(
         lambda directory: sh.services.BuildService().build(

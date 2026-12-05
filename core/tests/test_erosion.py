@@ -173,7 +173,7 @@ class Service(unittest.TestCase):
             "height",
         )
         self.assertIn(
-            "../erosion/snapshot-1/dem_8bit.png",
+            "../erosion/earth-4600000000/dem_8bit.png",
             next(iter(height[0].attrib.values()), "")
             + "".join(height[0].attrib.values()),
         )

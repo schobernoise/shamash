@@ -111,6 +111,7 @@ function transformedBox(element: SVGGraphicsElement): DOMRect {
   template: `
     <svg:pattern id="stip" width="5" height="5" patternUnits="userSpaceOnUse"><svg:circle cx="1.5" cy="1.5" r="0.75" class="inkfill" /></svg:pattern>
     <svg:pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><svg:path d="M0 0V6" class="ln" /></svg:pattern>
+    <svg:filter id="grain" x="0" y="0" width="1" height="1"><svg:feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /><svg:feColorMatrix type="saturate" values="0" /><svg:feComponentTransfer><svg:feFuncA type="linear" slope="0" intercept="0.18" /></svg:feComponentTransfer><svg:feComposite in2="SourceGraphic" operator="in" result="grain" /><svg:feBlend in="SourceGraphic" in2="grain" mode="multiply" /></svg:filter>
     <svg:pattern id="xhatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><svg:path d="M0 0V7M0 0H7" class="dim" /></svg:pattern>
   `,
 })

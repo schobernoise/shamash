@@ -60,7 +60,7 @@ class Layer:
 
 
 def map_layers(directory: Path, body_id: str, entry: dict) -> list:
-    phase = sh.services.tectonics.phases(directory, body_id)[-1]
+    tectonics = sh.services.tectonics.working_folder(directory, body_id)
     dem = sh.services.terrain.current_dem(directory, body_id, entry)
     body = directory / body_id
     drawn = [
@@ -82,7 +82,7 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
         ),
         Layer(
             "plates",
-            phase / "plates.gpkg",
+            tectonics / "plates.gpkg",
             "vector",
             *PLATE_LAYERS[0],
             PLATE_LAYERS,
@@ -90,7 +90,7 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
         ),
         Layer(
             "plate-continents",
-            phase / "plates.gpkg",
+            tectonics / "plates.gpkg",
             "vector",
             *PLATE_LAYERS[1],
             PLATE_LAYERS,

@@ -27,7 +27,7 @@ def export(
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, destination)
     sh.logger.info(
-        "Exported %s's %s for snapshot %d to %s: %d files",
+        "Exported %s's %s for %s to %s: %d files",
         body_id,
         kind,
         sh.services.snapshots.current(directory, body_id),

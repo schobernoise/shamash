@@ -1,8 +1,23 @@
 import { Injectable, signal } from "@angular/core";
+import type { Entity } from "@src/api/types";
+import { starOf } from "../sigma/model";
 
 export interface Fingerprint {
   world: string;
-  bodies: Record<string, { map: string; layers: Record<string, string> }>;
+  bodies: Record<string, { map: string; snapshots: string[]; layers: Record<string, string> }>;
+}
+
+export const datumLocked = (newest: string) => `Read-only while snapshots exist: the age is the newest one's, ${newest}.`;
+
+export function newestSnapshot(fingerprint: Fingerprint | null, entities: Entity[], starId: string): string | null {
+  const years = (id: string) => Number(id.slice(id.lastIndexOf("-") + 1));
+  return (
+    Object.entries(fingerprint?.bodies ?? {})
+      .filter(([id]) => starOf(entities, entities.find((e) => e.id === id))?.id === starId)
+      .flatMap(([, body]) => body.snapshots)
+      .sort((a, b) => years(a) - years(b))
+      .at(-1) ?? null
+  );
 }
 
 @Injectable({ providedIn: "root" })

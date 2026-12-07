@@ -306,7 +306,7 @@ const WELL_ICONS = {
               }
               @for (point of snapshotPoints(); track point.snapshot) {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
-                  <span class="built" [style.--n]="point.steps.length">
+                  <span class="snap-group" [style.--n]="point.steps.length">
                     <span class="snap-tip">{{ hoveredStep() ? hoveredStep() + " · " : "" }}{{ id(point.snapshot) }}</span>
                     <span class="dots">
                       @for (step of point.steps; track step; let i = $index) {
@@ -532,17 +532,17 @@ const WELL_ICONS = {
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
     .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
-    .built { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
-    .built:hover { --leave-delay: 0ms; }
-    .built .dots { position: relative; width: 5px; height: 5px; }
-    .built .dots i { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); cursor: default; transform: translateX(0); transition: transform 200ms ease-out var(--leave-delay); }
-    .built:hover .dots i { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)); }
-    .built .dots i:hover { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)) scale(1.5); }
-    .built .count { position: absolute; left: 8px; top: -3px; font-family: var(--font-micro); font-size: 9px; line-height: 1; color: var(--ink-dim); transition: opacity 200ms ease-out var(--leave-delay); }
-    .built:hover .count { opacity: 0; }
+    .snap-group { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
+    .snap-group:hover { --leave-delay: 0ms; }
+    .snap-group .dots { position: relative; width: 5px; height: 5px; }
+    .snap-group .dots i { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); cursor: default; transform: translateX(0); transition: transform 200ms ease-out var(--leave-delay); }
+    .snap-group:hover .dots i { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)); }
+    .snap-group .dots i:hover { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)) scale(1.5); }
+    .snap-group .count { position: absolute; left: 8px; top: -3px; font-family: var(--font-micro); font-size: 9px; line-height: 1; color: var(--ink-dim); transition: opacity 200ms ease-out var(--leave-delay); }
+    .snap-group:hover .count { opacity: 0; }
     .snap-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 9px; border-radius: 3px; background: var(--ink); color: var(--on-ink); font: 400 11px/1.4 var(--font-ui); box-shadow: var(--shadow-float); white-space: nowrap; z-index: 4; opacity: 0; pointer-events: none; transition: opacity 200ms ease-out var(--leave-delay); }
-    .built:hover .snap-tip { opacity: 1; }
-    .snapshot.viewed .built .dots i { background: var(--accent); }
+    .snap-group:hover .snap-tip { opacity: 1; }
+    .snapshot.viewed .snap-group .dots i { background: var(--accent); }
     .snap-s { all: unset; box-sizing: border-box; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
     .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
     .remove-snapshot { all: unset; position: absolute; top: calc(100% + 2px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }

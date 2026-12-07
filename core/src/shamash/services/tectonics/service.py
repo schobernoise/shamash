@@ -54,6 +54,14 @@ def working_folder(directory: Path, body_id: str) -> Path:
     return tectonic_folders(directory, body_id)[-1]
 
 
+def chosen_folder(directory: Path, body_id: str) -> Path:
+    chosen = sh.services.snapshots.chosen_snapshot()
+    if chosen is None or not sh.services.snapshots.is_snapshot_id(chosen, body_id):
+        return working_folder(directory, body_id)
+    folder = tectonics_directory(directory, body_id) / chosen
+    return folder if folder.is_dir() else working_folder(directory, body_id)
+
+
 def frames_folder(directory: Path, body_id: str) -> Path:
     preview = sh.services.previews.folder(directory, body_id, "tectonics") / TEMP
     if reconstruction(directory, body_id) is None and (preview / "reconstructed").is_dir():
@@ -143,12 +151,14 @@ def reconstruction(directory: Path, body_id: str) -> Path | None:
     return folder if reconstructed(folder) else None
 
 
-def plate_source(directory: Path, body_id: str) -> tuple | None:
-    latest = working_folder(directory, body_id)
-    if (latest / "plates.gpkg").is_file():
-        return latest / "plates.gpkg", sh.services.tectonics.gpkg.read_layer
-    if (latest / "seed" / "plates.geojson").is_file():
-        return latest / "seed", seed_layer
+def plate_source(
+    directory: Path, body_id: str, folder: Path | None = None
+) -> tuple | None:
+    folder = folder or working_folder(directory, body_id)
+    if (folder / "plates.gpkg").is_file():
+        return folder / "plates.gpkg", sh.services.tectonics.gpkg.read_layer
+    if (folder / "seed" / "plates.geojson").is_file():
+        return folder / "seed", seed_layer
     return None
 
 
@@ -178,7 +188,7 @@ def missing(directory: Path, body_id: str, entry: dict) -> str | None:
 
 
 def output(directory: Path, body_id: str) -> Path:
-    return working_folder(directory, body_id) / "reconstructed" / "plates_0Ma.geojson"
+    return chosen_folder(directory, body_id) / "reconstructed" / "plates_0Ma.geojson"
 
 
 class TectonicsService:

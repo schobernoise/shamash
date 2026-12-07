@@ -280,7 +280,7 @@ export class FoundationFigure {
         ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
         at: pt(cx, cy, r + 46, dA),
         angle: dA,
-        label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${upright(dA + 90)})${flips(dA + 90) ? " translate(0 10)" : ""}`,
+        label: `translate(${pt(cx, cy, r + (flips(dA + 90) ? 29 : 20), dA).join(" ")}) rotate(${upright(dA + 90)})`,
       },
       mass: mt === null ? null : {
         line,

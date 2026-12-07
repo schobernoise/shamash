@@ -27,9 +27,10 @@ class State:
 
 
 def drawing(directory: Path, body_id: str) -> Path:
-    found = sh.services.tectonics.plate_source(directory, body_id)
+    folder = sh.services.tectonics.chosen_folder(directory, body_id)
+    found = sh.services.tectonics.plate_source(directory, body_id, folder)
     if found is None:
-        return sh.services.tectonics.working_folder(directory, body_id) / "plates.gpkg"
+        return folder / "plates.gpkg"
     source = found[0]
     return source / "plates.geojson" if source.is_dir() else source
 

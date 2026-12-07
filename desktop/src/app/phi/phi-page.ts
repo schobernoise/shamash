@@ -53,7 +53,6 @@ import { clamp } from "../sigma/drawing";
 import { SettingControl, type Control } from "./setting-control";
 import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
-const STATE_RANK = ["blocked", "stale", "ready", "built", "off"];
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
 const COMMANDS: Record<string, string> = {
@@ -249,7 +248,7 @@ const WELL_ICONS = {
               <div class="sh-grid build" role="group" aria-label="Build">
                 @for (cell of buildCells(); track cell.step) {
                   <button class="sh-cell" [class.due]="cell.due" [shTip]="cell.label" [attr.aria-label]="cell.label" [disabled]="cell.blocked" (click)="buildLayer(cell.step)">
-                    <span class="hammer" [innerHTML]="HAMMER"></span>@if (cell.mark) {<span class="build-mark">{{ cell.mark }}</span>}
+                    <span class="hammer" [innerHTML]="HAMMER"></span>@if (cell.mark) {<span class="build-mark">{{ cell.mark }}</span>}@if (cell.dot) {<i [class]="'dot ' + cell.dot"></i>}
                   </button>
                 }
               </div>
@@ -549,6 +548,7 @@ const WELL_ICONS = {
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
     .build .sh-cell { min-width: 34px; }
     .build .sh-cell .hammer { display: inline-grid; }
+    .build .dot { position: absolute; top: 4px; right: 4px; width: 5px; height: 5px; border-width: 1px; }
     .build-mark { align-self: end; margin-left: 1px; font: 600 8px var(--font-micro); letter-spacing: 0.04em; }
     .app-tabs .sh-cell, .export-go .sh-cell { min-width: 38px; }
     .app-tabs ::ng-deep svg, .export-go ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -577,12 +577,12 @@ const WELL_ICONS = {
     .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
     .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
-    .layer-strip .dot { width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; border: 1.2px solid var(--ink); }
-    .layer-strip .dot.built { background: var(--accent); border-color: var(--accent); }
-    .layer-strip .dot.stale { background: var(--ink); }
-    .layer-strip .dot.ready { background: var(--ground); }
-    .layer-strip .dot.off { background: var(--ground); border-color: var(--ink-faint); }
-    .layer-strip .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
+    :is(.layer-strip, .build) .dot { width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; border: 1.2px solid var(--ink); }
+    :is(.layer-strip, .build) .dot.built { background: var(--accent); border-color: var(--accent); }
+    :is(.layer-strip, .build) .dot.stale { background: var(--ink); }
+    :is(.layer-strip, .build) .dot.ready { background: var(--ground); }
+    :is(.layer-strip, .build) .dot.off { background: var(--ground); border-color: var(--ink-faint); }
+    :is(.layer-strip, .build) .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
     @media (max-width: 1023px) {
       .mapbox { grid-column: 1 / -1; height: min(60vw, 55vh); }
       .export-out { position: static; align-self: center; }
@@ -779,7 +779,8 @@ export class PhiPage {
         : `Build ${step} for ${formatSnapshotId(snapshot)}`;
       const blocked = snapshot === null || missing.length > 0 || state?.state === "off";
       const due = !this.busy() && !blocked && state?.state !== "blocked" && (!built.includes(step) || state?.state === "stale");
-      return { step, label, blocked, due, mark: BUILD_MARKS[step] ?? null };
+      const dot = step === this.layer() ? null : this.dotOf(step, state, built.includes(step));
+      return { step, label, blocked, due, mark: BUILD_MARKS[step] ?? null, dot };
     });
   });
   protected readonly snapshotPoints = computed(() => {
@@ -842,17 +843,10 @@ export class PhiPage {
   }
 
   private stateOf(layer: string): StepState | undefined {
-    return this.readable(this.mergedState(layer));
+    return this.readable(this.states().find((s) => s.step === layer));
   }
   private readable(state: StepState | undefined): StepState | undefined {
     return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
-  }
-  private mergedState(layer: string): StepState | undefined {
-    const own = this.states().find((s) => s.step === layer);
-    const merged = this.stepsToBuild(layer).slice(1).map((step) => this.states().find((s) => s.step === step)).filter((s): s is StepState => !!s);
-    if (!own || own.state === "blocked") return own;
-    const worst = [own, ...merged].sort((a, b) => STATE_RANK.indexOf(a.state) - STATE_RANK.indexOf(b.state))[0];
-    return worst.step === layer ? own : { ...own, state: worst.state, reason: worst.reason ? `${worst.step}: ${worst.reason}` : worst.step };
   }
   private readonly settingSpecs = resource({ loader: readSettingSpecs });
   private readonly mapSources = resource({ loader: readMapSources });
@@ -1084,13 +1078,8 @@ export class PhiPage {
     this.jobs.start([step], this.viewedSnapshot());
   }
 
-  private stepsToBuild(layer: string): string[] {
-    return [layer, ...Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === layer && this.states().find((s) => s.step === step)?.state !== "off")];
-  }
-
   private builtAt(layer: string, snapshot: string | null): boolean {
-    const steps = this.stepsOf(snapshot);
-    return this.stepsToBuild(layer).every((step) => steps.includes(step));
+    return this.stepsOf(snapshot).includes(layer);
   }
 
   protected togglePlay(): void {

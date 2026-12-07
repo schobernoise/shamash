@@ -303,7 +303,7 @@ const WELL_ICONS = {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
                   <span class="built-dots">
                     @for (step of point.steps; track step) { <i [shTip]="step + ' · ' + point.snapshot" [attr.aria-label]="step"></i> }
-                    @if (point.snapshot !== TEMP) { <span class="snap-s" tabindex="0" [shTip]="point.snapshot" [attr.aria-label]="point.snapshot">S</span> }
+                    @if (point.snapshot !== TEMP) { <button class="snap-s" [shTip]="point.snapshot" [attr.aria-label]="point.snapshot" (click)="showSnapshot(point.snapshot)">S</button> }
                   </span>
                   @if (point.latest && !point.first) {
                     <button class="remove-snapshot" [shTip]="'Remove ' + point.snapshot" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
@@ -527,7 +527,7 @@ const WELL_ICONS = {
     .built-dots { position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; align-items: center; pointer-events: auto; }
     .built-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); cursor: default; }
     .snapshot.viewed .built-dots i { background: var(--accent); }
-    .snap-s { margin-bottom: 2px; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: default; }
+    .snap-s { all: unset; box-sizing: border-box; margin-bottom: 2px; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
     .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
     .remove-snapshot { all: unset; position: absolute; top: calc(100% + 2px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
@@ -803,6 +803,11 @@ export class PhiPage {
     if (state?.state === "built" || built) return "built";
     const previewed = layer === "tectonics" ? this.frames().preview : (this.body()?.layers ?? []).some((l) => l.step === layer && l.preview);
     return previewed ? "preview" : "ready";
+  }
+
+  protected showSnapshot(snapshot: string): void {
+    const slot = this.slots().findIndex((s) => s.snapshot === snapshot && s.time === 0);
+    if (slot >= 0) this.frameSlot.set(slot);
   }
 
   protected jumpTo(snapshot: string): void {

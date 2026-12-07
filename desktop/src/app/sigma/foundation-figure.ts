@@ -9,7 +9,7 @@ import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
 import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./figures/frame";
-import { along, arcPath, arcTicks, clamp, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, valueAt } from "./drawing";
+import { along, arcPath, arcTicks, clamp, flips, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const MOON_IN_EARTH_RADII = 0.2727;
@@ -128,7 +128,7 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(m.line)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <text class="note" [attr.transform]="'translate(' + (m.line[0] - 8) + ' ' + (m.line[1] - 30) + ') rotate(' + (BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
+          <text class="note" [attr.transform]="'translate(' + (m.line[0] - 8) + ' ' + (m.line[1] - 30) + ') rotate(' + upright(BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
           <g shPin [x]="m.at[0]" [y]="m.at[1]" [normal]="BODY_MASS_ANGLE + 90" (pointerdown)="fig.grab($event, 'mass')" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
@@ -155,6 +155,7 @@ export class FoundationFigure {
   protected readonly B = BODY;
   protected readonly GLOW_EDGE = GLOW_EDGE;
   protected readonly BODY_MASS_ANGLE = BODY_MASS_ANGLE;
+  protected readonly upright = upright;
   protected readonly fmt = fmt;
   protected readonly nameOf = nameOf;
 
@@ -210,11 +211,11 @@ export class FoundationFigure {
       core: sector(cx, cy, coreR, 10, 100),
       radius: numberOf(e, "radius"),
       radiusLine: `M${cx} ${cy}L${pt(cx, cy, r, RADIUS_ANGLE).join(" ")}`,
-      radiusLabel: `translate(${pt(cx, cy, r / 2, RADIUS_ANGLE).join(" ")}) rotate(${RADIUS_ANGLE - 180}) translate(0 -6)`,
+      radiusLabel: `translate(${pt(cx, cy, r / 2, RADIUS_ANGLE).join(" ")}) rotate(${upright(RADIUS_ANGLE - 180)}) translate(0 -6)`,
       lumArc: arcPath(cx, cy, r + STAR_LUMINOSITY_GAP, 196, LUMINOSITY_END_ANGLE),
       lumTicks: arcTicks(cx, cy, r + STAR_LUMINOSITY_GAP, 196, LUMINOSITY_END_ANGLE, 24, 4),
       lumValue: arcPath(cx, cy, r + STAR_LUMINOSITY_GAP, 196, lumA),
-      lumLabel: `translate(${pt(cx, cy, r + LUMINOSITY_LABEL_GAP, LUMINOSITY_LABEL_ANGLE).join(" ")}) rotate(${LUMINOSITY_LABEL_ANGLE + 90})`,
+      lumLabel: `translate(${pt(cx, cy, r + LUMINOSITY_LABEL_GAP, LUMINOSITY_LABEL_ANGLE).join(" ")}) rotate(${upright(LUMINOSITY_LABEL_ANGLE + 90)})`,
       ageAxis: `M${cx} ${ageBot}L${cx} ${ageTop}M${cx - 5} ${ageBot}L${cx + 5} ${ageBot}M${cx - 5} ${ageTop}L${cx + 5} ${ageTop}`,
       stable: `M${cx + 8} ${ageBot}L${cx + 8} ${Math.max(stableY, ageTop)}`,
       stableLabelY: (ageBot + Math.max(stableY, ageTop)) / 2,
@@ -279,7 +280,7 @@ export class FoundationFigure {
         ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
         at: pt(cx, cy, r + 46, dA),
         angle: dA,
-        label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${dA + 90})`,
+        label: `translate(${pt(cx, cy, r + 64, dA).join(" ")}) rotate(${upright(dA + 90)})${flips(dA + 90) ? " translate(0 10)" : ""}`,
       },
       mass: mt === null ? null : {
         line,

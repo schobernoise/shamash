@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("shamashDesktop", {
   newProject: () => ipcRenderer.invoke("project:new"),
   recentProjects: () => ipcRenderer.invoke("project:recent"),
   openRecent: (folder) => ipcRenderer.invoke("project:open-recent", folder),
+  closeProject: () => ipcRenderer.invoke("project:close"),
   openInProject: (relative) => ipcRenderer.invoke("project:open-path", relative),
   exportFromProject: (relative) => ipcRenderer.invoke("project:export", relative),
   savePdf: (name) => ipcRenderer.invoke("page:pdf", name),

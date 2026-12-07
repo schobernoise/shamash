@@ -2,15 +2,33 @@ import type { EntityValue, Quantity } from "../api/types";
 import { isColorPair, isPlainRecord, isQuantity } from "../api/types";
 
 export const EMPTY = "—";
+const GROUP = "\u202f";
+const GROUPED_FROM = 1e4;
 
 export function formatNumber(n: number, precision = 6): string {
   if (!Number.isFinite(n)) return n > 0 ? "∞" : Number.isNaN(n) ? "NaN" : "-∞";
   if (n === 0) return "0";
   const magnitude = Math.abs(n);
   if (magnitude >= 1e6 || magnitude < 1e-3) {
-    return n.toExponential(4).replace("e", "e");
+    return n.toExponential(4);
   }
-  return String(Number(n.toPrecision(precision)));
+  const text = String(Number(n.toPrecision(precision)));
+  return magnitude >= GROUPED_FROM ? grouped(text) : text;
+}
+
+function grouped(text: string): string {
+  const [whole, fraction] = text.split(".");
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, GROUP) + (fraction === undefined ? "" : `.${fraction}`);
+}
+
+export function parseNumber(text: string): number {
+  const bare = text.replace(/[\s\u202f\u2009]/g, "");
+  return bare === "" ? NaN : Number(bare);
+}
+
+export function formatSnapshotId(id: string): string {
+  const match = /^(.*)-(\d{7,})$/.exec(id);
+  return match ? `${match[1]}-${Number(match[2]).toExponential().replace("e+", "e")}` : id;
 }
 
 export function formatScalar(value: unknown): string {

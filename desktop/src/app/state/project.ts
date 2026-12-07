@@ -13,6 +13,7 @@ export interface DesktopBridge {
   newProject(): Promise<boolean>;
   recentProjects(): Promise<string[]>;
   openRecent(folder: string): Promise<boolean>;
+  closeProject(): Promise<boolean>;
   openInProject(relative: string): Promise<string>;
   exportFromProject(relative: string): Promise<{ path: string | null; error?: string }>;
   savePdf(name: string): Promise<string | null>;
@@ -194,6 +195,13 @@ export class ProjectState {
 
   openRecent(folder: string): Promise<boolean> {
     return this.leave(() => desktop!.openRecent(folder));
+  }
+
+  async close(): Promise<boolean> {
+    this.discarding = true;
+    const went = await desktop!.closeProject();
+    this.discarding = went;
+    return went;
   }
 
   private async leave(go: () => Promise<boolean>): Promise<boolean> {

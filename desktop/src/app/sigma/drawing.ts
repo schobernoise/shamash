@@ -18,6 +18,15 @@ export function pt(cx: number, cy: number, r: number, a: number): [number, numbe
   return [cx + r * Math.cos(a * DEG), cy + r * Math.sin(a * DEG)];
 }
 
+const normalized = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
+
+export const flips = (angle: number) => Math.abs(normalized(angle)) > 90;
+
+export function upright(angle: number): number {
+  const a = normalized(angle);
+  return flips(a) ? a - Math.sign(a) * 180 : a;
+}
+
 export function arcPath(cx: number, cy: number, r: number, a0: number, a1: number): string {
   const [x0, y0] = pt(cx, cy, r, a0);
   const [x1, y1] = pt(cx, cy, r, a1);

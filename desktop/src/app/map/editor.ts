@@ -189,7 +189,7 @@ export class MapEditor {
     this.basemap = null;
     const code = this.viewCode();
     const extent = getProjection(code)!.getExtent();
-    this.map.setView(new View({ projection: code, extent: view === "equirectangular" ? undefined : extent, showFullExtent: true, constrainOnlyCenter: view === "globe", center: view === "globe" ? [0, 0] : undefined }));
+    this.map.setView(new View({ projection: code, extent, showFullExtent: true, constrainOnlyCenter: view === "globe", center: view === "globe" ? [0, 0] : undefined }));
     this.keepFitted = turnedResolution === undefined;
     this.map.updateSize();
     this.fitAll();

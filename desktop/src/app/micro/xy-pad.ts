@@ -39,7 +39,10 @@ const BRACKET_SPACE = 52;
 const WHOLE: Frame = { x: [0, 1], y: [0, 1] };
 const ZOOM_STEP = 1.2;
 const NARROWEST = 0.02;
-const WIDEST = 6;
+const WIDEST = 1;
+const LABEL_CHAR_W = 6.2;
+const LABEL_LINE = 12;
+const BAND_LABEL_W = 10;
 const GRAB_RADIUS = 12;
 const CLICK_SLOP = 3;
 const DOUBLE_CLICK_MS = 250;
@@ -53,6 +56,21 @@ function zoomed([from, to]: [number, number], at: number, factor: number): [numb
   const width = Math.min(WIDEST, Math.max(NARROWEST, (to - from) * factor));
   const scale = width / (to - from);
   return [at - (at - from) * scale, at + (to - at) * scale];
+}
+
+function within([from, to]: [number, number]): [number, number] {
+  const shift = from < 0 ? -from : to > 1 ? 1 - to : 0;
+  return [from + shift, to + shift];
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+}
+
+function clashes(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && Math.abs(a.y - b.y) < LABEL_LINE;
 }
 
 function visible(span: SpanSpec, [from, to]: [number, number]): SpanSpec {
@@ -100,7 +118,7 @@ function tickLabel(value: number, span: SpanSpec): string {
         @for (band of bandRects(); track band.label + band.x) {
           <rect class="band" [attr.x]="band.x" [attr.y]="TOP" [attr.width]="band.width" [attr.height]="INNER_H"
                 [attr.fill]="band.color" />
-          <text class="band-label" [attr.x]="band.x + band.width / 2" [attr.y]="TOP + 12">{{ band.label }}</text>
+          <text class="band-label" [attr.x]="band.x + band.width / 2" [attr.y]="TOP + 12 + band.row * 14">{{ band.label }}</text>
         }
         @for (tick of xTicks(); track tick.at) {
           <line class="grid" [attr.x1]="tick.at" [attr.y1]="TOP" [attr.x2]="tick.at" [attr.y2]="TOP + INNER_H" />
@@ -114,8 +132,8 @@ function tickLabel(value: number, span: SpanSpec): string {
         }
         @for (ref of placedReferences(); track ref.name) {
           <circle class="reference" [class.hollow]="ref.hollow" [attr.cx]="ref.px" [attr.cy]="ref.py" r="3.2" />
-          <line class="leader" [attr.x1]="ref.px" [attr.y1]="ref.py" [attr.x2]="ref.px + 10 * ref.side" [attr.y2]="ref.py - 10" />
-          <text class="reference-label" [class.flipped]="ref.side < 0" [attr.x]="ref.px + 12 * ref.side" [attr.y]="ref.py - 12">{{ ref.name }}</text>
+          <line class="leader" [attr.x1]="ref.px" [attr.y1]="ref.py" [attr.x2]="ref.px + 10 * ref.side" [attr.y2]="ref.ly + 2" />
+          <text class="reference-label" [class.flipped]="ref.side < 0" [attr.x]="ref.px + 12 * ref.side" [attr.y]="ref.ly">{{ ref.name }}</text>
         }
         @if (placedPoint(); as p) {
           <circle class="point-ring" [attr.cx]="p.px" [attr.cy]="p.py" r="8" />
@@ -331,21 +349,35 @@ export class XyPad {
     if (x1 - x0 < 1) return null;
     return { x0, y0: inside(left.py, TOP, TOP + INNER_H), x1, y1: inside(right.py, TOP, TOP + INNER_H) };
   });
-  protected readonly placedReferences = computed(() =>
-    this.references()
-      .map(this.placed)
-      .map((ref) => ({ ...ref, side: ref.px > LEFT + INNER_W - 110 ? -1 : 1 })),
-  );
+  protected readonly placedReferences = computed(() => {
+    const placed = this.references().map(this.placed).map((ref) => ({ ...ref, side: ref.px > LEFT + INNER_W - 110 ? -1 : 1, ly: ref.py - 12 }));
+    const taken: Box[] = [];
+    for (const ref of [...placed].sort((a, b) => b.py - a.py)) {
+      const width = ref.name.length * LABEL_CHAR_W;
+      const x = ref.side > 0 ? ref.px + 12 : ref.px - 12 - width;
+      while (taken.some((box) => clashes(box, { x, y: ref.ly, width }))) ref.ly -= LABEL_LINE;
+      taken.push({ x, y: ref.ly, width });
+    }
+    return placed;
+  });
   protected readonly placedPoint = computed(() => {
     const point = this.point();
     return point ? this.placed(point) : null;
   });
-  protected readonly bandRects = computed(() =>
-    this.bands().map((band) => {
+  protected readonly bandRects = computed(() => {
+    const rowEnds: number[] = [];
+    const rects = this.bands().map((band) => {
       const [a, b] = [this.px(band.from), this.px(band.to)];
-      return { x: Math.min(a, b), width: Math.abs(b - a), color: band.color, label: band.label };
-    }),
-  );
+      return { x: Math.min(a, b), width: Math.abs(b - a), color: band.color, label: band.label, row: 0 };
+    });
+    for (const rect of [...rects].sort((a, b) => a.x + a.width / 2 - (b.x + b.width / 2))) {
+      const left = rect.x + rect.width / 2 - BAND_LABEL_W / 2;
+      const row = rowEnds.findIndex((end) => end <= left);
+      rect.row = row < 0 ? rowEnds.length : row;
+      rowEnds[rect.row] = left + BAND_LABEL_W + 2;
+    }
+    return rects;
+  });
 
   private local(event: MouseEvent): { x: number; y: number } {
     const svg = event.currentTarget as SVGSVGElement;
@@ -393,7 +425,7 @@ export class XyPad {
     const { x: [x0, x1], y: [y0, y1] } = pressed.frame;
     const dx = ((x - pressed.x) / INNER_W) * (x1 - x0) * (this.xReversed() ? 1 : -1);
     const dy = ((y - pressed.y) / INNER_H) * (y1 - y0);
-    this.frame.set({ x: [x0 + dx, x1 + dx], y: [y0 + dy, y1 + dy] });
+    this.frame.set({ x: within([x0 + dx, x1 + dx]), y: within([y0 + dy, y1 + dy]) });
   }
 
   protected release(event: PointerEvent): void {
@@ -420,7 +452,7 @@ export class XyPad {
     const { x, y } = this.local(event);
     const factor = event.deltaY > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
     const frame = this.frame();
-    this.frame.set({ x: zoomed(frame.x, this.xShareAt(x), factor), y: zoomed(frame.y, this.yShareAt(y), factor) });
+    this.frame.set({ x: within(zoomed(frame.x, this.xShareAt(x), factor)), y: within(zoomed(frame.y, this.yShareAt(y), factor)) });
   }
 
   private click({ x, y }: { x: number; y: number }): void {

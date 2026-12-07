@@ -5,6 +5,7 @@ import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, 
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
+import { formatSnapshotId } from "@src/lib/format";
 import {
   changeSettings,
   describeProject,
@@ -94,7 +95,6 @@ function obliquePlane() {
 }
 
 const PLANE = obliquePlane();
-const MARK_LABEL_ROOM_PERCENT = 9;
 const RULER_FALLBACK_STEP = 10;
 const ZOOM_OUT_MS = 80;
 const ZOOM_OUT_FACTOR = 1.04;
@@ -105,6 +105,8 @@ function dotGrid(size: number, offsets: [number, number][]): [number, number][] 
 }
 
 const TEMP = "temp";
+const BUILD_NEEDS: Record<string, string[]> = { erosion: ["terrain", "climate"] };
+const BUILD_MARKS: Record<string, string> = { terrain: "DEM", erosion: "E" };
 
 const PLACEHOLDER_PATTERNS = [
   { id: "pl-dense4", size: 4, dots: dotGrid(4, [[0, 0], [0.5, 0.5]]), path: "" },
@@ -245,7 +247,11 @@ const WELL_ICONS = {
               </div>
             } @else if (current().perSnapshot) {
               <div class="sh-grid build" role="group" aria-label="Build">
-                <button class="sh-cell" [class.due]="buildDue()" [shTip]="buildLabel()" [attr.aria-label]="buildLabel()" [disabled]="viewedSnapshot() === null" [innerHTML]="HAMMER" (click)="buildLayer()"></button>
+                @for (cell of buildCells(); track cell.step) {
+                  <button class="sh-cell" [class.due]="cell.due" [shTip]="cell.label" [attr.aria-label]="cell.label" [disabled]="cell.blocked" (click)="buildLayer(cell.step)">
+                    <span class="hammer" [innerHTML]="HAMMER"></span>@if (cell.mark) {<span class="build-mark">{{ cell.mark }}</span>}
+                  </button>
+                }
               </div>
             } @else if (layer() === "tectonics") {
               <div class="sh-grid build" role="group" aria-label="Build">
@@ -275,7 +281,7 @@ const WELL_ICONS = {
         @if (frames().snapshot) {
           <div class="timeline snapshots">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="'Plan ' + nextSnapshot()" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
+            <button class="sh-button marker" [shTip]="'Plan ' + id(nextSnapshot())" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
             <div class="track">
               @for (seg of segments(); track seg.snapshot) {
                 <span class="band" [class.applied]="seg.applied" [style.left.%]="seg.start" [style.width.%]="seg.end - seg.start"></span>
@@ -290,9 +296,8 @@ const WELL_ICONS = {
                       (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="playheadGrabbed = false" (keydown)="stepPlayhead($event)"><i></i></span>
               }
               @for (seg of segments(); track seg.snapshot; let k = $index) {
-                <span class="mark" [class.applied]="seg.applied" [class.up]="seg.up" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
+                <span class="mark" [class.applied]="seg.applied" [shTip]="k > 0 && segments()[k - 1].planned ? 'Plan ' + id(segments()[k - 1].label) : null" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
                       (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.snapshot)" (pointercancel)="dropMark(null)">
-                  @if (k > 0) { <span class="sh-micro">{{ segments()[k - 1].label }}</span> }
                   @if (seg.planned) {
                     <button class="remove-mark" [shTip]="'Remove ' + seg.label" [attr.aria-label]="'Remove ' + seg.label" [disabled]="busy()"
                             (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="removeMarker(k)">×</button>
@@ -301,12 +306,18 @@ const WELL_ICONS = {
               }
               @for (point of snapshotPoints(); track point.snapshot) {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
-                  <span class="built-dots">
-                    @for (step of point.steps; track step) { <i [shTip]="step + ' · ' + point.snapshot" [attr.aria-label]="step"></i> }
-                    @if (point.snapshot !== TEMP) { <button class="snap-s" [shTip]="point.snapshot" [attr.aria-label]="point.snapshot" (click)="showSnapshot(point.snapshot)">S</button> }
+                  <span class="built" [style.--n]="point.steps.length">
+                    <span class="snap-tip">{{ hoveredStep() ? hoveredStep() + " · " : "" }}{{ id(point.snapshot) }}</span>
+                    <span class="dots">
+                      @for (step of point.steps; track step; let i = $index) {
+                        <i [style.--i]="i" [attr.aria-label]="step" (mouseenter)="hoveredStep.set(step)" (mouseleave)="hoveredStep.set(null)"></i>
+                      }
+                      @if (point.steps.length) { <span class="count">{{ point.steps.length }}</span> }
+                    </span>
+                    @if (point.snapshot !== TEMP) { <button class="snap-s" [attr.aria-label]="point.snapshot" (click)="showSnapshot(point.snapshot)">S</button> }
                   </span>
                   @if (point.latest && !point.first) {
-                    <button class="remove-snapshot" [shTip]="'Remove ' + point.snapshot" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
+                    <button class="remove-snapshot" [shTip]="'Remove ' + id(point.snapshot)" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
                             (click)="removingSnapshot.set('timeline')">×</button>
                   }
                 </span>
@@ -318,8 +329,8 @@ const WELL_ICONS = {
                 </span>
               }
               @if (segments().length) {
-                <span class="end-mark" [class.draggable]="true" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
-                  <i class="bracket"></i><span class="sh-micro">{{ segments().at(-1)!.label }} · 0 Ma</span>
+                <span class="end-mark" [class.draggable]="true" [shTip]="segments().at(-1)!.planned ? 'Plan ' + id(segments().at(-1)!.label) : null" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
+                  <i class="bracket"></i><span class="sh-micro">0 Ma</span>
                 </span>
               }
             </div>
@@ -330,7 +341,7 @@ const WELL_ICONS = {
           @if (removingSnapshot() === "timeline" && frames().snapshots.length > 1) {
             <div class="timeline-actions">
               <span class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</span>
-              <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ frames().snapshot }}</button>
+              <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(frames().snapshot) }}</button>
               <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
             </div>
           }
@@ -359,13 +370,13 @@ const WELL_ICONS = {
             <span class="title sh-micro">Snapshots · {{ frames().snapshots.length }}<sh-info [text]="snapshotsHelp()" docs="app/timeline" /></span>
             <ul class="list">
               @for (p of frames().snapshots; track p.snapshot) {
-                <li><span>{{ p.snapshot }}{{ p.snapshot === frames().snapshot ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.snapshot === frames().snapshot && frames().snapshots.length > 1) {<button class="remove-listed" [shTip]="'Remove ' + p.snapshot" [attr.aria-label]="'Remove ' + p.snapshot" [disabled]="busy()" (click)="removingSnapshot.set('card')">×</button>}</span></li>
+                <li><span>{{ id(p.snapshot) }}{{ p.snapshot === frames().snapshot ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.snapshot === frames().snapshot && frames().snapshots.length > 1) {<button class="remove-listed" [shTip]="'Remove ' + p.snapshot" [attr.aria-label]="'Remove ' + p.snapshot" [disabled]="busy()" (click)="removingSnapshot.set('card')">×</button>}</span></li>
               }
             </ul>
             @if (removingSnapshot() === "card" && frames().snapshots.length > 1) {
               <p class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</p>
               <div class="row-buttons">
-                <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ frames().snapshot }}</button>
+                <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(frames().snapshot) }}</button>
                 <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
               </div>
             }
@@ -483,6 +494,7 @@ const WELL_ICONS = {
     .defs { position: absolute; width: 0; height: 0; }
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
+    .bottombar > .sh-grid { background: var(--surface-raised); }
     .marker, .play, .export-out { box-shadow: var(--shadow-raise); }
     .export-out { position: absolute; left: -62px; bottom: 12px; padding: 0 12px; }
     .export-out ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -511,12 +523,8 @@ const WELL_ICONS = {
     .playhead i { position: absolute; left: -0.75px; top: 6px; bottom: 0; width: 1.5px; background: var(--accent); }
     .playhead:focus-visible::before { border-top-color: var(--accent-ink); }
     .mark { position: absolute; top: 0; height: 36px; transform: translateX(-1px); border-left: 1.5px solid var(--ink); padding-left: 4px; white-space: nowrap; touch-action: none; }
-    .mark .sh-micro { position: absolute; left: 5px; bottom: -6px; color: var(--ink); cursor: pointer; }
     .mark.applied { border-left-color: var(--accent); }
-    .mark.applied .sh-micro { color: var(--accent-ink); }
     .mark.draggable { cursor: ew-resize; }
-    .mark.up .sh-micro { bottom: auto; top: -14px; }
-    .mark.up .remove-mark { top: -28px; }
     .remove-mark { all: unset; position: absolute; left: -5px; top: -14px; font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
     .mark:hover .remove-mark { opacity: 1; }
     .remove-mark:hover { color: var(--bad); }
@@ -524,14 +532,24 @@ const WELL_ICONS = {
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
     .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
-    .built-dots { position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column-reverse; gap: 2px; align-items: center; pointer-events: auto; }
-    .built-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); cursor: default; }
-    .snapshot.viewed .built-dots i { background: var(--accent); }
-    .snap-s { all: unset; box-sizing: border-box; margin-bottom: 2px; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
+    .built { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
+    .built:hover { --leave-delay: 0ms; }
+    .built .dots { position: relative; width: 5px; height: 5px; }
+    .built .dots i { position: absolute; inset: 0; border-radius: 50%; background: var(--ink); cursor: default; transform: translateX(0); transition: transform 200ms ease-out var(--leave-delay); }
+    .built:hover .dots i { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)); }
+    .built .dots i:hover { transform: translateX(calc((var(--i) - (var(--n) - 1) / 2) * 10px)) scale(1.5); }
+    .built .count { position: absolute; left: 8px; top: -3px; font-family: var(--font-micro); font-size: 9px; line-height: 1; color: var(--ink-dim); transition: opacity 200ms ease-out var(--leave-delay); }
+    .built:hover .count { opacity: 0; }
+    .snap-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 9px; border-radius: 3px; background: var(--ink); color: var(--on-ink); font: 400 11px/1.4 var(--font-ui); box-shadow: var(--shadow-float); white-space: nowrap; z-index: 4; opacity: 0; pointer-events: none; transition: opacity 200ms ease-out var(--leave-delay); }
+    .built:hover .snap-tip { opacity: 1; }
+    .snapshot.viewed .built .dots i { background: var(--accent); }
+    .snap-s { all: unset; box-sizing: border-box; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
     .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
     .remove-snapshot { all: unset; position: absolute; top: calc(100% + 2px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
     .build .sh-cell { min-width: 34px; }
+    .build .sh-cell .hammer { display: inline-grid; }
+    .build-mark { align-self: end; margin-left: 1px; font: 600 8px var(--font-micro); letter-spacing: 0.04em; }
     .app-tabs .sh-cell, .export-go .sh-cell { min-width: 38px; }
     .app-tabs ::ng-deep svg, .export-go ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .export-go { justify-self: start; }
@@ -606,6 +624,8 @@ export class PhiPage {
     Object.entries(VIEW_ICONS).map(([view, svg]) => [view, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
   ) as Record<ViewName, SafeHtml>;
   protected readonly basemap = signal<string | null>(null);
+  protected readonly hoveredStep = signal<string | null>(null);
+  protected readonly id = formatSnapshotId;
   protected readonly shown = signal<ReadonlySet<string>>(new Set());
   protected readonly cursor = signal<[number, number] | null>(null);
   protected readonly frames = signal<Frames>({ snapshot: "", times: [], preview: false, snapshots: [], start: 0 });
@@ -638,13 +658,10 @@ export class PhiPage {
     const all = [...applied, ...planned];
     const total = Math.max(this.heldSpan() ?? 0, all.reduce((sum, s) => sum + s.duration, 0)) || 1;
     let at = 0;
-    let previous: { start: number; up: boolean } | null = null;
     return all.map((s) => {
       const start = (100 * at) / total;
       at += s.duration;
-      const up = previous !== null && start - previous.start < MARK_LABEL_ROOM_PERCENT && !previous.up;
-      previous = { start, up };
-      return { ...s, start, end: (100 * at) / total, up };
+      return { ...s, start, end: (100 * at) / total };
     });
   });
   protected readonly applyBlocked = computed(() => this.busy() || !this.pending());
@@ -699,7 +716,7 @@ export class PhiPage {
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
   protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
-    `Removes ${snapshot}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
+    `Removes ${formatSnapshotId(snapshot)}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
   protected readonly TEMP = TEMP;
   protected readonly LENS_HELP = LENS_HELP;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
@@ -749,13 +766,22 @@ export class PhiPage {
     return index > 0 && slot.time === listed[index].duration ? listed[index - 1].snapshot : null;
   });
   protected readonly builtHere = computed(() => this.builtAt(this.layer(), this.viewedSnapshot()));
-  protected readonly buildDue = computed(() => {
-    const state = this.layerState()?.state;
-    return !this.busy() && this.viewedSnapshot() !== null && state !== "blocked" && state !== "off" && (!this.builtHere() || state === "stale");
+  protected readonly buildCells = computed(() => {
+    const snapshot = this.viewedSnapshot();
+    const built = this.stepsOf(snapshot);
+    return [this.layer(), ...this.mergedSteps()].map((step) => {
+      const state = this.readable(this.states().find((s) => s.step === step));
+      const missing = (BUILD_NEEDS[step] ?? []).filter((need) => !built.includes(need));
+      const label =
+        snapshot === null ? "Move the playhead onto a snapshot to build"
+        : missing.length ? `Build ${missing.join(" and ")} for ${formatSnapshotId(snapshot)} first`
+        : state?.state === "off" ? (state.reason ?? `${step} is off`)
+        : `Build ${step} for ${formatSnapshotId(snapshot)}`;
+      const blocked = snapshot === null || missing.length > 0 || state?.state === "off";
+      const due = !this.busy() && !blocked && state?.state !== "blocked" && (!built.includes(step) || state?.state === "stale");
+      return { step, label, blocked, due, mark: BUILD_MARKS[step] ?? null };
+    });
   });
-  protected readonly buildLabel = computed(() =>
-    this.viewedSnapshot() === null ? "Move the playhead onto a snapshot to build" : `Build ${this.layer()} for ${this.viewedSnapshot()}`,
-  );
   protected readonly snapshotPoints = computed(() => {
     const applied = this.segments().filter((s) => !s.planned);
     return applied.map((seg, i) => ({ snapshot: seg.snapshot, at: seg.end, steps: this.stepsOf(seg.snapshot), latest: i === applied.length - 1, first: i === 0 }));
@@ -816,7 +842,9 @@ export class PhiPage {
   }
 
   private stateOf(layer: string): StepState | undefined {
-    const state = this.mergedState(layer);
+    return this.readable(this.mergedState(layer));
+  }
+  private readable(state: StepState | undefined): StepState | undefined {
     return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
   }
   private mergedState(layer: string): StepState | undefined {
@@ -867,7 +895,7 @@ export class PhiPage {
   );
   protected readonly snapshotsHelp = computed(
     () =>
-      `A snapshot is the planet at one moment, named by its star's age in years: the plates have moved from the snapshot before it. + beside play plans ${this.nextSnapshot()} after ${this.segments().at(-1)?.label ?? this.frames().snapshot}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
+      `A snapshot is the planet at one moment, named by its star's age in years: the plates have moved from the snapshot before it. + beside play plans ${formatSnapshotId(this.nextSnapshot())} after ${formatSnapshotId(this.segments().at(-1)?.label ?? this.frames().snapshot)}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
   );
   protected readonly wellsHelp = computed(() =>
     this.laterSnapshots()
@@ -897,7 +925,7 @@ export class PhiPage {
     if (state === "blocked" || state === "off") return state;
     if (!this.current().perSnapshot) return state === "stale" ? `${this.current().name} · stale` : this.current().name;
     if (this.viewedSnapshot() === null) return "between snapshots";
-    return this.builtHere() ? `${this.viewedSnapshot()} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
+    return this.builtHere() ? `${formatSnapshotId(this.viewedSnapshot()!)} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
   });
   protected readonly legend = computed(() =>
     this.lenses()
@@ -1047,13 +1075,13 @@ export class PhiPage {
     return this.snapshots()?.snapshots.find((s) => s.snapshot === snapshot)?.steps ?? [];
   }
 
-  protected buildLayer(): void {
+  protected buildLayer(step: string): void {
     const refusal = this.jobs.refusal();
     if (refusal) {
       this.notes.fail(refusal);
       return;
     }
-    this.jobs.start(this.stepsToBuild(this.layer()), this.viewedSnapshot());
+    this.jobs.start([step], this.viewedSnapshot());
   }
 
   private stepsToBuild(layer: string): string[] {

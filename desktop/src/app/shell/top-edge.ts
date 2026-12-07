@@ -14,7 +14,7 @@ import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
 import { WatchState, datumLocked, newestSnapshot } from "../state/watch";
 import { WorldState } from "../state/world";
-import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
+import { formatNumber, formatSnapshotId, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { COPY_GLYPH, LOGO, MODE_GLYPH, PICTO } from "./glyphs";
 import { Grid } from "./grid";
 import { Select } from "./select";
@@ -58,6 +58,20 @@ const COPIED_MS = 1500;
             }
             <button role="menuitem" [disabled]="!project.info() && !bridge" (click)="act(project.info() ? project.save() : project.saveAs())">Save <span class="sub">ctrl+s</span></button>
             @if (bridge) { <button role="menuitem" [disabled]="!world.draft()" (click)="act(project.saveAs())">Save world as…</button> }
+            @if (bridge && project.info()) {
+              @if (closing()) {
+                <div class="closing">
+                  <p class="sh-micro">world.yml has unsaved changes</p>
+                  <div class="actions">
+                    <button class="sh-button go" (click)="act(saveAndClose())">Save</button>
+                    <button class="sh-button danger" (click)="act(project.close())">Discard</button>
+                    <button class="sh-button" (click)="closing.set(false)">Cancel</button>
+                  </div>
+                </div>
+              } @else {
+                <button role="menuitem" (click)="project.dirty() ? closing.set(true) : act(project.close())">Close world</button>
+              }
+            }
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
             <button role="menuitem" [disabled]="!world.history().length" (click)="undo()">Undo <span class="sub">ctrl+z</span></button>
@@ -191,13 +205,13 @@ const COPIED_MS = 1500;
 
       <div class="datum-anchor">
         @if (sheets.selectedSnapshot(); as s) {
-          <button class="sh-pill snap" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="s.id" (click)="toggle('snapshot')">S</button>
+          <button class="sh-pill snap" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="formatSnapshotId(s.id)" (click)="toggle('snapshot')">S</button>
         }
         <button class="sh-pill datum" aria-label="Datum" [attr.aria-expanded]="menu() === 'datum'" [disabled]="!datum()" (click)="toggle('datum')">Datum {{ datum()?.age ?? "—" }}<small>Gyr</small></button>
         @if (menu() === "snapshot" && sheets.selectedSnapshot(); as s) {
           <div class="sh-menu snapshot-pop" role="dialog" aria-label="Snapshot">
             <span class="sh-micro">snapshot</span>
-            <span class="id">{{ s.id }}</span>
+            <span class="id">{{ formatSnapshotId(s.id) }}</span>
             <span class="path">{{ absolute(s.folder) }}</span>
             <div class="actions">
               @if (bridge) { <button class="sh-button" (click)="openFolder(s.folder)">open folder</button> }
@@ -295,7 +309,10 @@ const COPIED_MS = 1500;
     :host { display: block; position: relative; z-index: 50; }
     .top { app-region: drag; padding-right: max(8px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
     .top button, .top .sh-menu, .top .log-pop, .top .log-pop *, .top .log-spin, .top .log-dot, .top a { app-region: no-drag; }
-    .group { display: flex; gap: 5px; align-items: flex-start; }
+    .group { display: flex; gap: 14px; align-items: flex-start; }
+    .group > .body-wrap:first-child:not(:last-child) .label { right: 0; }
+    .group > .body-wrap:last-child:not(:first-child) .label { left: 0; }
+    .top .sh-bodies { app-region: no-drag; }
     .sh-bodies { align-items: center; gap: 30px; }
     @media (max-width: 1023px) {
       .top { padding-right: 0; padding-top: max(18px, calc(env(titlebar-area-height, 0px) + 2px)); border-image: linear-gradient(to top, var(--hair) var(--hairline), var(--surface) var(--hairline)) fill 0 / / 0 100vmax; }
@@ -313,6 +330,9 @@ const COPIED_MS = 1500;
     .bodies-anchor { position: relative; justify-self: center; min-width: 0; }
     .bodies-pick { max-width: 150px; overflow: hidden; white-space: nowrap; }
     .bodies-anchor .sh-menu { top: calc(100% + 10px); left: 0; min-width: 200px; }
+    .closing { display: grid; gap: 8px; padding: 6px 10px 8px; }
+    .closing p { margin: 0; color: var(--warn); }
+    .closing .actions { display: flex; gap: 6px; }
     .body-item { justify-content: flex-start; align-items: center; gap: 10px; }
     .body-item.moon { padding-left: 30px; }
     .body-item .sh-body { min-width: 18px; }
@@ -328,6 +348,7 @@ export class TopEdge {
   protected readonly bridge = desktop;
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
+  protected readonly closing = signal(false);
   protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
@@ -383,6 +404,7 @@ export class TopEdge {
     return { age: gyr === null ? "—" : formatNumber(gyr, 4), newest: newestSnapshot(this.watch.fingerprint(), this.world.entities(), star.id) };
   });
   protected readonly datumLocked = datumLocked;
+  protected readonly formatSnapshotId = formatSnapshotId;
   protected readonly nameOf = nameOf;
   protected readonly objects = computed(() => stellarObjects(this.world.entities(), this.star()?.id));
   protected readonly groups = computed(() => {
@@ -518,6 +540,7 @@ export class TopEdge {
 
   protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot"): void {
     if (menu === "log") this.log.seen();
+    this.closing.set(false);
     this.menu.update((open) => (open === menu ? null : menu));
   }
 
@@ -541,6 +564,12 @@ export class TopEdge {
   protected redo(): void {
     this.menu.set(null);
     this.world.redo();
+  }
+
+  protected async saveAndClose(): Promise<boolean> {
+    await this.project.save();
+    if (this.project.dirty()) throw new Error("world.yml was not saved: it changed on disk; resolve that first");
+    return this.project.close();
   }
 
   protected act(action: Promise<unknown>): void {

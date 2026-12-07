@@ -125,7 +125,7 @@ sh-root {
 .panel {
   min-width: 0;
   overflow: auto;
-  padding: 26px 8px 40px 28px;
+  padding: 26px 12px 40px 28px;
   scrollbar-width: thin;
   scrollbar-color: var(--hair-strong) transparent;
 }
@@ -176,12 +176,12 @@ sh-root {
 .overlay .arrow { stroke: rgba(20, 20, 20, 0.55); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
 .mapbadge { position: absolute; left: 14px; top: 12px; padding: 4px 9px; border-radius: var(--radius-cell); background: var(--surface-glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .mapbadge.preview { color: var(--warn); }
-.building { position: absolute; inset: auto 14px 14px; height: 3px; border-radius: var(--radius-pill); background: var(--surface-glass); overflow: hidden; }
+.building { position: absolute; inset: 0 0 auto; height: 3px; background: var(--surface-glass); overflow: hidden; }
 .building i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1.3s linear; }
 .timeline { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
 .timeline svg { width: 100%; height: 40px; overflow: visible; touch-action: none; cursor: ew-resize; }
 .timeline text { font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.1em; fill: var(--ink-dim); }
-.mpanel { min-width: 0; overflow: auto; padding: 24px 6px 30px 4px; display: grid; align-content: start; gap: 22px; }
+.mpanel { min-width: 0; overflow: auto; padding: 24px 12px 30px 10px; display: grid; align-content: start; gap: 22px; }
 .mpanel h1 { margin: 0; font-size: 30px; line-height: 34px; font-weight: 300; letter-spacing: 0.14em; text-transform: uppercase; }
 .legend { display: grid; gap: 7px; }
 .legend div { display: flex; gap: 10px; align-items: center; font-size: 13px; }
@@ -244,10 +244,10 @@ sh-root {
 .switch:checked::after { transform: translateX(16px); }
 .switch:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
-:root.flat, :root.flat[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); }
+:root.flat, :root.flat[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-card: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); }
 
 @media (max-width: 1023px) {
-  :root, :root[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); --titlebar: var(--surface); }
+  :root, :root[data-theme] { --shadow-raise: 0 0 0 var(--hairline) var(--hair-strong); --shadow-card: 0 0 0 var(--hairline) var(--hair-strong); --shadow-press: inset 0 0 0 var(--hairline) var(--hair); --shadow-float: 0 0 0 var(--hairline) var(--hair-strong); --titlebar: var(--surface); }
   sh-root { --foot-row: 40px; padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
   .top { grid-template-columns: auto 1fr auto; gap: 8px; padding-inline: 0; }
   .top .edge-left, .top .edge-right { gap: 8px; }

@@ -23,8 +23,8 @@
 .sh-logo {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 32px;
+  width: 56px;
+  height: 40px;
   border: none;
   background: none;
   padding: 0;
@@ -33,7 +33,7 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.sh-logo svg { width: 44px; height: auto; }
+.sh-logo svg { width: 56px; height: auto; }
 
 .sh-logo:hover,
 .sh-logo[aria-expanded="true"] {
@@ -661,7 +661,7 @@ span.sh-pill { background: var(--field-fixed); }
   padding: 14px 16px 16px;
   border-radius: var(--radius-capsule);
   background: transparent;
-  box-shadow: var(--shadow-raise);
+  box-shadow: var(--shadow-card);
 }
 
 .sh-card + .sh-card { margin-top: 20px; }

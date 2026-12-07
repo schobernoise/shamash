@@ -3,7 +3,7 @@ import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
-import { formatNumber } from "@src/lib/format";
+import { formatNumber, parseNumber } from "@src/lib/format";
 import { Gauge, toneOf } from "../micro/gauge";
 import { Select } from "../shell/select";
 import { WorldState } from "../state/world";
@@ -21,7 +21,7 @@ const STEPS = 1000;
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="number" step="any" placeholder="unset" [id]="key()" [value]="number() === null ? '' : focused() ? number() : formatNumber(number()!, 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
+          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="text" inputmode="decimal" placeholder="unset" [id]="key()" [value]="number() === null ? '' : focused() ? number() : formatNumber(number()!, 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
         }
       </header>
       @switch (r.editor) {
@@ -69,7 +69,6 @@ const STEPS = 1000;
     output { white-space: nowrap; }
     output.sh-pill { color: var(--on-field); font-size: 13px; }
     .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
-    .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
     .step:hover { opacity: 1; }
     .step:disabled { visibility: hidden; }
@@ -110,7 +109,7 @@ export class Field {
   }
 
   protected typed(target: EventTarget | null): void {
-    const n = (target as HTMLInputElement).valueAsNumber;
+    const n = parseNumber((target as HTMLInputElement).value);
     if (!Number.isNaN(n)) this.setNumber(n);
   }
 

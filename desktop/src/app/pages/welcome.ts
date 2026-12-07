@@ -2,7 +2,10 @@ import { Component, inject } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { LOGO_FULL } from "../shell/glyphs";
 import { ProjectState } from "../state/project";
+import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
+
+const GUIDE = "guides/general-guide";
 
 @Component({
   selector: "sh-welcome",
@@ -14,31 +17,37 @@ import { WorldState } from "../state/world";
       <div class="actions">
         <button class="sh-button go" (click)="run(project.create())">New project…</button>
         <button class="sh-button" (click)="run(project.open())">Open project…</button>
+        <button class="sh-button" (click)="sheets.docs(GUIDE)">Get started…</button>
       </div>
       @if (project.recent().length) {
         <section class="sh-card">
           <span class="title">Recent</span>
-          @for (folder of project.recent(); track folder) {
-            <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
-          }
+          <div class="rows">
+            @for (folder of project.recent(); track folder) {
+              <button class="recent" (click)="run(project.openRecent(folder))">{{ folder }}</button>
+            }
+          </div>
         </section>
       }
     </div>
   `,
   styles: `
     :host { display: grid; place-items: center; height: 100vh; }
-    .welcome { display: grid; gap: 28px; justify-items: start; width: min(520px, calc(100vw - 32px)); }
+    .welcome { display: grid; gap: 28px; justify-items: center; width: min(520px, calc(100vw - 32px)); }
     header { display: flex; align-items: center; gap: 18px; }
     .logo { margin: 0; color: var(--ink); line-height: 0; }
-    .logo ::ng-deep svg { width: 240px; height: auto; }
-    .actions { display: flex; gap: 10px; }
+    .logo ::ng-deep svg { width: min(360px, calc(100vw - 32px)); height: auto; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
     section { gap: 4px; width: 100%; box-sizing: border-box; }
-    .recent { all: unset; cursor: pointer; padding: 4px 0; font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rows { display: grid; max-height: calc(8 * var(--recent-row)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --recent-row: 25px; }
+    .recent { all: unset; cursor: pointer; padding: 4px 0; height: calc(var(--recent-row) - 8px); line-height: calc(var(--recent-row) - 8px); font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recent:hover { color: var(--accent-ink); }
   `,
 })
 export class Welcome {
   protected readonly project = inject(ProjectState);
+  protected readonly sheets = inject(SheetState);
+  protected readonly GUIDE = GUIDE;
   private readonly world = inject(WorldState);
   protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO_FULL);
 

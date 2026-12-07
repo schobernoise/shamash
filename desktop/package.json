@@ -1,6 +1,6 @@
 {
   "name": "shamash-desktop",
-  "version": "0.2.0",
+  "version": "0.3.3-rc.1",
   "private": true,
   "description": "shamash's world builder: Electron around the Angular UI and shamash-server",
   "author": "Fabian Schober",
@@ -54,7 +54,7 @@
     "linux": {
       "target": "AppImage",
       "category": "Science",
-    "icon": "packaging/icon.png",
+      "icon": "packaging/icon.png",
       "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
     }
   }

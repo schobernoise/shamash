@@ -1,5 +1,6 @@
 import { Injectable, signal } from "@angular/core";
 import type { Entity } from "@src/api/types";
+import { formatSnapshotId } from "@src/lib/format";
 import { starOf } from "../sigma/model";
 
 export interface Fingerprint {
@@ -7,7 +8,7 @@ export interface Fingerprint {
   bodies: Record<string, { map: string; snapshots: string[]; layers: Record<string, string> }>;
 }
 
-export const datumLocked = (newest: string) => `Read-only while snapshots exist: the age is the newest one's, ${newest}.`;
+export const datumLocked = (newest: string) => `Read-only while snapshots exist: the age is the newest one's, ${formatSnapshotId(newest)}.`;
 
 export function newestSnapshot(fingerprint: Fingerprint | null, entities: Entity[], starId: string): string | null {
   const years = (id: string) => Number(id.slice(id.lastIndexOf("-") + 1));

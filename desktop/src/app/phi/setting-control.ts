@@ -5,7 +5,7 @@ import { Select } from "../shell/select";
 import { Tip } from "../shell/tooltip";
 import type { SpanSpec } from "@src/api/generated/entities";
 import type { SettingSpec } from "../map/api";
-import { formatNumber } from "@src/lib/format";
+import { formatNumber, parseNumber } from "@src/lib/format";
 
 export type Control = "stepper" | "knob" | "dropdown" | "switch" | "dice";
 
@@ -38,10 +38,10 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
           <circle class="body" [attr.cx]="KNOB.c" [attr.cy]="KNOB.c" [attr.r]="KNOB.body" />
           <line class="pointer" [attr.x1]="KNOB.c" [attr.y1]="KNOB.c" [attr.x2]="knob().pointer[0]" [attr.y2]="knob().pointer[1]" />
         </svg>
-        <input class="sh-pill number" type="number" step="any" [value]="focused() ? shown() : formatNumber(shown(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" />
+        <input class="sh-pill number" type="text" inputmode="decimal" [value]="focused() ? shown() : formatNumber(shown(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" />
       }
       @case ("stepper") {
-        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="number" step="any" [value]="focused() ? value() : formatNumber(value(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
+        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="text" inputmode="decimal" [value]="focused() ? value() : formatNumber(value(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
       }
       @case ("dice") {
         <button class="sh-cell dice" aria-label="random seed" shTip="random seed" (click)="roll()">
@@ -174,7 +174,7 @@ export class SettingControl {
   }
 
   protected typed(target: EventTarget | null): void {
-    const value = (target as HTMLInputElement).valueAsNumber;
+    const value = parseNumber((target as HTMLInputElement).value);
     if (!Number.isNaN(value)) this.changed.emit(value);
   }
 

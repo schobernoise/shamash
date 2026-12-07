@@ -22,6 +22,7 @@ import { WorldState } from "./state/world";
   template: `
     @if (project.welcome()) {
       <sh-welcome />
+      @if (sheets.open() === "docs") { <sh-docs-sheet style="--top-row: 0px" /> }
     } @else {
     <sh-top-edge />
     <main class="stage">

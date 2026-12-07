@@ -59,9 +59,9 @@ function startServer(port, project) {
   const workspace = app.getPath("userData");
   mkdirSync(workspace, { recursive: true });
   const env = { ...process.env, SHAMASH_WEB_ROOT: WEB_ROOT };
+  delete env.SHAMASH_PROJECT;
   if (project) env.SHAMASH_PROJECT = project;
-  const opened = project ?? process.env.SHAMASH_PROJECT;
-  openFolderPath = opened ? path.resolve(opened) : null;
+  openFolderPath = project ? path.resolve(project) : null;
   server = spawn(SERVER_BIN, ["--host", "127.0.0.1", "--port", String(port)], {
     cwd: workspace,
     env,
@@ -133,7 +133,7 @@ async function switchTo(folder) {
   await stopServer();
   startServer(new URL(url).port, folder);
   await waitForHealth(url);
-  remember(folder);
+  if (folder) remember(folder);
   window.webContents.reload();
   return true;
 }
@@ -199,6 +199,7 @@ function useBridge() {
   ipcMain.handle("project:new", newProject);
   ipcMain.handle("project:recent", readRecent);
   ipcMain.handle("project:open-recent", (_event, folder) => openFolder(folder));
+  ipcMain.handle("project:close", () => switchTo(null));
   ipcMain.handle("project:open-path", (_event, relative) => openInProject(String(relative)));
   ipcMain.handle("project:export", (_event, relative) => exportFromProject(String(relative)));
   ipcMain.handle("page:pdf", (event, name) => savePagePdf(event.sender, String(name)));
@@ -225,7 +226,7 @@ async function open() {
   await session.defaultSession.clearCache();
   const port = await stablePort();
   url = `http://127.0.0.1:${port}`;
-  startServer(port, null);
+  startServer(port, process.env.SHAMASH_PROJECT ?? null);
   await waitForHealth(url);
   window = new BrowserWindow({
     show: false,

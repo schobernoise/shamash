@@ -1177,6 +1177,15 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
                 " or ".join(sh.services.photoshop.PAINTERS), body["painter"]
             ),
         )
+    view = body.get("view", {})
+    if (
+        not isinstance(view, dict)
+        or set(view) - {"ocean"}
+        or not isinstance(view.get("ocean", True), bool)
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "view takes ocean, true or false (got {!r})".format(view)
+        )
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
     _check_placement(path, body_id, body, "tectonics", TECTONICS)
@@ -1347,6 +1356,21 @@ def set_body_painter(directory: Path, body_id: str, painter: str) -> None:
     checked_body(path, body_id, dict(body))
     _write_body(path, body_id, round_trip, body)
     sh.logger.info("%s paints in %s now", body_id, painter)
+
+
+def set_body_view(directory: Path, body_id: str, ocean: bool) -> None:
+    if body_id not in read_manifest(directory)["bodies"]:
+        raise sh.core.exceptions.MapProjectError(
+            str(directory),
+            "maps no body {!r} (no {})".format(body_id, manifest_path(directory, body_id)),
+        )
+    path = manifest_path(directory, body_id)
+    round_trip = _round_trip()
+    body = round_trip.load(path.read_text(encoding="utf-8"))
+    body.setdefault("view", {})["ocean"] = ocean
+    checked_body(path, body_id, dict(body))
+    _write_body(path, body_id, round_trip, body)
+    sh.logger.info("%s shows the ocean in its map: %s", body_id, ocean)
 
 
 def painting_path(directory: Path, body_id: str) -> Path:
@@ -1542,6 +1566,10 @@ def _check_objects(path: Path, body_id: str, recipes) -> None:
             for w in weights.values()
         ):
             refuse("{}.weights must be numbers".format(kind))
+
+
+def ocean_shown(entry: dict) -> bool:
+    return entry.get("view", {}).get("ocean", True)
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:

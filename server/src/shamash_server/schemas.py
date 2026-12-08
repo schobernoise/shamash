@@ -200,6 +200,12 @@ class Painter(BaseModel):
     painter: str = Field(description="inkscape or photoshop.")
 
 
+class View(BaseModel):
+    """How φ draws a body's map, kept in its map.yml under view."""
+
+    ocean: bool = Field(description="Draw the ocean under the map where no raster covers it.")
+
+
 class SettingValues(BaseModel):
     """Numbers to set in one section of a body's map.yml; the rest stays."""
 

@@ -1,7 +1,7 @@
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
 import { LENS_HELP, LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
-import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, resource, signal, untracked, viewChild } from "@angular/core";
+import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, linkedSignal, resource, signal, untracked, viewChild } from "@angular/core";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
@@ -29,6 +29,7 @@ import {
   readWells,
   writeWells,
   layerUrl,
+  writeView,
   type BodyInfo,
   type LayerInfo,
   type ProjectInfo,
@@ -140,6 +141,8 @@ const VIEW_ICONS: Record<ViewName, string> = {
   "south-polar": '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><path d="M9 12v4" /></svg>',
   globe: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" /><ellipse cx="9" cy="9" rx="3" ry="7" /><path d="M2 9h14" /></svg>',
 };
+
+const OCEAN_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 7c2-2 4 2 6 0s4-2 6 0 2 1 3 0M1.5 11.5c2-2 4 2 6 0s4-2 6 0 2 1 3 0" /></svg>';
 
 const TIMELINE_ICONS = {
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
@@ -275,6 +278,11 @@ const WELL_ICONS = {
                 <button class="sh-cell" [attr.aria-pressed]="view() === v" [attr.aria-label]="v" [innerHTML]="VIEW_ICONS[v]" (click)="view.set(v)"></button>
               }
             </div>
+            @if (body()?.ocean) {
+              <div class="sh-grid multi views" role="group" aria-label="Ocean">
+                <button class="sh-cell" [attr.aria-pressed]="ocean()" aria-label="Ocean" [shTip]="'Ocean'" [innerHTML]="VIEW_ICONS.ocean" (click)="toggleOcean()"></button>
+              </div>
+            }
           </div>
         </div>
         @if (frames().snapshot) {
@@ -621,9 +629,11 @@ export class PhiPage {
   protected readonly view = signal<ViewName>("equirectangular");
   private readonly globeCentre = signal<[number, number]>([0, 0]);
   protected readonly VIEW_ICONS = Object.fromEntries(
-    Object.entries(VIEW_ICONS).map(([view, svg]) => [view, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
-  ) as Record<ViewName, SafeHtml>;
+    Object.entries({ ...VIEW_ICONS, ocean: OCEAN_ICON }).map(([view, svg]) => [view, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
+  ) as Record<ViewName | "ocean", SafeHtml>;
   protected readonly basemap = signal<string | null>(null);
+  private underlayHidden: boolean | null = null;
+  protected readonly underlay = computed(() => (this.layer() === "tectonics" ? null : this.basemap()));
   protected readonly hoveredStep = signal<string | null>(null);
   protected readonly id = formatSnapshotId;
   protected readonly shown = signal<ReadonlySet<string>>(new Set());
@@ -751,6 +761,7 @@ export class PhiPage {
     const project = this.project();
     return project?.bodies.find((b) => b.id === this.bodyParam()) ?? project?.bodies.find((b) => b.id === project.planet) ?? null;
   });
+  protected readonly ocean = linkedSignal(() => this.body()?.view.ocean ?? true);
   protected readonly layer = computed(() => {
     const id = stackIdOf(this.layerParam());
     return STACK.some((s) => s.id === id) ? id : "tectonics";
@@ -1027,6 +1038,15 @@ export class PhiPage {
       const found = this.snapshots()?.snapshots.find((s) => s.snapshot === id);
       this.sheets.selectedSnapshot.set(body && found ? { body: body.id, id: found.snapshot, folder: found.folder } : null);
     });
+    effect(() => {
+      const [ready, shown] = [this.ready(), Boolean(this.body()?.ocean) && this.ocean()];
+      if (ready) untracked(() => this.editor?.setOcean(shown));
+    });
+    effect(() => {
+      const [ready, tectonic] = [this.ready(), this.layer() === "tectonics"];
+      if (ready && tectonic !== this.underlayHidden) untracked(() => this.editor?.setBasemap(this.underlay()));
+      this.underlayHidden = tectonic;
+    });
     destroyRef.onDestroy(() => {
       clearInterval(this.player);
       this.sheets.selectedSnapshot.set(null);
@@ -1048,10 +1068,17 @@ export class PhiPage {
     return lens.kind === "raster" ? this.basemap() === lens.name : this.shown().has(lens.name);
   }
 
+  protected toggleOcean(): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.ocean.set(!this.ocean());
+    this.run(writeView(project.name, body.id, { ocean: this.ocean() }));
+  }
+
   protected toggle(lens: LayerInfo): void {
     if (lens.kind === "raster") {
       this.basemap.set(this.basemap() === lens.name ? null : lens.name);
-      this.editor?.setBasemap(this.basemap());
+      this.editor?.setBasemap(this.underlay());
       return;
     }
     const visible = !this.shown().has(lens.name);
@@ -1517,7 +1544,7 @@ export class PhiPage {
     const names = new Set(body.layers.map((l) => l.name));
     if (!this.basemap() || !names.has(this.basemap()!)) {
       this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
-      editor.setBasemap(this.basemap());
+      editor.setBasemap(this.underlay());
     }
     for (const layer of body.layers) {
       if (!layer.editable && layer.kind === "vector" && this.shown().has(layer.name)) editor.setGenerated(layer.name, true);
@@ -1531,7 +1558,7 @@ export class PhiPage {
     const names = new Set(body.layers.map((l) => l.name));
     if (!this.basemap() || !names.has(this.basemap()!)) this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
     editor.show(project, body, view, this.globeCentre());
-    editor.setBasemap(this.basemap());
+    editor.setBasemap(this.underlay());
     for (const layer of body.layers) {
       const visible = this.shown().has(layer.name);
       if (layer.editable) editor.setDrawingVisible(layer.name, visible);

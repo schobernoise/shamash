@@ -15,6 +15,7 @@ import { ImageStatic, Vector as VectorSource, type Image as ImageSource } from "
 import proj4 from "proj4";
 import { bodyUrl, layerUrl, readVector, type BodyInfo, type GeoFeature, type LayerInfo, type ProjectInfo, type Well } from "./api";
 import { globeGraticule, globeRaster } from "./globe";
+import { oceanSource } from "./ocean";
 import { unwrapped } from "./geometry";
 import { drawingStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
 
@@ -104,6 +105,8 @@ export class MapEditor {
   private readonly pointers = new Set<number>();
   private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
+  private ocean: ImageLayer<ImageSource> | null = null;
+  private oceanShown = false;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
   private frame: VectorLayer<VectorSource<FeatureLike>, FeatureLike>[] = [];
   private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
@@ -195,6 +198,7 @@ export class MapEditor {
     this.fitAll();
     if (turnedResolution !== undefined) this.map.getView().setResolution(turnedResolution);
     this.addGraticule();
+    this.addOcean();
     for (const layer of body.layers.filter((l) => l.editable)) {
       this.etags.set(layer.file, layer.etag ?? '"none"');
       this.drawings.set(layer.name, this.drawingLayer(layer));
@@ -321,9 +325,15 @@ export class MapEditor {
     this.drawings.get(name)?.setVisible(visible);
   }
 
+  setOcean(shown: boolean): void {
+    this.oceanShown = shown;
+    this.addOcean();
+  }
+
   themeChanged(): void {
     this.tokens = readTokens();
     this.addGraticule();
+    this.addOcean();
     this.redraw();
   }
 
@@ -387,6 +397,15 @@ export class MapEditor {
       zIndex: 1,
     });
     this.map.addLayer(this.graticule);
+  }
+
+  private addOcean(): void {
+    if (this.ocean) this.map.removeLayer(this.ocean);
+    this.ocean = null;
+    if (!this.oceanShown || !this.body) return;
+    const disc = this.view === "equirectangular" ? null : this.view === "globe" ? this.body.radius_m : 2 * this.body.radius_m;
+    this.ocean = new ImageLayer({ source: oceanSource(this.viewCode(), disc, this.tokens.hydrosphere), zIndex: -1 });
+    this.map.addLayer(this.ocean);
   }
 
   private redraw(): void {

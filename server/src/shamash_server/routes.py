@@ -1148,6 +1148,17 @@ async def choose_painter(project: str, body: str, given: srv.schemas.Painter) ->
 
 
 @v1.put(
+    "/projects/{project}/bodies/{body}/view",
+    tags=["projects"],
+    summary="Set how φ draws a body's map",
+    responses=_PROJECT_ERRORS,
+)
+async def set_view(project: str, body: str, given: srv.schemas.View) -> dict:
+    """Write view to the body's map.yml; the project description gives it back."""
+    return await run_in_threadpool(srv.projects.set_view, project, body, given.ocean)
+
+
+@v1.put(
     "/projects/{project}/bodies/{body}/wells",
     tags=["projects"],
     summary="Replace the convection wells",

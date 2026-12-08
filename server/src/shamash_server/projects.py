@@ -205,6 +205,8 @@ def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
                 "radius_m": sh.god.summons(body_id).radius,
                 "grid": entry["grid"],
                 "painter": sh.services.photoshop.painter(entry),
+                "ocean": sh.services.cartography.has_ocean(body_id, entry),
+                "view": {"ocean": sh.services.cartography.ocean_shown(entry)},
                 "layers": [
                     _layer_summary(directory, layer)
                     for layer in sh.services.cartography.map_layers(
@@ -426,6 +428,13 @@ def set_painter(name: str, body_id: str, painter: str) -> str:
                 "painter", _relative(error.message)
             ) from error
     return painter
+
+
+def set_view(name: str, body_id: str, ocean: bool) -> dict:
+    directory, _ = _body(name, body_id)
+    with _writes:
+        sh.services.cartography.set_body_view(directory, body_id, ocean)
+    return {"ocean": ocean}
 
 
 def frames(name: str, body_id: str) -> Dict[str, Any]:

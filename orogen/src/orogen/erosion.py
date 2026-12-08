@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy
 
-from orogen import climate, depressions, drainage, hydrology, lakes, runoff
+from orogen import climate, depressions, drainage, hydrology, lakes, relief, runoff
 from orogen.grid import Grid, great_circle
 
 FLUVIAL_ERODIBILITY = 1e-7
@@ -233,6 +233,7 @@ def build(
     low, high = elevation
     grid.write_png16(out / "dem.png", eroded, low, high)
     grid.write_png8(out / "dem_8bit.png", eroded, low, high)
+    relief.write(out / "relief.png", eroded, planet["radius"])
     (out / "dem.json").write_text(
         json.dumps({"resolution": grid.resolution, "elevation": [low, high]}) + "\n",
         encoding="utf-8",

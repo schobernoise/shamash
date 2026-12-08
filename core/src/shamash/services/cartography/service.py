@@ -10,6 +10,7 @@ import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import orogen.relief
 import ruamel.yaml
 import yaml
 
@@ -495,6 +496,7 @@ class CartographyService:
             "hydrology": seen_from_qgis(sh.services.hydrology.hydrology_directory(directory, body_id)),
             "convection": seen_from_qgis(folder / "tectonics" / "convection"),
             "elevation": snapped_elevation(body_id, entry["elevation"])[0],
+            "ramp": [list(stop) for stop in orogen.relief.RAMP],
             "crs": {
                 **{projection: self.crs(body_id, projection) for projection in PROJECTIONS},
                 "equirectangular-180": self.crs(body_id, "equirectangular", 180.0),

@@ -3,7 +3,16 @@ import json
 import numpy
 import shapely
 
-from orogen import boundaries, crust, growth, noise, orogeny, phase, seafloor
+from orogen import (
+    boundaries,
+    crust,
+    growth,
+    noise,
+    orogeny,
+    phase,
+    relief,
+    seafloor,
+)
 from orogen.grid import read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
@@ -204,6 +213,7 @@ def build(
         grid.write(out / "dem.asc", heights, crs)
     grid.write_png16(out / "dem.png", heights, *elevation)
     grid.write_grey8(out / "dem_8bit.png", grey)
+    relief.write(out / "relief.png", heights, phase.settings(directory)["radius"])
     (out / "dem.json").write_text(
         json.dumps({"resolution": grid.resolution, "elevation": list(elevation)})
         + "\n",

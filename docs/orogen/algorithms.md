@@ -57,8 +57,9 @@ but `reconstruct`, which writes into the phase:
   scaled by Earth's gravity over `--gravity`, clipped to `--range`.
   Writes `dem.png` (16-bit, `--range` spans black to white), `dem_8bit.png`
   (the same rounded away from sea level, for a drawing program to reproduce
-  exactly) and `dem.json`,
-  and with `--asc` the float grid `dem.asc`. rc341's earth at 0.1°: 5.5 minutes, 3 of them growing the ranges.
+  exactly), `relief.png` (the heights in a hypsometric colour ramp with a
+  hillshade, what the app shows as height; the erosion verb writes one too)
+  and `dem.json`, and with `--asc` the float grid `dem.asc`. rc341's earth at 0.1°: 5.5 minutes, 3 of them growing the ranges.
 
 - **`climate`** (`orogen climate DEM_PNG OUT --planet planet.json --range LOW
   HIGH [--set KEY=VALUE]`): a body's climate from its heights and the parameters shamash-core

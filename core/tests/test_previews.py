@@ -56,7 +56,7 @@ class Previews(unittest.TestCase):
         shown = self.layers()
         self.assertEqual(hashes(self.project), before)
         self.assertTrue(shown["dem"].preview)
-        self.assertEqual(shown["dem"].path, dem.with_name("dem_8bit.png"))
+        self.assertEqual(shown["dem"].path, dem.with_name("relief.png"))
         self.assertTrue(shown["flow"].preview)
 
     def test_an_existing_upstream_preview_is_reused_and_a_built_step_wins(self):
@@ -69,10 +69,10 @@ class Previews(unittest.TestCase):
         with computed():
             real = sh.services.snapshots.folder(self.project, "earth", "terrain")
         real.mkdir(parents=True)
-        (real / "dem_8bit.png").write_bytes(b"built")
+        (real / "relief.png").write_bytes(b"built")
         shown = self.layers()
         self.assertFalse(shown["dem"].preview)
-        self.assertEqual(shown["dem"].path, real / "dem_8bit.png")
+        self.assertEqual(shown["dem"].path, real / "relief.png")
 
     def test_erosion_does_not_preview(self):
         with computed(), self.assertRaisesRegex(ValueError, "no preview for erosion"):

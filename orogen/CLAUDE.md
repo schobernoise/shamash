@@ -468,6 +468,14 @@ byte.
 
 Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down). `with_wells` **blends** the noise potential toward `sign · WELL_STRENGTH` with the weight `exp(−(d/σ)²)`, `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern): `potential·(1−w) + sign·3.5·w`. At the well the potential is exactly ±3.5, beyond what the unit-variance noise reaches (about ±2.8), so an upwelling is a maximum the flow runs away from (a ridge) and a downwelling a minimum it runs into (subduction) wherever they are placed; the plates (`morse_smale` basins) and continents follow. **An additive bump was tried first and is wrong**: on core's seed world an upwelling at (−60°, 20°) landed in a −2.7 trough and +3.5 only lifted it to +0.8, so the high stayed elsewhere. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes on a 2° grid, seed 7). Measured 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward flow share 1.00 and 0.00, the maximum at (−61°, 19°). No orogen tests: shamash-core's `test_tectonics.Generate` checks it through `map plates`.
 
+## Relief (2026-12-08, desktop 0.4.0-rc.5)
+
+Step 5 of the proposal, the look, decided in the session (asked in the chat): Terrain and Erosion write `relief.png` beside each DEM, a colour image of the heights, which the desktop shows as the height lenses (`dem`, `terrain-dem`) instead of the grey `dem_8bit.png`. Inkscape's height channel and Photoshop stay on the grey DEM.
+
+- **`relief.RAMP`**: a classic hypsometric ramp of 15 stops in metres, sea from a light shelf blue (−1 m) to a deep blue (−11 000 m), land from green (0) through yellow, tan and brown (500–3 000 m) to grey (4 000 m) and white (9 000 m). Chosen from a comparison with TropoPlate's public DEM screenshot and the ramp core's QGIS project had; QGIS now reads the same stops (core writes them into the body's data as `ramp`).
+- **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
+- The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
+
 ## Coast and lakes (2026-12-08, desktop 0.4.0-rc.4)
 
 Step 4 of the proposal, the refine, decided as questions 1–7 under rc.4 in Obsidian "2026-12-05 shamash 0.4 plan" (1c: the coast now, the Remap later; the rest a) and the lakes question in the session (keep basins):
@@ -1123,7 +1131,7 @@ Functions:
 - `warped()`: the land raster with the coast displaced by two noise fields, `amplitude` degrees per standard deviation (see *Coast and lakes*).
 - `coast_distance()`: km from each cell to the nearest shore cell (land beside sea) of the land raster; infinite beyond COAST_REACH.
 - `shelf_width()`: km of shelf per cell, `ACTIVE_SHELF_WIDTH` within `ACTIVE_REACH` of a subduction, arc or collision sample, `PASSIVE_SHELF_WIDTH` beyond twice it, linear between. `compose` classifies the boundaries before the base for it.
-- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
+- `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, relief.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
 - `previous()`: the heights and 8-bit greys of the DEM in out, refused when there is none or it has another resolution or elevation range.
 
 ### `grid.py`
@@ -1260,7 +1268,7 @@ Functions:
 - `hillslope()`: linear diffusion, implicit across latitude then cyclic along longitude, with climate.py's `factored` and `cyclic`; the sea held at 0 m.
 - `step()`: one time step: flood, Rho8 receivers, discharge and ice flux as areas (A_w: runoff over the body's mean; A_i: ice production p min(-T_warmest / (lapse GLACIER_BAND), 1) accumulated with `drainage.accumulate_clamped`), the Gauss-Seidel solve, lake deposition, diffusion. Returns the heights, sediment exported, lake overflow, the last pass's largest move and the glaciated share.
 - `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `Grid.area_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
-- `build()`: erode() written into out: dem.png, dem_8bit.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
+- `build()`: erode() written into out: dem.png, dem_8bit.png, relief.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
 
 ### `deserts.py`
 
@@ -1670,6 +1678,21 @@ Functions:
 - `_ring()`: One drawn ring turned, as a polygon in one continuous run of longitude, closed through the pole it winds around if it does.
 - `_signed_area()`: Shoelace area of a closed ring: positive when anticlockwise.
 - `_followed()`: Turned ring vertices with every edge spanning more than WIDEST_STEP of longitude split along its great circle until none does.
+
+### `relief.py`
+
+The heights as a coloured, shaded image (see *Relief*).
+
+Constants:
+
+- `RAMP`: (m, "#rrggbb") stops, interpolated linearly, clamped at both ends.
+- `AZIMUTH`: degrees, the sun's direction.
+- `LAND_LIGHT`, `SEA_LIGHT`: (base, span) of the brightness, base + span × hillshade.
+
+Functions:
+
+- `coloured()`: (rows, cols, 3) RGB of heights by the ramp.
+- `write()`: relief.png, opaque RGBA, from heights in m and the body's radius in m.
 
 ### `seafloor.py`
 

@@ -243,15 +243,7 @@ def add_terrain(project, body):
     if not path.is_file():
         return
     low, high = body["elevation"]
-    stops = (
-        (low, "#0b1d4a"),
-        (low / 2, "#1f4f8f"),
-        (-200.0, "#8fc0e8"),
-        (0.0, "#4f8f3f"),
-        (high / 6, "#c8c07a"),
-        (high / 2, "#8a6a4a"),
-        (high, "#ffffff"),
-    )
+    stops = body["ramp"]
     colour = QgsRasterLayer(str(path), "{} terrain".format(body["name"]))
     shade = QgsRasterLayer(str(path), "{} hillshade".format(body["name"]))
     if not (colour.isValid() and shade.isValid()):

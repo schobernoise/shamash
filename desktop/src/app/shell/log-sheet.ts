@@ -47,9 +47,8 @@ export class LogSheet {
   private readonly listView = viewChild<ElementRef<HTMLElement>>("list");
 
   protected readonly progress = computed(() => {
-    const [job, step] = [this.jobs.job(), this.jobs.step()];
-    if (job?.state === "succeeded") return 100;
-    return step ? (100 * (step.number - 1)) / step.total : 0;
+    if (this.jobs.job()?.state === "succeeded") return 100;
+    return 100 * (this.jobs.fraction() ?? 0);
   });
 
   constructor() {

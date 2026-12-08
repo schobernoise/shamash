@@ -2,7 +2,7 @@ import json
 
 import numpy
 
-from orogen import boundaries, noise, orogeny, phase, seafloor
+from orogen import boundaries, growth, noise, orogeny, phase, seafloor
 from orogen.grid import read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
@@ -21,11 +21,13 @@ SLOPE_WIDTH = 200.0
 COAST_REACH = 2500.0
 
 ROUGHNESS = 150.0
-MOUNTAIN_ROUGHNESS = 0.25
 
 
-def compose(directory, grid, gravity, elevation_range, seed, initial_age, land):
-    radius_km = phase.settings(directory)["radius"] / 1000
+def compose(
+    directory, grid, gravity, elevation_range, seed, initial_age, land, progress=None
+):
+    settings = phase.settings(directory)
+    radius_km = settings["radius"] / 1000
     ages = seafloor.age(directory, grid, initial_age, land)
     floor = -seafloor.depth(ages)
     on_land = grid.rasterise(land)
@@ -39,14 +41,18 @@ def compose(directory, grid, gravity, elevation_range, seed, initial_age, land):
     shelf = -SHELF_DEPTH * numpy.minimum(coast / width, 1)
     slope = numpy.clip((coast - width) / SLOPE_WIDTH, 0, 1)
     sea = shelf + slope * (floor - shelf)
-    base = numpy.where(on_land, rise, sea)
+    lighter = EARTH_GRAVITY / gravity
+    base = numpy.where(on_land, rise, sea) + lighter * ROUGHNESS * noise.on_sphere(
+        grid, seed
+    )
 
-    relief = orogeny.relief(samples, grid, radius_km)
-    plain = noise.on_sphere(grid, seed)
-    ridged = noise.on_sphere(grid, seed + 1000, ridged=True)
-    detail = ROUGHNESS * plain + MOUNTAIN_ROUGHNESS * numpy.maximum(relief, 0) * ridged
+    uplift = orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed)
+    ranges = growth.grown(
+        base, lighter * uplift, grid, settings["radius"], seed, progress
+    )
+    depression = lighter * orogeny.depression(samples, grid, radius_km)
     low, high = elevation_range
-    return numpy.clip(base + EARTH_GRAVITY / gravity * (relief + detail), low, high)
+    return numpy.clip(ranges + depression, low, high)
 
 
 def coast_distance(land, grid, radius_km) -> numpy.ndarray:
@@ -137,6 +143,7 @@ def build(
     area=None,
     continents=None,
     fresh=False,
+    progress=None,
 ):
     if area is None:
         kept = None
@@ -147,7 +154,9 @@ def build(
         if continents is None
         else phase.drawn_land(continents)
     )
-    heights = compose(directory, grid, gravity, elevation, seed, initial_age, land)
+    heights = compose(
+        directory, grid, gravity, elevation, seed, initial_age, land, progress
+    )
     grey = grid.png8_grey(heights, *elevation)
     if area is not None:
         weight = grid.area_weight(area, phase.settings(directory)["radius"])

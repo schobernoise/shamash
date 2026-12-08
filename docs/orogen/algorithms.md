@@ -27,17 +27,22 @@ but `reconstruct`, which writes into the phase:
   collision, subduction, island arc, rift, ridge, transform; with the
   shortening each has seen (closing rate × duration). Writes
   `boundaries.geojson`.
-- **`orogeny`**: the relief the boundaries raise or cut, Earth-shaped
-  heuristic profiles across each kind (flat-topped collision ranges, trench and
-  cordillera, trench and island arc, rift valley). Writes `relief.asc`.
+- **`orogeny`**: what the boundaries do to the ground. Collisions, subductions
+  and island arcs lift it at a rate (after Cortial et al. 2019): faster the
+  faster the plates close, on both sides of a collision, a cordillera inland of
+  a subduction, a chain of islands offshore of an arc. Trenches, rift valleys
+  and transforms are cut directly. Writes `uplift_mm_yr.asc` and
+  `depression.asc`.
 - **`dem`**: everything composed: continental lowlands rising inland, shelf
-  and slope down to the age-depth ocean floor, the boundaries' relief, and
-  fractal noise on the sphere, rougher where the ground was raised; relief and
-  noise scaled by Earth's gravity over `--gravity`, clipped to `--range`.
+  and slope down to the age-depth ocean floor, and fractal noise on the sphere,
+  then ranges grown for 20 Myr against the boundaries' uplift by the stream
+  power law (Cordonnier et al. 2016), so they get crests, spurs and valleys,
+  and the trenches and rifts cut in; uplift and depressions scaled by Earth's
+  gravity over `--gravity`, clipped to `--range`.
   Writes `dem.png` (16-bit, `--range` spans black to white), `dem_8bit.png`
   (the same rounded away from sea level, for a drawing program to reproduce
   exactly) and `dem.json`,
-  and with `--asc` the float grid `dem.asc`. ea's phase 1 at 0.1°: 2 minutes.
+  and with `--asc` the float grid `dem.asc`. rc341's earth at 0.1°: 5.5 minutes, 3 of them growing the ranges.
 
 - **`climate`** (`orogen climate DEM_PNG OUT --planet planet.json --range LOW
   HIGH [--set KEY=VALUE]`): a body's climate from its heights and the parameters shamash-core

@@ -18,6 +18,7 @@ import shamash_server as srv
 
 RUNNING, SUCCEEDED, FAILED, CANCELLED = "running", "succeeded", "failed", "cancelled"
 STEP = re.compile(r"^\[(\d+)/(\d+)\] (.*)$")
+PART = re.compile(r"^\((\d+)/(\d+)\) (.*)$")
 POLL_SECONDS = 0.1
 WINDOWS = sys.platform == "win32"
 OWN_PROCESS_GROUP: Dict[str, Any] = (
@@ -159,6 +160,9 @@ def _event(line: str, level: str) -> Dict[str, Any]:
             "total": int(step[2]),
             "label": step[3],
         }
+    part = PART.match(message)
+    if part:
+        return {"type": "progress", "done": int(part[1]), "total": int(part[2])}
     return {"type": "log", "level": level, "message": message}
 
 

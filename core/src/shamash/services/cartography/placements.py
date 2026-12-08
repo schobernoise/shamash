@@ -118,8 +118,8 @@ class Terrain:
     resolution: float = setting(
         0.1,
         "Pixel size of the DEM. Climate, rivers and networks read this DEM, so "
-        "a finer one makes them slower too. Earth's takes about 5 s at 1°, "
-        "5 min at 0.1° and 20 min at 0.05°.",
+        "a finer one makes them slower too. Earth's takes about 5 s at 1° and "
+        "6 min at 0.1°; 0.05° has four times the cells of 0.1°.",
         unit="°/px",
         plausible=sh.utils.span(0.05, 1),
         presets=(0.05, 0.1, 0.2, 0.25, 0.5, 1.0),
@@ -359,6 +359,9 @@ SECTION_SOURCES = {
         sh.utils.sources.HARRIS_2014,
         sh.utils.sources.STEIN_STEIN_1992,
         sh.utils.sources.PERLIN_2002,
+        sh.utils.sources.CORTIAL_2019,
+        sh.utils.sources.CORDONNIER_2016,
+        sh.utils.sources.BRAUN_WILLETT_2013,
     ),
     "climate": (
         sh.utils.sources.HELD_HOU_1980,

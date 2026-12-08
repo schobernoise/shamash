@@ -67,6 +67,10 @@ def output(directory: Path, body_id: str) -> Path:
     return terrain_directory(directory, body_id) / "dem.png"
 
 
+def grown(done: int, total: int) -> None:
+    sh.logger.info("(%d/%d) Myr of ranges grown", done, total)
+
+
 def dem_grid(dem: Path, heights) -> orogen.grid.Grid:
     height, width = heights.shape
     if width != 2 * height:
@@ -143,6 +147,7 @@ class TerrainService:
             area=polygons,
             continents=continents,
             fresh=fresh,
+            progress=grown,
         )
         sh.logger.info(
             "%s: elevation %.0f..%.0f m, land %.1f%% of cells",

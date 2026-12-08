@@ -66,6 +66,12 @@ export interface JobStep {
   label: string;
 }
 
+export interface JobProgress {
+  type: "progress";
+  done: number;
+  total: number;
+}
+
 export interface JobLog {
   type: "log";
   level: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";

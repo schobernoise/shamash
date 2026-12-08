@@ -53,6 +53,9 @@ Where shamash's formulas come from, as recorded in its code.
 - [Harris, Macmillan-Lawler, Rupp & Baker (2014)](https://doi.org/10.1016/j.margeo.2014.01.011)
 - [Stein & Stein (1992)](https://doi.org/10.1038/359123a0)
 - [Perlin (2002)](https://doi.org/10.1145/566654.566636)
+- [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
+- [Cordonnier et al. (2016), *Large scale terrain generation from tectonic uplift and fluvial erosion*](https://doi.org/10.1111/cgf.12820)
+- [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
 
 ### Climate
 

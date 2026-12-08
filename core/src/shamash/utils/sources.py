@@ -104,6 +104,18 @@ BRAUN_WILLETT_2013 = source(
 CAHALAN_COAKLEY_1981 = source(
     "Cahalan & Coakley", 1981, "", "https://doi.org/10.1029/RG019i001p00091"
 )
+CORDONNIER_2016 = source(
+    "Cordonnier et al.",
+    2016,
+    "Large scale terrain generation from tectonic uplift and fluvial erosion",
+    "https://doi.org/10.1111/cgf.12820",
+)
+CORTIAL_2019 = source(
+    "Cortial, Peytavie, Galin & Guérin",
+    2019,
+    "Procedural tectonic planets",
+    "https://doi.org/10.1111/cgf.13614",
+)
 DAVY_LAGUE_2009 = source(
     "Davy & Lague", 2009, "", "https://doi.org/10.1029/2008JF001146"
 )

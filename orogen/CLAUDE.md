@@ -468,6 +468,19 @@ byte.
 
 Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down). `with_wells` **blends** the noise potential toward `sign · WELL_STRENGTH` with the weight `exp(−(d/σ)²)`, `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern): `potential·(1−w) + sign·3.5·w`. At the well the potential is exactly ±3.5, beyond what the unit-variance noise reaches (about ±2.8), so an upwelling is a maximum the flow runs away from (a ridge) and a downwelling a minimum it runs into (subduction) wherever they are placed; the plates (`morse_smale` basins) and continents follow. **An additive bump was tried first and is wrong**: on core's seed world an upwelling at (−60°, 20°) landed in a −2.7 trough and +3.5 only lifted it to +0.8, so the high stayed elsewhere. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes on a 2° grid, seed 7). Measured 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward flow share 1.00 and 0.00, the maximum at (−61°, 19°). No orogen tests: shamash-core's `test_tectonics.Generate` checks it through `map plates`.
 
+## Ranges grown from uplift (2026-12-08, desktop 0.4.0-rc.2)
+
+Round 0.4's tectonics redesign, step one (plan "2026-12-05 shamash 0.4 plan", research note "2026-12-08 shamash tectonics research", Fabian's answers there). The profiles of `orogeny` drew collision plateaus as discs: the half-width grew with shortening (median 8 663 km on rc341) past `REACH`, where the nearest-sample search cut them off in a circle. Replaced, not kept beside (answer 3a):
+
+- **`orogeny.uplift`**: collision, subduction and arc give an uplift *rate*, after Cortial et al. 2019 (`u0 f(d) g(v)`): g = smoothed closing rate / `FASTEST_CLOSING` (100 mm/yr, their v0), capped at 1, the closing rate being the smoothed `shortening / duration`; f = (1 − ((d − peak)/width)²)², compact, well inside `REACH`, so no edge cuts it. `UPLIFTS` per kind (u0 m/yr, peak km, width km): collision 1.5e-3, 0, 500 (both sides); subduction 1.0e-3, 200, 300 (overriding side); arc 2.5e-4, 150, 150 (overriding side), multiplied by `islands` (1.6 × max(noise, 0), `ISLAND_FREQUENCY` 20, 3 octaves): without it every arc emerged as a continuous ribbon. Cortial's own u0 is 0.6 mm/yr; ours are higher because the grid's drainage areas are larger than their 35 km samples'. Their collision is a one-off bump around the terrane, never eroded: not copied.
+- **`orogeny.depression`**: trenches (subduction, arc), rifts and transforms keep their direct profiles, blurred as before (answer 12a). Ridges stay `seafloor`'s age-depth.
+- **`growth.grown`**: from the base (coast rise, shelf, slope, age-depth floor, plain noise), 20 Myr (`GROWTH`, fixed, answer 11a) in 1 Myr implicit steps: add uplift × dt, Priority-Flood, Rho8 receivers, uniform-rain drainage area, Braun & Willett's receiver-first solve with Cordonnier 2016's k (5.61e-7 /yr, m 0.5, n 1). Sea (z ≤ 0) is base level 0 and is not eroded; **land is never eroded below its base**, or the 450 m interior plateau would wear flat in 20 Myr. Islands of an arc emerge from the sea floor and are eroded down to just above 0.
+- **Heights depend on resolution as res^−0.24** (p99 of land; p99.9 −0.28), measured at 1, 0.5, 0.25 and 0.1° on rc341's snapshot: finer cells resolve steeper channel heads. k is scaled by (`REFERENCE_RESOLUTION` 0.5 / res)^`RESOLUTION_EXPONENT` 0.25; after it p99 is 2 976 / 2 942 / 2 966 / 2 976 m and p99.9 4 987–5 452 m at 1 / 0.5 / 0.25 / 0.1°. 0.5° is the anchor because its heights looked Earth-like (max 7 km). 16 cells of 6.5 M reach the 9 200 m clip at 0.1°, in the strongest collision.
+- **Timing** (rc341 earth-5000000000): 0.5° 12 s, 0.25° 58 s, 0.1° 330 s (about 125 s of base, then ~9 s a step); the old DEM took 190 s at 0.1°. 1° 4.6 s, so core's 1° previews stay quick.
+- **On rc341 vs the fresh rc402** (same seed, terrain at 1°): land 41.5% → 34.8% (continents 29%; the old profiles lifted shelf into land), p99 7 866 → 3 123 m, max 9 200 (clip) → 6 737 m.
+- **Still open**: coastlines and plate edges keep the 0.5–1° staircase of the plates (the refine step, later); straight seams on the sea floor where the nearest trench sample switches lines; the valleys are rather parallel (no hillslope term); continental interiors get no uplift. `history` still feeds nothing; the crust simulation (proposal step 1) will replace where the uplift comes from.
+- `dem.build(progress=)`: a callable `(done, total)` called after each growth step; core logs it as `(n/N) Myr of ranges grown`, which the server turns into a `progress` event. The CLI verb `orogeny` writes `uplift_mm_yr.asc` and `depression.asc` instead of `relief.asc`.
+
 ## Hydrology (2026-10-18, `hydrology.py`)
 
 Rivers, lakes and runoff from a DEM and its climate, the DEM itself unchanged
@@ -1062,12 +1075,13 @@ One global DEM of a phase's present, composed from the other algorithms:
 base     continents rise from lowlands at the coast to an interior
          plateau; the sea floor falls from the coast over a shelf and a
          slope to its age-depth (seafloor.py)
-relief   the boundaries' mountains, trenches and rifts (orogeny.py)
-detail   fractal noise on the sphere (noise.py): gentle everywhere,
-         ridged and stronger where the boundaries raised the ground
+detail   fractal noise on the sphere (noise.py) on the base
+ranges   grown for 20 Myr against the boundaries' uplift (orogeny.py,
+         growth.py)
+cuts     the trenches, rifts and transforms (orogeny.py)
 ```
 
-Relief and detail scale with Earth's gravity over the body's: the same crust stands higher where it weighs less. That is a first-order guess, not isostasy; the base and the sea floor are left as on Earth. The result is clipped to the elevation range the map project uses.
+Uplift, depressions and detail scale with Earth's gravity over the body's: the same crust stands higher where it weighs less. That is a first-order guess, not isostasy; the base and the sea floor are left as on Earth. The result is clipped to the elevation range the map project uses.
 
 Constants:
 
@@ -1075,7 +1089,7 @@ Constants:
 - `INTERIOR_SCALE`: km over which the land rises (e-folding).
 - `SHELF_DEPTH`: m, the shelf break; `PASSIVE_SHELF_WIDTH` and `ACTIVE_SHELF_WIDTH` km to it on passive and active margins (Harris et al. 2014's means, since 2026-11-10; one `SHELF_WIDTH` of 100 km before); `ACTIVE_KINDS` the boundary kinds that make a margin active; `ACTIVE_REACH` km from an active boundary sample within which the shelf is active, ramping to passive at twice it (heuristic); `SLOPE_WIDTH` km of slope from the break down to the ocean floor.
 - `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end by 288 km.
-- `ROUGHNESS`: Standard deviation of the detail: m everywhere, and as a share of the relief the boundaries raised, in ridged noise.
+- `ROUGHNESS`: m, standard deviation of the plain noise on the base (scaled by gravity), which also seeds the drainage the ranges grow from. The ridged mountain noise (`MOUNTAIN_ROUGHNESS`) went with the profiles on 2026-12-08.
 
 Functions:
 
@@ -1411,33 +1425,40 @@ Functions:
 
 ### `orogeny.py`
 
-**Round discs with hard edges** (measured 2026-11-03 on a generated two-moon world, tarn, 6582 km, one 200 Myr phase; not changed): `collision`'s half-width 150 + 0.15 S km grows without bound with the shortening S = closing rate x duration, here median 11 284 km and up to 26 974 km, so half-widths of 1800-4200 km. The profile is still ~6 km at `REACH` (1500 km), where `nearest` stops, so the plateau ends in a circle of radius REACH (13 deg on tarn) around isolated collision samples. Whether shortening should saturate (real ranges spread and erode) or REACH follow the half-width is a model decision.
-
-
-Relief raised or cut by the plate boundaries, in metres on an Earth-like world (dem.py scales it by gravity).
-
-Every cell takes, for each kind of boundary, its nearest boundary sample of that kind and the profile across it at its signed distance x (km, positive on the side the sample's normal points to: the overriding plate). Each kind is its own field, so a cordillera inland of a trench is not cut off where some other boundary happens to be nearer; where kinds meet, the highest uplift and the deepest cut win. Profiles are heuristics shaped on Earth, not results of a model; the numbers below are where to tune them:
-
-```
-collision   a flat-topped range on both sides, higher and wider with
-            shortening S (Himalaya-Tibet: S ~2500 km, ~5 km plateau)
-subduction  a trench offshore, a cordillera inland (Andes)
-arc         a trench, an island arc on the overriding side (Marianas)
-rift        a valley between raised shoulders (East Africa)
-transform   a narrow fracture valley
-ridge       nothing: seafloor.py's age-depth already raises ridges
-```
+What the plate boundaries do to the ground (see *Ranges grown from uplift*; the profiles before 2026-12-08 are in git history). Every cell takes, for each kind, its nearest boundary sample of that kind and its signed distance x (km, positive on the side the sample's normal points to: the overriding plate).
 
 Constants:
 
-- `REACH`: km beyond which no boundary shapes the ground.
-- `BLUR`: km of box blur, twice over, on the summed relief: where the nearest sample switches to another boundary line of a different shortening the profiles meet in a straight seam, which this smooths away.
+- `REACH`: km beyond which no boundary is looked up.
+- `BLUR`: km of box blur, twice over, on the depressions: where the nearest sample switches to another line, the profiles meet in a straight seam.
+- `FASTEST_CLOSING`: mm/yr at which the uplift is full (Cortial's v0).
+- `UPLIFTS`: per uplifting kind, (m/yr at full closing, km of the peak from the boundary, km of the falloff's half-width).
+- `ISLAND_FREQUENCY`: frequency of the noise that breaks arcs into islands.
 
 Functions:
 
-- `relief()`: Metres of relief on the grid from the classified boundary samples: the highest uplift any kind raises plus the deepest cut any kind makes. Summing kinds stacked a collision on a cordillera on an arc, 13.8 km.
+- `uplift()`: m/yr per cell, the highest any kind gives.
+- `falloff()`: (1 − ((d − peak)/width)²)², about |x| for a peak at 0 (both sides), on the overriding side only otherwise.
+- `islands()`: the arcs' multiplier, 1.6 × max(noise, 0).
+- `depression()`: metres, the deepest of the trench, rift and transform profiles, blurred.
+- `trench()`, `rift()`, `transform()`: the profiles across x.
 - `blurred()`: Two passes of a box blur BLUR km wide, east-west wrapping round the antimeridian, north-south held at the poles.
-- `nearest()`: (signed distance km, shortening km) of each cell to its nearest sample, NaN beyond REACH; the sign says which side of it the cell is.
+- `nearest()`: (signed distance km, shortening km) of each cell to its nearest sample, NaN beyond REACH; empty samples give all NaN.
+
+### `growth.py`
+
+Ranges grown against the uplift by the stream power law (see *Ranges grown from uplift*).
+
+Constants:
+
+- `GROWTH`: Myr grown; `STEP`: Myr a step.
+- `ERODIBILITY`: k, 1/yr for A in m² and m 0.5 (Cordonnier et al. 2016), at `REFERENCE_RESOLUTION` degrees; scaled by (reference / resolution)^`RESOLUTION_EXPONENT`.
+- `AREA_EXPONENT`: m.
+
+Functions:
+
+- `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m) and a seed for Rho8; `progress(done, total)` after each step.
+- `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below its base.
 
 ### `phase.py`
 

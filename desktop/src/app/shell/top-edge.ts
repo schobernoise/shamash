@@ -245,7 +245,7 @@ const COPIED_MS = 1500;
       }
 
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
-        <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
+        <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [disabled]="jobs.locked()" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" aria-label="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>
       </div>

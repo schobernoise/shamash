@@ -175,7 +175,7 @@ const WELL_ICONS = {
       </div>
     }
     <div class="mapping" [style.display]="missing() ? 'none' : null">
-      <div class="stack-wrap">
+      <div class="stack-wrap" [inert]="jobs.locked()">
         <svg class="defs" aria-hidden="true"><defs>
           <linearGradient id="half-accent"><stop offset="0.5" stop-color="var(--accent)" /><stop offset="0.5" stop-color="var(--ground)" /></linearGradient>
           @for (pattern of PLACEHOLDER_PATTERNS; track pattern.id) {
@@ -226,15 +226,21 @@ const WELL_ICONS = {
       <div class="mapcol">
         <div class="mapframe">
           <div class="mapbox">
-            <div #map class="olmap"></div>
+            <div #map class="olmap" [inert]="jobs.locked()"></div>
             <span class="mapbadge sh-micro">{{ badge() }}</span>
             <span class="cursor sh-micro">{{ cursorText() }}</span>
-            @if (jobs.running()) {
+            @if (jobs.locked()) {
+              <div class="locked" role="status">
+                <div class="locked-bar"><i [style.width.%]="progress()"></i></div>
+                @if (jobs.step(); as step) { <span class="sh-micro">{{ step.number }}/{{ step.total }} · {{ step.label }}</span> }
+                <button class="sh-button" (click)="jobs.cancel()">Cancel</button>
+              </div>
+            } @else if (jobs.running()) {
               <div class="building"><i [style.width.%]="progress()"></i></div>
             }
           </div>
-          <button class="sh-button export-out" aria-label="Export" shTip="Export" [innerHTML]="EXPORT_STACK" (click)="assembling.set('qgis')"></button>
-          <div class="bottombar">
+          <button class="sh-button export-out" [inert]="jobs.locked()" aria-label="Export" shTip="Export" [innerHTML]="EXPORT_STACK" (click)="assembling.set('qgis')"></button>
+          <div class="bottombar" [inert]="jobs.locked()">
             @if (jobs.running()) {
               <div class="sh-grid build" role="group" aria-label="Build">
                 @if (cancellable()) {
@@ -286,7 +292,7 @@ const WELL_ICONS = {
           </div>
         </div>
         @if (frames().snapshot) {
-          <div class="timeline snapshots">
+          <div class="timeline snapshots" [inert]="jobs.locked()">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
             <button class="sh-button marker" [shTip]="'Plan ' + id(nextSnapshot())" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
             <div class="track">
@@ -346,7 +352,7 @@ const WELL_ICONS = {
             }
           </div>
           @if (removingSnapshot() === "timeline" && frames().snapshots.length > 1) {
-            <div class="timeline-actions">
+            <div class="timeline-actions" [inert]="jobs.locked()">
               <span class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</span>
               <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(frames().snapshot) }}</button>
               <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
@@ -355,7 +361,7 @@ const WELL_ICONS = {
         }
         @if (layer() === "tectonics") {
           @if (confirming()) {
-            <div class="timeline-actions">
+            <div class="timeline-actions" [inert]="jobs.locked()">
               <button class="sh-button go" (click)="regenerate()">Replace the starting plates</button>
               <button class="sh-button" (click)="confirming.set(false)">Keep</button>
             </div>
@@ -364,7 +370,7 @@ const WELL_ICONS = {
         }
       </div>
 
-      <aside class="mpanel">
+      <aside class="mpanel" [inert]="jobs.locked()">
         <div class="head">
           @if (statePill(); as pill) { <span class="state-pill" [class]="'state-pill ' + pill" [shTip]="layerState()?.reason">{{ pill }}</span> }
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
@@ -480,6 +486,10 @@ const WELL_ICONS = {
     :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; }
     :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
     .mapbox { width: 100%; height: 100%; aspect-ratio: auto; }
+    [inert] { opacity: 0.45; }
+    .locked { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--ground) 60%, transparent); }
+    .locked-bar { width: min(320px, 60%); height: 4px; border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
+    .locked-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1.3s linear; }
     .lens { padding: 0 10px; font-size: 10px; }
     .pad { padding: 8px 10px; }
     .faint { color: var(--ink-faint); }
@@ -910,8 +920,8 @@ export class PhiPage {
         : "The preview follows the wells by itself; Regenerate plates builds them at full resolution.",
   );
   protected readonly progress = computed(() => {
-    const step = this.jobs.step();
-    return step ? ((step.number - 1) / step.total) * 100 : 5;
+    const fraction = this.jobs.fraction();
+    return fraction === null ? 5 : fraction * 100;
   });
   protected readonly built = computed(() =>
     this.layer() === "tectonics" ? this.frames().times.length > 0 && !this.frames().preview : this.builtHere(),

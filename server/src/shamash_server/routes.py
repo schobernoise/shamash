@@ -1625,7 +1625,7 @@ async def follow_job(
         description="Resume after this event; EventSource sends it when it reconnects.",
     ),
 ):
-    """Server-sent events `step`, `log` and a final `done`, from the job's first unless Last-Event-ID says otherwise."""
+    """Server-sent events `step`, `progress` (how far a step is, where it says), `log` and a final `done`, from the job's first unless Last-Event-ID says otherwise."""
     async for number, event in srv.jobs.follow(job, last_event_id):
         yield ServerSentEvent(data=event, event=event["type"], id=str(number))
 

@@ -49,8 +49,13 @@ def run_boundaries(args, grid, crs):
 def run_orogeny(args, grid, crs):
     ages = seafloor.age(args.phase, grid, args.initial_age)
     samples = boundaries.classify(args.phase, lambda p: grid.at(ages, p.x, p.y))
-    radius_km = phase.settings(args.phase)["radius"] / 1000
-    grid.write(args.out / "relief.asc", orogeny.relief(samples, grid, radius_km), crs)
+    settings = phase.settings(args.phase)
+    radius_km = settings["radius"] / 1000
+    rate = orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), 0)
+    grid.write(args.out / "uplift_mm_yr.asc", 1000 * rate, crs)
+    grid.write(
+        args.out / "depression.asc", orogeny.depression(samples, grid, radius_km), crs
+    )
 
 
 def run_dem(args, grid, crs):

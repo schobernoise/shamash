@@ -16,7 +16,8 @@ AREA_EXPONENT = 0.5
 # implicitly receiver-first as Braun & Willett 2013,
 # https://doi.org/10.1016/j.geomorph.2012.10.008, under uniform rain. Where
 # the crust has a root (m of crust beyond normal), the rock cut away from it is
-# replaced by the share rebound rising from below (Airy isostasy).
+# replaced by the share rebound rising from below (Airy isostasy). Closed
+# basins are routed across but neither eroded nor filled, so lakes can stay.
 def grown(
     base, uplift, grid, radius, seed, floor, root, rooting, rebound, progress=None
 ) -> numpy.ndarray:
@@ -47,14 +48,16 @@ def eroded(z, floor, area, grid, radius, k_dt, random) -> numpy.ndarray:
     found = drainage.levels(receiver)
     water = drainage.accumulate(area, receiver, found)
     length = receiver_distance(receiver, grid, radius)
-    erodes = land.ravel() & (receiver != numpy.arange(receiver.size))
+    level = filled.ravel()
+    basin = level > z.ravel()
+    erodes = land.ravel() & (receiver != numpy.arange(receiver.size)) & ~basin
     with numpy.errstate(divide="ignore", invalid="ignore"):
         factor = numpy.where(erodes, k_dt * water**AREA_EXPONENT / length, 0.0)
-    new = numpy.where(land.ravel(), filled.ravel(), 0.0)
+    new = numpy.where(land.ravel(), z.ravel(), 0.0)
     for cells in found[1:]:
         cells = cells[erodes[cells]]
-        solved = (new[cells] + factor[cells] * new[receiver[cells]]) / (
-            1 + factor[cells]
-        )
+        below = receiver[cells]
+        base = numpy.where(basin[below], level[below], new[below])
+        solved = (new[cells] + factor[cells] * base) / (1 + factor[cells])
         new[cells] = numpy.maximum(solved, floor[cells])
     return numpy.where(land.ravel(), new, z.ravel()).reshape(z.shape)

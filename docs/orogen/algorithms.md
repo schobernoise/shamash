@@ -43,14 +43,17 @@ but `reconstruct`, which writes into the phase:
   a subduction, a chain of islands offshore of an arc. Trenches, rift valleys
   and transforms are cut directly. Writes `uplift_mm_yr.asc` and
   `depression.asc`.
-- **`dem`**: everything composed: continental lowlands rising inland, shelf
+- **`dem`**: everything composed, on the present continents with their coast
+  warped by fractal noise up to the Tectonics resolution (continents drawn
+  with `--continents` stay as drawn): continental lowlands rising inland, shelf
   and slope down to the age-depth ocean floor, and fractal noise on the sphere;
   land lifted where the crust was thicker than 35 km 20 Myr ago (Airy
   isostasy, 0.15 m per m); then ranges grown for 20 Myr by the stream power
   law (Cordonnier et al. 2016) against the boundaries' uplift and the crust's
   thickening in those 20 Myr, so they get crests, spurs and valleys, where
   eroding thick crust lowers the ground by only 15% of the rock cut away (the
-  root rises); then the trenches and rifts cut in; uplift and depressions
+  root rises), and closed basins are left as they are, so lakes can form in
+  them; then the trenches and rifts cut in; uplift and depressions
   scaled by Earth's gravity over `--gravity`, clipped to `--range`.
   Writes `dem.png` (16-bit, `--range` spans black to white), `dem_8bit.png`
   (the same rounded away from sea level, for a drawing program to reproduce

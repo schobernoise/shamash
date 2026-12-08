@@ -1,6 +1,7 @@
 import json
 
 import numpy
+import shapely
 
 from orogen import boundaries, crust, growth, noise, orogeny, phase, seafloor
 from orogen.grid import read_png8, read_png16
@@ -22,17 +23,21 @@ COAST_REACH = 2500.0
 
 ROUGHNESS = 150.0
 
+COAST_OCTAVES = 6
+COAST_FREQUENCY = 8.0
 
-def compose(directory, grid, gravity, elevation_range, seed, land, progress=None):
+
+def compose(
+    directory, grid, gravity, elevation_range, seed, land, on_land, progress=None
+):
     settings = phase.settings(directory)
     radius_km = settings["radius"] / 1000
-    on_land = grid.rasterise(land)
     found = crust.on_grid(directory, grid)
     ages = numpy.where(on_land, numpy.nan, found["age"])
     floor = -seafloor.depth(ages)
 
     samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
-    coast = coast_distance(land, grid, radius_km)
+    coast = coast_distance(on_land, grid, radius_km)
     rise = INTERIOR_HEIGHT - (INTERIOR_HEIGHT - COAST_HEIGHT) * numpy.exp(
         -coast / INTERIOR_SCALE
     )
@@ -67,17 +72,34 @@ def compose(directory, grid, gravity, elevation_range, seed, land, progress=None
     return numpy.clip(ranges + depression, low, high)
 
 
-def coast_distance(land, grid, radius_km) -> numpy.ndarray:
-    points = []
-    for ring in rings(land):
-        count = max(2, int(ring.length / 0.1))
-        points += [ring.interpolate(k / count, normalized=True) for k in range(count)]
-    cells, _, km = grid.nearest(
-        numpy.array([p.x for p in points]),
-        numpy.array([p.y for p in points]),
-        radius_km,
-        reach_km=COAST_REACH,
+def warped(land, grid, amplitude, seed) -> numpy.ndarray:
+    lon, lat = grid.centres()
+    east, north = (
+        amplitude
+        * noise.on_sphere(
+            grid, seed + offset, octaves=COAST_OCTAVES, frequency=COAST_FREQUENCY
+        )
+        for offset in (4000, 5000)
     )
+    shapely.prepare(land)
+    return shapely.contains_xy(
+        land,
+        (lon + east / numpy.maximum(numpy.cos(numpy.radians(lat)), 0.2) + 180) % 360
+        - 180,
+        numpy.clip(lat + north, -90, 90),
+    )
+
+
+def coast_distance(on_land, grid, radius_km) -> numpy.ndarray:
+    sea = ~on_land
+    shore = on_land & (
+        numpy.roll(sea, 1, axis=1)
+        | numpy.roll(sea, -1, axis=1)
+        | numpy.vstack([sea[1:], sea[-1:]])
+        | numpy.vstack([sea[:1], sea[:-1]])
+    )
+    lon, lat = grid.centres()
+    cells, _, km = grid.nearest(lon[shore], lat[shore], radius_km, reach_km=COAST_REACH)
     distance = numpy.full(grid.width * grid.height, numpy.inf)
     distance[cells] = km
     return distance.reshape(grid.height, grid.width)
@@ -101,12 +123,6 @@ def shelf_width(samples, grid, radius_km) -> numpy.ndarray:
         distance.reshape(grid.height, grid.width) / ACTIVE_REACH - 1, 0, 1
     )
     return ACTIVE_SHELF_WIDTH + (PASSIVE_SHELF_WIDTH - ACTIVE_SHELF_WIDTH) * passive
-
-
-def rings(geometry):
-    for polygon in getattr(geometry, "geoms", [geometry]):
-        yield polygon.exterior
-        yield from polygon.interiors
 
 
 def previous(out, grid, elevation) -> dict:
@@ -165,7 +181,14 @@ def build(
         if continents is None
         else phase.drawn_land(continents)
     )
-    heights = compose(directory, grid, gravity, elevation, seed, land, progress)
+    on_land = (
+        warped(land, grid, float(phase.settings(directory)["resolution"]), seed)
+        if continents is None
+        else grid.rasterise(land)
+    )
+    heights = compose(
+        directory, grid, gravity, elevation, seed, land, on_land, progress
+    )
     grey = grid.png8_grey(heights, *elevation)
     if area is not None:
         weight = grid.area_weight(area, phase.settings(directory)["radius"])

@@ -128,8 +128,8 @@ class Terrain:
     )
     seed: int = setting(
         0,
-        "Picks the noise that roughens the generated relief. Same seed, same "
-        "mountains.",
+        "Picks the noise that roughens the generated relief and the coast. Same "
+        "seed, same mountains.",
     )
     area: int = area()
     continents: int = setting(

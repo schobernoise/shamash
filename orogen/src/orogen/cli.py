@@ -8,6 +8,7 @@ from pathlib import Path
 from orogen import (
     boundaries,
     climate,
+    crust,
     dem,
     deserts,
     erosion,
@@ -27,7 +28,7 @@ from orogen.grid import AREA_TAPER, Grid, read_png16
 
 
 def run_seafloor(args, grid, crs):
-    ages = seafloor.age(args.phase, grid, args.initial_age)
+    ages = crust.ocean_ages(args.phase, grid)
     grid.write(args.out / "seafloor_age.asc", ages, crs)
     grid.write(args.out / "seafloor_depth.asc", -seafloor.depth(ages), crs)
 
@@ -39,7 +40,7 @@ def run_history(args, grid, crs):
 
 
 def run_boundaries(args, grid, crs):
-    ages = seafloor.age(args.phase, grid, args.initial_age)
+    ages = crust.ocean_ages(args.phase, grid)
     samples = boundaries.classify(args.phase, lambda p: grid.at(ages, p.x, p.y))
     boundaries.write(args.out / "boundaries.geojson", samples)
     for kind, count in Counter(s.kind for s in samples).most_common():
@@ -47,7 +48,7 @@ def run_boundaries(args, grid, crs):
 
 
 def run_orogeny(args, grid, crs):
-    ages = seafloor.age(args.phase, grid, args.initial_age)
+    ages = crust.ocean_ages(args.phase, grid)
     samples = boundaries.classify(args.phase, lambda p: grid.at(ages, p.x, p.y))
     settings = phase.settings(args.phase)
     radius_km = settings["radius"] / 1000
@@ -66,7 +67,6 @@ def run_dem(args, grid, crs):
         args.gravity,
         args.range,
         args.seed,
-        args.initial_age,
         args.asc,
         crs,
         aoi(args),
@@ -308,12 +308,6 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--resolution", type=float, default=0.5, help="degrees")
     parser.add_argument(
         "--crs", type=Path, help="a file holding the body's geographic CRS as WKT"
-    )
-    parser.add_argument(
-        "--initial-age",
-        type=float,
-        default=seafloor.INITIAL_AGE,
-        help="Myr, the age of the ocean floor a phase starts with",
     )
     parser.add_argument(
         "--gravity", type=float, default=dem.EARTH_GRAVITY, help="m/s2 of the body"

@@ -468,6 +468,23 @@ byte.
 
 Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down). `with_wells` **blends** the noise potential toward `sign · WELL_STRENGTH` with the weight `exp(−(d/σ)²)`, `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern): `potential·(1−w) + sign·3.5·w`. At the well the potential is exactly ±3.5, beyond what the unit-variance noise reaches (about ±2.8), so an upwelling is a maximum the flow runs away from (a ridge) and a downwelling a minimum it runs into (subduction) wherever they are placed; the plates (`morse_smale` basins) and continents follow. **An additive bump was tried first and is wrong**: on core's seed world an upwelling at (−60°, 20°) landed in a −2.7 trough and +3.5 only lifted it to +0.8, so the high stayed elsewhere. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes on a 2° grid, seed 7). Measured 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward flow share 1.00 and 0.00, the maximum at (−61°, 19°). No orogen tests: shamash-core's `test_tectonics.Generate` checks it through `map plates`.
 
+## Crust (2026-12-08, desktop 0.4.0-rc.3)
+
+Step 1 of the proposal in Obsidian "2026-12-08 shamash tectonics research": the crust remembers what happened to it, across snapshots. Decisions are questions 1–21 under rc.3 in "2026-12-05 shamash 0.4 plan", all answered a. `crust.py`, run at the end of `reconstruction.build`, after Cortial et al. 2019:
+
+- **The plates stay as drawn** (1a): the samples only record; outlines, frames and next/ are as before. The coast still comes from the drawn continents (2a).
+- **Samples**: one per cell of an equal-area lattice at Tectonics' resolution (10a; core writes `resolution` into tectonics.json), 41 252 at 1°. Each keeps its home position in its plate's frame; a plate's samples are found by rotating a point into the plate's frame and looking up the lattice cell there (`owners`), which is exact. Binning moving samples back into fixed cells, as Cortial resample, left 27–36% of cells empty even inside rigid plates (two lattices aliasing), so that was not done.
+- **Every 2 Myr** (3a): a sample on another plate's live sample is an overlap. Ocean goes under continent, older ocean under younger; continent against continent is a collision, the plate with more continent at the start overriding, and the crust that goes under is added to the overriding sample (conserved, 12a), capped at 70 km, the rest shared over the same plate's continent within a widening radius (`spread`). Ground no plate covers becomes ocean of age 0 on the plate beside it and rides away with it (20a), so ages grow away from the ridges. Thick crust thins back with e-folding time 50 Myr (17a, 21a).
+- **Heights** (`dem.compose`, 11a, 18a, 19a): land stands on its crust of 20 Myr before the present (Airy, 0.15 m per m beyond 35 km); the last 20 Myr of thickening is uplift for `growth.grown`, on top of the boundaries' uplift (collisions included again, 18a). Erosion may cut down to the normal-crust base, but while a cell has a root, 85% of what is cut rises back. Ocean depth from the samples' ages.
+- **Across snapshots** (4a, 14a): `next/crust.npz` travels with next/ into the next snapshot's `seed/` (core's `next_snapshot` copies the folder); `start()` reads it by nearest sample, and the drawing decides the crust type.
+- **Measured** on rc402 and the fresh `~/Dev/shamashtest/rc403` (two snapshots):
+	- About half the continental samples are consumed in 200 Myr (rc402 12 079 → 5 664), most in the first 40 Myr, where generated plate boundaries cut through continents.
+	- Crust lost beyond 70 km (no room on the plate): 1.45% and 0.03% on rc403's two snapshots.
+	- Tectonics: 40 s at 1°, 3 min at 0.5° (4.6 s before).
+	- Heights, rc403 at 1°, share of land above 3, 5 and 7 km: 3.2%, 0.57%, 0.14%. Earth's ETOPO sample (core/downloads/sample/etopo_5400.tif, land without Antarctica, latitude-weighted): 3.1%, 0.52%, 0. Thinning in 100 Myr gave 7.8%, 1.8% and 0.77% on rc402.
+- **Gone**: `seafloor.age()` and its `polygonal()`; the CLI's `--initial-age` (the verbs `seafloor`, `boundaries` and `orogeny` read the crust's ages; build tectonics first). A phase without `next/crust.npz` is refused by Terrain (answer 5a: rebuild Tectonics).
+- **Seen, not changed**: no lake survives the growth since rc.2 (it erodes a depression-filled surface; rc341 had 13, rc402 and rc403 none); a long straight step near the north pole in rc402's DEM; the polar strip; land above the 9 200 m clip in the strongest collisions (0.05% at 0.5°). `hydrology.lake_features` failed on a DEM without lakes (`numpy.split` of an empty array gives one empty part); fixed.
+
 ## Ranges grown from uplift (2026-12-08, desktop 0.4.0-rc.2)
 
 Round 0.4's tectonics redesign, step one (plan "2026-12-05 shamash 0.4 plan", research note "2026-12-08 shamash tectonics research", Fabian's answers there). The profiles of `orogeny` drew collision plateaus as discs: the half-width grew with shortening (median 8 663 km on rc341) past `REACH`, where the nearest-sample search cut them off in a circle. Replaced, not kept beside (answer 3a):
@@ -1076,8 +1093,9 @@ base     continents rise from lowlands at the coast to an interior
          plateau; the sea floor falls from the coast over a shelf and a
          slope to its age-depth (seafloor.py)
 detail   fractal noise on the sphere (noise.py) on the base
-ranges   grown for 20 Myr against the boundaries' uplift (orogeny.py,
-         growth.py)
+roots    land lifted by crust thicker than normal (crust.py, Airy)
+ranges   grown for 20 Myr against the boundaries' uplift and the crust's
+         recent thickening (orogeny.py, growth.py, crust.py)
 cuts     the trenches, rifts and transforms (orogeny.py)
 ```
 
@@ -1445,6 +1463,37 @@ Functions:
 - `blurred()`: Two passes of a box blur BLUR km wide, east-west wrapping round the antimeridian, north-south held at the poles.
 - `nearest()`: (signed distance km, shortening km) of each cell to its nearest sample, NaN beyond REACH; empty samples give all NaN.
 
+### `crust.py`
+
+The crust as samples riding on the plates (see *Crust*).
+
+Constants:
+
+- `STEP`: Myr between overlap checks (Cortial's 2).
+- `NORMAL_THICKNESS`, `THICKEST`: km, the crust drawn continents start with and the most a collision stacks.
+- `CRUST_DENSITY`, `MANTLE_DENSITY`: kg/m³ for Airy isostasy.
+- `SPREAD_ROUNDS`: rounds of sharing crust beyond `THICKEST`, each a lattice spacing further; the last one reaches the whole plate.
+- `THINNING`: Myr, the e-folding time of thick crust back to `NORMAL_THICKNESS`.
+- `LABEL_PASSES`: lattice steps over which uncovered ground finds the plate beside it.
+- `FIELDS`: what `next/crust.npz` keeps per sample.
+
+Functions:
+
+- `simulate()`: the crust at 0 Ma after the phase, from the folded drawn plates, the drawn land and the poles; `progress(Myr done, Myr)` after each step.
+- `start()`: the samples at the drawing: one per lattice cell, on the drawn plate there (0 if none), continental inside the drawn land; carried from `seed/crust.npz` by the nearest sample, the drawing deciding the crust type.
+- `lattice_rings()`, `lattice_centres()`, `lattice_cell()`, `lattice_neighbours()`: the equal-area lattice: rows `resolution` apart, each with cells about `resolution` wide.
+- `owners()`, `owned()`: per plate, which sample sits in each lattice cell of the plate's own frame; a live one or -1.
+- `turn()`, `moved()`: a plate's rotation after a share of the phase, and the samples' positions on the globe.
+- `resolve_overlaps()`: each sample rotated into every other plate's frame; where it lands on that plate's live sample, `subducted()` picks who goes under, by `overriding()` (more continent at the start, then the plate id) for collisions.
+- `spread()`, `pairs_within()`: crust beyond `THICKEST` shared over the same plate's continental samples within a widening radius, each taking only what fits.
+- `opened()`: ground no plate covers becomes ocean of age 0 on the plate beside it.
+- `thinned()`: thick crust relaxes towards `NORMAL_THICKNESS`.
+- `nearest_index()`: for each point, the nearest of some others (lon/lat plane, across the antimeridian).
+- `write()`: `next/crust.npz` and the four grids in `crust/`.
+- `on_grid()`, `resampled()`: age (from ocean samples), thickness and `then` (from continental ones) at the tectonics resolution, then bilinear onto a finer grid; refuses a phase without `next/crust.npz`.
+- `ocean_ages()`: ocean ages with the land NaN.
+- `isostasy()`: (ρm − ρc)/ρm, metres of rise per metre of root.
+
 ### `growth.py`
 
 Ranges grown against the uplift by the stream power law (see *Ranges grown from uplift*).
@@ -1457,8 +1506,8 @@ Constants:
 
 Functions:
 
-- `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m) and a seed for Rho8; `progress(done, total)` after each step.
-- `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below its base.
+- `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), and the share of cut rock the root replaces; `progress(done, total)` after each step.
+- `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor.
 
 ### `phase.py`
 
@@ -1615,25 +1664,16 @@ Functions:
 
 ### `seafloor.py`
 
-Seafloor age and depth at the present of one tectonics phase.
-
-Rigid plates leave the ocean they open as a gap; shamash-core's next/ shares each gap between the plates around it along a mid-ocean ridge. In each plate's half of a gap the crust is youngest at the ridge and as old as the phase at the plate's edge, where the gap began to open when the phase started:
-
-```
-age = duration * d / (d + e),  d: distance to the ridge, e: to the edge
-```
-
-which is exact for constant, symmetric spreading between plates that started out adjacent -- every drawing that tiles the globe. Distances are taken in the lon/lat plane, so a ratio near a pole is skewed. Ocean floor that already existed when the phase began is `duration + initial_age` old; continents have no seafloor age (NaN).
+Seafloor depth from age. The ages come from the crust (`crust.py`) since 2026-12-08; the model before, ages from the distance to the ridge and to the plate's edge, is in git history.
 
 Depth is GDH1, Stein & Stein 1992, https://doi.org/10.1038/359123a0: 2600 + 365 sqrt(t) m below 20 Myr, 5651 - 2473 exp(-0.0278 t) m after.
 
 Constants:
 
-- `INITIAL_AGE`: Myr: how old the ocean floor that a phase starts with is assumed to be.
+- `INITIAL_AGE`: Myr: how old the ocean of a first snapshot is when its plates start to move.
 
 Functions:
 
-- `polygonal()`: The polygons of an overlay result, without the stray lines and points a GeometryCollection carries along shared edges.
 - `depth()`: Metres below sea level for a seafloor age in Myr (GDH1).
 
 ### `tiling.py`

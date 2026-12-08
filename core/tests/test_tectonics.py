@@ -911,17 +911,13 @@ class Terrain(SeedProject, unittest.TestCase):
         inside = Grid(1.0).rasterise(shapely.Polygon(drawn[0]))
         self.built_dem(resolution=1, continents=0)
         reconstructed = self.land_share(inside)
-        with (
-            mock.patch.object(orogen.seafloor, "age", wraps=orogen.seafloor.age) as age,
-            mock.patch.object(
-                orogen.boundaries, "classify", wraps=orogen.boundaries.classify
-            ) as classify,
-        ):
+        with mock.patch.object(
+            orogen.boundaries, "classify", wraps=orogen.boundaries.classify
+        ) as classify:
             self.built_dem(continents=1)
-        for call in (age, classify):
-            self.assertEqual(
-                call.call_args.args[-1].bounds, (100.0, -30.0, 140.0, 10.0)
-            )
+        self.assertEqual(
+            classify.call_args.args[-1].bounds, (100.0, -30.0, 140.0, 10.0)
+        )
         on_drawn = self.land_share(inside)
         self.assertLess(reconstructed[0], 0.05)
         self.assertGreater(on_drawn[0], 0.8)

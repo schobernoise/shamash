@@ -26,6 +26,10 @@ LAYERS = ("plates", "motion", "continents")
 TEMP = "temp"
 
 
+def moved(done: int, total: int) -> None:
+    sh.logger.info("(%d/%d) Myr of crust moved", done, total)
+
+
 def tectonics_directory(directory: Path, body_id: str) -> Path:
     if sh.services.previews.previewed("tectonics"):
         return sh.services.previews.folder(directory, body_id, "tectonics")
@@ -220,7 +224,7 @@ class TectonicsService:
             )
         for body_id, end in prepared:
             folder = working_folder(directory, body_id)
-            orogen.reconstruction.build(folder, overwrite=True)
+            orogen.reconstruction.build(folder, overwrite=True, progress=moved)
             sh.services.snapshots.settle(directory, body_id, folder, end)
         return [body_id for body_id, _ in prepared]
 
@@ -433,6 +437,7 @@ class TectonicsService:
                     "radius": body.radius,
                     "duration": duration,
                     "step": float(timeline["step"]),
+                    "resolution": float(timeline["resolution"]),
                     "polar_limit": POLAR_LIMIT,
                     "reconstructed": "../reconstructed",
                     "next": "../next",

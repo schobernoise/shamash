@@ -14,18 +14,27 @@ AREA_EXPONENT = 0.5
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
 # al. 2016, https://doi.org/10.1111/cgf.12820 (their k, m and n = 1), solved
 # implicitly receiver-first as Braun & Willett 2013,
-# https://doi.org/10.1016/j.geomorph.2012.10.008, under uniform rain.
-def grown(base, uplift, grid, radius, seed, progress=None) -> numpy.ndarray:
+# https://doi.org/10.1016/j.geomorph.2012.10.008, under uniform rain. Where
+# the crust has a root (m of crust beyond normal), the rock cut away from it is
+# replaced by the share rebound rising from below (Airy isostasy).
+def grown(
+    base, uplift, grid, radius, seed, floor, root, rooting, rebound, progress=None
+) -> numpy.ndarray:
     random = numpy.random.default_rng(seed)
     area = numpy.broadcast_to(grid.cell_areas(radius), base.shape).ravel()
-    floor = base.ravel()
+    floor = floor.ravel()
     dt = STEP * 1e6
     steps = round(GROWTH / STEP)
     k = ERODIBILITY * (REFERENCE_RESOLUTION / grid.resolution) ** RESOLUTION_EXPONENT
     z = base.copy()
+    root = root.ravel().copy()
     for done in range(1, steps + 1):
         z = z + uplift * dt
-        z = eroded(z, floor, area, grid, radius, k * dt, random)
+        root += rooting.ravel() * dt
+        cut = z.ravel() - eroded(z, floor, area, grid, radius, k * dt, random).ravel()
+        used = numpy.minimum(numpy.maximum(cut, 0.0), root)
+        root -= used
+        z = (z.ravel() - cut + rebound * used).reshape(z.shape)
         if progress:
             progress(done, steps)
     return z

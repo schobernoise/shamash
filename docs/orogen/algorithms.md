@@ -13,12 +13,22 @@ but `reconstruct`, which writes into the phase:
   `reconstructed/{plates,continents}_<t>Ma.geojson` every `step` Myr and
   `next/`, the present made to tile the globe again (overlaps to the plate
   with more continent, gaps shared along mid-ocean ridges). ea's 19 plates,
-  21 snapshots: 4 s.
-- **`seafloor`**: seafloor age and depth at the present. Within each plate's
-  half of an opened ocean, age runs from 0 at the ridge to the phase's duration
-  at the plate's edge; ocean floor older than the phase is assumed `duration +
-  --initial-age` (60 Myr). Depth from age by GDH1 (Stein & Stein 1992).
-  Writes `seafloor_age.asc`, `seafloor_depth.asc`.
+  21 snapshots: 4 s. Then the crust (after Cortial et al. 2019): samples
+  spaced at the Tectonics resolution ride on their plates in 2 Myr steps.
+  Where one comes to lie on another plate, ocean goes down under continent and
+  older ocean under younger; continent against continent is a collision, and
+  the crust that goes under is added to the thickness of the crust it ran into
+  (up to 70 km, the rest shared out over the same plate's continent). Ground
+  no plate covers becomes new ocean that rides away with the plate beside it.
+  Thick crust thins back towards 35 km with an e-folding time of 50 Myr. The
+  crust at the end goes on with the next snapshot (`next/crust.npz`, read
+  from `seed/` there). Writes `crust/crust.asc` (1 continent, 0 ocean),
+  `ocean_age_myr.asc`, `thickness_km.asc` and `orogeny_age_myr.asc` (Myr
+  since the last collision). rc403's earth at 1°: 40 s, at 0.5°: 3 min.
+- **`seafloor`**: seafloor age and depth at the present, the ages from the
+  crust `reconstruct` moved (ocean of the first snapshot starts 60 Myr old).
+  Depth from age by GDH1 (Stein & Stein 1992). Writes `seafloor_age.asc`,
+  `seafloor_depth.asc`.
 - **`history`**: where the action was. On a fixed grid, the Myr each cell lay
   under two or more plates (convergence) and under none (divergence) over the
   phase. Writes `overlap_myr.asc`, `gap_myr.asc`.
@@ -34,11 +44,14 @@ but `reconstruct`, which writes into the phase:
   and transforms are cut directly. Writes `uplift_mm_yr.asc` and
   `depression.asc`.
 - **`dem`**: everything composed: continental lowlands rising inland, shelf
-  and slope down to the age-depth ocean floor, and fractal noise on the sphere,
-  then ranges grown for 20 Myr against the boundaries' uplift by the stream
-  power law (Cordonnier et al. 2016), so they get crests, spurs and valleys,
-  and the trenches and rifts cut in; uplift and depressions scaled by Earth's
-  gravity over `--gravity`, clipped to `--range`.
+  and slope down to the age-depth ocean floor, and fractal noise on the sphere;
+  land lifted where the crust was thicker than 35 km 20 Myr ago (Airy
+  isostasy, 0.15 m per m); then ranges grown for 20 Myr by the stream power
+  law (Cordonnier et al. 2016) against the boundaries' uplift and the crust's
+  thickening in those 20 Myr, so they get crests, spurs and valleys, where
+  eroding thick crust lowers the ground by only 15% of the rock cut away (the
+  root rises); then the trenches and rifts cut in; uplift and depressions
+  scaled by Earth's gravity over `--gravity`, clipped to `--range`.
   Writes `dem.png` (16-bit, `--range` spans black to white), `dem_8bit.png`
   (the same rounded away from sea level, for a drawing program to reproduce
   exactly) and `dem.json`,

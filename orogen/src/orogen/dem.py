@@ -2,7 +2,7 @@ import json
 
 import numpy
 
-from orogen import boundaries, growth, noise, orogeny, phase, seafloor
+from orogen import boundaries, crust, growth, noise, orogeny, phase, seafloor
 from orogen.grid import read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
@@ -23,14 +23,13 @@ COAST_REACH = 2500.0
 ROUGHNESS = 150.0
 
 
-def compose(
-    directory, grid, gravity, elevation_range, seed, initial_age, land, progress=None
-):
+def compose(directory, grid, gravity, elevation_range, seed, land, progress=None):
     settings = phase.settings(directory)
     radius_km = settings["radius"] / 1000
-    ages = seafloor.age(directory, grid, initial_age, land)
-    floor = -seafloor.depth(ages)
     on_land = grid.rasterise(land)
+    found = crust.on_grid(directory, grid)
+    ages = numpy.where(on_land, numpy.nan, found["age"])
+    floor = -seafloor.depth(ages)
 
     samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
     coast = coast_distance(land, grid, radius_km)
@@ -42,13 +41,26 @@ def compose(
     slope = numpy.clip((coast - width) / SLOPE_WIDTH, 0, 1)
     sea = shelf + slope * (floor - shelf)
     lighter = EARTH_GRAVITY / gravity
-    base = numpy.where(on_land, rise, sea) + lighter * ROUGHNESS * noise.on_sphere(
+    normal = numpy.where(on_land, rise, sea) + lighter * ROUGHNESS * noise.on_sphere(
         grid, seed
     )
+    root = numpy.where(on_land, found["then"] - crust.NORMAL_THICKNESS, 0.0)
+    root = lighter * 1000 * root
+    recent = numpy.where(on_land, found["thickness"] - found["then"], 0.0)
+    rooting = lighter * 1000 * numpy.maximum(recent, 0.0) / (growth.GROWTH * 1e6)
 
     uplift = orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed)
     ranges = growth.grown(
-        base, lighter * uplift, grid, settings["radius"], seed, progress
+        normal + crust.isostasy() * root,
+        lighter * uplift + crust.isostasy() * rooting,
+        grid,
+        settings["radius"],
+        seed,
+        normal,
+        root,
+        rooting,
+        1 - crust.isostasy(),
+        progress,
     )
     depression = lighter * orogeny.depression(samples, grid, radius_km)
     low, high = elevation_range
@@ -137,7 +149,6 @@ def build(
     gravity,
     elevation,
     seed,
-    initial_age=seafloor.INITIAL_AGE,
     asc=False,
     crs=None,
     area=None,
@@ -154,9 +165,7 @@ def build(
         if continents is None
         else phase.drawn_land(continents)
     )
-    heights = compose(
-        directory, grid, gravity, elevation, seed, initial_age, land, progress
-    )
+    heights = compose(directory, grid, gravity, elevation, seed, land, progress)
     grey = grid.png8_grey(heights, *elevation)
     if area is not None:
         weight = grid.area_weight(area, phase.settings(directory)["radius"])

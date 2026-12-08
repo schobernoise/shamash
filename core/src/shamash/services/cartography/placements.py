@@ -105,8 +105,10 @@ class Tectonics:
     )
     resolution: float = setting(
         1.0,
-        "Grid cell size of the generated plates. Generating Earth's takes about "
-        "1 s at 5°, 3 s at 1° and 47 s at 0.5°.",
+        "Grid cell size of the generated plates and of the crust that rides on "
+        "them. Generating Earth's plates takes about 1 s at 5°, 3 s at 1° and 47 s "
+        "at 0.5°; moving its crust through 200 Myr about 40 s at 1° and 3 min at "
+        "0.5°.",
         unit="°/cell",
         plausible=sh.utils.span(0.5, 5),
         presets=(0.5, 1.0, 2.0, 4.0, 5.0),
@@ -353,6 +355,7 @@ SECTION_SOURCES = {
     "tectonics": (
         sh.utils.sources.BIRD_2003,
         sh.utils.sources.GURNIS_1988,
+        sh.utils.sources.CORTIAL_2019,
         sh.utils.sources.PERLIN_2002,
     ),
     "terrain": (

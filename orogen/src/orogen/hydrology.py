@@ -176,7 +176,7 @@ def lake_features(kind, label, level, grid: Grid, radius: float) -> dict:
     wet, keys = wet[order], keys[order]
     bounds = numpy.flatnonzero(numpy.diff(keys)) + 1
     features = []
-    for cells in numpy.split(wet, bounds):
+    for cells in numpy.split(wet, bounds) if wet.size else []:
         shape = shapely.coverage_union_all(grid.cell_boxes(cells))
         features.append(
             {

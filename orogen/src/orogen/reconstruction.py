@@ -5,10 +5,10 @@ from pathlib import Path
 from shapely.geometry import MultiPolygon, mapping, shape
 from shapely.ops import unary_union
 
-from orogen import phase, ridges, rotation, tiling
+from orogen import crust, phase, ridges, rotation, tiling
 
 
-def build(directory: Path, overwrite: bool = False) -> None:
+def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     inputs = directory / "gplates"
     settings = phase.settings(directory)
     duration, step = settings["duration"], settings["step"]
@@ -74,6 +74,24 @@ def build(directory: Path, overwrite: bool = False) -> None:
     tiling.report("at 0 Ma", present_plates)
     following = (inputs / settings["next"]).resolve()
     following.mkdir(parents=True, exist_ok=True)
+    land = unary_union(
+        [
+            rotation.folded(shape(item["geometry"]).buffer(0))
+            for item in read(inputs / "continents.geojson")
+        ]
+    )
+    present_crust = crust.simulate(
+        directory,
+        [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
+        land,
+        poles,
+        progress,
+    )
+    crust.write(directory, present_crust, following)
+    print(
+        "crust moved in {:g} Myr steps; continental crust lost beyond {:g} km: "
+        "{:.2%}".format(crust.STEP, crust.THICKEST, present_crust["lost"])
+    )
     grown, merged, seafloor = ridges.next_state(
         present_plates, present_continents, polar_limit
     )

@@ -42,6 +42,9 @@ UPLAND_FREQUENCY = 6.0
 UPLAND_NOISE_SHARE = 0.5
 UPLAND_SHIFT = -0.2
 UPLAND_FLOOR = 0.5
+SAG_DEPTH = 500.0
+SAG_FROM = -0.2
+SAG_FULL = -1.2
 INTERIOR_RANGE_RATE = 1.2e-4
 INTERIOR_RANGE_FREQUENCY = 40.0
 
@@ -96,6 +99,7 @@ def compose(
     ) + interior_ranges(grid, seed, thick)
     report(4, 5, "uplift found")
     raised = numpy.where(on_land, lighter * uplands(directory, grid, seed), 0.0)
+    raised = numpy.maximum(raised, numpy.minimum(COAST_HEIGHT - normal, 0.0))
     report(5, 5, "uplands raised")
     ranges = growth.grown(
         normal + raised + crust.isostasy() * root,
@@ -137,9 +141,11 @@ def interior_ranges(grid, seed, thick) -> numpy.ndarray:
 
 
 # Dynamic topography: land lifted over the mantle's upwellings (Glisovic &
-# Forte 2019, https://doi.org/10.1073/pnas.1816188116, doming over plumes),
-# from the convection potential generated plates come from, standardised;
-# without one (drawn plates) from noise alone.
+# Forte 2019, https://doi.org/10.1073/pnas.1816188116, doming over plumes) and
+# drawn down over its downwellings, as the Congo basin by 400-600 m (Crosby,
+# Fishwick & White 2010, https://doi.org/10.1029/2009GC003014), from the
+# convection potential generated plates come from, standardised; without one
+# (drawn plates) from noise alone.
 def uplands(directory, grid, seed) -> numpy.ndarray:
     path = directory.parent / "convection" / "convection.asc"
     field = noise.on_sphere(grid, seed + 9000, octaves=4, frequency=UPLAND_FREQUENCY)
@@ -150,7 +156,9 @@ def uplands(directory, grid, seed) -> numpy.ndarray:
         field = UPLAND_NOISE_SHARE * field + (1 - UPLAND_NOISE_SHARE) * climate.sample(
             numpy.nan_to_num(potential), lon, lat
         )
-    return UPLAND_HEIGHT * numpy.clip(field + UPLAND_SHIFT, 0, 1)
+    lifted = UPLAND_HEIGHT * numpy.clip(field + UPLAND_SHIFT, 0, 1)
+    sunk = SAG_DEPTH * numpy.clip((SAG_FROM - field) / (SAG_FROM - SAG_FULL), 0, 1)
+    return lifted - sunk
 
 
 def displaced(grid, amplitude, seed) -> tuple:

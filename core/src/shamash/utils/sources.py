@@ -134,6 +134,12 @@ CORTIAL_2019 = source(
     "Procedural tectonic planets",
     "https://doi.org/10.1111/cgf.13614",
 )
+CROSBY_FISHWICK_WHITE_2010 = source(
+    "Crosby, Fishwick & White",
+    2010,
+    "Structure and evolution of the intracratonic Congo Basin",
+    "https://doi.org/10.1029/2009GC003014",
+)
 DAVY_LAGUE_2009 = source(
     "Davy & Lague", 2009, "", "https://doi.org/10.1029/2008JF001146"
 )

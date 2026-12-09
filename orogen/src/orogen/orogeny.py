@@ -17,9 +17,10 @@ UPLIFTS = {
 ISLAND_FREQUENCY = 20.0
 FOLD_WAVELENGTH = 60.0
 FOLD_CELLS = 4
-FOLD_AMPLITUDE = 0.6
-FOLD_WANDER = 0.5
+FOLD_AMPLITUDE = 0.8
+FOLD_WANDER = 1.0
 FOLD_FREQUENCY = 24.0
+FOLD_PATCH_FREQUENCY = 16.0
 SEGMENT_SPREAD = 0.5
 SEGMENT_FREQUENCY = 12.0
 
@@ -64,9 +65,18 @@ def folds(x, grid, radius_km, seed) -> numpy.ndarray:
     cell_km = radius_km * numpy.radians(grid.resolution)
     wavelength = max(FOLD_WAVELENGTH, FOLD_CELLS * cell_km)
     wander = FOLD_WANDER * wavelength * noise.on_sphere(
-        grid, seed + 6000, octaves=3, frequency=FOLD_FREQUENCY
+        grid, seed + 6000, octaves=4, frequency=FOLD_FREQUENCY
     )
-    return 1 + FOLD_AMPLITUDE * numpy.cos(2 * numpy.pi * (x + wander) / wavelength)
+    patches = numpy.clip(
+        0.5
+        + 0.5
+        * noise.on_sphere(grid, seed + 6500, octaves=3, frequency=FOLD_PATCH_FREQUENCY),
+        0,
+        1,
+    )
+    return 1 + FOLD_AMPLITUDE * patches * numpy.cos(
+        2 * numpy.pi * (x + wander) / wavelength
+    )
 
 
 def segments(grid, seed) -> numpy.ndarray:

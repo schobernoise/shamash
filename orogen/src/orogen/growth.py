@@ -14,9 +14,11 @@ PLATEAU_HEIGHT = 5000.0
 PLATEAU_RAMP = 1000.0
 PLATEAU_SMOOTHING = 50.0
 PLATEAU_SPREAD = 150.0
-PLATEAU_RELIEF = 1.0
+PLATEAU_RELIEF = 0.6
 ROCK_SPREAD = 0.7
 ROCK_FREQUENCY = 24.0
+PLATEAU_LOWEST = 0.6
+PLATEAU_FREQUENCY = 6.0
 
 
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
@@ -49,11 +51,12 @@ def grown(
         * (REFERENCE_RESOLUTION / grid.resolution) ** RESOLUTION_EXPONENT
         * strength(grid, seed).ravel()
     )
+    levels = plateau_levels(grid, seed)
     cell_km = radius / 1000 * numpy.radians(grid.resolution)
     z = base.copy()
     root = root.ravel().copy()
     for done in range(1, steps + 1):
-        z = z + levelled(z, uplift, plateau, cell_km) * dt
+        z = z + levelled(z, uplift, plateau * levels, cell_km) * dt
         root += rooting.ravel() * dt
         cut = z.ravel() - eroded(z, floor, area, grid, radius, k * dt, random).ravel()
         used = numpy.minimum(numpy.maximum(cut, 0.0), root)
@@ -77,6 +80,12 @@ def strength(grid, seed) -> numpy.ndarray:
 # widens into a flat plateau). The regional uplift is held back where the
 # ground, smoothed, nears the plateau height, and spread outwards; its folds
 # and segments stay, so ranges still rise on the plateau.
+def plateau_levels(grid, seed) -> numpy.ndarray:
+    field = noise.on_sphere(grid, seed + 8500, octaves=2, frequency=PLATEAU_FREQUENCY)
+    share = numpy.clip(0.5 + 0.5 * field, 0, 1)
+    return PLATEAU_LOWEST + (1 - PLATEAU_LOWEST) * share
+
+
 def levelled(z, uplift, plateau, cell_km) -> numpy.ndarray:
     smooth = max(1, round(PLATEAU_SMOOTHING / cell_km / 2))
     mean = box_mean(box_mean(z, smooth), smooth)

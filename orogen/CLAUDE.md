@@ -498,7 +498,11 @@ Fabian's request: compare our ranges with TropoPlate's and Earth's and refine th
 - **Crust thins faster** (`crust.THINNING` 25 Myr, was 50; question 26). The round blobs were the crust: collisions stack subducted crust onto the overriding plate wherever the plates overlapped, and over 200 Myr wide areas ended 57–69 km thick (5.8% of continental crust above 50 km, Earth's about 2%), which Airy lifts as round 3–4 km domes with radial valleys. Changes Tectonics, so a snapshot needs Tectonics again.
 - **Seen and set aside**: two more noise octaves on the plain (down to ~50 km at 0.1°) moved nothing: lowland relief was already Earth's (27 against 23 m); the short-scale spectral slope is dominated by mountain flanks.
 - **Measured** (`~/Dev/shamashtest/rc414`, rc410's world with Tectonics again, Terrain at 0.1°): land at 0–0.2 / 0.2–0.5 / 0.5–1 / 1–2 / 2–3 / 3–5 / above 5 km 27.6 / 31.7 / 21.0 / 14.5 / 2.4 / 2.4 / 0.4% (Earth 27.5 / 30.5 / 20.4 / 15.3 / 2.9 / 2.9 / 0.6, rc410 29.5 / 35.1 / 19.0 / 9.1 / 3.7 / 3.3 / 0.4); the largest area above 2 km 0.84 M km² (rc410 2.62, Earth 3.87); local relief at 1.5–3 km / above 3 km 368 / 530 m (rc410 351 / 408, Earth 212 / 224): narrow, fast ranges are steep. Terrain 490 s at 0.1° (360 before). Board: `~/Nextcloud/projekte/350 shamash/research/2026-12-09-rc6-ranges-earth-rc410-rc414.png`.
-- **Still open**: the ridges on plateaus are too regular (stripes); high ground still rougher than Earth's; high areas fewer than Earth's (221 against 616).
+- **The three left open, tackled in order** (Fabian, the same day; `~/Dev/shamashtest/rc415`, rc413's crust, Terrain at 0.1°; board `2026-12-09-rc6-ranges-earth-rc414-rc415.png`):
+  - *Stripes on plateaus*: the fold amplitude varies in patches from 0 to `FOLD_AMPLITUDE` 0.8 (`FOLD_PATCH_FREQUENCY` 16), `FOLD_WANDER` 1 wavelength over 4 octaves (was 0.5 over 3), and a plateau keeps `PLATEAU_RELIEF` 0.6 of the fold relief (was 1). The stripes are gone.
+  - *High ground rougher than Earth's*: on Earth a quarter of the ground above 2 km has a local relief under 150 m (plateaus), on rc414 4%. The plateau height now varies by region (`plateau_levels`: 0.6–1 × `PLATEAU_HEIGHT`, noise of frequency 6), so some plateaus level near 3 km, Altiplano-like. Relief above 3 km 530 → 405 m (Earth 224); at 1.5–3 km it stays 372 m (Earth 212), the flanks of the narrow ranges. Tried and dropped: hillslope diffusion in the growth (30–400 m²/yr smeared the ranges into soft blobs), a 300 km plateau spread (no change).
+  - *Fewer high areas*: at 0.25° the counts nearly agree (258 areas above 2 km against Earth's 294); the gap at 0.1° (209 against 616) is Earth's small isolated peaks, mostly volcanoes, which nothing here makes. What does differ: Earth's largest area above 2 km is 4.6× ours (Tibet) and more elongated (8.1 against 2.3). Not changed.
+  - Land bands at rc415: 27.6 / 31.6 / 21.0 / 14.5 / 2.5 / 2.6 / 0.2% (above 5 km 0.4 → 0.2, Earth 0.6). Terrain 493 s.
 
 ## Boundaries warped with the coast (2026-12-09, desktop 0.4.0-rc.5)
 
@@ -1508,7 +1512,7 @@ Constants:
 - `FASTEST_CLOSING`: mm/yr at which the uplift is full (Cortial's v0).
 - `UPLIFTS`: per uplifting kind, (m/yr at full closing, km of the peak from the boundary, km of the falloff's half-width in front of the peak, behind it).
 - `ISLAND_FREQUENCY`: frequency of the noise that breaks arcs into islands.
-- `FOLD_WAVELENGTH`, `FOLD_CELLS`, `FOLD_AMPLITUDE`, `FOLD_WANDER`, `FOLD_FREQUENCY`: km between folds (at least `FOLD_CELLS` cells), their relative amplitude, the wander noise in wavelengths and its frequency; `SEGMENT_SPREAD`, `SEGMENT_FREQUENCY`: the along-strike variation, exp(spread × noise).
+- `FOLD_WAVELENGTH`, `FOLD_CELLS`, `FOLD_AMPLITUDE`, `FOLD_WANDER`, `FOLD_FREQUENCY`, `FOLD_PATCH_FREQUENCY`: km between folds (at least `FOLD_CELLS` cells), their largest relative amplitude, the wander noise in wavelengths and its frequency, and the frequency of the noise that varies the amplitude from 0 to full; `SEGMENT_SPREAD`, `SEGMENT_FREQUENCY`: the along-strike variation, exp(spread × noise).
 
 Functions:
 
@@ -1561,12 +1565,12 @@ Constants:
 - `GROWTH`: Myr grown; `STEP`: Myr a step.
 - `ERODIBILITY`: k, 1/yr for A in m² and m 0.5 (Cordonnier et al. 2016), at `REFERENCE_RESOLUTION` degrees; scaled by (reference / resolution)^`RESOLUTION_EXPONENT`.
 - `AREA_EXPONENT`: m.
-- `PLATEAU_HEIGHT`, `PLATEAU_RAMP`, `PLATEAU_SMOOTHING`, `PLATEAU_SPREAD`, `PLATEAU_RELIEF`: m (on Earth), m, km, km and the share of the fold relief kept on a plateau; `ROCK_SPREAD`, `ROCK_FREQUENCY`: the erodibility noise.
+- `PLATEAU_HEIGHT`, `PLATEAU_RAMP`, `PLATEAU_SMOOTHING`, `PLATEAU_SPREAD`, `PLATEAU_RELIEF`: m (on Earth), m, km, km and the share of the fold relief kept on a plateau; `PLATEAU_LOWEST`, `PLATEAU_FREQUENCY`: the lowest plateau as a share of `PLATEAU_HEIGHT`, and the noise that varies it by region; `ROCK_SPREAD`, `ROCK_FREQUENCY`: the erodibility noise.
 
 Functions:
 
 - `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), the share of cut rock the root replaces and the plateau height (m, gravity-scaled by the caller); `progress(done, total)` after each step.
-- `levelled()`, `strength()`: the plateau levelling and the rock strength of *Mountain ranges refined*.
+- `levelled()`, `strength()`, `plateau_levels()`: the plateau levelling, the rock strength and the plateau height per cell (a share of `PLATEAU_HEIGHT`) of *Mountain ranges refined*.
 - `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor.
 
 ### `phase.py`

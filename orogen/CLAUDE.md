@@ -485,6 +485,14 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Boundaries warped with the coast (2026-12-09, desktop 0.4.0-rc.5)
+
+The Remap of the proposal's step 4, decided as questions 17–21 under rc.5 in Obsidian "2026-12-05 shamash 0.4 plan" (all a). An experiment first: `~/Dev/shamashtest/rc409`, rc408 with only Tectonics at 0.5° instead of 1°, made the sea floor finer but hardly changed the land (median 107 m, Tectonics 61 → 143 s); what showed on land were the plate outlines, generated on the 1° grid. So instead of simulating again (17a), the fields the plates give the DEM are displaced like the coast:
+
+- `dem.displaced` is the coast's displacement (the two noise fields of *Coast and lakes*), shared: `warped` asks whether the displaced point is land, `moved` samples a field there bilinearly (`climate.sample`). `compose` moves the crust's ages, thickness and `then`, the shelf width, the uplift and the depression (18a), so a trench stays along its warped coast and a root under its range.
+- Drawn continents warp nothing (19a): `at` is None and every field is as before. The plates, boundaries and `crust/` grids keep their simulated outlines; the warp lives in the DEM only (20a).
+- **rc408 → `~/Dev/shamashtest/rc410`** (21a; Tectonics 1°, Terrain 0.1°): land 29.8% → 29.7%, 2.2% of cells change between land and sea, land p99 5171 → 5034 m, Terrain 355 / 360 s. The straight rifts across continents and the straight trench lines are gone; ranges and arcs follow wavy lines; the crust's blocks on the sea floor are broken up. Image: `~/Nextcloud/projekte/350 shamash/research/2026-12-09-rc5-boundary-warp-rc408-rc410.png`.
+
 ## Coast and lakes (2026-12-08, desktop 0.4.0-rc.4)
 
 Step 4 of the proposal, the refine, decided as questions 1–7 under rc.4 in Obsidian "2026-12-05 shamash 0.4 plan" (1c: the coast now, the Remap later; the rest a) and the lakes question in the session (keep basins):
@@ -1141,7 +1149,7 @@ Constants:
 
 Functions:
 
-- `warped()`: the land raster with the coast displaced by two noise fields, `amplitude` degrees per standard deviation (see *Coast and lakes*).
+- `displaced()`: every cell centre moved by two noise fields, `amplitude` degrees per standard deviation (see *Coast and lakes*); `warped()`: the land raster at those points; `moved()`: a field sampled there (see *Boundaries warped with the coast*).
 - `coast_distance()`: km from each cell to the nearest shore cell (land beside sea) of the land raster; infinite beyond COAST_REACH.
 - `shelf_width()`: km of shelf per cell, `ACTIVE_SHELF_WIDTH` within `ACTIVE_REACH` of a subduction, arc or collision sample, `PASSIVE_SHELF_WIDTH` beyond twice it, linear between. `compose` classifies the boundaries before the base for it.
 - `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, relief.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).

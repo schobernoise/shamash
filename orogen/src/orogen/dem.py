@@ -5,6 +5,7 @@ import shapely
 
 from orogen import (
     boundaries,
+    climate,
     crust,
     growth,
     noise,
@@ -37,11 +38,22 @@ COAST_FREQUENCY = 8.0
 
 
 def compose(
-    directory, grid, gravity, elevation_range, seed, land, on_land, progress=None
+    directory,
+    grid,
+    gravity,
+    elevation_range,
+    seed,
+    land,
+    on_land,
+    progress=None,
+    at=None,
 ):
     settings = phase.settings(directory)
     radius_km = settings["radius"] / 1000
-    found = crust.on_grid(directory, grid)
+    found = {
+        name: moved(values, at)
+        for name, values in crust.on_grid(directory, grid).items()
+    }
     ages = numpy.where(on_land, numpy.nan, found["age"])
     floor = -seafloor.depth(ages)
 
@@ -50,7 +62,7 @@ def compose(
     rise = INTERIOR_HEIGHT - (INTERIOR_HEIGHT - COAST_HEIGHT) * numpy.exp(
         -coast / INTERIOR_SCALE
     )
-    width = shelf_width(samples, grid, radius_km)
+    width = moved(shelf_width(samples, grid, radius_km), at)
     shelf = -SHELF_DEPTH * numpy.minimum(coast / width, 1)
     slope = numpy.clip((coast - width) / SLOPE_WIDTH, 0, 1)
     sea = shelf + slope * (floor - shelf)
@@ -63,7 +75,10 @@ def compose(
     recent = numpy.where(on_land, found["thickness"] - found["then"], 0.0)
     rooting = lighter * 1000 * numpy.maximum(recent, 0.0) / (growth.GROWTH * 1e6)
 
-    uplift = orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed)
+    uplift = moved(
+        orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed),
+        at,
+    )
     ranges = growth.grown(
         normal + crust.isostasy() * root,
         lighter * uplift + crust.isostasy() * rooting,
@@ -76,12 +91,12 @@ def compose(
         1 - crust.isostasy(),
         progress,
     )
-    depression = lighter * orogeny.depression(samples, grid, radius_km)
+    depression = lighter * moved(orogeny.depression(samples, grid, radius_km), at)
     low, high = elevation_range
     return numpy.clip(ranges + depression, low, high)
 
 
-def warped(land, grid, amplitude, seed) -> numpy.ndarray:
+def displaced(grid, amplitude, seed) -> tuple:
     lon, lat = grid.centres()
     east, north = (
         amplitude
@@ -90,13 +105,21 @@ def warped(land, grid, amplitude, seed) -> numpy.ndarray:
         )
         for offset in (4000, 5000)
     )
-    shapely.prepare(land)
-    return shapely.contains_xy(
-        land,
+    return (
         (lon + east / numpy.maximum(numpy.cos(numpy.radians(lat)), 0.2) + 180) % 360
         - 180,
         numpy.clip(lat + north, -90, 90),
     )
+
+
+def warped(land, grid, amplitude, seed, at=None) -> numpy.ndarray:
+    lon, lat = displaced(grid, amplitude, seed) if at is None else at
+    shapely.prepare(land)
+    return shapely.contains_xy(land, lon, lat)
+
+
+def moved(field, at) -> numpy.ndarray:
+    return field if at is None else climate.sample(field, *at)
 
 
 def coast_distance(on_land, grid, radius_km) -> numpy.ndarray:
@@ -190,13 +213,14 @@ def build(
         if continents is None
         else phase.drawn_land(continents)
     )
-    on_land = (
-        warped(land, grid, float(phase.settings(directory)["resolution"]), seed)
+    at = (
+        displaced(grid, float(phase.settings(directory)["resolution"]), seed)
         if continents is None
-        else grid.rasterise(land)
+        else None
     )
+    on_land = grid.rasterise(land) if at is None else warped(land, grid, 0, seed, at)
     heights = compose(
-        directory, grid, gravity, elevation, seed, land, on_land, progress
+        directory, grid, gravity, elevation, seed, land, on_land, progress, at
     )
     grey = grid.png8_grey(heights, *elevation)
     if area is not None:

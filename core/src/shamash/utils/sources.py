@@ -98,6 +98,12 @@ BARNES_2021 = source(
 )
 BECK_2018 = source("Beck et al.", 2018, "", "https://doi.org/10.1038/sdata.2018.214")
 BIRD_2003 = source("Bird", 2003, "", "https://doi.org/10.1029/2001GC000252")
+BRAUN_YAMATO_2010 = source(
+    "Braun & Yamato",
+    2010,
+    "Structural evolution of a three-dimensional, finite-width crustal wedge",
+    "https://doi.org/10.1016/j.tecto.2009.08.032",
+)
 BRAUN_WILLETT_2013 = source(
     "Braun & Willett", 2013, "", "https://doi.org/10.1016/j.geomorph.2012.10.008"
 )
@@ -109,6 +115,12 @@ CORDONNIER_2016 = source(
     2016,
     "Large scale terrain generation from tectonic uplift and fluvial erosion",
     "https://doi.org/10.1111/cgf.12820",
+)
+CORDONNIER_2018 = source(
+    "Cordonnier, Cani, Benes, Braun & Galin",
+    2018,
+    "Sculpting mountains: interactive terrain modeling based on subsurface geology",
+    "https://doi.org/10.1109/TVCG.2017.2689022",
 )
 CORTIAL_2019 = source(
     "Cortial, Peytavie, Galin & Guérin",
@@ -137,6 +149,12 @@ FRYBERGER_DEAN_1979 = source(
 )
 FU_1981 = source("Fu", 1981, "Scientia Atmospherica Sinica 5, 23-31", "")
 GABAIX_1999 = source("Gabaix", 1999, "", "https://doi.org/10.1162/003355399556133")
+GLISOVIC_FORTE_2019 = source(
+    "Glišović & Forte",
+    2019,
+    "Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic",
+    "https://doi.org/10.1073/pnas.1816188116",
+)
 GURNIS_1988 = source("Gurnis", 1988, "", "https://doi.org/10.1038/332695a0")
 HARRIS_2014 = source(
     "Harris, Macmillan-Lawler, Rupp & Baker",

@@ -121,7 +121,7 @@ class Terrain:
         0.1,
         "Pixel size of the DEM. Climate, rivers and networks read this DEM, so "
         "a finer one makes them slower too. Earth's takes about 5 s at 1° and "
-        "6 min at 0.1°; 0.05° has four times the cells of 0.1°.",
+        "7.5 min at 0.1°; 0.05° has four times the cells of 0.1°.",
         unit="°/px",
         plausible=sh.utils.span(0.05, 1),
         presets=(0.05, 0.1, 0.2, 0.25, 0.5, 1.0),
@@ -365,6 +365,9 @@ SECTION_SOURCES = {
         sh.utils.sources.PERLIN_2002,
         sh.utils.sources.CORTIAL_2019,
         sh.utils.sources.CORDONNIER_2016,
+        sh.utils.sources.CORDONNIER_2018,
+        sh.utils.sources.BRAUN_YAMATO_2010,
+        sh.utils.sources.GLISOVIC_FORTE_2019,
         sh.utils.sources.BRAUN_WILLETT_2013,
     ),
     "climate": (

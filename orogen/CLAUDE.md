@@ -485,6 +485,21 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Mountain ranges refined (2026-12-09, desktop 0.4.0-rc.6)
+
+Fabian's request: compare our ranges with TropoPlate's and Earth's and refine them. Decided as questions 22–26 under rc.6 in Obsidian "2026-12-05 shamash 0.4 plan". The comparison used GMT's 5-arcminute `earth_relief` averaged to 0.1° (`~/Dev/shamashtest/reference/earth_0.1.bil`, Int16, heights × 2; the ETOPO download kept breaking off), land between 60° S and 60° N, area-weighted. The scratch scripts are not kept.
+
+- **What differed** (rc410): no plateaus, so the high ground was all slope (local relief above 1.5 km 1.7× Earth's) and the 1–2 km band two-thirds of Earth's; every range one crest with herringbone valleys; high ground in round blobs (187 areas above 2 km against Earth's 616).
+- **Narrower, asymmetric uplift** (`orogeny.UPLIFTS`: m/yr, peak, front, back km): collision 2.0e-3, 40, 80, 160 (was 1.5e-3, 500 km to each side), subduction 1.3e-3, 200, 120, 250, arc 2.5e-4, 150, 100, 100. `falloff` takes the front width before the peak and the back width behind it; collisions reach across the boundary, the other kinds only the overriding side. After Cordonnier et al. 2018 (ranges steep over the main fault).
+- **Folds and segments** (`orogeny.folds`, `segments`): each kind's uplift × (1 + 0.6 cos(2π (x + wander)/λ)), λ 60 km but at least 4 cells (so 111 km at 0.25°), the wander noise half a wavelength; the whole × exp(0.5 noise) along the boundaries. Cordonnier et al. 2018 sum folds of 3–15 km into the uplift; those are sub-grid here.
+- **Plateaus** (`growth.levelled`, every step): the regional uplift (smoothed over 50 km) fades where the ground smoothed over 50 km nears `PLATEAU_HEIGHT` 5000 m × Earth's gravity over the body's (a 1000 m ramp), and what is held back is spread over 150 km onto ground below it; the folds and segments (uplift minus its regional mean) stay, so ridges rise on the plateau. After Braun & Yamato 2010 (a wedge with basal creep widens into a flat plateau). Holding back all of it made smooth grey slabs (rc411).
+- **Rock strength** (`growth.strength`): the stream-power k × exp(0.7 noise).
+- **Uplands** (`dem.uplands`): dynamic topography, up to `UPLAND_HEIGHT` 2200 m × lighter on land, from half the convection potential (`<body>/tectonics/convection/convection.asc`, standardised; generated plates only) and half noise, where positive; it is added to the base and half of it to the floor erosion may not cut below. As an uplift rate it eroded away (the 1–2 km band 9.0 → 8.5% at 0.25°). After Glišović & Forte 2019.
+- **Crust thins faster** (`crust.THINNING` 25 Myr, was 50; question 26). The round blobs were the crust: collisions stack subducted crust onto the overriding plate wherever the plates overlapped, and over 200 Myr wide areas ended 57–69 km thick (5.8% of continental crust above 50 km, Earth's about 2%), which Airy lifts as round 3–4 km domes with radial valleys. Changes Tectonics, so a snapshot needs Tectonics again.
+- **Seen and set aside**: two more noise octaves on the plain (down to ~50 km at 0.1°) moved nothing: lowland relief was already Earth's (27 against 23 m); the short-scale spectral slope is dominated by mountain flanks.
+- **Measured** (`~/Dev/shamashtest/rc414`, rc410's world with Tectonics again, Terrain at 0.1°): land at 0–0.2 / 0.2–0.5 / 0.5–1 / 1–2 / 2–3 / 3–5 / above 5 km 27.6 / 31.7 / 21.0 / 14.5 / 2.4 / 2.4 / 0.4% (Earth 27.5 / 30.5 / 20.4 / 15.3 / 2.9 / 2.9 / 0.6, rc410 29.5 / 35.1 / 19.0 / 9.1 / 3.7 / 3.3 / 0.4); the largest area above 2 km 0.84 M km² (rc410 2.62, Earth 3.87); local relief at 1.5–3 km / above 3 km 368 / 530 m (rc410 351 / 408, Earth 212 / 224): narrow, fast ranges are steep. Terrain 490 s at 0.1° (360 before). Board: `~/Nextcloud/projekte/350 shamash/research/2026-12-09-rc6-ranges-earth-rc410-rc414.png`.
+- **Still open**: the ridges on plateaus are too regular (stripes); high ground still rougher than Earth's; high areas fewer than Earth's (221 against 616).
+
 ## Boundaries warped with the coast (2026-12-09, desktop 0.4.0-rc.5)
 
 The Remap of the proposal's step 4, decided as questions 17–21 under rc.5 in Obsidian "2026-12-05 shamash 0.4 plan" (all a). An experiment first: `~/Dev/shamashtest/rc409`, rc408 with only Tectonics at 0.5° instead of 1°, made the sea floor finer but hardly changed the land (median 107 m, Tectonics 61 → 143 s); what showed on land were the plate outlines, generated on the 1° grid. So instead of simulating again (17a), the fields the plates give the DEM are displaced like the coast:
@@ -507,7 +522,7 @@ Step 1 of the proposal in Obsidian "2026-12-08 shamash tectonics research": the 
 
 - **The plates stay as drawn** (1a): the samples only record; outlines, frames and next/ are as before. The coast still comes from the drawn continents (2a).
 - **Samples**: one per cell of an equal-area lattice at Tectonics' resolution (10a; core writes `resolution` into tectonics.json), 41 252 at 1°. Each keeps its home position in its plate's frame; a plate's samples are found by rotating a point into the plate's frame and looking up the lattice cell there (`owners`), which is exact. Binning moving samples back into fixed cells, as Cortial resample, left 27–36% of cells empty even inside rigid plates (two lattices aliasing), so that was not done.
-- **Every 2 Myr** (3a): a sample on another plate's live sample is an overlap. Ocean goes under continent, older ocean under younger; continent against continent is a collision, the plate with more continent at the start overriding, and the crust that goes under is added to the overriding sample (conserved, 12a), capped at 70 km, the rest shared over the same plate's continent within a widening radius (`spread`). Ground no plate covers becomes ocean of age 0 on the plate beside it and rides away with it (20a), so ages grow away from the ridges. Thick crust thins back with e-folding time 50 Myr (17a, 21a).
+- **Every 2 Myr** (3a): a sample on another plate's live sample is an overlap. Ocean goes under continent, older ocean under younger; continent against continent is a collision, the plate with more continent at the start overriding, and the crust that goes under is added to the overriding sample (conserved, 12a), capped at 70 km, the rest shared over the same plate's continent within a widening radius (`spread`). Ground no plate covers becomes ocean of age 0 on the plate beside it and rides away with it (20a), so ages grow away from the ridges. Thick crust thins back with e-folding time 50 Myr (17a, 21a; 25 Myr since rc.6, see *Mountain ranges refined*).
 - **Heights** (`dem.compose`, 11a, 18a, 19a): land stands on its crust of 20 Myr before the present (Airy, 0.15 m per m beyond 35 km); the last 20 Myr of thickening is uplift for `growth.grown`, on top of the boundaries' uplift (collisions included again, 18a). Erosion may cut down to the normal-crust base, but while a cell has a root, 85% of what is cut rises back. Ocean depth from the samples' ages.
 - **Across snapshots** (4a, 14a): `next/crust.npz` travels with next/ into the next snapshot's `seed/` (core's `next_snapshot` copies the folder); `start()` reads it by nearest sample, and the drawing decides the crust type.
 - **Measured** on rc402 and the fresh `~/Dev/shamashtest/rc403` (two snapshots):
@@ -1146,10 +1161,12 @@ Constants:
 - `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end by 288 km.
 - `ROUGHNESS`: m, standard deviation of the plain noise on the base (scaled by gravity), which also seeds the drainage the ranges grow from. The ridged mountain noise (`MOUNTAIN_ROUGHNESS`) went with the profiles on 2026-12-08.
 - `COAST_OCTAVES`, `COAST_FREQUENCY`: the coast warp's noise.
+- `UPLAND_HEIGHT`, `UPLAND_FREQUENCY`, `UPLAND_NOISE_SHARE`, `UPLAND_SHIFT`, `UPLAND_FLOOR`: m of the highest uplands on Earth, the noise frequency, the noise's share against the convection potential, a shift added before clipping to 0..1, and the share added to the floor.
 
 Functions:
 
 - `displaced()`: every cell centre moved by two noise fields, `amplitude` degrees per standard deviation (see *Coast and lakes*); `warped()`: the land raster at those points; `moved()`: a field sampled there (see *Boundaries warped with the coast*).
+- `uplands()`: m of dynamic topography per cell (see *Mountain ranges refined*).
 - `coast_distance()`: km from each cell to the nearest shore cell (land beside sea) of the land raster; infinite beyond COAST_REACH.
 - `shelf_width()`: km of shelf per cell, `ACTIVE_SHELF_WIDTH` within `ACTIVE_REACH` of a subduction, arc or collision sample, `PASSIVE_SHELF_WIDTH` beyond twice it, linear between. `compose` classifies the boundaries before the base for it.
 - `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, relief.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
@@ -1489,13 +1506,15 @@ Constants:
 - `REACH`: km beyond which no boundary is looked up.
 - `BLUR`: km of box blur, twice over, on the depressions: where the nearest sample switches to another line, the profiles meet in a straight seam.
 - `FASTEST_CLOSING`: mm/yr at which the uplift is full (Cortial's v0).
-- `UPLIFTS`: per uplifting kind, (m/yr at full closing, km of the peak from the boundary, km of the falloff's half-width).
+- `UPLIFTS`: per uplifting kind, (m/yr at full closing, km of the peak from the boundary, km of the falloff's half-width in front of the peak, behind it).
 - `ISLAND_FREQUENCY`: frequency of the noise that breaks arcs into islands.
+- `FOLD_WAVELENGTH`, `FOLD_CELLS`, `FOLD_AMPLITUDE`, `FOLD_WANDER`, `FOLD_FREQUENCY`: km between folds (at least `FOLD_CELLS` cells), their relative amplitude, the wander noise in wavelengths and its frequency; `SEGMENT_SPREAD`, `SEGMENT_FREQUENCY`: the along-strike variation, exp(spread × noise).
 
 Functions:
 
 - `uplift()`: m/yr per cell, the highest any kind gives.
-- `falloff()`: (1 − ((d − peak)/width)²)², about |x| for a peak at 0 (both sides), on the overriding side only otherwise.
+- `falloff()`: (1 − ((x − peak)/width)²)², the front width before the peak and the back width behind it; `uplift` passes only the overriding side for subduction and arcs.
+- `folds()`, `segments()`: the multipliers of *Mountain ranges refined*.
 - `islands()`: the arcs' multiplier, 1.6 × max(noise, 0).
 - `depression()`: metres, the deepest of the trench, rift and transform profiles, blurred.
 - `trench()`, `rift()`, `transform()`: the profiles across x.
@@ -1512,7 +1531,7 @@ Constants:
 - `NORMAL_THICKNESS`, `THICKEST`: km, the crust drawn continents start with and the most a collision stacks.
 - `CRUST_DENSITY`, `MANTLE_DENSITY`: kg/m³ for Airy isostasy.
 - `SPREAD_ROUNDS`: rounds of sharing crust beyond `THICKEST`, each a lattice spacing further; the last one reaches the whole plate.
-- `THINNING`: Myr, the e-folding time of thick crust back to `NORMAL_THICKNESS`.
+- `THINNING`: Myr, the e-folding time of thick crust back to `NORMAL_THICKNESS` (25 since rc.6).
 - `LABEL_PASSES`: lattice steps over which uncovered ground finds the plate beside it.
 - `FIELDS`: what `next/crust.npz` keeps per sample.
 
@@ -1542,10 +1561,12 @@ Constants:
 - `GROWTH`: Myr grown; `STEP`: Myr a step.
 - `ERODIBILITY`: k, 1/yr for A in m² and m 0.5 (Cordonnier et al. 2016), at `REFERENCE_RESOLUTION` degrees; scaled by (reference / resolution)^`RESOLUTION_EXPONENT`.
 - `AREA_EXPONENT`: m.
+- `PLATEAU_HEIGHT`, `PLATEAU_RAMP`, `PLATEAU_SMOOTHING`, `PLATEAU_SPREAD`, `PLATEAU_RELIEF`: m (on Earth), m, km, km and the share of the fold relief kept on a plateau; `ROCK_SPREAD`, `ROCK_FREQUENCY`: the erodibility noise.
 
 Functions:
 
-- `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), and the share of cut rock the root replaces; `progress(done, total)` after each step.
+- `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), the share of cut rock the root replaces and the plateau height (m, gravity-scaled by the caller); `progress(done, total)` after each step.
+- `levelled()`, `strength()`: the plateau levelling and the rock strength of *Mountain ranges refined*.
 - `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor.
 
 ### `phase.py`

@@ -4,7 +4,7 @@ The settings of the terrain layer, kept per body in its map.yml.
 
 | setting | default | unit | range | what it does |
 |---|---|---|---|---|
-| resolution | 0.1 | °/px | 0.05 – 1 | Pixel size of the DEM. Climate, rivers and networks read this DEM, so a finer one makes them slower too. Earth's takes about 5 s at 1° and 6 min at 0.1°; 0.05° has four times the cells of 0.1°. |
+| resolution | 0.1 | °/px | 0.05 – 1 | Pixel size of the DEM. Climate, rivers and networks read this DEM, so a finer one makes them slower too. Earth's takes about 5 s at 1° and 7.5 min at 0.1°; 0.05° has four times the cells of 0.1°. |
 | seed | 0 |  |  | Picks the noise that roughens the generated relief and the coast. Same seed, same mountains. |
 | area | 0 | fid |  | Only inside this area of the body's areas.gpkg; 0 is everywhere. |
 | continents | 0 |  | 0: reconstructed at 0 Ma; 1: drawn in continents.gpkg | Where the land comes from: the latest snapshot's continents at 0 Ma, or your own drawing in the body's continents.gpkg. Mountains still rise where the reconstructed plates converge. |
@@ -18,4 +18,7 @@ The settings of the terrain layer, kept per body in its map.yml.
 - [Perlin (2002)](https://doi.org/10.1145/566654.566636)
 - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
 - [Cordonnier et al. (2016), *Large scale terrain generation from tectonic uplift and fluvial erosion*](https://doi.org/10.1111/cgf.12820)
+- [Cordonnier, Cani, Benes, Braun & Galin (2018), *Sculpting mountains: interactive terrain modeling based on subsurface geology*](https://doi.org/10.1109/TVCG.2017.2689022)
+- [Braun & Yamato (2010), *Structural evolution of a three-dimensional, finite-width crustal wedge*](https://doi.org/10.1016/j.tecto.2009.08.032)
+- [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
 - [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)

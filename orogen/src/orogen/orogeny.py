@@ -10,11 +10,18 @@ BLUR = 50.0
 FASTEST_CLOSING = 100.0
 
 UPLIFTS = {
-    "collision": (1.5e-3, 0.0, 500.0),
-    "subduction": (1.0e-3, 200.0, 300.0),
-    "arc": (2.5e-4, 150.0, 150.0),
+    "collision": (2.0e-3, 40.0, 80.0, 160.0),
+    "subduction": (1.3e-3, 200.0, 120.0, 250.0),
+    "arc": (2.5e-4, 150.0, 100.0, 100.0),
 }
 ISLAND_FREQUENCY = 20.0
+FOLD_WAVELENGTH = 60.0
+FOLD_CELLS = 4
+FOLD_AMPLITUDE = 0.6
+FOLD_WANDER = 0.5
+FOLD_FREQUENCY = 24.0
+SEGMENT_SPREAD = 0.5
+SEGMENT_FREQUENCY = 12.0
 
 
 def trench(x):
@@ -41,24 +48,48 @@ DEPRESSIONS = {
 
 # Uplift after Cortial, Peytavie, Galin & Guérin 2019,
 # https://doi.org/10.1111/cgf.13614: u0 f(d) g(v), g = v / v0 with their v0.
-# u0 is per kind here, and f is their compact (1 - (d/r)^2)^2 about a peak.
-def falloff(x, peak, width):
-    d = numpy.abs(x) if peak == 0 else numpy.where(x > 0, x, numpy.inf)
-    return numpy.clip(1 - ((d - peak) / width) ** 2, 0, 1) ** 2
+# u0 is per kind here, and f is their compact (1 - (d/r)^2)^2 about a peak,
+# steeper towards the boundary than behind it: Cordonnier, Cani, Benes, Braun
+# & Galin 2018, https://doi.org/10.1109/TVCG.2017.2689022, a range is
+# asymmetric, its front over the main fault.
+def falloff(x, peak, front, back):
+    d = x - peak
+    width = numpy.where(d < 0, front, back)
+    return numpy.clip(1 - (d / width) ** 2, 0, 1) ** 2
+
+
+# Folds as Cordonnier et al. 2018: the uplift varies sinusoidally along lines
+# parallel to the boundary, a wavelength apart.
+def folds(x, grid, radius_km, seed) -> numpy.ndarray:
+    cell_km = radius_km * numpy.radians(grid.resolution)
+    wavelength = max(FOLD_WAVELENGTH, FOLD_CELLS * cell_km)
+    wander = FOLD_WANDER * wavelength * noise.on_sphere(
+        grid, seed + 6000, octaves=3, frequency=FOLD_FREQUENCY
+    )
+    return 1 + FOLD_AMPLITUDE * numpy.cos(2 * numpy.pi * (x + wander) / wavelength)
+
+
+def segments(grid, seed) -> numpy.ndarray:
+    return numpy.exp(
+        SEGMENT_SPREAD
+        * noise.on_sphere(grid, seed + 7000, octaves=3, frequency=SEGMENT_FREQUENCY)
+    )
 
 
 def uplift(samples, grid, radius_km, duration, seed) -> numpy.ndarray:
     rate = numpy.zeros((grid.height, grid.width))
-    for kind, (fastest, peak, width) in UPLIFTS.items():
+    for kind, (fastest, peak, front, back) in UPLIFTS.items():
         x, shortening = nearest([s for s in samples if s.kind == kind], grid, radius_km)
         closing = numpy.minimum(shortening / duration / FASTEST_CLOSING, 1)
-        shaped = (
-            fastest * closing * falloff(numpy.nan_to_num(x, nan=numpy.inf), peak, width)
-        )
+        across = numpy.nan_to_num(x, nan=-numpy.inf)
+        if kind != "collision":
+            across = numpy.where(across > 0, across, -numpy.inf)
+        shaped = fastest * closing * falloff(across, peak, front, back)
+        shaped *= folds(numpy.nan_to_num(x), grid, radius_km, seed)
         if kind == "arc":
             shaped *= islands(grid, seed)
         rate = numpy.maximum(rate, shaped)
-    return rate
+    return rate * segments(grid, seed)
 
 
 def islands(grid, seed) -> numpy.ndarray:

@@ -1,7 +1,8 @@
 import numpy
 
-from orogen import depressions, drainage
+from orogen import depressions, drainage, noise
 from orogen.erosion import receiver_distance
+from orogen.grid import box_mean
 
 GROWTH = 20.0
 STEP = 1.0
@@ -9,6 +10,13 @@ ERODIBILITY = 5.61e-7
 REFERENCE_RESOLUTION = 0.5
 RESOLUTION_EXPONENT = 0.25
 AREA_EXPONENT = 0.5
+PLATEAU_HEIGHT = 5000.0
+PLATEAU_RAMP = 1000.0
+PLATEAU_SMOOTHING = 50.0
+PLATEAU_SPREAD = 150.0
+PLATEAU_RELIEF = 1.0
+ROCK_SPREAD = 0.7
+ROCK_FREQUENCY = 24.0
 
 
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
@@ -19,18 +27,33 @@ AREA_EXPONENT = 0.5
 # replaced by the share rebound rising from below (Airy isostasy). Closed
 # basins are routed across but neither eroded nor filled, so lakes can stay.
 def grown(
-    base, uplift, grid, radius, seed, floor, root, rooting, rebound, progress=None
+    base,
+    uplift,
+    grid,
+    radius,
+    seed,
+    floor,
+    root,
+    rooting,
+    rebound,
+    plateau,
+    progress=None,
 ) -> numpy.ndarray:
     random = numpy.random.default_rng(seed)
     area = numpy.broadcast_to(grid.cell_areas(radius), base.shape).ravel()
     floor = floor.ravel()
     dt = STEP * 1e6
     steps = round(GROWTH / STEP)
-    k = ERODIBILITY * (REFERENCE_RESOLUTION / grid.resolution) ** RESOLUTION_EXPONENT
+    k = (
+        ERODIBILITY
+        * (REFERENCE_RESOLUTION / grid.resolution) ** RESOLUTION_EXPONENT
+        * strength(grid, seed).ravel()
+    )
+    cell_km = radius / 1000 * numpy.radians(grid.resolution)
     z = base.copy()
     root = root.ravel().copy()
     for done in range(1, steps + 1):
-        z = z + uplift * dt
+        z = z + levelled(z, uplift, plateau, cell_km) * dt
         root += rooting.ravel() * dt
         cut = z.ravel() - eroded(z, floor, area, grid, radius, k * dt, random).ravel()
         used = numpy.minimum(numpy.maximum(cut, 0.0), root)
@@ -39,6 +62,30 @@ def grown(
         if progress:
             progress(done, steps)
     return z
+
+
+def strength(grid, seed) -> numpy.ndarray:
+    return numpy.exp(
+        ROCK_SPREAD
+        * noise.on_sphere(grid, seed + 8000, octaves=4, frequency=ROCK_FREQUENCY)
+    )
+
+
+# A thickened crust cannot stand higher than its strength allows; it spreads
+# into a plateau instead (Braun & Yamato 2010,
+# https://doi.org/10.1016/j.tecto.2009.08.032: with basal creep the wedge
+# widens into a flat plateau). The regional uplift is held back where the
+# ground, smoothed, nears the plateau height, and spread outwards; its folds
+# and segments stay, so ranges still rise on the plateau.
+def levelled(z, uplift, plateau, cell_km) -> numpy.ndarray:
+    smooth = max(1, round(PLATEAU_SMOOTHING / cell_km / 2))
+    mean = box_mean(box_mean(z, smooth), smooth)
+    room = numpy.clip((plateau - mean) / PLATEAU_RAMP, 0, 1)
+    spread = max(1, round(PLATEAU_SPREAD / cell_km / 2))
+    regional = box_mean(box_mean(uplift, smooth), smooth)
+    kept = regional * room + (uplift - regional) * (room + PLATEAU_RELIEF * (1 - room))
+    moved = box_mean(box_mean(regional * (1 - room), spread), spread)
+    return kept + moved * (mean < plateau)
 
 
 def eroded(z, floor, area, grid, radius, k_dt, random) -> numpy.ndarray:

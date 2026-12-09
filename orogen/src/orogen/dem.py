@@ -14,7 +14,7 @@ from orogen import (
     relief,
     seafloor,
 )
-from orogen.grid import read_png8, read_png16
+from orogen.grid import read_asc, read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
 
@@ -35,6 +35,11 @@ ROUGHNESS = 150.0
 
 COAST_OCTAVES = 6
 COAST_FREQUENCY = 8.0
+UPLAND_HEIGHT = 2200.0
+UPLAND_FREQUENCY = 6.0
+UPLAND_NOISE_SHARE = 0.5
+UPLAND_SHIFT = 0.0
+UPLAND_FLOOR = 0.5
 
 
 def compose(
@@ -79,21 +84,40 @@ def compose(
         orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed),
         at,
     )
+    raised = numpy.where(on_land, lighter * uplands(directory, grid, seed), 0.0)
     ranges = growth.grown(
-        normal + crust.isostasy() * root,
+        normal + raised + crust.isostasy() * root,
         lighter * uplift + crust.isostasy() * rooting,
         grid,
         settings["radius"],
         seed,
-        normal,
+        normal + UPLAND_FLOOR * raised,
         root,
         rooting,
         1 - crust.isostasy(),
+        lighter * growth.PLATEAU_HEIGHT,
         progress,
     )
     depression = lighter * moved(orogeny.depression(samples, grid, radius_km), at)
     low, high = elevation_range
     return numpy.clip(ranges + depression, low, high)
+
+
+# Dynamic topography: land lifted over the mantle's upwellings (Glisovic &
+# Forte 2019, https://doi.org/10.1073/pnas.1816188116, doming over plumes),
+# from the convection potential generated plates come from, standardised;
+# without one (drawn plates) from noise alone.
+def uplands(directory, grid, seed) -> numpy.ndarray:
+    path = directory.parent / "convection" / "convection.asc"
+    field = noise.on_sphere(grid, seed + 9000, octaves=4, frequency=UPLAND_FREQUENCY)
+    if path.exists():
+        potential, _ = read_asc(path)
+        potential = (potential - numpy.nanmean(potential)) / numpy.nanstd(potential)
+        lon, lat = grid.centres()
+        field = UPLAND_NOISE_SHARE * field + (1 - UPLAND_NOISE_SHARE) * climate.sample(
+            numpy.nan_to_num(potential), lon, lat
+        )
+    return UPLAND_HEIGHT * numpy.clip(field + UPLAND_SHIFT, 0, 1)
 
 
 def displaced(grid, amplitude, seed) -> tuple:

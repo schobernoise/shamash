@@ -10,7 +10,7 @@ THICKEST = 70.0
 CRUST_DENSITY = 2800.0
 MANTLE_DENSITY = 3300.0
 SPREAD_ROUNDS = 20
-THINNING = 50.0
+THINNING = 25.0
 LABEL_PASSES = 5
 
 FIELDS = ("lon", "lat", "continental", "age", "thickness", "then", "orogeny_age")

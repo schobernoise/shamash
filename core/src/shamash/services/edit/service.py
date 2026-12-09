@@ -26,13 +26,17 @@ class EditService:
         if unknown:
             raise sh.core.exceptions.UnknownFieldError(cls.__name__, unknown, settable)
         fields = {f.name: f for f in dataclasses.fields(cls)}
+        resolved = {}
         for name, answer in values.items():
             field = fields[name]
             context = (cls.__name__, entity_id, name)
             if answer == "" and field.default is None:
-                setattr(entity, name, None)
+                resolved[name] = None
             else:
-                setattr(entity, name, sh.services.coerce(field, answer, context))
+                resolved[name] = sh.services.coerce(field, answer, context)
+        sh.services.check_placement(dataclasses.replace(entity, **resolved))
+        for name, value in resolved.items():
+            setattr(entity, name, value)
 
     def rename(self, entity_id: str, new_id: str) -> None:
         entity = sh.god.summons(entity_id)

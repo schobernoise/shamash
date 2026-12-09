@@ -28,6 +28,7 @@ _EXPORTS = {
     "TectonicsService": ("shamash.services.tectonics.service", "TectonicsService"),
     "TerrainService": ("shamash.services.terrain.service", "TerrainService"),
     "check_parent": ("shamash.services.create.service", "check_parent"),
+    "check_placement": ("shamash.services.create.service", "check_placement"),
     "coerce": ("shamash.services.create.service", "coerce"),
     "legal_parent_types": ("shamash.services.create.service", "legal_parent_types"),
     "refuse_to_ask": ("shamash.services.interaction.service", "refuse_to_ask"),
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
     from shamash.services.create.service import (
         CreateService,
         check_parent,
+        check_placement,
         coerce,
         legal_parent_types,
     )
@@ -128,6 +130,7 @@ __all__ = [
     "Worldloader",
     "cartography",
     "check_parent",
+    "check_placement",
     "formats",
     "refuse_to_ask",
     "photoshop",

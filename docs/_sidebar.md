@@ -132,6 +132,39 @@
   - [v_apoapsis](properties/Orbit/v_apoapsis.md)
   - [v_periapsis](properties/Orbit/v_periapsis.md)
 
+- AsteroidBelt
+  - [description](properties/AsteroidBelt/description.md)
+  - [name](properties/AsteroidBelt/name.md)
+  - [parent_star](properties/AsteroidBelt/parent_star.md)
+  - [inner_edge](properties/AsteroidBelt/inner_edge.md)
+  - [outer_edge](properties/AsteroidBelt/outer_edge.md)
+
+- Asteroid
+  - [density](properties/Asteroid/density.md)
+  - [description](properties/Asteroid/description.md)
+  - [eccentricity](properties/Asteroid/eccentricity.md)
+  - [name](properties/Asteroid/name.md)
+  - [parent_asteroid_belt](properties/Asteroid/parent_asteroid_belt.md)
+  - [radius](properties/Asteroid/radius.md)
+  - [semi_major_axis](properties/Asteroid/semi_major_axis.md)
+  - [aphelion_distance](properties/Asteroid/aphelion_distance.md)
+  - [in_belt](properties/Asteroid/in_belt.md)
+  - [mass](properties/Asteroid/mass.md)
+  - [orbital_period](properties/Asteroid/orbital_period.md)
+  - [perihelion_distance](properties/Asteroid/perihelion_distance.md)
+
+- Comet
+  - [description](properties/Comet/description.md)
+  - [eccentricity](properties/Comet/eccentricity.md)
+  - [name](properties/Comet/name.md)
+  - [parent_star](properties/Comet/parent_star.md)
+  - [perihelion](properties/Comet/perihelion.md)
+  - [perihelion_time](properties/Comet/perihelion_time.md)
+  - [nucleus_radius](properties/Comet/nucleus_radius.md)
+  - [aphelion_distance](properties/Comet/aphelion_distance.md)
+  - [orbital_period](properties/Comet/orbital_period.md)
+  - [semi_major_axis](properties/Comet/semi_major_axis.md)
+
 - Atmosphere
   - [atm_composition](properties/Atmosphere/atm_composition.md)
   - [atmospheric_pressure](properties/Atmosphere/atmospheric_pressure.md)

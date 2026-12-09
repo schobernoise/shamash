@@ -8,6 +8,264 @@
  */
 
 export const ENTITY_SCHEMA = {
+  "Asteroid": {
+    "fields": [
+      {
+        "name": "name",
+        "required": false,
+        "description": "A human-readable label, shown alongside the id in the app. Optional -- the id is what other entities actually reference.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "description",
+        "required": false,
+        "description": "Free-text notes about this entity. Not read by any calculation.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "parent_asteroid_belt",
+        "required": true,
+        "description": "Id of the AsteroidBelt this asteroid circles in.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": [
+          "AsteroidBelt"
+        ]
+      },
+      {
+        "name": "semi_major_axis",
+        "required": true,
+        "description": "Average distance from the star, in ASol. Must lie between the belt's edges.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "eccentricity",
+        "required": false,
+        "description": "How elliptical the orbit is, 0 a circle.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": {
+          "low": 0,
+          "high": 0.4,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "radius",
+        "required": false,
+        "description": "Mean radius, in km. Ceres, the largest: 470 km.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "km",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
+        "span": {
+          "low": 1,
+          "high": 470,
+          "scale": "log",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "density",
+        "required": false,
+        "description": "Mean density, in kg/m³. Rubble piles near 2000, metal-rich asteroids up to about 7500.",
+        "dimension": "density",
+        "si_unit": "kg/m³",
+        "export_unit": "kg/m³",
+        "units": [
+          "kg/m³",
+          "g/cm³"
+        ],
+        "span": {
+          "low": 1000,
+          "high": 7500,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      }
+    ],
+    "computed": [
+      {
+        "name": "aphelion_distance",
+        "description": "Farthest distance from the star.",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "in_belt",
+        "description": "Whether the semi-major axis lies between the belt's edges. False when the belt moved after the asteroid was placed (its gas giant changed).",
+        "sources": [],
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "mass",
+        "description": "Mass of a uniform sphere of the radius and density.",
+        "sources": [],
+        "dimension": "mass",
+        "si_unit": "kg",
+        "export_unit": "kg",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "orbital_period",
+        "description": "Time for one orbit around the star (Kepler's third law).",
+        "sources": [],
+        "dimension": "time",
+        "si_unit": "s",
+        "export_unit": "year",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "perihelion_distance",
+        "description": "Closest distance to the star.",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "span": null,
+        "band": null
+      }
+    ],
+    "references": []
+  },
+  "AsteroidBelt": {
+    "fields": [
+      {
+        "name": "name",
+        "required": false,
+        "description": "A human-readable label, shown alongside the id in the app. Optional -- the id is what other entities actually reference.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "description",
+        "required": false,
+        "description": "Free-text notes about this entity. Not read by any calculation.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "parent_star",
+        "required": true,
+        "description": "Id of the Star whose belt this is. A star has one belt, and only with a gas giant: its edges are the innermost giant's 4:1 and 2:1 resonances.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": [
+          "Star"
+        ]
+      }
+    ],
+    "computed": [
+      {
+        "name": "inner_edge",
+        "description": "The belt's inner edge, at the innermost gas giant's 4:1 resonance. Sol: 2.06 AU.",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "outer_edge",
+        "description": "The belt's outer edge, at the innermost gas giant's 2:1 resonance. Sol: 3.28 AU.",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "span": null,
+        "band": null
+      }
+    ],
+    "references": []
+  },
   "Atmosphere": {
     "fields": [
       {
@@ -54,7 +312,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "atm_composition",
         "required": true,
-        "description": "Species percentages (not fractions), e.g. {o_2: 20.95, co_2: 0.04, ar: 0.93, water_vapor: 0.4}. N2 is not listed here -- it's whatever percentage the rest leaves over (see nitrogen). Keys must be known to naturedynamics.constants.MOLAR_MASSES.",
+        "description": "Species percentages (not fractions), e.g. {o_2: 20.95, co_2: 0.04, ar: 0.93, water_vapor: 0.4}. N2 is not listed here -- it's whatever percentage the rest leaves over (see nitrogen). Keys must be known to naturedynamics.constants.MOLAR_MASSES, in any case.",
         "dimension": null,
         "si_unit": null,
         "export_unit": null,
@@ -123,7 +381,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "infrared_optical_depth",
-        "description": "Grey infrared optical depth of the column, summed over water vapour and CO2 from their partial pressures, after Pujol & North 2003. Methane and the other gases are left out. Earth: 0.571.",
+        "description": "Grey infrared optical depth of the column, summed over water vapour, CO2 and methane from their partial pressures, after Pujol & North 2003; methane's opacity is calibrated to Etminan et al. 2016. The other gases are left out. Earth: 0.571.",
         "sources": [
           {
             "authors": "Pujol & North",
@@ -136,6 +394,12 @@ export const ENTITY_SCHEMA = {
             "year": 2023,
             "title": "Redox state and interior structure control on the long-term habitability of stagnant-lid planets",
             "link": "https://arxiv.org/abs/2301.03466"
+          },
+          {
+            "authors": "Etminan et al.",
+            "year": 2016,
+            "title": "Radiative forcing of carbon dioxide, methane, and nitrous oxide: a significant revision of the methane radiative forcing",
+            "link": "https://doi.org/10.1002/2016GL071930"
           }
         ],
         "dimension": null,
@@ -247,6 +511,8 @@ export const ENTITY_SCHEMA = {
         "choices": null,
         "presets": null,
         "parents": [
+          "AsteroidBelt",
+          "Comet",
           "Planet"
         ]
       },
@@ -356,6 +622,182 @@ export const ENTITY_SCHEMA = {
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "nm",
+        "span": null,
+        "band": null
+      }
+    ],
+    "references": []
+  },
+  "Comet": {
+    "fields": [
+      {
+        "name": "name",
+        "required": false,
+        "description": "A human-readable label, shown alongside the id in the app. Optional -- the id is what other entities actually reference.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "description",
+        "required": false,
+        "description": "Free-text notes about this entity. Not read by any calculation.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "parent_star",
+        "required": true,
+        "description": "Id of the Star the comet circles. Listed in the star's asteroid belt when it has one, else in the Solar system lens.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": [
+          "Star"
+        ]
+      },
+      {
+        "name": "perihelion",
+        "required": false,
+        "description": "Closest distance to the star, in ASol. Halley: 0.586 AU.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
+        "span": {
+          "low": 0.005,
+          "high": 40,
+          "scale": "log",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "eccentricity",
+        "required": false,
+        "description": "How elliptical the orbit is; below 1, so the comet returns. Halley: 0.967.",
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "units": null,
+        "span": {
+          "low": 0.3,
+          "high": 0.999,
+          "scale": "linear",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "perihelion_time",
+        "required": false,
+        "description": "When the comet first passes perihelion, in years after the star's formation; it returns every orbital_period after.",
+        "dimension": "time",
+        "si_unit": "s",
+        "export_unit": "year",
+        "units": [
+          "s",
+          "min",
+          "h",
+          "day",
+          "year",
+          "kyr",
+          "Myr",
+          "Gyr"
+        ],
+        "span": null,
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
+        "name": "nucleus_radius",
+        "required": false,
+        "description": "Radius of the nucleus, in km. Halley: about 5.5 km.",
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "km",
+        "units": [
+          "m",
+          "km",
+          "RMoon",
+          "REarth",
+          "RSol",
+          "ASol",
+          "ly",
+          "pc",
+          "kpc",
+          "Mpc"
+        ],
+        "span": {
+          "low": 0.5,
+          "high": 30,
+          "scale": "log",
+          "plausible": true
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      }
+    ],
+    "computed": [
+      {
+        "name": "aphelion_distance",
+        "description": "Farthest distance from the star. Halley: 35 AU.",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "orbital_period",
+        "description": "Time between returns (Kepler's third law). Halley: 76 years.",
+        "sources": [],
+        "dimension": "time",
+        "si_unit": "s",
+        "export_unit": "year",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "semi_major_axis",
+        "description": "Half the long axis of the orbit: perihelion / (1 - e).",
+        "sources": [],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "ASol",
         "span": null,
         "band": null
       }
@@ -747,9 +1189,9 @@ export const ENTITY_SCHEMA = {
         "description": "The auroral oval's (equatorward, poleward) edges in magnetic latitude, around both magnetic poles. The poleward edge is the last closed dipole field line, which crosses the equator at the magnetopause; the oval is a fixed 5° wide (Artifexian's 3-6°). Earth: 66.1-71.1° against an observed ~67° at midnight to ~76° at noon. Null for an unshielded body.",
         "sources": [
           {
-            "authors": "arXiv:2511.16370",
+            "authors": "arXiv:2511.16370, read from its abstract only",
             "year": 2025,
-            "title": "Read from its abstract only",
+            "title": "",
             "link": "https://arxiv.org/abs/2511.16370"
           }
         ],
@@ -1010,6 +1452,8 @@ export const ENTITY_SCHEMA = {
         "choices": null,
         "presets": null,
         "parents": [
+          "Asteroid",
+          "Comet",
           "Orbit"
         ]
       },
@@ -1392,6 +1836,7 @@ export const ENTITY_SCHEMA = {
         "choices": null,
         "presets": null,
         "parents": [
+          "Asteroid",
           "Galaxy",
           "Moon",
           "Planet",
@@ -1756,6 +2201,8 @@ export const ENTITY_SCHEMA = {
         "choices": null,
         "presets": null,
         "parents": [
+          "Asteroid",
+          "Comet",
           "Orbit"
         ]
       },
@@ -2848,7 +3295,7 @@ export const ENTITY_SCHEMA = {
 export type EntityType = keyof typeof ENTITY_SCHEMA;
 
 /** Every loadable type, in a stable order for tab and menu rendering. */
-export const ENTITY_TYPES = ["Atmosphere", "Biosphere", "Galaxy", "Magnetosphere", "Moon", "Orbit", "Planet", "Star", "Tectonics"] as const;
+export const ENTITY_TYPES = ["Asteroid", "AsteroidBelt", "Atmosphere", "Biosphere", "Comet", "Galaxy", "Magnetosphere", "Moon", "Orbit", "Planet", "Star", "Tectonics"] as const;
 
 /** The names a request may set on this type. */
 export type FieldName<T extends EntityType> =

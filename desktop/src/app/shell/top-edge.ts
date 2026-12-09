@@ -27,7 +27,7 @@ interface Placement {
 }
 
 const LATEST_NOTES = 4;
-const SIZES = { star: 16, planet: 11, moon: 6 };
+const SIZES = { star: 16, planet: 11, moon: 6, belt: 14 };
 const SYSTEM_LENSES = [
   { id: "neighborhood", name: "Stellar neighborhood", ready: true },
   { id: "galaxy", name: "Galaxy", ready: true },
@@ -112,9 +112,9 @@ const COPIED_MS = 1500;
           @if (menu() === "bodies") {
             <div class="sh-menu" role="menu">
               @for (o of objects(); track o.entity.id) {
-                @if (!(mode() === "phi" && o.kind === "star")) {
+                @if (!(mode() === "phi" && (o.kind === "star" || o.kind === "belt"))) {
                   <button role="menuitem" class="body-item" [class.moon]="o.kind === 'moon'" [attr.aria-checked]="o.entity.id === bodyId()" (click)="pickBody(o)">
-                    <span class="sh-body" [class.star]="o.kind === 'star'"><span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span></span>{{ o.name }}
+                    <span class="sh-body" [class.star]="o.kind === 'star'" [class.belt]="o.kind === 'belt'"><span class="disc" [style.width.px]="size(o)" [style.height.px]="size(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span></span>{{ o.name }}
                   </button>
                 }
               }
@@ -128,9 +128,9 @@ const COPIED_MS = 1500;
         @for (group of groups(); track group[0].entity.id) {
           <span class="group">
             @for (o of group; track o.entity.id) {
-              @if (!(mode() === "phi" && o.kind === "star")) {
+              @if (!(mode() === "phi" && (o.kind === "star" || o.kind === "belt"))) {
               <span class="body-wrap" [class.pressed]="o.entity.id === bodyId()">
-                <button class="sh-body" [class.star]="o.kind === 'star'" [attr.aria-pressed]="o.entity.id === bodyId()" [attr.aria-label]="o.name"
+                <button class="sh-body" [class.star]="o.kind === 'star'" [class.belt]="o.kind === 'belt'" [attr.aria-pressed]="o.entity.id === bodyId()" [attr.aria-label]="o.name"
                         [class.off]="mode() === 'phi' && o.kind === 'star'" (click)="pick(o)">
                   <span class="disc" [style.width.px]="rowSize(o)" [style.height.px]="rowSize(o)" [style.background]="o.kind === 'star' ? starColour(o) : null"></span>
                 </button>
@@ -152,7 +152,7 @@ const COPIED_MS = 1500;
             }
           </span>
         }
-        <button class="add-body" shTip="Add a planet or moon" [disabled]="!world.draft()" (click)="addBody()">+</button>
+        <button class="add-body" shTip="Add a planet, moon or asteroid belt" [disabled]="!world.draft()" (click)="addBody()">+</button>
       </nav>
       }
 
@@ -336,6 +336,8 @@ const COPIED_MS = 1500;
     .body-item { justify-content: flex-start; align-items: center; gap: 10px; }
     .body-item.moon { padding-left: 30px; }
     .body-item .sh-body { min-width: 18px; }
+    .sh-body.belt .disc { background: none; border: 1.5px dashed var(--ink); }
+    .sh-body.belt[aria-pressed="true"] .disc { border-color: var(--accent); }
   `,
 })
 export class TopEdge {
@@ -368,7 +370,15 @@ export class TopEdge {
     }).reverse(),
   );
   protected readonly placing = signal<Placement | null>(null);
-  protected readonly placeTypes = computed((): [string, string][] => (this.planets().length ? [["Planet", "Planet"], ["Moon", "Moon"]] : [["Planet", "Planet"]]));
+  protected readonly placeTypes = computed((): [string, string][] => [
+    ["Planet", "Planet"],
+    ...(this.planets().length ? [["Moon", "Moon"] as [string, string]] : []),
+    ...(this.beltPossible() ? [["AsteroidBelt", "Asteroid belt"] as [string, string]] : []),
+  ]);
+  protected readonly beltPossible = computed(() => {
+    const star = this.star();
+    return !!star && isQuantity(star["asteroid_belt"]) && !this.objects().some((o) => o.kind === "belt");
+  });
   protected readonly planetChoices = computed(() => this.planets().map((planet): [string, string] => [planet.entity.id, planet.name]));
   protected readonly theme = signal(themeChoice());
   private readonly url = signal(this.router.url);
@@ -423,6 +433,7 @@ export class TopEdge {
     if (type === "Planet" && star) this.placing.set({ label: "", type, parent: star.id, parentType: "Star" });
     const planet = this.planets().find((o) => o.entity.id === this.bodyId()) ?? this.planets()[0];
     if (type === "Moon" && planet) this.placing.set({ label: "", type, parent: planet.entity.id, parentType: "Planet" });
+    if (type === "AsteroidBelt" && star) this.placing.set({ label: "", type, parent: star.id, parentType: "Star" });
   }
 
   protected placeParent(parent: string): void {
@@ -475,7 +486,7 @@ export class TopEdge {
       this.router.navigate(["/sigma", star.id, "foundation"]);
       return;
     }
-    const mapped = stellarObjects(this.world.entities(), star.id).find((o) => o.kind !== "star");
+    const mapped = stellarObjects(this.world.entities(), star.id).find((o) => o.kind === "planet" || o.kind === "moon");
     if (mapped) this.pick(mapped);
   }
 
@@ -593,7 +604,7 @@ export class TopEdge {
 
   protected pick(o: StellarObject): void {
     if (this.mode() === "phi") {
-      if (o.kind !== "star") this.router.navigate(["/phi", o.entity.id, /^\/phi\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "terrain"]);
+      if (o.kind === "planet" || o.kind === "moon") this.router.navigate(["/phi", o.entity.id, /^\/phi\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "terrain"]);
       return;
     }
     const morph = /^\/sigma\/[^/]+\/([^/]+)/.exec(this.url())?.[1] ?? "foundation";
@@ -618,7 +629,7 @@ export class TopEdge {
     this.placing.set(null);
     if (!created) return;
     const made = this.world.draftEntity(this.world.selectedId() ?? "");
-    if (made && ["Star", "Planet", "Moon"].includes(made.type)) this.router.navigate(["/sigma", made.id, "foundation"]);
+    if (made && ["Star", "Planet", "Moon", "AsteroidBelt"].includes(made.type)) this.router.navigate(["/sigma", made.id, "foundation"]);
   }
 
   protected openMorph(o: StellarObject, morph: string): void {

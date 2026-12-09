@@ -65,6 +65,7 @@ class CreateService:
 
         kwargs = self._gather(cls, type_name, entity_id, values)
         entity = cls(_id=entity_id, **kwargs)
+        check_placement(entity)
         sh.god.creates(entity)
         self._link_backrefs(cls, entity, values)
         sh.logger.info("Created %s '%s' on '%s'", type_name, entity_id, parent_id)
@@ -272,6 +273,29 @@ class CreateService:
         target = getattr(parent, name, None)
         if isinstance(target, list) and entity_id not in target:
             target.append(entity_id)
+
+
+def check_placement(entity) -> None:
+    if isinstance(entity, sh.models.AsteroidBelt):
+        sh.god.summons(entity.parent_star).asteroid_belt
+        taken = [
+            belt._id
+            for belt in sh.god.summons_all_of_type(sh.models.AsteroidBelt)
+            if belt.parent_star == entity.parent_star and belt._id != entity._id
+        ]
+        if taken:
+            raise sh.core.exceptions.EntityAlreadyExistsError(
+                taken[0], "AsteroidBelt", entity.parent_star
+            )
+    if isinstance(entity, sh.models.Asteroid) and not entity.in_belt:
+        inner, outer = sh.god.summons(entity.parent_asteroid_belt).edges()
+        raise sh.core.exceptions.ValueOutOfRangeError(
+            "Asteroid",
+            entity._id,
+            "semi_major_axis",
+            entity.semi_major_axis,
+            (inner, None, outer),
+        )
 
 
 def coerce(field, answer, context):

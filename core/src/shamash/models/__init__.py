@@ -13,6 +13,9 @@ _EXPORTS = {
     "Orbit": ("shamash.models.stellar.orbit", "Orbit"),
     "Planet": ("shamash.models.stellar.planet", "Planet"),
     "Galaxy": ("shamash.models.stellar.galaxy", "Galaxy"),
+    "AsteroidBelt": ("shamash.models.stellar.asteroid_belt", "AsteroidBelt"),
+    "Asteroid": ("shamash.models.stellar.asteroid_belt", "Asteroid"),
+    "Comet": ("shamash.models.stellar.comet", "Comet"),
     "Star": ("shamash.models.stellar.star", "Star"),
     "GAS_GIANT_MASS": ("shamash.models.stellar.star", "GAS_GIANT_MASS"),
     "Atmosphere": ("shamash.models.planetary.athmosphere", "Atmosphere"),
@@ -31,6 +34,9 @@ _ENTITY_TYPE_NAMES = (
     "Magnetosphere",
     "Tectonics",
     "Galaxy",
+    "AsteroidBelt",
+    "Asteroid",
+    "Comet",
 )
 
 
@@ -62,6 +68,8 @@ if TYPE_CHECKING:
     from shamash.models.planetary.biosphere import Biosphere
     from shamash.models.planetary.magnetosphere import Magnetosphere
     from shamash.models.planetary.tectonics import Tectonics
+    from shamash.models.stellar.asteroid_belt import Asteroid, AsteroidBelt
+    from shamash.models.stellar.comet import Comet
 
     ENTITY_TYPES: dict[str, type]
 
@@ -84,4 +92,7 @@ __all__ = [
     "Biosphere",
     "Magnetosphere",
     "Tectonics",
+    "AsteroidBelt",
+    "Asteroid",
+    "Comet",
 ]

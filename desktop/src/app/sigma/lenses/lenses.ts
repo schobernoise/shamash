@@ -22,6 +22,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
   const companion = (type: string) => entities.find((e) => e.type === type && e["parent_moon_or_planet"] === body.id);
+  if (o.kind === "belt") return [];
   if (o.kind === "star") return [{ key: "main-sequence", name: "Main sequence", glyph: "spectrum", entities: [body], fields: null }];
   if (o.kind === "moon") {
     return [

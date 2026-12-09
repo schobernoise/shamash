@@ -18,6 +18,8 @@ The world is saved as `world.yml` in the folder a second after each change, or a
 ### 2. Σ: the objects
 Pick a body in the top bar; hovering it unfolds its objects (magnetosphere, atmosphere, tectonics, biosphere). The column on the left switches between its objects and its lenses, and **+** adds the objects that are missing. Each object has a drawing and a panel: the cards on the left are what you set, the cards on the right what follows from it, and both update as you type. Drag a slider, a handle in the drawing, or step a value with ‹ ›; a precise value is still typed. The name and description are edited in the panel's header. **Remove** deletes the object, and with confirmation everything that hangs off it.
 
+The **+** at the end of the bodies adds a planet, a moon or, once the star has a gas giant (a planet of at least 10 Earth masses), its asteroid belt. The belt is a body of its own: its page draws it between the giant's 4:1 and 2:1 resonances, lists its asteroids and the star's comets, and adds either; an asteroid outside the belt's edges is marked.
+
 The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value (saved as CSV, YAML or PDF from its top right), the stellar neighborhood and the galaxy.
 
 ### 3. Maps

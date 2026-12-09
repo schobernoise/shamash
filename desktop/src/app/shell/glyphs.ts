@@ -33,6 +33,7 @@ export const PICTO: Record<string, string> = {
 };
 
 export const TILE: Record<string, string> = {
+  belt: tile('<circle class="ink" cx="17" cy="28" r="12" stroke-dasharray="1.5 3"/><circle class="ink" cx="17" cy="28" r="8" stroke-dasharray="1.5 3"/><circle class="ink" cx="17" cy="28" r="1.6"/>'),
   foundation: tile('<circle class="ink" cx="16" cy="28" r="11"/><circle class="ink" cx="16" cy="28" r="6.5"/><circle class="ink" cx="16" cy="28" r="2.6"/>'),
   magnetosphere: tile(
     '<circle class="ink" cx="17" cy="28" r="2.6"/><path class="ink" d="M17 25.4c-9-10-15 0-15 2.6s6 12.6 15-0M17 25.4c9-10 15 0 15 2.6s-6 12.6-15 0M17 25.4c-5-6-9 0-9 2.6s4 8.6 9 0M17 25.4c5-6 9 0 9 2.6s-4 8.6-9 0"/>',

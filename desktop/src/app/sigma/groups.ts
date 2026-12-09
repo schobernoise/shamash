@@ -47,6 +47,17 @@ export const INPUT_GROUPS: Record<string, Groups> = {
     ["Mantle and crust", ["mantle_viscosity", "radiogenic_abundance", "yield_stress", "continental_fraction"]],
     ["Relations", ["parent_moon_or_planet"]],
   ],
+  AsteroidBelt: [["Relations", ["parent_star"]]],
+  Asteroid: [
+    ["Shape", ["semi_major_axis", "eccentricity"]],
+    ["Body", ["radius", "density"]],
+    ["Relations", ["parent_asteroid_belt"]],
+  ],
+  Comet: [
+    ["Shape", ["perihelion", "eccentricity", "perihelion_time"]],
+    ["Body", ["nucleus_radius"]],
+    ["Relations", ["parent_star"]],
+  ],
   Galaxy: [
     ["Disc", ["mass", "morphology", "spiral_arms", "scale_length"]],
     ["Place", ["x", "y", "z"]],
@@ -96,6 +107,16 @@ export const OUTPUT_GROUPS: Record<string, Groups> = {
     ["Surface", ["plate_speed", "surface_heat_flux", "convection_degree", "tectonic_regime"]],
   ],
   Galaxy: [["Neighborhood", ["distance_from_home", "solar_systems"]]],
+  AsteroidBelt: [["Distances", ["inner_edge", "outer_edge"]]],
+  Asteroid: [
+    ["Distances", ["perihelion_distance", "aphelion_distance", "in_belt"]],
+    ["Motion", ["orbital_period"]],
+    ["Body", ["mass"]],
+  ],
+  Comet: [
+    ["Distances", ["semi_major_axis", "aphelion_distance"]],
+    ["Motion", ["orbital_period"]],
+  ],
 };
 
 export interface Card {

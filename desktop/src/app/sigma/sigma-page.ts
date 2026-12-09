@@ -30,15 +30,17 @@ import { HEADER_FIELDS } from "./groups";
 import { MassStrip } from "./mass-strip";
 import { MORPH_TYPES, addableTypes, stellarObjects, type StellarObject } from "./model";
 import { inputRows, numbersOf, outputRows } from "./rows";
+import { BeltFigure } from "./figures/belt";
+import { BeltList } from "./belt-list";
 
-const WORDS = { star: "Star", planet: "Planet", moon: "Moon" };
+const WORDS = { star: "Star", planet: "Planet", moon: "Moon", belt: "Asteroid belt" };
 const RAIL_SWIPE = 24;
 const RAIL_STAYS = 80;
 const SCROLL_SLACK = 4;
 
 @Component({
   selector: "sh-sigma",
-  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure],
+  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -75,7 +77,7 @@ const SCROLL_SLACK = 4;
               <button class="sh-tile" [attr.aria-pressed]="m.key === morph()?.key" [attr.aria-label]="m.name"
                       [style.--tile-color]="'var(--' + (m.key === morph()?.key ? 'accent' : m.colour) + ')'"
                       (click)="router.navigate(['/sigma', o.entity.id, m.key])">
-                @if (picture(o, m.key); as src) { <figure class="picture"><img [src]="src" alt="" /></figure> } @else { <span [innerHTML]="tiles[m.key]"></span> }<span class="name sh-micro">{{ m.name }}</span>
+                @if (picture(o, m.key); as src) { <figure class="picture"><img [src]="src" alt="" /></figure> } @else { <span [innerHTML]="tiles[o.kind === 'belt' ? 'belt' : m.key]"></span> }<span class="name sh-micro">{{ m.name }}</span>
               </button>
             }
             <button class="sh-tile add" aria-label="Add a morphological object" [disabled]="!addable().length"
@@ -95,6 +97,8 @@ const SCROLL_SLACK = 4;
             <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
           } @else if (lens()?.key === "tides") {
             <sh-tides-figure [moon]="o.entity" />
+          } @else if (morph()?.key === "foundation" && o.kind === "belt") {
+            <sh-belt-figure [belt]="o.entity" />
           } @else if (morph()?.key === "foundation") {
             <sh-foundation-figure [entity]="o.entity" (go)="router.navigate(['/sigma', $event, 'foundation'])" />
           } @else if (morph()?.key === "magnetosphere") {
@@ -136,7 +140,7 @@ const SCROLL_SLACK = 4;
             }
             <sh-editable class="line" [entityId]="head().id" field="description" [value]="text(head().id, 'description')" placeholder="Add a description" />
           </div>
-          @if (morph()?.key === "foundation" && (!lens() || lens()!.key === "main-sequence")) {
+          @if (o.kind !== "belt" && morph()?.key === "foundation" && (!lens() || lens()!.key === "main-sequence")) {
             <sh-mass-strip [entity]="o.entity" />
           } @else {
             <div style="height: 22px"></div>
@@ -148,6 +152,7 @@ const SCROLL_SLACK = 4;
               <button class="sh-button" (click)="blocked.set(null)">Keep</button>
             </div>
           }
+          @if (o.kind === "belt" && !lens()) { <sh-belt-list [belt]="o.entity" /> }
           <div class="cols">
             <div class="col">
               <h2>Descriptive</h2>
@@ -212,7 +217,7 @@ export class SigmaPage {
   protected railPressed = 0;
   private lastScroll = 0;
   protected readonly currentKey = computed(() => this.lens()?.key ?? this.morph()?.key ?? "foundation");
-  protected readonly currentGlyph = computed(() => this.lens()?.glyph ?? this.currentKey());
+  protected readonly currentGlyph = computed(() => this.lens()?.glyph ?? (this.object()?.kind === "belt" ? "belt" : this.currentKey()));
   readonly body = input<string>("");
   readonly morphKey = input<string>("foundation", { alias: "morph" });
   protected readonly adding = signal(false);
@@ -278,7 +283,7 @@ export class SigmaPage {
     const distance =
       entity?.type === "Star" ? entity["galactic_centre_distance"] : this.world.byId().get(String(entity?.["parent_orbit"]))?.["semi_major_axis"];
     const [value] = numbersOf(distance);
-    const tip = `Distance from the ${{ star: "galaxy's centre", planet: "star", moon: "planet" }[this.object()!.kind]}`;
+    const tip = `Distance from the ${{ star: "galaxy's centre", planet: "star", moon: "planet", belt: "star" }[this.object()!.kind]}`;
     return value === undefined ? { shown: "—", unit: "", tip } : { shown: formatNumber(value, 4), unit: unitOf(distance), tip };
   });
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));

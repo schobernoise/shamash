@@ -144,7 +144,7 @@ class Refusals(unittest.TestCase):
                 with self.assertRaises(sh.core.exceptions.NoSurfaceError) as caught:
                     sh.services.CartographyService().crs(entity_id)
                 self.assertIn(
-                    "Types that do: Moon, Planet, Star.", str(caught.exception)
+                    "Types that do: Asteroid, Moon, Planet, Star.", str(caught.exception)
                 )
 
     def test_an_unknown_id_is_a_missing_entity(self):

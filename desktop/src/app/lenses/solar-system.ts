@@ -9,6 +9,7 @@ import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { starOf } from "../sigma/model";
 import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
+import { fraction, seconds } from "../sigma/time";
 
 const W = 1000;
 const H = 620;
@@ -189,6 +190,45 @@ export class SolarSystemLens {
     const star = this.star();
     return star ? outputRows(star).filter((row) => STAR_OUTPUTS.includes(row.name)) : [];
   });
+  protected readonly smallBodies = computed(() => {
+    const px = this.px();
+    const entities = this.world.entities();
+    const starId = this.star()?.id;
+    const moment = 0;
+    const belts = new Set(entities.filter((e) => e.type === "AsteroidBelt" && e["parent_star"] === starId).map((e) => e.id));
+    const rocks = entities
+      .filter((e) => e.type === "Asteroid" && belts.has(String(e["parent_asteroid_belt"])))
+      .map((rock) => {
+        const r = (scalar(rock, "semi_major_axis") ?? 0) * px;
+        const period = seconds(rock["orbital_period"]);
+        const angle = period ? 2 * Math.PI * fraction(moment, period) : 0;
+        return { id: rock.id, name: String(rock["name"] || rock.id), x: r * Math.cos(angle), y: r * Math.sin(angle) };
+      });
+    const comets = entities
+      .filter((e) => e.type === "Comet" && e["parent_star"] === starId)
+      .map((comet) => {
+        const a = (scalar(comet, "semi_major_axis") ?? 0) * px;
+        const e = scalar(comet, "eccentricity") ?? 0;
+        const years = scalar(comet, "orbital_period");
+        return { id: comet.id, name: String(comet["name"] || comet.id), cx: -a * e, rx: a, ry: a * Math.sqrt(Math.max(0, 1 - e * e)), period: years === null ? "" : `${formatNumber(years, 3)} years` };
+      });
+    return { rocks, comets };
+  });
+  protected readonly comet = computed(() => {
+    const body = this.world.selected();
+    if (body?.type !== "Comet" || body["parent_star"] !== this.star()?.id) return null;
+    return {
+      id: body.id,
+      inputs: inputRows(body, this.world.draftEntity(body.id), this.world.errorKeys()).filter((row) => !["name", "description", "parent_star"].includes(row.name)),
+      outputs: outputRows(body),
+    };
+  });
+
+  protected addComet(): void {
+    const star = this.star();
+    if (star) this.world.create({ type: "Comet", parent: star.id, values: {} }).catch((error: Error) => this.world.failure.set(error));
+  }
+
   protected readonly orbit = computed(() => {
     const body = this.world.selected();
     const orbit = body && body.type !== "Star" ? this.world.byId().get(String(body["parent_orbit"])) : undefined;

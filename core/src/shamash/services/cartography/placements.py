@@ -407,7 +407,7 @@ SECTION_SOURCES = {
         sh.utils.sources.GABAIX_1999,
         sh.utils.sources.RAMANKUTTY_2002,
     ),
-    "texture": (sh.utils.sources.BECK_2018, sh.utils.sources.KOTTEK_2006),
+    "texture": (sh.utils.sources.THORNTHWAITE_1948,),
 }
 
 

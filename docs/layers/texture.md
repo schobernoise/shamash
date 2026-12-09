@@ -12,5 +12,4 @@ The settings of the texture layer, kept per body in its map.yml.
 
 ## Sources
 
-- [Beck et al. (2018)](https://doi.org/10.1038/sdata.2018.214)
-- [Kottek et al. (2006)](https://doi.org/10.1127/0941-2948/2006/0130)
+- Thornthwaite (1948), *An approach toward a rational classification of climate, Geographical Review 38, 55-94*

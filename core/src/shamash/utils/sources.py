@@ -183,6 +183,12 @@ RUBIN_HUNTER_1987 = source(
 STEIN_STEIN_1992 = source("Stein & Stein", 1992, "", "https://doi.org/10.1038/359123a0")
 STOMMEL_1948 = source("Stommel", 1948, "", "https://doi.org/10.1029/TR029i002p00202")
 STRAHLER_1957 = source("Strahler", 1957, "", "https://doi.org/10.1029/TR038i006p00913")
+THORNTHWAITE_1948 = source(
+    "Thornthwaite",
+    1948,
+    "An approach toward a rational classification of climate, Geographical Review 38, 55-94",
+    "",
+)
 TOBLER_1993 = source(
     "Tobler",
     1993,

@@ -15,6 +15,7 @@ from tests.worlds import computed, quiet_logging
 WIDTH = 360
 LOW, HIGH = -11200.0, 9200.0
 DESERT, RAINFOREST = 4, 1
+PLANET = {"radius": 6.371e6, "gravity": 9.81, "heat_capacity": 1004.0, "ocean": True}
 
 
 def landscape() -> numpy.ndarray:
@@ -23,6 +24,28 @@ def landscape() -> numpy.ndarray:
     heights[:, 90:120] = -200.0
     heights[80:100, 300:320] = 4000.0
     return heights
+
+
+def rain() -> numpy.ndarray:
+    millimetres = numpy.full((180, 360), 800.0)
+    millimetres[:, 120:240] = 40.0
+    millimetres[:, 240:] = 3000.0
+    return millimetres
+
+
+def write_climate(
+    folder: Path, warmest: float = 28.0, ice=None, millimetres=None
+) -> None:
+    grid = orogen.grid.Grid(1.0)
+    lapse = 0.65 * PLANET["gravity"] / PLANET["heat_capacity"]
+    height = lapse * numpy.maximum(landscape(), 0)
+    for name, celsius in (("mean", warmest - 3), ("warmest", warmest), ("coldest", warmest - 6)):
+        grid.write(folder / "temperature_{}_c.asc".format(name), celsius - height)
+    grid.write(
+        folder / "precipitation_mm.asc", rain() if millimetres is None else millimetres
+    )
+    if ice is not None:
+        grid.write(folder / "sea_ice_months.asc", ice)
 
 
 def climate_codes() -> numpy.ndarray:
@@ -57,7 +80,9 @@ class Texture(unittest.TestCase):
                 ]
             )
         )
-        (climate / "planet.json").write_text(json.dumps({"radius": 6.371e6}))
+        (climate / "planet.json").write_text(json.dumps(PLANET))
+        write_climate(climate)
+        self.climate = climate
 
     def entry(self):
         return sh.services.cartography.read_manifest(self.project)["bodies"]["earth"]
@@ -73,7 +98,27 @@ class Texture(unittest.TestCase):
             sh.services.texture.output(self.project, "earth")
         ).astype(int)
 
-    def test_deserts_are_sand_forests_green_and_peaks_rock(self):
+    def hydrology(self, rivers):
+        folder = sh.services.hydrology.hydrology_directory(self.project, "earth")
+        folder.mkdir(parents=True)
+        water = numpy.zeros((WIDTH // 2, WIDTH, 4), numpy.uint8)
+        orogen.grid.write_rgba(folder / "water.png", water)
+        (folder / "lakes.geojson").write_text(
+            json.dumps({"type": "FeatureCollection", "features": []})
+        )
+        features = [
+            {
+                "type": "Feature",
+                "properties": {"discharge": discharge, "order": 1},
+                "geometry": {"type": "LineString", "coordinates": [[lon, -60], [lon, 60]]},
+            }
+            for lon, discharge in rivers
+        ]
+        (folder / "rivers.geojson").write_text(
+            json.dumps({"type": "FeatureCollection", "features": features})
+        )
+
+    def test_deserts_are_sand_forests_green_and_peaks_bare(self):
         image = self.paint()
         sand, forest, peak = image[50, 180], image[50, 280], image[90, 310]
         self.assertGreater(sand[0], sand[1] + 10)
@@ -104,6 +149,44 @@ class Texture(unittest.TestCase):
         self.settings(noise=0, shading=0)
         flat = self.paint()
         self.assertEqual(flat[90, 299].tolist(), flat[90, 320].tolist())
+
+    def test_the_ground_changes_without_an_edge_between_climates(self):
+        millimetres = rain()
+        millimetres[:, 120:240] = numpy.linspace(40, 3000, 120)
+        write_climate(self.climate, millimetres=millimetres)
+        self.settings(noise=0)
+        image = self.paint()
+        row = image[30, 125:235, :3]
+        steps = numpy.abs(numpy.diff(row, axis=0)).sum(axis=1)
+        self.assertLess(steps.max(), 25)
+        self.assertGreater(abs(row[-1] - row[0]).sum(), 100)
+
+    def test_sea_frozen_half_the_year_is_ice_and_open_sea_is_not(self):
+        ice = numpy.full((180, 360), numpy.nan)
+        ice[:, :120] = 0.0
+        ice[:40, :120] = 12.0
+        write_climate(self.climate, ice=ice)
+        self.settings(noise=0)
+        image = self.paint()
+        frozen, open_sea = image[10, 40], image[100, 40]
+        self.assertGreater(frozen[:3].min(), 200)
+        self.assertLess(open_sea[0], 100)
+
+    def test_snow_lies_where_the_warmest_month_is_below_freezing(self):
+        self.settings(noise=0)
+        warm = self.paint()[50, 280]
+        write_climate(self.climate, warmest=-5.0)
+        cold = self.paint()[50, 280]
+        self.assertGreater(cold[:3].min(), 220)
+        self.assertLess(warm[0], 150)
+
+    def test_only_the_larger_rivers_are_drawn(self):
+        self.hydrology([(-30.0, 50.0), (-10.0, 5000.0)])
+        self.settings(noise=0)
+        image = self.paint()
+        small, large, beside = image[140, 150], image[140, 170], image[140, 160]
+        self.assertGreater(large[2], large[0] + 60)
+        self.assertEqual(small.tolist(), beside.tolist())
 
     def test_the_texture_lies_under_the_painting_and_is_exported(self):
         image = self.paint()

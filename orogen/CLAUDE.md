@@ -468,6 +468,15 @@ byte.
 
 Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down). `with_wells` **blends** the noise potential toward `sign · WELL_STRENGTH` with the weight `exp(−(d/σ)²)`, `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern): `potential·(1−w) + sign·3.5·w`. At the well the potential is exactly ±3.5, beyond what the unit-variance noise reaches (about ±2.8), so an upwelling is a maximum the flow runs away from (a ridge) and a downwelling a minimum it runs into (subduction) wherever they are placed; the plates (`morse_smale` basins) and continents follow. **An additive bump was tried first and is wrong**: on core's seed world an upwelling at (−60°, 20°) landed in a −2.7 trough and +3.5 only lifted it to +0.8, so the high stayed elsewhere. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes on a 2° grid, seed 7). Measured 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward flow share 1.00 and 0.00, the maximum at (−61°, 19°). No orogen tests: shamash-core's `test_tectonics.Generate` checks it through `map plates`.
 
+## Köppen per DEM cell (2026-12-08, desktop 0.4.0-rc.5)
+
+Step 5's second part, decided in the session (asked in the chat): TropoPlate's Köppen map follows the terrain, ours was blocks of the climate grid. `climate.build` now classifies every DEM cell (`downscaled_classes`): the 12 sea-level monthly temperatures and the monthly rain are interpolated bilinearly (`sample`) to the cell, the temperature lowered by the lapse rate to the cell's own height, then `koppen.classify`. `koppen.asc` is written on the DEM's grid; the temperature, rain and wind outputs stay on the climate grid. Every reader takes the fine classes (Fabian's answer "everything"): the Köppen lens and legend, Texture, Deserts and Networks (both through `runoff.coarse_index`, which samples a finer grid at the corner of each of its cells). Rain is only interpolated (answer: no sub-grid rain), so rain shadows stay as coarse as the climate grid. The classes come from the DEM climate reads: Terrain's, not the eroded one.
+
+- **The scripts compare on the climate grid**: `koppen.coarsened` takes the area-weighted majority onto it (a coarse cell counts when at least half its area is classified); `score_koppen.py` and `check_rules.py` use it. On ETOPO Earth (0.2° heights, climate at 1°): 56.6% by area in the right main class before, 56.8% after.
+- **rc405 at 0.1° → rc406**: shares of land by main class (area-weighted) A 13 → 15%, B 27 → 27%, C 18 → 21%, D 15 → 15%, E 19 → 21%; before, 8% of the 0.1° land lay in climate cells counted as sea and had no class. Mountains get their own D and E bands, ice caps show in Texture. Deserts: 24 → 20 ergs, arid land 7.3 → 6.2 M km². Cities and roads came out identical.
+- **Cost**: 2.7 s at 0.1° for the classes; `koppen.asc` is 32 MB at 0.1° (it was under 100 kB at 2°), `koppen.png` 190 kB.
+- **Seen, not changed**: on rc405 the land at the south pole has warmer summers (median warmest month 10.8 °C) than the band at 70–80° S (7.7 °C), so the pole is classed D; a later climate question (answer: note it).
+
 ## Relief (2026-12-08, desktop 0.4.0-rc.5)
 
 Step 5 of the proposal, the look, decided in the session (asked in the chat): Terrain and Erosion write `relief.png` beside each DEM, a colour image of the heights, which the desktop shows as the height lenses (`dem`, `terrain-dem`) instead of the grey `dem_8bit.png`. Inkscape's height channel and Photoshop stay on the grey DEM.
@@ -1094,6 +1103,7 @@ Functions:
 - `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.
 - `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once: a function of the field alone.
 - `sample()`: Bilinear values of a whole-globe grid at lon/lat points, wrapping in longitude.
+- `downscaled_classes()`: Köppen classes per DEM cell (see *Köppen per DEM cell*), in chunks of `DOWNSCALE_ROWS` rows.
 - `arrows()`: Arrows of a velocity field (2, rows, cols) every ARROW_SPACING degrees, as GeoJSON lines from each point a third of the spacing per `typical` m/s downstream, or, compressed, with the square root of that length and at most 0.9 of the spacing, so slow flow stays visible beside fast; still points are left out.
 
 ### `cli.py`
@@ -1409,6 +1419,7 @@ Constants:
 Functions:
 
 - `classify()`: Class codes of every cell: temperature (12, ...) monthly means in deg C, precipitation (12, ...) in mm per 30 days.
+- `coarsened()`: classes onto a coarser grid of (height, width) by area-weighted majority; NaN where less than half the cell is classified.
 
 ### `noise.py`
 

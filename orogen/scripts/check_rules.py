@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 
 from orogen.grid import Grid, great_circle, read_asc, read_png16
+from orogen.koppen import coarsened
 from orogen.plates import components
 
 # Artifexian, Worldbuilder's Log 31: wet ground reaches this far inland (km)
@@ -109,7 +110,8 @@ def row(check: str, ours: str, target: str, judged: str) -> None:
 
 def climate_grids(body: Path) -> tuple:
     climate = body / "climate"
-    codes, cell = read_asc(needed(climate / "koppen.asc"))
+    rain, cell = read_asc(needed(climate / "precipitation_mm.asc"))
+    codes = coarsened(read_asc(needed(climate / "koppen.asc"))[0], *rain.shape)
     names = {
         entry["code"]: entry["name"]
         for entry in json.loads(needed(climate / "koppen.json").read_text())

@@ -125,3 +125,21 @@ def classify(temperature, precipitation) -> numpy.ndarray:
         [CODE["EF"], CODE["ET"], arid, tropical],
         temperate,
     )
+
+
+def coarsened(codes, height: int, width: int) -> numpy.ndarray:
+    rows, cols = codes.shape
+    lat = 90 - 180 * (numpy.arange(rows) + 0.5) / rows
+    row = numpy.arange(rows) * height // rows
+    col = numpy.arange(cols) * width // cols
+    index = (row[:, None] * width + col[None, :]).ravel()
+    weight = numpy.repeat(numpy.cos(numpy.radians(lat)), cols)
+    flat = codes.ravel()
+    size = height * width
+    total = numpy.bincount(index, weight, size)
+    votes = numpy.stack(
+        [numpy.bincount(index, weight * (flat == code), size) for code, _, _ in CLASSES]
+    )
+    winner = numpy.array([code for code, _, _ in CLASSES], float)[votes.argmax(axis=0)]
+    classified = votes.sum(axis=0) >= total / 2
+    return numpy.where(classified, winner, numpy.nan).reshape(height, width)

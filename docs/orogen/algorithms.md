@@ -73,7 +73,8 @@ but `reconstruct`, which writes into the phase:
   (`ocean.py`, the Stommel model: western boundary currents, coastal
   upwelling). Writes monthly-derived temperatures, precipitation,
   Köppen-Geiger classes (`koppen.py`, Kottek et al. 2006, coloured as Beck et
-  al. 2018), solstice winds, ocean currents and `climate.json`. Six values
+  al. 2018) per DEM cell, from the monthly fields interpolated to it and the
+  temperature lowered to the cell's own height, solstice winds, ocean currents and `climate.json`. Six values
   are a choice about the world rather than physics and can be set per run
   with `--set` (`itcz_reach`, `dry_damping`, `rainfall`, `humidity`,
   `inland_scale`, `mixed_layer`); shamash-core carries them in map.yml and

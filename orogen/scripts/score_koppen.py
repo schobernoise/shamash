@@ -7,7 +7,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from orogen.koppen import CLASSES
+from orogen.koppen import CLASSES, coarsened
 
 REFERENCE = Path(__file__).resolve().parent.parent / "downloads" / "koppen"
 BECK = REFERENCE / "Beck_KG_V1_present_0p5.tif"
@@ -89,7 +89,8 @@ def bearing(arrows: dict, lat: float, lon: float) -> str:
 
 
 def main(out: Path) -> None:
-    model, resolution = ascii_grid(out / "koppen.asc")
+    rain, resolution = ascii_grid(out / "precipitation_mm.asc")
+    model = coarsened(ascii_grid(out / "koppen.asc")[0], *rain.shape)
     for code, into in MERGED.items():
         model = numpy.where(model == code, into, model)
     height, width = model.shape
@@ -119,7 +120,6 @@ def main(out: Path) -> None:
                 agreement(model, reference, weights, picked),
                 (weights * picked).sum()))
 
-    rain, _ = ascii_grid(out / "precipitation_mm.asc")
     mean, _ = ascii_grid(out / "temperature_mean_c.asc")
     warm, _ = ascii_grid(out / "temperature_warmest_c.asc")
     cold, _ = ascii_grid(out / "temperature_coldest_c.asc")

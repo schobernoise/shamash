@@ -75,6 +75,7 @@ DEEP_WATER_LATITUDE = 60.0
 ADVECTION_STEP_CELLS = 3.0
 
 ARROW_SPACING = 5.0
+DOWNSCALE_ROWS = 100
 
 TUNING = {
     "itcz_reach": 1.0,
@@ -116,7 +117,13 @@ def build(
         model["months"], winds, circulation, land, height, grid, planet, settings
     )
     out.mkdir(parents=True, exist_ok=True)
-    write(out, grid, surface, rain, land, winds, model["currents"], planet, crs)
+    write(out, grid, surface, rain, winds, model["currents"], planet, crs)
+    fine = Grid(180 / heights.shape[0])
+    on_land = heights > 0 if planet["ocean"] else numpy.ones(heights.shape, bool)
+    classes = downscaled_classes(
+        model["months"], rain, numpy.where(on_land, heights, 0.0), on_land, fine, lapse
+    )
+    fine.write(out / "koppen.asc", numpy.where(on_land, classes, numpy.nan), crs)
     grid.write(
         out / "sea_ice_months.asc",
         numpy.where(land, numpy.nan, (model["ice"] >= 0.5).sum(axis=0)),
@@ -738,14 +745,12 @@ def sample(field, lon, lat) -> numpy.ndarray:
     return top * (1 - fy) + bottom * fy
 
 
-def write(out, grid, surface, rain, land, winds, currents, planet, crs) -> None:
+def write(out, grid, surface, rain, winds, currents, planet, crs) -> None:
     celsius = surface - 273.15
     grid.write(out / "temperature_mean_c.asc", celsius.mean(axis=0), crs)
     grid.write(out / "temperature_warmest_c.asc", celsius.max(axis=0), crs)
     grid.write(out / "temperature_coldest_c.asc", celsius.min(axis=0), crs)
     grid.write(out / "precipitation_mm.asc", rain.mean(axis=0) * 365.25, crs)
-    classes = koppen.classify(celsius, rain * 30).astype(float)
-    grid.write(out / "koppen.asc", numpy.where(land, classes, numpy.nan), crs)
     (out / "koppen.json").write_text(
         json.dumps(
             [
@@ -779,6 +784,24 @@ def write(out, grid, surface, rain, land, winds, currents, planet, crs) -> None:
     (out / "currents.geojson").write_text(
         json.dumps(arrows(currents, grid, typical, compressed=True))
     )
+
+
+def downscaled_classes(
+    sea_level, rain, heights, on_land, fine: Grid, lapse
+) -> numpy.ndarray:
+    lon, lat = fine.centres()
+    classes = numpy.zeros(heights.shape)
+    for top in range(0, fine.height, DOWNSCALE_ROWS):
+        rows = slice(top, top + DOWNSCALE_ROWS)
+        cells = on_land[rows]
+        if not cells.any():
+            continue
+        at = lon[rows][cells], lat[rows][cells]
+        celsius = numpy.stack([sample(month, *at) for month in sea_level])
+        celsius = celsius - lapse * heights[rows][cells] - 273.15
+        wet = numpy.stack([sample(month, *at) for month in rain]) * 30
+        classes[rows][cells] = koppen.classify(celsius, wet)
+    return classes
 
 
 def arrows(wind, grid: Grid, typical=SURFACE_WIND, compressed=False) -> dict:

@@ -265,10 +265,9 @@ class Build(unittest.TestCase):
         ):
             self.assertTrue((out / name).is_file(), name)
         koppen = numpy.loadtxt(out / "koppen.asc", skiprows=6)
-        self.assertEqual(koppen.shape, (36, 72))
+        self.assertEqual(koppen.shape, (180, 360), "classes per DEM cell")
         self.assertTrue(
-            ((koppen > 0) == (numpy.abs(lon[::5, ::5] + 2) < 40)).mean() > 0.9,
-            "classes on the land only",
+            ((koppen > 0) == (numpy.abs(lon) < 40)).all(), "classes on the land only"
         )
 
     def test_a_resolution_outside_0_to_5_degrees_is_refused(self):

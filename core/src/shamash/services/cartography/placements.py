@@ -160,8 +160,9 @@ class Terrain:
 class Climate:
     resolution: float = setting(
         1.0,
-        "Grid cell size of the climate model. Earth's climate takes about 2 s "
-        "at 5°, 20 s at 1° and 27 min at 0.25°.",
+        "Grid cell size of the climate model; the Köppen classes are worked out "
+        "per terrain cell from it. Earth's climate takes about 2 s at 5°, 20 s "
+        "at 1° and 27 min at 0.25°.",
         unit="°/cell",
         plausible=sh.utils.span(0.25, 5),
         presets=(0.25, 0.5, 1.0, 2.0, 5.0),

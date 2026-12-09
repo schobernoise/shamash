@@ -504,6 +504,14 @@ Fabian's request: compare our ranges with TropoPlate's and Earth's and refine th
   - *Fewer high areas*: at 0.25° the counts nearly agree (258 areas above 2 km against Earth's 294); the gap at 0.1° (209 against 616) is Earth's small isolated peaks, mostly volcanoes, which nothing here makes. What does differ: Earth's largest area above 2 km is 4.6× ours (Tibet) and more elongated (8.1 against 2.3). Not changed.
   - Land bands at rc415: 27.6 / 31.6 / 21.0 / 14.5 / 2.5 / 2.6 / 0.2% (above 5 km 0.4 → 0.2, Earth 0.6). Terrain 493 s.
 
+- **Fourth round** (Fabian: "Let us do it in the proposed order"; questions 27–28):
+  - *Roughness at 1.5–3 km*: on Earth 25% of that band is smooth (local relief under 150 m: Ethiopia, Iran, Mongolia, the Colorado Plateau), on ours 13%. Uplands now reach `UPLAND_HEIGHT` 3000 m with `UPLAND_SHIFT` −0.2 (was 2200, 0), so about the same area stands higher.
+  - *Volcanoes* (`volcanoes.py`, no CLI verb): arc volcanoes on `ARC_SHARE` 0.3 of the subduction and arc samples (every 0.5°), at the volcanic front (`FRONTS`: 180 km behind a subduction, 150 behind an arc; England, Engdahl & Thatcher 2004: above the slab at about 100 km depth), up to `ARC_HEIGHT` 1500 m; `HOTSPOTS` 40 over the convection potential's top `HOTSPOT_SHARE` 10%, `HOTSPOT_SPACING` 500 km apart (Morgan 1971's plumes), up to `HOTSPOT_HEIGHT` 2500 m on land and `SEAMOUNT_HEIGHT` 6000 m from the sea floor, so some emerge as islands; each a cone (1 − d/r)^1.5 of radius `RADIUS` 20 km but at least `RADIUS_CELLS` 1.5 cells, sizes from `SMALLEST` 0.5 to 1, seeded from `seed + 10000`. They are added after the growth and the depressions; arcs follow the coast warp (`moved`), hotspots do not.
+  - *Volcanoes are young* (question 27, a): Erosion cut the small peaks by a median 564 m in its 2 Myr, so Terrain writes the cones as `volcanoes.png` (16-bit, 0 to dem.json's `volcanoes` m) and `erosion.build(young=)` erodes the DEM without them and adds them back; `dem.volcano_heights(dem_path)` reads them (None for an older DEM), core's Erosion and the CLI's `erosion` pass them. With an area, the cones outside are kept from the earlier file like the heights.
+  - *What the high-area count meant*: measured before Erosion, rc415 had 777 areas above 2 km (Earth 616); Erosion took most small ones below 2 km. By size (Earth / rc416 before Erosion / after): 1–4 cells 268 / 240 / 45, 5–49 cells 183 / 116 / 79, 50+ cells 48 / 90 / 86. So the earlier "fewer high areas" was Erosion's; ours also has more separate large areas than Earth, whose join into a few huge ones.
+  - *Tibet* (question 28, a: deferred to 0.4.1): collisions widened by 8 or 4 km per mm/yr of closing made broad, rugged belts, not a plateau, and roughened the 1.5–3 km band again (263 → 378 / 315 m at 0.25°). Tibet is flat because it drains inward and is dry; the growth erodes everywhere with uniform rain.
+  - **Comparisons must use the same DEM**: compare.py's `rcNNN` reads the eroded DEM; a Terrain-only prototype must be compared with a world's `terrain/` DEM.
+
 ## Boundaries warped with the coast (2026-12-09, desktop 0.4.0-rc.5)
 
 The Remap of the proposal's step 4, decided as questions 17–21 under rc.5 in Obsidian "2026-12-05 shamash 0.4 plan" (all a). An experiment first: `~/Dev/shamashtest/rc409`, rc408 with only Tectonics at 0.5° instead of 1°, made the sea floor finer but hardly changed the land (median 107 m, Tectonics 61 → 143 s); what showed on land were the plate outlines, generated on the 1° grid. So instead of simulating again (17a), the fields the plates give the DEM are displaced like the coast:
@@ -1165,12 +1173,15 @@ Constants:
 - `COAST_REACH`: km beyond which the coast no longer shapes the ground: the rise inland has e-folded five times over, shelf and slope end by 288 km.
 - `ROUGHNESS`: m, standard deviation of the plain noise on the base (scaled by gravity), which also seeds the drainage the ranges grow from. The ridged mountain noise (`MOUNTAIN_ROUGHNESS`) went with the profiles on 2026-12-08.
 - `COAST_OCTAVES`, `COAST_FREQUENCY`: the coast warp's noise.
+- `VOLCANOES`: the cones' file name beside dem.png.
 - `UPLAND_HEIGHT`, `UPLAND_FREQUENCY`, `UPLAND_NOISE_SHARE`, `UPLAND_SHIFT`, `UPLAND_FLOOR`: m of the highest uplands on Earth, the noise frequency, the noise's share against the convection potential, a shift added before clipping to 0..1, and the share added to the floor.
 
 Functions:
 
 - `displaced()`: every cell centre moved by two noise fields, `amplitude` degrees per standard deviation (see *Coast and lakes*); `warped()`: the land raster at those points; `moved()`: a field sampled there (see *Boundaries warped with the coast*).
 - `uplands()`: m of dynamic topography per cell (see *Mountain ranges refined*).
+- `volcano_heights()`: the cones Terrain wrote beside a dem.png, or None.
+- `compose()` returns (heights, the cones in them).
 - `coast_distance()`: km from each cell to the nearest shore cell (land beside sea) of the land raster; infinite beyond COAST_REACH.
 - `shelf_width()`: km of shelf per cell, `ACTIVE_SHELF_WIDTH` within `ACTIVE_REACH` of a subduction, arc or collision sample, `PASSIVE_SHELF_WIDTH` beyond twice it, linear between. `compose` classifies the boundaries before the base for it.
 - `build()`: compose() written into out: dem.png (16-bit, `elevation` (low, high) spanning black to white), dem_8bit.png, relief.png, dem.json and, with asc, the float grid dem.asc. Returns the heights. With an `area`, blended into the DEM already in out (see *Areas*). With `continents` (polygons in GeoJSON coordinate form, shamash-core's drawn continents; `--continents FILE` on the CLI), they are the land instead of the phase's continents at 0 Ma: compose builds the land once and hands it to `seafloor.age` and `boundaries.classify` (both take `land=`, defaulting to the 0 Ma continents), while the boundaries stay the phase's plates (2026-10-22).
@@ -1310,7 +1321,7 @@ Functions:
 - `hillslope()`: linear diffusion, implicit across latitude then cyclic along longitude, with climate.py's `factored` and `cyclic`; the sea held at 0 m.
 - `step()`: one time step: flood, Rho8 receivers, discharge and ice flux as areas (A_w: runoff over the body's mean; A_i: ice production p min(-T_warmest / (lapse GLACIER_BAND), 1) accumulated with `drainage.accumulate_clamped`), the Gauss-Seidel solve, lake deposition, diffusion. Returns the heights, sediment exported, lake overflow, the last pass's largest move and the glaciated share.
 - `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `Grid.area_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
-- `build()`: erode() written into out: dem.png, dem_8bit.png, relief.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
+- `build()`: erode() written into out (with `young` cones taken off first and added back after; see *Mountain ranges refined*): dem.png, dem_8bit.png, relief.png, dem.json, change.png (16-bit, -reach..reach m, both written in erosion.json) and erosion.json.
 
 ### `deserts.py`
 
@@ -1500,6 +1511,19 @@ Functions:
 - `curl()`: d(tau_north)/dx - d(tau_east)/dy, centred, rows north first.
 - `open_sea()`: The sea with land patches under ISLAND_CELLS cells counted as sea.
 - `upwelling()`: Offshore Ekman transport (m2/s) of every coastal sea cell, where the wind drives the surface water away from the coast; 0 elsewhere.
+
+### `volcanoes.py`
+
+Arc volcanoes and hotspots as cones on the DEM (see *Mountain ranges refined*, fourth round).
+
+Constants: `FRONTS`, `ARC_SHARE`, `ARC_HEIGHT`, `HOTSPOTS`, `HOTSPOT_SPACING`, `HOTSPOT_SHARE`, `HOTSPOT_HEIGHT`, `SEAMOUNT_HEIGHT`, `RADIUS`, `RADIUS_CELLS`, `SMALLEST`, as described there.
+
+Functions:
+
+- `arc_vents()`, `hotspot_vents()`: (lon, lat, size) of each vent; arc sizes in m, hotspot sizes as shares.
+- `cones()`: (arc cones in m, hotspot cones as shares) on the grid; `profile()` draws one set.
+- `raised()`: m added to a surface: the arc cones plus each hotspot cone, its height by whether the surface there is land or sea, times Earth's gravity over the body's.
+- `great_circle_km()`: km between a point and others.
 
 ### `orogeny.py`
 

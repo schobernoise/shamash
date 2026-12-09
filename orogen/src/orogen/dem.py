@@ -13,10 +13,12 @@ from orogen import (
     phase,
     relief,
     seafloor,
+    volcanoes,
 )
 from orogen.grid import read_asc, read_png8, read_png16
 
 EARTH_GRAVITY = 9.80665
+VOLCANOES = "volcanoes.png"
 
 COAST_HEIGHT = 50.0
 INTERIOR_HEIGHT = 450.0
@@ -35,10 +37,10 @@ ROUGHNESS = 150.0
 
 COAST_OCTAVES = 6
 COAST_FREQUENCY = 8.0
-UPLAND_HEIGHT = 2200.0
+UPLAND_HEIGHT = 3000.0
 UPLAND_FREQUENCY = 6.0
 UPLAND_NOISE_SHARE = 0.5
-UPLAND_SHIFT = 0.0
+UPLAND_SHIFT = -0.2
 UPLAND_FLOOR = 0.5
 
 
@@ -99,8 +101,16 @@ def compose(
         progress,
     )
     depression = lighter * moved(orogeny.depression(samples, grid, radius_km), at)
+    arcs, hotspots = volcanoes.cones(samples, directory, grid, radius_km, seed)
+    surface = ranges + depression
     low, high = elevation_range
-    return numpy.clip(ranges + depression, low, high)
+    bare = numpy.clip(surface, low, high)
+    built = numpy.clip(
+        surface + volcanoes.raised(surface, moved(arcs, at), hotspots, lighter),
+        low,
+        high,
+    )
+    return built, built - bare
 
 
 # Dynamic topography: land lifted over the mantle's upwellings (Glisovic &
@@ -181,6 +191,14 @@ def shelf_width(samples, grid, radius_km) -> numpy.ndarray:
     return ACTIVE_SHELF_WIDTH + (PASSIVE_SHELF_WIDTH - ACTIVE_SHELF_WIDTH) * passive
 
 
+def volcano_heights(dem_path):
+    described = json.loads(dem_path.with_name("dem.json").read_text(encoding="utf-8"))
+    path = dem_path.with_name(VOLCANOES)
+    if "volcanoes" not in described or not path.is_file():
+        return None
+    return read_png16(path, 0.0, float(described["volcanoes"]))
+
+
 def previous(out, grid, elevation) -> dict:
     described = out / "dem.json"
     if not described.is_file():
@@ -203,15 +221,22 @@ def previous(out, grid, elevation) -> dict:
                 list(elevation),
             )
         )
+    heights = read_png16(out / "dem.png", *elevation)
+    cones = volcano_heights(out / "dem.png")
     return {
-        "heights": read_png16(out / "dem.png", *elevation),
+        "heights": heights,
         "grey": read_png8(out / "dem_8bit.png"),
+        "cones": numpy.zeros_like(heights) if cones is None else cones,
     }
 
 
 def sea_level(grid, elevation) -> dict:
     heights = numpy.zeros((grid.height, grid.width))
-    return {"heights": heights, "grey": grid.png8_grey(heights, *elevation)}
+    return {
+        "heights": heights,
+        "grey": grid.png8_grey(heights, *elevation),
+        "cones": numpy.zeros_like(heights),
+    }
 
 
 def build(
@@ -243,7 +268,7 @@ def build(
         else None
     )
     on_land = grid.rasterise(land) if at is None else warped(land, grid, 0, seed, at)
-    heights = compose(
+    heights, cones = compose(
         directory, grid, gravity, elevation, seed, land, on_land, progress, at
     )
     grey = grid.png8_grey(heights, *elevation)
@@ -256,14 +281,27 @@ def build(
             kept["heights"],
         )
         grey = numpy.where(inside, grid.png8_grey(heights, *elevation), kept["grey"])
+        cones = numpy.where(
+            inside,
+            kept["cones"] + weight * (cones - kept["cones"]),
+            kept["cones"],
+        )
     out.mkdir(parents=True, exist_ok=True)
     if asc:
         grid.write(out / "dem.asc", heights, crs)
     grid.write_png16(out / "dem.png", heights, *elevation)
     grid.write_grey8(out / "dem_8bit.png", grey)
     relief.write(out / "relief.png", heights, phase.settings(directory)["radius"])
+    reach = max(float(cones.max()), 1.0)
+    grid.write_png16(out / VOLCANOES, cones, 0.0, reach)
     (out / "dem.json").write_text(
-        json.dumps({"resolution": grid.resolution, "elevation": list(elevation)})
+        json.dumps(
+            {
+                "resolution": grid.resolution,
+                "elevation": list(elevation),
+                "volcanoes": reach,
+            }
+        )
         + "\n",
         encoding="utf-8",
     )

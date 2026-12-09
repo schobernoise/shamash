@@ -59,6 +59,35 @@ class Erosion(unittest.TestCase):
         self.assertTrue((after == heights).all())
         self.assertEqual(balance["eroded_km3"], 0.0)
 
+    def test_young_volcanoes_stand_uneroded_on_the_eroded_ground(self):
+        lon, lat = GRID.centres()
+        cone = 1500 * numpy.clip(1 - numpy.hypot(lon - 20, lat - 8) / 5, 0, 1)
+        heights = ridge_and_bowl()
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            write_climate(Path(tmp), WET)
+            built = {}
+            for name, young in (("bare", None), ("young", cone)):
+                orogen.erosion.build(
+                    heights - cone if young is None else heights,
+                    Path(tmp),
+                    PLANET,
+                    GRID,
+                    Path(tmp) / name,
+                    SETTINGS,
+                    (-11200.0, 9200.0),
+                    None,
+                    young,
+                )
+                built[name] = orogen.grid.read_png16(
+                    Path(tmp) / name / "dem.png", -11200.0, 9200.0
+                )
+        lifted = built["young"] - built["bare"]
+        self.assertLess(numpy.abs(lifted - cone).max(), 1.0)
+        self.assertGreater(cone.max(), 1000)
+
     def test_the_sea_never_changes_and_land_stays_land(self):
         heights, after, _ = eroded(WET, erodibility=1000.0)
         self.assertTrue((after[heights <= 0] == heights[heights <= 0]).all())

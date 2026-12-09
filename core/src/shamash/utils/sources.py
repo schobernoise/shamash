@@ -147,6 +147,12 @@ FRYBERGER_DEAN_1979 = source(
     "Dune forms and wind regime",
     "https://pubs.usgs.gov/pp/1052/report.pdf",
 )
+ENGLAND_ENGDAHL_THATCHER_2004 = source(
+    "England, Engdahl & Thatcher",
+    2004,
+    "Systematic variation in the depths of slabs beneath arc volcanoes",
+    "https://doi.org/10.1111/j.1365-246x.2003.02132.x",
+)
 FU_1981 = source("Fu", 1981, "Scientia Atmospherica Sinica 5, 23-31", "")
 GABAIX_1999 = source("Gabaix", 1999, "", "https://doi.org/10.1162/003355399556133")
 GLISOVIC_FORTE_2019 = source(
@@ -188,6 +194,12 @@ LEHMAN_MULLA_2014 = source(
 )
 MARK_1984 = source("Mark", 1984, "", "https://doi.org/10.1016/S0734-189X(84)80011-0")
 PEEL_2007 = source("Peel et al.", 2007, "", "https://doi.org/10.5194/hess-11-1633-2007")
+MORGAN_1971 = source(
+    "Morgan",
+    1971,
+    "Convection plumes in the lower mantle",
+    "https://doi.org/10.1038/230042a0",
+)
 PERLIN_2002 = source("Perlin", 2002, "", "https://doi.org/10.1145/566654.566636")
 RAMANKUTTY_2002 = source(
     "Ramankutty, Foley, Norman & McSweeney",

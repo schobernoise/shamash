@@ -798,11 +798,16 @@ class Terrain(SeedProject, unittest.TestCase):
             low, high = sh.services.cartography.snapped_elevation(
                 "earth", sh.services.cartography.ELEVATION_RANGE
             )[0]
+        described = json.loads((out / "dem.json").read_text())
         self.assertEqual(
-            json.loads((out / "dem.json").read_text()),
+            {key: described[key] for key in ("resolution", "elevation")},
             {"resolution": 1.0, "elevation": [low, high]},
         )
+        self.assertGreater(described["volcanoes"], 0)
         self.assertEqual(sh.services.cartography.png_size(out / "dem.png"), (360, 180))
+        self.assertEqual(
+            sh.services.cartography.png_size(out / "volcanoes.png"), (360, 180)
+        )
         self.assertTrue((out / "dem.pgw").is_file())
         root = sh.services.svg.read(self.project / "earth" / "inkscape" / "map.svg").getroot()
         image = next(e for e in root.iter() if e.get("id") == "shamash-terrain")

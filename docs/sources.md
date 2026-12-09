@@ -59,6 +59,8 @@ Where shamash's formulas come from, as recorded in its code.
 - [Cordonnier, Cani, Benes, Braun & Galin (2018), *Sculpting mountains: interactive terrain modeling based on subsurface geology*](https://doi.org/10.1109/TVCG.2017.2689022)
 - [Braun & Yamato (2010), *Structural evolution of a three-dimensional, finite-width crustal wedge*](https://doi.org/10.1016/j.tecto.2009.08.032)
 - [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
+- [England, Engdahl & Thatcher (2004), *Systematic variation in the depths of slabs beneath arc volcanoes*](https://doi.org/10.1111/j.1365-246x.2003.02132.x)
+- [Morgan (1971), *Convection plumes in the lower mantle*](https://doi.org/10.1038/230042a0)
 - [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
 
 ### Climate

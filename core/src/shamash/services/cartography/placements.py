@@ -368,6 +368,8 @@ SECTION_SOURCES = {
         sh.utils.sources.CORDONNIER_2018,
         sh.utils.sources.BRAUN_YAMATO_2010,
         sh.utils.sources.GLISOVIC_FORTE_2019,
+        sh.utils.sources.ENGLAND_ENGDAHL_THATCHER_2004,
+        sh.utils.sources.MORGAN_1971,
         sh.utils.sources.BRAUN_WILLETT_2013,
     ),
     "climate": (

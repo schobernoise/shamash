@@ -226,11 +226,14 @@ def build(
     settings: dict,
     elevation,
     aoi=None,
+    young=None,
 ) -> dict:
     started = time.perf_counter()
-    eroded, balance = erode(heights, climate_dir, planet, grid, settings, aoi)
-    out.mkdir(parents=True, exist_ok=True)
+    cones = numpy.zeros_like(heights) if young is None else young
     low, high = elevation
+    eroded, balance = erode(heights - cones, climate_dir, planet, grid, settings, aoi)
+    eroded = numpy.clip(eroded + cones, low, high)
+    out.mkdir(parents=True, exist_ok=True)
     grid.write_png16(out / "dem.png", eroded, low, high)
     grid.write_png8(out / "dem_8bit.png", eroded, low, high)
     relief.write(out / "relief.png", eroded, planet["radius"])

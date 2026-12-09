@@ -148,6 +148,11 @@ def run_erosion(args, grid, crs):
         settings,
         tuple(args.range),
         aoi(args),
+        (
+            dem.volcano_heights(args.phase)
+            if args.phase.with_name("dem.json").is_file()
+            else None
+        ),
     )
     print(json.dumps(summary))
 

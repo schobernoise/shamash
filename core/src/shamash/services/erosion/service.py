@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import orogen.dem
 import orogen.erosion
 import orogen.grid
 
@@ -117,6 +118,7 @@ class ErosionService:
             {key: float(value) for key, value in settings.items()},
             tuple(elevation),
             aoi or None,
+            orogen.dem.volcano_heights(dem),
         )
         crs = sh.services.CartographyService().crs(body_id, "equirectangular")
         sh.services.cartography.georeference(

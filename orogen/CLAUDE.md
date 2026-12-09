@@ -516,6 +516,12 @@ Round 0.4.2's third topic (questions 18–21 under v0.4.2 in Obsidian "2026-12-0
 - **Sags over downwellings** (`dem.uplands`, question 19): the dynamic topography goes negative too, `SAG_DEPTH` 500 m × a ramp from `SAG_FROM` −0.2 to `SAG_FULL` −1.2 of the same field the uplands rise from (half convection potential, half noise), after Crosby, Fishwick & White 2010 (abstract read: 400–600 m of recent convective drawdown under the Congo basin; DOI checked through Crossref). A sag never takes the base of land below `COAST_HEIGHT` (`compose`). The floor the growth may not cut below sinks with it (`UPLAND_FLOOR` of it).
 - **Measured at 0.25°** (copies of tibet-7's crust through Terrain, Climate, Erosion and Hydrology; Earth / no sags / sags): closed arid land 9.7 / 0.6 / 1.9%, all land 7.7 / 0.5 / 1.1%; endorheic arid land – / 5.7 / 10.4%, other land – / 4.1 / 5.4%; Hydrology's endorheic share – / 0.072 / 0.091, terminal lakes 25 → 36, salt flats 5 → 14; land 27.9 → 27.8%. Sags deeper than 100 m cover 31% of the land, but only 5.5% of them are closed after Terrain and 2.7% after Erosion (arid sags 8.8 and 5.6%; measured before the clamp below): a sag about 1000 km wide often reaches the coast, and the rivers cut the rims of the others.
 - **The clamp must include the noise**: holding only the coast rise plus the sag at `COAST_HEIGHT` let the base's noise (`ROUGHNESS` 150 m) take sagged interiors below sea level; core's `test_drawn_continents_are_the_land_instead_of_the_reconstructed_ones` caught it (72.6% of a drawn continent land, against more than 80%). The sag now stops where the whole base, noise included, would fall below `COAST_HEIGHT`.
+- **Erosion opened the basins Terrain left** (question 22): after Terrain 5.9% of the arid land lies in closed basins deeper than 10 m (13.5% of the arid sags), after Erosion 1.9%. Of the basins Erosion opened, the spill level fell by a median 26 m and the floor rose by 1 m: rivers cut the outlets. Erosion's dryness came from `rain.wetness`, the climb from the sea, which is 0 on nearly all low desert (median 0.00 in the closed arid basins), so their lakes filled to the spill level too. Now:
+  - `erosion.desert_dryness`: Climate's Köppen classes per DEM cell, `DESERT_DRYNESS` 1 for BWh and BWk, 0.5 for BSh and BSk; Erosion's dryness is the larger of it and the orographic one; without `koppen.json` (a climate built before, or a test) it is 0. The aridity index P / Thornthwaite PET was tried first and dropped: the climate gives cold land very little rain (median 37 mm a year in D, 24 in E), so it called 63% of the D land dry.
+  - `erosion.spilled`: the cell where water leaves a depression at least `lakes.MIN_LAKE_DEPTH` deep passes on (1 − the depression's mean dryness) of what reaches it, so a dry basin's outlet is cut by less water, a fully dry one by none (as Hydrology's terminal lakes keep theirs).
+  - Tried and dropped: the same outflow rule in the growth: Terrain's DEM changed, its closed arid share did not (5.9%).
+  - At 0.25° on the sags run (sags / + Köppen dryness / + less outflow; Earth): closed arid land 1.9 / 2.6 / 3.3% (9.7), all land 1.1 / 1.3 / 1.5% (7.7); arid land draining inland 10.4 / 17.5 / 19.1%, other land 5.4 / 5.7 / 5.8%; Hydrology's endorheic share 0.091 / 0.110 / 0.114, terminal lakes 36 / 44 / 48; lake overflow 181 000 / 231 000 / 233 000 km³ of 5.5 M eroded.
+- **Still open**: closed arid land is a third of Earth's, and arid land is 24.6% of ours against 34% of Earth's (the climate).
 
 ## Plateau interiors (2026-12-09, shamash 0.4.2)
 
@@ -1376,6 +1382,7 @@ Constants:
 - `HILLSLOPE_DIFFUSIVITY`: m2/yr, the sub-grid smoothing; see above.
 - `ITERATIONS`: Gauss-Seidel passes per step.
 - `LOWEST_LAND`: m land is held at, so it never becomes sea.
+- `DESERT_DRYNESS`: dryness per Köppen class name; `desert_dryness()` maps Climate's classes onto the DEM, `spilled()` the share of its water each cell hands on, less where it leaves a dry basin (see *Inland basins*).
 
 Functions:
 

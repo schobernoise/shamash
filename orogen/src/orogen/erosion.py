@@ -15,7 +15,7 @@ from orogen import (
     relief,
     runoff,
 )
-from orogen.grid import Grid, great_circle
+from orogen.grid import Grid, great_circle, read_asc
 
 FLUVIAL_ERODIBILITY = 1e-7
 AREA_EXPONENT = 0.5
@@ -23,6 +23,7 @@ GLACIER_BAND = 500.0
 HILLSLOPE_DIFFUSIVITY = 25.0
 ITERATIONS = 3
 LOWEST_LAND = 0.5
+DESERT_DRYNESS = {"BWh": 1.0, "BWk": 1.0, "BSh": 0.5, "BSk": 0.5}
 SECONDS_PER_YEAR = 365.25 * 86400
 
 
@@ -76,7 +77,10 @@ def step(
     receiver = drainage.receivers(filled, land, grid, random)
     found = drainage.levels(receiver)
     water = drainage.accumulate(
-        climate_fields["runoff_m"] * area / mean_runoff, receiver, found
+        climate_fields["runoff_m"] * area / mean_runoff,
+        receiver,
+        found,
+        spilled(filled - z, label, receiver, climate_fields["dryness"]),
     )
     lapse = climate.LAPSE_SHARE * planet["gravity"] / planet["heat_capacity"]
     warmest = climate_fields["warmest"] - lapse * (z.ravel() - climate_fields["height"])
@@ -154,6 +158,32 @@ def step(
     }
 
 
+def spilled(depth, label, receiver, dryness) -> numpy.ndarray:
+    label, depth = label.ravel(), depth.ravel()
+    count = max(int(label.max()) + 1, 1)
+    inside = label >= 0
+    held = numpy.bincount(label[inside], weights=dryness[inside], minlength=count)
+    held /= numpy.maximum(numpy.bincount(label[inside], minlength=count), 1)
+    deepest = numpy.zeros(count)
+    numpy.maximum.at(deepest, label[inside], depth[inside])
+    held = numpy.where(deepest >= lakes.MIN_LAKE_DEPTH, held, 0.0)
+    leaving = inside & (label[receiver] != label)
+    return numpy.where(leaving, 1 - held[label.clip(min=0)], 1.0)
+
+
+def desert_dryness(climate_dir, grid: Grid) -> numpy.ndarray:
+    if not (climate_dir / "koppen.json").exists():
+        return numpy.zeros((grid.height, grid.width))
+    classes, resolution = read_asc(climate_dir / "koppen.asc")
+    legend = json.loads((climate_dir / "koppen.json").read_text(encoding="utf-8"))
+    dry = numpy.zeros(max(entry["code"] for entry in legend) + 1)
+    for entry in legend:
+        dry[entry["code"]] = DESERT_DRYNESS.get(entry["name"], 0.0)
+    codes = numpy.nan_to_num(classes).astype(int).ravel()
+    found = codes[runoff.coarse_index(grid, Grid(resolution))]
+    return dry[found.clip(0, dry.size - 1)].reshape(grid.height, grid.width)
+
+
 def erode(
     heights,
     climate_dir,
@@ -186,7 +216,10 @@ def erode(
         "rain_m": found["precipitation_mm"] / 1000,
         "warmest": found["temperature_warmest_c"],
         "height": heights.ravel().copy(),
-        "dryness": rain.dryness(rain.wetness(heights, grid)).ravel(),
+        "dryness": numpy.maximum(
+            rain.dryness(rain.wetness(heights, grid)).ravel(),
+            desert_dryness(climate_dir, grid).ravel(),
+        ),
     }
     weight = None if aoi is None else grid.area_weight(aoi, planet["radius"])
     steps = max(1, int(settings["steps"]))

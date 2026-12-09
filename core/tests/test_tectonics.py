@@ -329,6 +329,14 @@ class Rotation(unittest.TestCase):
             tiling.cleaned(square, rotation.JOIN_GRID).area, 100, delta=1e-9
         )
 
+    def test_a_ring_reaching_past_its_own_start_round_a_pole_keeps_its_area(self):
+        notched = shapely.Polygon(
+            [(-155, -27), (-153, -23), (-180, -26), (-180, 0), (-161.2, 0)]
+            + [(-156, -4), (-156, -17), (-150, -16), (-150, -30)]
+        )
+        moved = self.turned(shapely.segmentize(notched, 1.0), -24.279, 65.801, 106.75)
+        self.assertGreater(moved.bounds[3], 89.9, "it turned over the North Pole")
+
     def test_a_polar_cap_tilted_off_its_pole_leaves_it(self):
         moved = self.turned(shapely.box(-180, 80, 180, 89.99), 0, 0, 15)
         self.assertFalse(moved.contains(shapely.Point(0, 89.9)))

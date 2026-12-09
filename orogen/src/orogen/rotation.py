@@ -86,19 +86,27 @@ def rotated(drawn_pieces, rotation, what="a plate") -> list:
 def _ring(ring, rotation, what):
     drawn = numpy.asarray(ring.coords)
     turned = _followed(unit(drawn[:, 0], drawn[:, 1]) @ rotation.T, what)
-    lon, lat = lonlat(turned)
-    steps = (numpy.diff(lon) + 180) % 360 - 180
-    run = lon[0] + numpy.concatenate([[0.0], numpy.cumsum(steps)])
+    run, lat = _unwrapped(turned)
     winding = run[-1] - run[0]
     outline = numpy.column_stack([run, lat])
     if abs(abs(winding) - 360) < 1:
         pole = 90.0 if winding * _signed_area(drawn) > 0 else -90.0
+        nearest = int(numpy.argmax(lat[:-1] * pole))
+        turned = numpy.roll(turned[:-1], -nearest, axis=0)
+        run, lat = _unwrapped(numpy.vstack([turned, turned[:1]]))
+        outline = numpy.column_stack([run, lat])
         outline = numpy.vstack([outline, [[run[-1], pole], [run[0], pole]]])
     elif abs(winding) > 1:
         raise ValueError(
             "{}: a piece winds {:.0f} deg around a pole".format(what, winding)
         )
     return Polygon(outline).buffer(0)
+
+
+def _unwrapped(vectors) -> tuple:
+    lon, lat = lonlat(vectors)
+    steps = (numpy.diff(lon) + 180) % 360 - 180
+    return lon[0] + numpy.concatenate([[0.0], numpy.cumsum(steps)]), lat
 
 
 def _signed_area(coords) -> float:

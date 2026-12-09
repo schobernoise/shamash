@@ -1436,6 +1436,30 @@ async def save_project_world(request: Request) -> Response:
     return _written(saved, 200)
 
 
+@v1.get(
+    "/project/time",
+    tags=["project"],
+    summary="The project's time",
+    response_model=srv.schemas.ProjectTime,
+    responses=_OPEN_PROJECT_ERRORS,
+)
+async def open_project_time() -> dict:
+    """time.yml: each star's epoch and the moment Σ and φ show; a star left out is at its formation and current age."""
+    return await run_in_threadpool(srv.projects.read_time)
+
+
+@v1.put(
+    "/project/time",
+    tags=["project"],
+    summary="Save the project's time",
+    response_model=srv.schemas.ProjectTime,
+    responses=_OPEN_PROJECT_ERRORS,
+)
+async def save_project_time(time: srv.schemas.ProjectTime) -> dict:
+    """Write time.yml; moving the moment builds or changes nothing else."""
+    return await run_in_threadpool(srv.projects.save_time, time)
+
+
 @v1.post(
     "/project:create",
     tags=["project"],

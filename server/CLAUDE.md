@@ -186,3 +186,7 @@ Recovered from the comments and docstrings stripped on 2026-10-09: what the sect
 ## Docs pages (2026-11-26, round D)
 
 `GET /v1/docs/layers/{section}.md` (an unknown section 404) and `GET /v1/docs/sources.md` render core's `sh.utils.docs.layer_page`/`sources_page` as `text/markdown`; desktop's docsify aliased `/layers/…` and `/sources.md` to them until 2026-12-04; it now reads the copies in the monorepo's `docs/`, and the routes stay for API clients. The `/docs` mount is `_Revalidated`, a `StaticFiles` that adds `Cache-Control: no-cache`, because Chromium kept serving an old `theme.css` after an update; the app's own files keep their caching (`test_the_page_is_revalidated_and_its_bundles_are_not`). `test_states_follow_core_in_build_order` expects erosion `blocked` now: new projects start with 2 Myr of erosion.
+
+## Time (round 0.4.1, question 9)
+
+`GET`/`PUT /v1/project/time` read and write the open project's `time.yml`: per star id an `epoch` and a `moment`, each `{years, seconds}` (whole Julian years since the star formed, `seconds` in [0, 31 557 600)), validated by `schemas.ProjectTime`; a missing file is `{"stars": {}}`. Nothing else reads it: moving the moment builds and changes nothing. The desktop's `TimeState` is its only client.

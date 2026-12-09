@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { fraction, seconds } from "../time";
+import { TimeState, toSeconds } from "../../state/time";
 import { WorldState } from "../../state/world";
 import { live, numberOf } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureFit } from "./frame";
@@ -49,6 +50,7 @@ export const cometsOf = (entities: Entity[], starId: unknown) => entities.filter
 })
 export class BeltFigure {
   protected readonly world = inject(WorldState);
+  private readonly time = inject(TimeState);
   readonly belt = input.required<Entity>();
   protected readonly C = C;
   protected readonly VIEW_RADIUS = VIEW_RADIUS;
@@ -60,14 +62,14 @@ export class BeltFigure {
     const px = OUTER_PX / outerAsol;
     const entities = this.world.entities();
     const selected = this.world.selectedId();
-    const datum = 0;
+    const moment = toSeconds(this.time.momentOf(String(belt["parent_star"])));
     const circle = (r: number) => `M${C - r} ${C}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 
     const rocks = asteroidsOf(entities, belt).map((rock) => {
       const shown = live(this.world, rock);
       const r = (numberOf(shown, "semi_major_axis") ?? 0) * px;
       const period = seconds(rock["orbital_period"]);
-      const angle = period ? 2 * Math.PI * fraction(datum, period) : 0;
+      const angle = period ? 2 * Math.PI * fraction(moment, period) : 0;
       return { id: rock.id, name: String(rock["name"] || rock.id), x: C + r * Math.cos(angle), y: C - r * Math.sin(angle), sel: rock.id === selected };
     });
     const comets = cometsOf(entities, belt["parent_star"]).map((comet) => {

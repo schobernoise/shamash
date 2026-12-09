@@ -12,7 +12,8 @@ import { LogState } from "../state/log";
 import { ProjectState, desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
-import { WatchState, datumLocked, newestSnapshot } from "../state/watch";
+import { WatchState, ageLocked, newestSnapshot } from "../state/watch";
+import { TimeState, UNITS, calendarOf, formatOffset, fromYears, offsetOf, momentOf, step, toYears, type Unit } from "../state/time";
 import { WorldState } from "../state/world";
 import { formatNumber, formatSnapshotId, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { COPY_GLYPH, LOGO, MODE_GLYPH, PICTO } from "./glyphs";
@@ -203,11 +204,11 @@ const COPIED_MS = 1500;
         }
       </div>
 
-      <div class="datum-anchor">
+      <div class="epoch-anchor">
         @if (sheets.selectedSnapshot(); as s) {
           <button class="sh-pill snap" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="formatSnapshotId(s.id)" (click)="toggle('snapshot')">S</button>
         }
-        <button class="sh-pill datum" aria-label="Datum" [attr.aria-expanded]="menu() === 'datum'" [disabled]="!datum()" (click)="toggle('datum')">Datum {{ datum()?.age ?? "—" }}<small>Gyr</small></button>
+        <button class="sh-pill epoch" aria-label="Epoch" [attr.aria-expanded]="menu() === 'epoch'" [disabled]="!age()" (click)="toggle('epoch')">Epoch <span class="offset">{{ age() ? offsetText() : "—" }}</span></button>
         @if (menu() === "snapshot" && sheets.selectedSnapshot(); as s) {
           <div class="sh-menu snapshot-pop" role="dialog" aria-label="Snapshot">
             <span class="sh-micro">snapshot</span>
@@ -219,9 +220,19 @@ const COPIED_MS = 1500;
             </div>
           </div>
         }
-        @if (menu() === "datum" && datum(); as d) {
-          <div class="sh-menu datum-pop" role="dialog" aria-label="Datum">
-            <label><span class="sh-micro">age</span><span class="age" [shTip]="d.newest ? datumLocked(d.newest) : ''"><input type="text" [value]="d.age" [readOnly]="!!d.newest" (change)="setAge($any($event.target).value)" /> Gyr</span></label>
+        @if (menu() === "epoch" && age(); as d) {
+          <div class="sh-menu epoch-pop" role="dialog" aria-label="Epoch">
+            <label><span class="sh-micro">epoch · after the star formed</span><span class="row"><input type="text" aria-label="Epoch" [value]="epochGa()" (change)="setEpoch($any($event.target).value)" /> Ga<button class="sh-chip" shTip="Make the moment the epoch" (click)="epochToMoment()">to the moment</button></span></label>
+            <div class="units" role="group" aria-label="Moment">
+              <span class="sh-micro head">moment · {{ offset().sign < 0 ? "before" : "after" }} the epoch</span>
+              @for (unit of UNITS; track unit) {
+                <span class="unit" [shTip]="unitTip(unit)">{{ unit }}</span>
+                <button class="sh-cell" [attr.aria-label]="'− 1 ' + unit" (click)="stepUnit(unit, -1)">−</button>
+                <input type="text" inputmode="decimal" [attr.aria-label]="unit" [value]="offset().parts[unit]" (change)="setPart(unit, $any($event.target).value)" />
+                <button class="sh-cell" [attr.aria-label]="'+ 1 ' + unit" (click)="stepUnit(unit, 1)">+</button>
+              }
+            </div>
+            <label><span class="sh-micro">star's age · the end of its newest snapshot</span><span class="row"><input type="text" aria-label="Star's age" [value]="d.age" [readOnly]="!!d.newest" [shTip]="d.newest ? ageLocked(d.newest) : ''" (change)="setAge($any($event.target).value)" /> Gyr<button class="sh-chip" shTip="Move the moment to the star's age" (click)="momentToAge()">go there</button></span></label>
           </div>
         }
       </div>
@@ -276,24 +287,30 @@ const COPIED_MS = 1500;
     }
   `,
   styles: `
-    .log-anchor, .history-anchor, .datum-anchor { position: relative; }
-    .datum-anchor { display: flex; }
+    .log-anchor, .history-anchor, .epoch-anchor { position: relative; }
+    .epoch-anchor { display: flex; }
     .snap { cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-    .snap + .datum { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .snap + .epoch { border-top-left-radius: 0; border-bottom-left-radius: 0; }
     .snapshot-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 8px; padding: 14px; }
     .snapshot-pop .id { font-size: 15px; }
     .snapshot-pop .path { font-size: 12px; color: var(--ink-dim); overflow-wrap: anywhere; }
     .snapshot-pop .actions { display: flex; align-items: center; gap: 8px; }
     .snapshot-pop .copy { width: 32px; height: 28px; display: grid; place-items: center; }
     .snapshot-pop .copy ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-    .datum { cursor: pointer; white-space: nowrap; }
-    .datum:disabled { cursor: default; opacity: 0.4; }
-    .datum small { margin-left: 4px; }
-    .datum-pop { top: calc(100% + 10px); right: 0; width: 260px; gap: 12px; padding: 14px; }
-    .datum-pop label { display: grid; gap: 4px; }
-    .datum-pop .age { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-    .datum-pop input[type="text"] { width: 100%; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; box-shadow: var(--shadow-press); padding: 3px 10px; font-size: 15px; }
-    .datum-pop input[readonly] { opacity: 0.6; }
+    .epoch { cursor: pointer; white-space: nowrap; }
+    .epoch:disabled { cursor: default; opacity: 0.4; }
+    .epoch .offset { margin-left: 4px; font-variant-numeric: tabular-nums; }
+    .epoch-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 12px; padding: 14px; }
+    .epoch-pop label { display: grid; gap: 4px; }
+    .epoch-pop .row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .epoch-pop .row .sh-chip { margin-left: auto; white-space: nowrap; }
+    .epoch-pop .unit { font-size: 13px; color: var(--ink-dim); }
+    .epoch-pop input[type="text"] { width: 100%; min-width: 0; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; box-shadow: var(--shadow-press); padding: 3px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .epoch-pop input[readonly] { opacity: 0.6; }
+    .epoch-pop .units { display: grid; grid-template-columns: 4ch 28px 1fr 28px; gap: 4px 6px; align-items: center; }
+    .epoch-pop .units .head { grid-column: 1 / -1; }
+    .epoch-pop .units .sh-cell { height: 26px; display: grid; place-items: center; }
+    .epoch-pop .units input { text-align: right; }
     .history-pop { max-height: 60vh; overflow-y: auto; }
     .history-pop .change { all: unset; display: grid; grid-template-columns: 6ch 1fr; gap: 8px; width: 100%; padding: 4px 0; border-bottom: 1px solid var(--hair); cursor: pointer; box-sizing: border-box; }
     .history-pop .change:hover .what, .history-pop .change:focus-visible .what { color: var(--accent-ink); }
@@ -354,7 +371,7 @@ export class TopEdge {
   protected readonly lenses = SYSTEM_LENSES;
   protected readonly hoveredMorph = signal<string | null>(null);
   protected readonly closing = signal(false);
-  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot" | null>(null);
+  protected readonly menu = signal<"main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "epoch" | "snapshot" | null>(null);
   protected readonly jobs = inject(JobState);
   protected readonly log = inject(LogState);
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
@@ -409,14 +426,14 @@ export class TopEdge {
   protected readonly shownLens = computed(() => this.lenses.find((lens) => lens.id === (this.lensId() ?? this.lastLensId())) ?? this.lenses[0]);
   protected readonly star = this.world.activeStar;
   private readonly watch = inject(WatchState);
-  protected readonly datum = computed(() => {
+  protected readonly age = computed(() => {
     const star = this.star();
     if (!star) return null;
     const age = (this.world.draftEntity(star.id) ?? star)["current_age"];
     const gyr = isQuantity(age) && typeof age.value === "number" && age.unit === "Gyr" ? age.value : null;
     return { age: gyr === null ? "—" : formatNumber(gyr, 4), newest: newestSnapshot(this.watch.fingerprint(), this.world.entities(), star.id) };
   });
-  protected readonly datumLocked = datumLocked;
+  protected readonly ageLocked = ageLocked;
   protected readonly formatSnapshotId = formatSnapshotId;
   protected readonly nameOf = nameOf;
   protected readonly objects = computed(() => stellarObjects(this.world.entities(), this.star()?.id));
@@ -542,6 +559,59 @@ export class TopEdge {
     );
   }
 
+  private readonly time = inject(TimeState);
+  protected readonly UNITS = UNITS;
+  protected readonly calendar = computed(() => {
+    const chosen = this.chosenBody();
+    const planetId = chosen?.kind === "planet" ? chosen.entity.id : chosen?.kind === "moon" ? String(chosen.entity["parent_planet"]) : this.planets()[0]?.entity.id;
+    return calendarOf(this.world.byId().get(planetId ?? ""), this.world.entities());
+  });
+  protected readonly offset = computed(() => offsetOf(this.time.moment(), this.time.epoch(), this.calendar()));
+  protected readonly offsetText = computed(() => formatOffset(this.offset()));
+  protected readonly epochGa = computed(() => String(Number((toYears(this.time.epoch()) / 1e9).toPrecision(10))));
+
+  protected unitTip(unit: Unit): string {
+    const days = (this.calendar().year / this.calendar().day).toFixed(2);
+    const named: Partial<Record<Unit, string>> = {
+      Ga: "a billion years",
+      Ma: "a million years",
+      ka: "a thousand years",
+      a: `the planet's year, ${days} of its days`,
+      d: `the planet's day, ${(this.calendar().day / 3600).toFixed(2)} h`,
+    };
+    return named[unit] ?? unit;
+  }
+
+  protected stepUnit(unit: Unit, by: number): void {
+    const star = this.star();
+    if (star) this.time.setMoment(star.id, step(this.time.moment(), unit, by, this.calendar()));
+  }
+
+  protected setPart(unit: Unit, text: string): void {
+    const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
+    if (!star) return;
+    if (text.trim() === "" || !Number.isFinite(value) || value < 0) return this.world.failure.set(new Error(`${unit}: "${text}" is not a number of 0 or more`));
+    const offset = this.offset();
+    this.time.setMoment(star.id, momentOf(this.time.epoch(), { ...offset, parts: { ...offset.parts, [unit]: value } }, this.calendar()));
+  }
+
+  protected setEpoch(text: string): void {
+    const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
+    if (!star) return;
+    if (text.trim() === "" || !Number.isFinite(value) || value < 0) return this.world.failure.set(new Error(`epoch: "${text}" is not a number of 0 or more`));
+    this.time.setEpoch(star.id, fromYears(value * 1e9));
+  }
+
+  protected epochToMoment(): void {
+    const star = this.star();
+    if (star) this.time.setEpoch(star.id, this.time.moment());
+  }
+
+  protected momentToAge(): void {
+    const star = this.star();
+    if (star) this.time.setMoment(star.id, this.time.ageOf(star.id));
+  }
+
   protected setAge(text: string): void {
     const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
     if (!star) return;
@@ -549,7 +619,7 @@ export class TopEdge {
     this.world.edit(star.id, "current_age", { value, unit: "Gyr" });
   }
 
-  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "datum" | "snapshot"): void {
+  protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "epoch" | "snapshot"): void {
     if (menu === "log") this.log.seen();
     this.closing.set(false);
     this.menu.update((open) => (open === menu ? null : menu));
@@ -557,14 +627,14 @@ export class TopEdge {
 
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
-    if (!button || button.matches(".sh-logo, .sh-chooser, .datum, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
+    if (!button || button.matches(".sh-logo, .sh-chooser, .epoch, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
     if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
     this.sheets.exporting.set(null);
     this.placing.set(null);
   }
 
   protected closeMenus(event: MouseEvent): void {
-    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor, .history-anchor, .datum-anchor")) this.menu.set(null);
+    if (!(event.target as Element).closest(".menu-anchor, .chooser-anchor, .bodies-anchor, .lens-anchor, .log-anchor, .history-anchor, .epoch-anchor")) this.menu.set(null);
   }
 
   protected undo(): void {

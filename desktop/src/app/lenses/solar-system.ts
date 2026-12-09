@@ -10,6 +10,7 @@ import { starOf } from "../sigma/model";
 import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 import { fraction, seconds } from "../sigma/time";
+import { TimeState, toSeconds } from "../state/time";
 
 const W = 1000;
 const H = 620;
@@ -95,6 +96,7 @@ export class SolarSystemLens {
   }
 
   protected readonly world = inject(WorldState);
+  private readonly time = inject(TimeState);
   protected readonly W = W;
   protected readonly H = H;
   protected readonly CX = CX;
@@ -194,7 +196,7 @@ export class SolarSystemLens {
     const px = this.px();
     const entities = this.world.entities();
     const starId = this.star()?.id;
-    const moment = 0;
+    const moment = starId ? toSeconds(this.time.momentOf(String(starId))) : 0;
     const belts = new Set(entities.filter((e) => e.type === "AsteroidBelt" && e["parent_star"] === starId).map((e) => e.id));
     const rocks = entities
       .filter((e) => e.type === "Asteroid" && belts.has(String(e["parent_asteroid_belt"])))

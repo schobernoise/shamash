@@ -44,7 +44,7 @@ def star_of(body_id: str):
     return sh.god.summons(sh.god.summons(planet).parent_star if planet else body.parent_star)
 
 
-def datum_years(star) -> int:
+def age_years(star) -> int:
     return round(
         1e9
         * sh.utils.units.convert(
@@ -74,18 +74,18 @@ def start_of(directory: Path, body_id: str) -> int:
             sh.services.tectonics.reconstructed_duration(folder) * 1e6
         )
     earlier = sh.services.tectonics.snapshot_folders(directory, body_id)
-    return years_of(earlier[-1].name) if earlier else datum_years(star_of(body_id))
+    return years_of(earlier[-1].name) if earlier else age_years(star_of(body_id))
 
 
 def end_of(directory: Path, body_id: str, duration: float) -> int:
     star = star_of(body_id)
-    datum, newest = datum_years(star), newest_of_star(directory, star._id)
-    if newest is not None and newest != datum:
+    age, newest = age_years(star), newest_of_star(directory, star._id)
+    if newest is not None and newest != age:
         raise sh.core.exceptions.MapProjectError(
             str(sh.services.cartography.project_world(directory)),
             "{}'s current_age is {} years, but its newest snapshot is at {}: the age "
             "follows the snapshots, so set it back to {:g} Gyr".format(
-                star._id, datum, newest, newest / 1e9
+                star._id, age, newest, newest / 1e9
             ),
         )
     folder = sh.services.tectonics.working_folder(directory, body_id)
@@ -115,7 +115,7 @@ def settle(directory: Path, body_id: str, folder: Path, end: int) -> str:
         if folder.name != sh.services.tectonics.TEMP:
             _rename_builds(directory, body_id, folder.name, snapshot)
         sh.logger.info("%s: %s is %s", body_id, folder.name, snapshot)
-    set_datum(directory, body_id, end)
+    set_age(directory, body_id, end)
     return snapshot
 
 
@@ -127,9 +127,9 @@ def _rename_builds(directory: Path, body_id: str, old: str, new: str) -> None:
     relink(directory, body_id)
 
 
-def set_datum(directory: Path, body_id: str, years: int) -> None:
+def set_age(directory: Path, body_id: str, years: int) -> None:
     star = star_of(body_id)
-    if datum_years(star) == years:
+    if age_years(star) == years:
         return
     star.current_age = sh.utils.units.convert(
         years / 1e9, sh.utils.units.TimeUnit.GYR, sh.utils.units.TimeUnit.S
@@ -155,7 +155,7 @@ def latest(directory: Path, body_id: str) -> str:
     if reconstructed is not None:
         return reconstructed.name
     found = sorted({name for step in STEPS for name in ids(directory, body_id, step)}, key=years_of)
-    return found[-1] if found else snapshot_id(body_id, datum_years(star_of(body_id)))
+    return found[-1] if found else snapshot_id(body_id, age_years(star_of(body_id)))
 
 
 def current(directory: Path, body_id: str) -> str:
@@ -213,7 +213,7 @@ def remove_latest(directory: Path, body_id: str) -> str:
     )
     if name != sh.services.tectonics.TEMP:
         star = star_of(body_id)
-        set_datum(directory, body_id, newest_of_star(directory, star._id))
+        set_age(directory, body_id, newest_of_star(directory, star._id))
     return name
 
 

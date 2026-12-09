@@ -33,6 +33,29 @@ class World(BaseModel):
     entities: List[Entity]
 
 
+JULIAN_YEAR_SECONDS = 31557600
+
+
+class Instant(BaseModel):
+    """A moment in a star's life: whole Julian years since it formed, plus seconds into the next."""
+
+    years: int = Field(ge=0)
+    seconds: float = Field(0, ge=0, lt=JULIAN_YEAR_SECONDS)
+
+
+class StarTime(BaseModel):
+    """A star's epoch and the moment Σ and φ show; left out, the star's formation and its current age."""
+
+    epoch: Instant | None = None
+    moment: Instant | None = None
+
+
+class ProjectTime(BaseModel):
+    """time.yml: per star id, its epoch and moment."""
+
+    stars: Dict[str, StarTime] = {}
+
+
 class WorldEnvelope(BaseModel):
     """The top-level `{world: ...}` wrapper, in both directions."""
 

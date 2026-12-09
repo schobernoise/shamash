@@ -738,3 +738,5 @@ These were `TODO` comments in the code; none is on the README roadmap.
 - `Star`'s observer-relative distances: "implement eccentricity". Probably stale, since `distances_from_orbit` already returns the (perihelion, aphelion) pair.
 - `BaseService.run`: make `-i` exclusive, so that only the input world is taken.
 - `Orbit.current_speed` existed as a commented-out stub: it needs `true_anomaly`, i.e. the epoch model.
+
+**The datum is the star's age (2026-12-09, round 0.4.1, question 10).** `snapshots.datum_years` and `set_datum` are `age_years` and `set_age`: "Datum" left code, UI and docs. The desktop's epoch and moment live in the project's `time.yml` (server), not in core.

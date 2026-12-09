@@ -371,6 +371,25 @@ class OpenProject(unittest.TestCase):
         self.assertNotEqual(after["world"], before["world"])
         self.assertEqual(after["bodies"]["earth_moon_1"], before["bodies"]["earth_moon_1"])
 
+    def test_the_time_is_empty_until_saved_and_round_trips_through_time_yml(self):
+        self.assertEqual(self.client.get("/v1/project/time").json(), {"stars": {}})
+        sent = {
+            "stars": {
+                "sol": {
+                    "epoch": {"years": 4000000000, "seconds": 0.0},
+                    "moment": {"years": 4600000000, "seconds": 86400.5},
+                }
+            }
+        }
+        self.assertEqual(self.client.put("/v1/project/time", json=sent).json(), sent)
+        self.assertEqual(self.client.get("/v1/project/time").json(), sent)
+        self.assertIn("years: 4600000000", (self.root / "earth" / "time.yml").read_text())
+
+    def test_a_moment_with_a_year_of_seconds_or_more_is_refused(self):
+        sent = {"stars": {"sol": {"moment": {"years": 1, "seconds": 31557600}}}}
+        self.assertEqual(self.client.put("/v1/project/time", json=sent).status_code, 422)
+        self.assertFalse((self.root / "earth" / "time.yml").exists())
+
     def test_the_world_round_trips_through_world_yml(self):
         opened = self.client.get("/v1/project/world")
         self.assertEqual(opened.status_code, 200)

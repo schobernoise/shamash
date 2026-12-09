@@ -43,6 +43,9 @@ import { GENERATED_COLOUR } from "../map/styles";
 import { Grid } from "../shell/grid";
 import { MapWidth } from "../shell/new-world-sheet";
 import { ProjectState } from "../state/project";
+import { TimeState, fromYears, toYears } from "../state/time";
+import { WorldState } from "../state/world";
+import { starOf } from "../sigma/model";
 import { Info } from "../shell/info";
 import { JobState } from "../state/jobs";
 import { LogState } from "../state/log";
@@ -722,6 +725,18 @@ export class PhiPage {
   private previewTimer = 0;
   private previewedKey = "";
   protected readonly frameSlot = signal(0);
+  private readonly time = inject(TimeState);
+  private readonly world = inject(WorldState);
+  private framesOf = "";
+  protected readonly starId = computed(() => {
+    const body = this.body();
+    return (body && starOf(this.world.entities(), this.world.byId().get(body.id))?.id) || null;
+  });
+  protected readonly slotYears = computed(() => {
+    const frames = this.frames();
+    const end = frames.start + (frames.snapshots.at(-1)?.duration ?? 0) * 1e6;
+    return this.slots().map((slot) => Math.round(end - slot.age * 1e6));
+  });
   protected readonly playing = signal(false);
   protected readonly wells = signal<Well[]>([]);
   protected readonly wellsDirty = signal(false);
@@ -855,12 +870,12 @@ export class PhiPage {
 
   protected showSnapshot(snapshot: string): void {
     const slot = this.slots().findIndex((s) => s.snapshot === snapshot && s.time === 0);
-    if (slot >= 0) this.frameSlot.set(slot);
+    if (slot >= 0) this.goSlot(slot);
   }
 
   protected jumpTo(snapshot: string): void {
     const slot = this.slots().findIndex((s) => s.snapshot === snapshot);
-    if (slot >= 0) this.frameSlot.set(slot);
+    if (slot >= 0) this.goSlot(slot);
   }
 
   private stateOf(layer: string): StepState | undefined {
@@ -962,6 +977,17 @@ export class PhiPage {
   private wasRunning = false;
 
   constructor() {
+    effect(() => {
+      const [years, star] = [this.slotYears(), this.starId()];
+      if (!star || !years.length) return;
+      const moment = toYears(this.time.momentOf(star));
+      let best = -1;
+      years.forEach((y, i) => {
+        if (y <= moment + 1e-6 && (best < 0 || y >= years[best])) best = i;
+      });
+      if (best < 0) best = years.indexOf(Math.min(...years));
+      untracked(() => this.frameSlot.set(best));
+    });
     this.load();
     const destroyRef = inject(DestroyRef);
     const host: HTMLElement = inject(ElementRef).nativeElement;
@@ -1126,14 +1152,14 @@ export class PhiPage {
       return;
     }
     this.playing.set(true);
-    this.player = setInterval(() => this.frameSlot.update((slot) => (slot + 1) % Math.max(1, this.slots().length)), 400);
+    this.player = setInterval(() => this.goSlot(this.nextSlot(1, true)), 400);
   }
 
   protected playheadGrabbed = false;
 
   protected scrubAt(event: PointerEvent): void {
     const track = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
-    this.frameSlot.set(this.slotAt((event.clientX - track.left) / track.width));
+    this.goSlot(this.slotAt((event.clientX - track.left) / track.width));
   }
 
   protected grabPlayhead(event: PointerEvent): void {
@@ -1145,14 +1171,35 @@ export class PhiPage {
   protected movePlayhead(event: PointerEvent): void {
     if (!this.playheadGrabbed) return;
     const track = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
-    this.frameSlot.set(this.slotAt((event.clientX - track.left) / track.width));
+    this.goSlot(this.slotAt((event.clientX - track.left) / track.width));
   }
 
   protected stepPlayhead(event: KeyboardEvent): void {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    this.frameSlot.update((slot) => Math.min(this.slots().length - 1, Math.max(0, slot + step)));
+    this.goSlot(this.nextSlot(step, false));
+  }
+
+  private nextSlot(step: number, wrap: boolean): number {
+    const [years, count] = [this.slotYears(), this.slots().length];
+    let at = this.frameSlot();
+    for (let i = 0; i < count; i++) {
+      const next = at + step;
+      if (next < 0 || next >= count) {
+        if (!wrap) return at;
+        return next < 0 ? count - 1 : 0;
+      }
+      at = next;
+      if (years[at] !== years[this.frameSlot()]) return at;
+    }
+    return at;
+  }
+
+  private goSlot(index: number): void {
+    const [star, years] = [this.starId(), this.slotYears()[index]];
+    this.frameSlot.set(index);
+    if (star && years !== undefined) this.time.setMoment(star, fromYears(years));
   }
 
   private slotAt(fraction: number): number {
@@ -1368,11 +1415,14 @@ export class PhiPage {
   }
 
   private showFrames(frames: Frames): void {
-    const count = this.slots().length;
+    const [count, body] = [this.slots().length, this.body()?.id ?? ""];
+    const same = this.framesOf === body;
+    this.framesOf = body;
     this.frames.set(frames);
     this.framesVersion.set(Date.now());
     const slots = this.slots().length;
-    this.frameSlot.set(slots !== count ? Math.max(0, slots - 1) : Math.min(this.frameSlot(), Math.max(0, slots - 1)));
+    if (same && count && slots !== count) this.goSlot(slots - 1);
+    else this.frameSlot.set(Math.min(this.frameSlot(), Math.max(0, slots - 1)));
   }
 
   private afterJob(): void {

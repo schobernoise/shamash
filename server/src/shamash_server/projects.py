@@ -10,10 +10,13 @@ from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any, Dict, List
 
+import yaml
+
 import shamash as sh
 import shamash_server as srv
 
 NO_FILE_ETAG = '"none"'
+TIME_FILE = "time.yml"
 _writes = threading.Lock()
 
 
@@ -65,6 +68,24 @@ def open_world() -> tuple:
     if not world.is_file():
         raise srv.errors.ProjectHasNoWorldError(directory.name)
     return world, etag(world)
+
+
+def read_time() -> Dict[str, Any]:
+    path = open_project() / TIME_FILE
+    if not path.is_file():
+        return srv.schemas.ProjectTime().model_dump()
+    loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return srv.schemas.ProjectTime.model_validate(loaded).model_dump()
+
+
+def save_time(time: srv.schemas.ProjectTime) -> Dict[str, Any]:
+    path = open_project() / TIME_FILE
+    data = time.model_dump(exclude_none=True)
+    with _writes:
+        partial = path.with_name(path.name + ".tmp")
+        partial.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        os.replace(partial, path)
+    return time.model_dump()
 
 
 def save_world(if_match: str | None, text: str) -> str:

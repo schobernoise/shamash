@@ -2,7 +2,7 @@
 
 shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape or Photoshop, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
 
-The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the History, Log and docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
+The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the History button, the **Epoch** (the moment you are looking at, see [Snapshots](../app/timeline.md)), the Log and docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
 
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:

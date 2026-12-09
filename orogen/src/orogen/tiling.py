@@ -13,6 +13,14 @@ SLIVER_SHARE = 0.1
 
 SLIVER = 1e-6
 
+NEEDLE = 1e-6
+
+
+def cleaned(geometry, grid_size):
+    for distance in (NEEDLE, -2 * NEEDLE, NEEDLE):
+        geometry = geometry.buffer(distance, join_style="mitre")
+    return shapely.set_precision(geometry, grid_size)
+
 
 def parts(geometry) -> list:
     if geometry.is_empty:

@@ -39,6 +39,21 @@ def snapshot(path):
     return {plate_id: shapely.union_all(parts) for plate_id, parts in found.items()}
 
 
+def needles(geometry):
+    found = 0
+    for polygon in getattr(geometry, "geoms", [geometry]):
+        for ring in [polygon.exterior, *polygon.interiors]:
+            points = numpy.asarray(ring.coords)[:-1]
+            steps = numpy.diff(numpy.vstack([points, points[:1]]), axis=0)
+            steps = steps[numpy.hypot(*steps.T) > 1e-12]
+            before, after = numpy.roll(steps, 1, axis=0), steps
+            cosine = (before * after).sum(1) / (
+                numpy.hypot(*before.T) * numpy.hypot(*after.T)
+            )
+            found += int((cosine < -0.99999).sum())
+    return found
+
+
 def ll(lat, lon):
     return pk.unit_vector(math.radians(lat), math.radians(lon))
 
@@ -300,6 +315,20 @@ class Rotation(unittest.TestCase):
         self.assertTrue(moved.contains(self.where(70, 5, 0, -90, 25)))
         self.assertFalse(moved.contains(shapely.Point(0, 50)))
 
+    def test_needles_and_cracks_are_cleaned_from_a_drawing(self):
+        square = shapely.box(0, 0, 10, 10)
+        edge = [(0, 0), (10, 0), (10, 5)]
+        back = [(10, 5 + 8e-10), (10, 10), (0, 10)]
+        needle = shapely.Polygon(edge + [(20, 5 + 4e-10)] + back)
+        crack = shapely.Polygon(edge + [(3, 5 + 4e-10)] + back)
+        for drawn in (needle, crack):
+            cleaned = tiling.cleaned(drawn.buffer(0), rotation.JOIN_GRID)
+            self.assertEqual(needles(cleaned), 0)
+            self.assertAlmostEqual(cleaned.area, 100, delta=1e-4)
+        self.assertAlmostEqual(
+            tiling.cleaned(square, rotation.JOIN_GRID).area, 100, delta=1e-9
+        )
+
     def test_a_polar_cap_tilted_off_its_pole_leaves_it(self):
         moved = self.turned(shapely.box(-180, 80, 180, 89.99), 0, 0, 15)
         self.assertFalse(moved.contains(shapely.Point(0, 89.9)))
@@ -495,6 +524,12 @@ class Prepare(SeedProject, unittest.TestCase):
             sh.core.exceptions.MapProjectError, "let it last at least 500 Myr"
         ):
             sh.services.TectonicsService().prepare(self.project)
+
+    def test_the_next_present_has_no_needles_or_cracks(self):
+        self.draw()
+        self.prepare()
+        following = snapshot(self.snapshot_folder() / "next" / "plates.geojson")
+        self.assertEqual(sum(needles(plate) for plate in following.values()), 0)
 
     def test_the_next_snapshot_starts_from_the_latest_present(self):
         with self.assertRaisesRegex(

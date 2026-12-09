@@ -4,7 +4,7 @@ import shapely
 from shapely.geometry import MultiPoint, Polygon
 from shapely.ops import unary_union
 
-from orogen import tiling
+from orogen import rotation, tiling
 
 RIDGE_SAMPLING = 0.5
 
@@ -79,8 +79,20 @@ def ridged(plates: dict, polar_limit) -> tuple:
                 for key, cells in shares.items()
             }
         for key, share in shares.items():
-            shapes[key] = shapes[key].union(share)
+            shapes[key] = polygonal(shapes[key]).union(
+                polygonal(share), grid_size=rotation.JOIN_GRID
+            )
         seafloor += tiling.surface_fraction(gap)
+    shapes = {
+        key: tiling.cleaned(polygonal(shape), rotation.JOIN_GRID)
+        for key, shape in shapes.items()
+    }
     return {
         key: tiling.parts(shape) for key, shape in shapes.items() if tiling.parts(shape)
     }, seafloor
+
+
+def polygonal(geometry):
+    return unary_union(
+        [g for g in getattr(geometry, "geoms", [geometry]) if g.geom_type == "Polygon"]
+    )

@@ -495,6 +495,19 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Needles in the next snapshot (2026-12-09, after shamash 0.4.1)
+
+Tectonics of a second snapshot failed with `GEOSException: TopologyException: unable to assign free hole to a shell` (seen on the 0.4.1 scratch project, `earth` at 5° tectonics). Traced on copies of it:
+
+- **The failure**: one continent piece of plate 107 at 10 Ma. `rotation.pieces` had cut a sliver along a 30° cell edge whose outline ran 13° out and back along the same vertices; turned, `_ring`'s `buffer(0)` made of it an invalid MultiPolygon of negative area with a hole, and the snapped `union_all` refused it.
+- **Where the needle came from**: the plate itself, as `temp/seed/plates.geojson`, a copy of the earlier snapshot's `next/plates.geojson`. The drawing and every reconstructed frame of the earlier snapshot were clean (one stray tip in one frame); `ridges.ridged` made 73 needles (outlines turning back on themselves, consecutive edges antiparallel) in 27 features. 79 of the tips came from `union` of a plate with its Voronoi share: the two meet along one line whose vertices differ in the last bits; the gaps (8) and shares (11) had a few of their own. Some were cracks into a plate rather than needles out of it.
+- **The fix, both ends**:
+  - `ridged` unions polygons only (`polygonal`: a share or a disjoint plate can hold stray lines, which a snapped union refuses as mixed-dimension) at `rotation.JOIN_GRID`, and cleans each grown plate with `tiling.cleaned`.
+  - `reconstruction.build` reads every drawn plate and continent through `drawn_shape` (`buffer(0)`, `tiling.cleaned`, `rotation.folded`), so a seed written before the fix, or a needle drawn in QGIS, reconstructs.
+  - `tiling.cleaned`: a closing and an opening by `NEEDLE` 1e-6° (about 0.1 m on Earth; buffers of +1, −2, +1 × `NEEDLE`, mitred), then snapped to the grid. Snapping alone was tried first: it removed the 1e-15° needles but left one 5.7e-10° wide whose two sides round to different grid points; the opening alone left a crack.
+- **Checked**: the scratch project's second snapshot reconstructs from its old seed; a chain through core's own steps (first snapshot rebuilt, `map next-snapshot`, Tectonics) has no needle in any `gplates/` or `next/`, and the next drawing tiles the globe (overlap 3.6e-8, gap 8.3e-8 of the sphere, against 7e-9 and 6e-8 before). On rc417 (generated plates, one snapshot) Tectonics changes no crust grid; the frames differ by at most 1e-8 of the sphere per plate until plate 107 crosses the North Pole (below). Core's `test_tectonics` checks both ends (`test_the_next_present_has_no_needles_or_cracks`, `test_needles_and_cracks_are_cleaned_from_a_drawing`), each mutation-probed: 8 needles without the ridges fix, 1 with snapping only.
+- **Found, not fixed: a plate crossing a pole grows.** rc417's plate 107 is drawn at 0.082863 of the sphere and keeps it to 30 Ma; after it crosses the North Pole (by 20 Ma) it is 0.083408 at 0 Ma, +0.66% (with the fix +0.42%, the pieces differing slightly). A rigid rotation keeps the area, so the pole closure in `rotation._ring` (or how the closed pieces join) adds ground.
+
 ## Dry plateaus (2026-12-09, shamash 0.4.1, M7)
 
 Question 28 of rc.6, deferred to 0.4.1: Tibet is flat because it is dry and drains inward, while the growth eroded everywhere under uniform rain. Prototyped on `~/Dev/shamashtest/tibet-*` (rc417, Terrain at 0.25°), measured with the ranges harness against Earth; then `~/Dev/shamashtest/rc418`, rc417 with Terrain, Climate, Erosion and Hydrology again at 0.1°.
@@ -1720,6 +1733,7 @@ Overlap and gap are reported as a percentage of the surface, for the drawing too
 Functions:
 
 - `snapshot()`: {(plate_id, name): polygons} of features, ((plate_id, name), pieces) pairs as drawn at `duration` Ma, turned to t Ma; plate 0 and plates without a pole stand still.
+- `drawn_shape()`: a drawn plate or continent as it is read: made valid, `tiling.cleaned`, folded into ±180°.
 - `split_continents()`: ((plate_id, name), polygons) per piece of a continent on a plate, carried by that plate; whatever lies on no plate stays fixed (plate 0), with a warning.
 - `times()`: duration, duration - step, ..., 0 Ma.
 - `write_geojson()`: pieces: ((plate_id, name), polygons) pairs, one feature each.
@@ -1735,7 +1749,7 @@ Constants:
 Functions:
 
 - `next_state()`: The present as the drawing of a next phase: (plates, continents, seafloor). Plates are made disjoint, the one carrying more continent keeping an overlap, and grown over the gaps between them (`ridged`); continents that touch are merged into one landmass each, under the name of their largest part. seafloor is the share of the surface the gaps covered.
-- `ridged()`: Plates grown over the gaps between them, each gap shared out along its ridge. Returns ({key: polygons}, the share of the surface the gaps covered). Distances are taken in the lon/lat plane, so a ridge near a pole is skewed towards it, and a gap cut by the antimeridian is shared out on each side separately.
+- `ridged()`: Plates grown over the gaps between them, each gap shared out along its ridge. Returns ({key: polygons}, the share of the surface the gaps covered). Unions are snapped to `rotation.JOIN_GRID` and each plate is `tiling.cleaned` (see *Needles in the next snapshot*); `polygonal()` keeps an overlay's polygons. Distances are taken in the lon/lat plane, so a ridge near a pole is skewed towards it, and a gap cut by the antimeridian is shared out on each side separately.
 
 ### `motion.py`
 
@@ -1830,6 +1844,7 @@ Constants:
 Functions:
 
 - `parts()`: The polygons of whatever an overlay returned, slivers dropped, and sliver holes filled.
+- `cleaned()`, `NEEDLE`: needles and cracks narrower than twice `NEEDLE` degrees removed by a closing and an opening, then snapped to a grid (see *Needles in the next snapshot*).
 - `surface_fraction()`: Area on the sphere, as a fraction of it: lon/lat polygons measured in Lambert's cylindrical equal-area plane (longitude, sine of latitude).
 - `tiling()`: (overlap, gap) of {key: polygons}, as fractions of the surface.
 - `plate_label()`: A plate as the user finds it in QGIS: id, name and fids.

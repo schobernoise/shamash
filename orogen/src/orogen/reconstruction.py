@@ -26,7 +26,7 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         (
             item["properties"]["PLATEID1"],
             item["properties"].get("NAME"),
-            rotation.folded(shape(item["geometry"]).buffer(0)),
+            drawn_shape(item["geometry"]),
             item["properties"].get("FIDS", []),
         )
         for item in read(inputs / "plates.geojson")
@@ -76,7 +76,7 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     following.mkdir(parents=True, exist_ok=True)
     land = unary_union(
         [
-            rotation.folded(shape(item["geometry"]).buffer(0))
+            drawn_shape(item["geometry"])
             for item in read(inputs / "continents.geojson")
         ]
     )
@@ -125,6 +125,11 @@ def snapshot(features, poles, duration, t) -> dict:
     return {key: polygons for key, polygons in found.items() if polygons}
 
 
+def drawn_shape(geometry):
+    cleaned = tiling.cleaned(shape(geometry).buffer(0), rotation.JOIN_GRID)
+    return rotation.folded(cleaned)
+
+
 def read(path: Path) -> list:
     return json.loads(path.read_text(encoding="utf-8"))["features"]
 
@@ -133,7 +138,7 @@ def split_continents(plates: list, continents: list) -> list:
     out, stranded = [], 0
     everywhere = unary_union([geometry for _, geometry in plates])
     for item in continents:
-        land = rotation.folded(shape(item["geometry"]).buffer(0))
+        land = drawn_shape(item["geometry"])
         name = item["properties"].get("NAME")
         for plate_id, plate in plates:
             pieces = tiling.parts(land.intersection(plate))

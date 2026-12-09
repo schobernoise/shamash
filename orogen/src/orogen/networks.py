@@ -328,8 +328,11 @@ def geojson(kept: list, grid: Grid, water) -> dict:
     return {"type": "FeatureCollection", "features": features}
 
 
-def build(heights, climate_dir: Path, planet: dict, out: Path, given: dict) -> dict:
+def build(
+    heights, climate_dir: Path, planet: dict, out: Path, given: dict, progress=None
+) -> dict:
     started = time.perf_counter()
+    report = progress or (lambda done, total, label: None)
     grid = Grid(settlements.NETWORK_RESOLUTION)
     cities = json.loads((out / "cities.geojson").read_text(encoding="utf-8"))[
         "features"
@@ -337,6 +340,7 @@ def build(heights, climate_dir: Path, planet: dict, out: Path, given: dict) -> d
     ground = terrain(heights, climate_dir, planet, grid, given)
     neighbours, costs = step_costs(ground, grid, planet["radius"])
     prepared = time.perf_counter()
+    report(1, 3, "ground costed")
     dist, owner, parent = flood(
         neighbours,
         costs,
@@ -344,9 +348,11 @@ def build(heights, climate_dir: Path, planet: dict, out: Path, given: dict) -> d
         grid.width * grid.height,
     )
     flooded = time.perf_counter()
+    report(2, 3, "cities' reach flooded")
     found = edges(dist, owner, parent, neighbours, costs, ground)
     load = traffic(found, [city["properties"]["population"] for city in cities])
     kept = classified(found, load)
+    report(3, 3, "roads classified")
     (out / "roads.geojson").write_text(
         json.dumps(geojson(kept, grid, ground["water"])), encoding="utf-8"
     )

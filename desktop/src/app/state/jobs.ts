@@ -27,6 +27,12 @@ export class JobState {
     if (!step) return null;
     return (step.number - 1 + (part ? part.done / part.total : 0)) / step.total;
   });
+  readonly status = computed(() => {
+    const [step, part] = [this.step(), this.part()];
+    if (!step) return "";
+    const head = step.total > 1 ? `step ${step.number} of ${step.total} · ${step.label}` : step.label;
+    return part ? `${head} · ${part.done}/${part.total} ${part.label ?? ""}`.trimEnd() : head;
+  });
   readonly refusal = computed(() => {
     if (!this.project.info()) return "no project is open";
     if (this.running()) return "a build is running";

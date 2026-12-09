@@ -207,14 +207,25 @@ def kept_outside(out: Path, area: list, radius: float, outlined, hatched) -> tup
 
 
 def build(
-    heights, climate_dir: Path, planet: dict, grid: Grid, out: Path, area=None
+    heights,
+    climate_dir: Path,
+    planet: dict,
+    grid: Grid,
+    out: Path,
+    area=None,
+    progress=None,
 ) -> dict:
     started = time.perf_counter()
     radius = planet["radius"]
+    report = progress or (lambda done, total, label: None)
     desert = arid(heights, climate_dir, grid)
+    report(1, 4, "arid land found")
     ergs = outlines(sandy(heights, desert, grid, radius), grid, radius)
+    report(2, 4, "sand seas outlined")
     starts, vectors = drift(climate_dir)
+    report(3, 4, "sand drift read")
     outlined, hatched = features(ergs, starts, vectors)
+    report(4, 4, "dune crests drawn")
     if area is not None:
         outlined, hatched = kept_outside(out, area, radius, outlined, hatched)
     out.mkdir(parents=True, exist_ok=True)

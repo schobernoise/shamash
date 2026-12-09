@@ -70,6 +70,7 @@ class HydrologyService:
             float(settings["river_discharge"]),
             sh.services.CartographyService().crs(body_id, "geographic"),
             polygons,
+            sh.utils.reporter(),
         )
         sh.logger.info(
             "%s: %d river stretches up to Strahler order %d, the largest %.0f m3/s "

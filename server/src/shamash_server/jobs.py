@@ -166,7 +166,12 @@ def _event(line: str, level: str) -> Dict[str, Any]:
         }
     part = PART.match(message)
     if part:
-        return {"type": "progress", "done": int(part[1]), "total": int(part[2])}
+        return {
+            "type": "progress",
+            "done": int(part[1]),
+            "total": int(part[2]),
+            "label": part[3],
+        }
     return {"type": "log", "level": level, "message": message}
 
 

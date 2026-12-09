@@ -88,7 +88,13 @@ TUNING = {
 
 
 def build(
-    heights, planet: dict, grid: Grid, out: Path, crs=None, settings=None
+    heights,
+    planet: dict,
+    grid: Grid,
+    out: Path,
+    crs=None,
+    settings=None,
+    progress=None,
 ) -> dict:
     started = time.perf_counter()
     settings = {
@@ -99,7 +105,7 @@ def build(
     land = land_share >= 0.5 if planet["ocean"] else numpy.ones_like(land_share, bool)
     height = numpy.where(land, height, 0.0)
     lapse = LAPSE_SHARE * planet["gravity"] / planet["heat_capacity"]
-    model = spin_up(planet, grid, land, lapse * height, height, settings)
+    model = spin_up(planet, grid, land, lapse * height, height, settings, progress)
     surface = model["months"] - lapse * height
     winds, circulation = model["winds"], model["circulation"]
     if circulation["gradient"] <= 0:
@@ -205,7 +211,9 @@ def sampled(heights, grid: Grid) -> tuple:
 
 # Budyko 1969, Sellers 1969; seasonal and two-dimensional as in North,
 # Cahalan & Coakley 1981, https://doi.org/10.1029/RG019i001p00091
-def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> dict:
+def spin_up(
+    planet: dict, grid: Grid, land, cooling, height, settings: dict, progress=None
+) -> dict:
     steps = len(planet["insolation"])
     dt = planet["year"] / steps
     lat = numpy.radians(grid.centres()[1][:, 0])
@@ -347,6 +355,8 @@ def spin_up(planet: dict, grid: Grid, land, cooling, height, settings: dict) -> 
                 else t0
             )
         mean = months.mean(axis=0)
+        if progress:
+            progress(orbit, MAX_ORBITS)
         if previous is not None:
             change = float(numpy.abs(mean - previous).max())
             if change < CONVERGED:

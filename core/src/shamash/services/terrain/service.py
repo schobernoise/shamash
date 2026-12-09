@@ -67,8 +67,8 @@ def output(directory: Path, body_id: str) -> Path:
     return terrain_directory(directory, body_id) / "dem.png"
 
 
-def grown(done: int, total: int) -> None:
-    sh.logger.info("(%d/%d) Myr of ranges grown", done, total)
+def grown(done: int, total: int, label: str = "Myr of ranges grown") -> None:
+    sh.logger.info("(%d/%d) %s", done, total, label)
 
 
 def dem_grid(dem: Path, heights) -> orogen.grid.Grid:

@@ -323,6 +323,7 @@ def build(
     planet: dict,
     settings: dict,
     out: Path,
+    progress=None,
 ) -> dict:
     started = time.perf_counter()
     chosen = {
@@ -345,6 +346,8 @@ def build(
     for start in range(0, height, CHUNK):
         rows = numpy.arange(start, min(start + CHUNK, height))
         image[rows, :, :3] = painted(layers, rows, width, height, chosen)
+        if progress:
+            progress(rows[-1] + 1, height)
     out.mkdir(parents=True, exist_ok=True)
     write_rgba(out / "texture.png", image)
     summary = {

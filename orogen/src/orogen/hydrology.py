@@ -52,6 +52,16 @@ def water_balance(heights, climate_dir, planet: dict, grid: Grid) -> dict:
     }
 
 
+STAGES = {
+    "flood": "depressions filled",
+    "drainage": "drainage found",
+    "runoff": "runoff balanced",
+    "lakes": "lakes filled",
+    "rivers": "rivers traced",
+    "write": "files written",
+}
+
+
 def build(
     heights,
     climate_dir: Path,
@@ -62,6 +72,7 @@ def build(
     river_discharge: float,
     crs=None,
     area=None,
+    progress=None,
 ) -> dict:
     timings, started = {}, time.perf_counter()
 
@@ -69,6 +80,8 @@ def build(
         nonlocal started
         timings[name] = round(time.perf_counter() - started, 1)
         started = time.perf_counter()
+        if progress and name in STAGES:
+            progress(list(STAGES).index(name) + 1, len(STAGES), STAGES[name])
 
     land = heights > 0
     filled, label, spill = depressions.flood(heights, land, grid)

@@ -231,13 +231,16 @@ def build(
     lakes: Path | None = None,
     objects: dict | None = None,
     area=None,
+    progress=None,
 ) -> dict:
     started = time.perf_counter()
+    report = progress or (lambda done, total, label: None)
     grid = Grid(NETWORK_RESOLUTION)
     found = suitability.factors(
         suitability.coarsened(heights, grid), climate_dir, planet, grid, rivers, lakes
     )
     score = suitability.score(found, CITY_RECIPE)
+    report(1, 2, "suitability scored")
     kept = outside(out, area, list(fixed))
     cities, unplaced = place(
         score if area is None else numpy.where(kept["inside"], score, 0.0),
@@ -248,6 +251,7 @@ def build(
         kept["cities"],
     )
     cities = sorted(kept["cities"] + cities, key=lambda city: -city["population"])
+    report(2, 2, "cities placed")
     collection = geojson(cities, found, grid)
     out.mkdir(parents=True, exist_ok=True)
     (out / "cities.geojson").write_text(json.dumps(collection), encoding="utf-8")

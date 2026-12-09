@@ -18,7 +18,7 @@ const FILTERS: [LogFilter, string][] = [["all", "All"], ["warnings", "Warnings"]
       @if (jobs.job(); as job) {
         <div class="sh-micro" [class.bad]="job.state === 'failed'">
           job {{ job.id }} · {{ job.state }}{{ job.steps ? " · " + job.steps.join(", ") : " · everything" }}
-          @if (jobs.step(); as step) { · {{ step.number }}/{{ step.total }} {{ step.label }} }
+          @if (jobs.status(); as status) { · {{ status }} }
         </div>
         <div class="bar"><i [style.width.%]="progress()"></i></div>
       }

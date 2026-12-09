@@ -145,7 +145,13 @@ def step(
 
 
 def erode(
-    heights, climate_dir, planet: dict, grid: Grid, settings: dict, aoi=None
+    heights,
+    climate_dir,
+    planet: dict,
+    grid: Grid,
+    settings: dict,
+    aoi=None,
+    progress=None,
 ) -> tuple:
     if settings["duration"] <= 0:
         nothing = ("eroded_km3", "deposited_km3", "exported_km3", "lake_overflow_km3")
@@ -200,6 +206,8 @@ def erode(
             exported + done["exported"],
             overflowed + done["overflowed"],
         )
+        if progress:
+            progress(number + 1, steps)
     change = (z - heights).ravel()
     balance = {
         "eroded_km3": float((numpy.maximum(-change, 0) * area).sum() / 1e9),
@@ -227,11 +235,14 @@ def build(
     elevation,
     aoi=None,
     young=None,
+    progress=None,
 ) -> dict:
     started = time.perf_counter()
     cones = numpy.zeros_like(heights) if young is None else young
     low, high = elevation
-    eroded, balance = erode(heights - cones, climate_dir, planet, grid, settings, aoi)
+    eroded, balance = erode(
+        heights - cones, climate_dir, planet, grid, settings, aoi, progress
+    )
     eroded = numpy.clip(eroded + cones, low, high)
     out.mkdir(parents=True, exist_ok=True)
     grid.write_png16(out / "dem.png", eroded, low, high)

@@ -232,7 +232,7 @@ const WELL_ICONS = {
             @if (jobs.locked()) {
               <div class="locked" role="status">
                 <div class="locked-bar"><i [style.width.%]="progress()"></i></div>
-                @if (jobs.step(); as step) { <span class="sh-micro">{{ step.number }}/{{ step.total }} · {{ step.label }}</span> }
+                @if (jobs.status(); as status) { <span class="sh-micro">{{ status }}</span> }
                 <button class="sh-button" (click)="jobs.cancel()">Cancel</button>
               </div>
             } @else if (jobs.running()) {

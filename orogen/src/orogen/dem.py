@@ -57,15 +57,19 @@ def compose(
 ):
     settings = phase.settings(directory)
     radius_km = settings["radius"] / 1000
+    report = progress or (lambda done, total, label=None: None)
     found = {
         name: moved(values, at)
         for name, values in crust.on_grid(directory, grid).items()
     }
+    report(1, 5, "crust sampled onto the grid")
     ages = numpy.where(on_land, numpy.nan, found["age"])
     floor = -seafloor.depth(ages)
 
     samples = boundaries.classify(directory, lambda p: grid.at(ages, p.x, p.y), land)
+    report(2, 5, "plate boundaries classified")
     coast = coast_distance(on_land, grid, radius_km)
+    report(3, 5, "coasts measured")
     rise = INTERIOR_HEIGHT - (INTERIOR_HEIGHT - COAST_HEIGHT) * numpy.exp(
         -coast / INTERIOR_SCALE
     )
@@ -86,7 +90,9 @@ def compose(
         orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed),
         at,
     )
+    report(4, 5, "uplift found")
     raised = numpy.where(on_land, lighter * uplands(directory, grid, seed), 0.0)
+    report(5, 5, "uplands raised")
     ranges = growth.grown(
         normal + raised + crust.isostasy() * root,
         lighter * uplift + crust.isostasy() * rooting,

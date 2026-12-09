@@ -70,6 +70,7 @@ export interface JobProgress {
   type: "progress";
   done: number;
   total: number;
+  label?: string;
 }
 
 export interface JobLog {

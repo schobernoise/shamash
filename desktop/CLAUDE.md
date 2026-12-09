@@ -457,3 +457,7 @@ Question 2 of 0.4.1 (Obsidian "2026-12-05 shamash 0.4 plan"): round I4's belt an
 - **System notifications** (Settings; `shamash-desktop.system-notifications`, off): `LogState.system` shows a `Notification` for a finished build and every `fail` while `document.hasFocus()` is false and permission is granted; turning the switch on asks for permission when it is `default`, and a denied permission is named under the switch. The same code runs in Electron (its renderer has the web Notification API) and in a browser.
 - **Verified 2026-12-09** in headless Chromium against a seed-Earth project: a quiet Build everything sent `verbose: false`, ended with the green dot and logged no DEBUG line; a verbose one sent `true` and logged 111; the filter showed warnings only, then nothing for errors. **Not verified**: a system notification (headless has no focus or permission), Electron.
 
+## Progress (round 0.4.1, question 5)
+
+`JobState.status` is the one text for a running job: "step n of N · label" (just the label for a one-step job), then " · done/total label" from the latest `progress` event, whose `label` the server now sends. φ's lock and the log sheet's line show it; `fraction` was already step plus part. Verified 2026-12-09 in headless Chromium on a fresh Earth at 1°: Build everything from φ showed the crust moved, the terrain's five stages and growth, climate orbits, erosion steps, hydrology, cities and roads and the texture rows in the lock.
+

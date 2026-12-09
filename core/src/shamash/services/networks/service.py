@@ -128,6 +128,7 @@ class NetworkService:
             lakes if lakes.is_file() else None,
             given["objects"],
             polygons,
+            sh.utils.reporter(),
         )
         sh.services.cartography.georeference(
             out / "suitability.png",
@@ -147,7 +148,9 @@ class NetworkService:
             summary["seconds"],
         )
         sh.logger.info("%s: routing roads and sea lanes between them", body_id)
-        routes = orogen.networks.build(heights, climate, planet, out, given)
+        routes = orogen.networks.build(
+            heights, climate, planet, out, given, sh.utils.reporter()
+        )
         sh.logger.info(
             "%s: %d highways, %d roads, %d tracks, %d sea lanes (%d along rivers); "
             "%d cities unconnected; %.0f s",

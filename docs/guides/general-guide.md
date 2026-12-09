@@ -32,7 +32,7 @@ In φ, **Tectonics** comes first. Its hammer, at the left of the bar under the m
 The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Hydrology, Deserts, Networks, Texture and Painted. Erosion is part of Terrain: its settings are a card there, its duration a band on the timeline, and Terrain has two hammers: **DEM** builds the terrain, **E** erodes it once the snapshot's terrain and climate are built (the duration must be above 0); the dashed height lens shows the terrain before erosion. Each layer's settings are in the panel and its lenses under the map; hover a lens button to see what it shows. The hammer at the left of the lenses builds the layer for the snapshot under the playhead. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.
 
 ### 6. Build everything
-**Build…** in the logo menu runs every step in order, with the progress shown in the Log:
+**Build…** in the logo menu runs every step in order. The bar over the map and the Log show which step is running (step 4 of 15) and how far it is inside the step: the Myr of crust moved or ranges grown, the orbits of the climate, the steps of erosion, or the stage of the rest. While a build runs, the map is locked:
 
 - the tectonics, terrain, climate, erosion, rivers, sand seas, cities and roads, and the texture
 - the PNG export from Inkscape or Photoshop and its georeferencing

@@ -63,6 +63,7 @@ class DesertService:
             sh.services.terrain.dem_grid(dem, heights),
             out,
             polygons,
+            sh.utils.reporter(),
         )
         types = summary["dune_types"]
         sh.logger.info(

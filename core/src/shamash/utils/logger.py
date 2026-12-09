@@ -23,6 +23,13 @@ class _DefaultAppFields(logging.Filter):
         return True
 
 
+def reporter(what: str = ""):
+    def report(done: int, total: int, label: str | None = None) -> None:
+        logger.info("(%d/%d) %s", done, total, label or what)
+
+    return report
+
+
 def parse_record(line: str) -> tuple[str, str] | None:
     record = RECORD.match(line)
     return (record[1], record[2]) if record else None

@@ -468,6 +468,16 @@ byte.
 
 Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by hand. `generate(planet, grid, seed, wells=())` takes `(lon, lat, sign)` (+1 up, −1 down). `with_wells` **blends** the noise potential toward `sign · WELL_STRENGTH` with the weight `exp(−(d/σ)²)`, `d` the great-circle angle, `σ = WELL_WIDTH / degree` (90°/5 = 18° for Earth, one cell of the degree's pattern): `potential·(1−w) + sign·3.5·w`. At the well the potential is exactly ±3.5, beyond what the unit-variance noise reaches (about ±2.8), so an upwelling is a maximum the flow runs away from (a ridge) and a downwelling a minimum it runs into (subduction) wherever they are placed; the plates (`morse_smale` basins) and continents follow. **An additive bump was tried first and is wrong**: on core's seed world an upwelling at (−60°, 20°) landed in a −2.7 trough and +3.5 only lifted it to +0.8, so the high stayed elsewhere. **Without wells the output is byte-identical to 0.5.0** (plates, continents and flow.geojson hashes on a 2° grid, seed 7). Measured 6–18° around an upwelling at (−60°, 20°) and a downwelling at (60°, −30°): outward flow share 1.00 and 0.00, the maximum at (−61°, 19°). No orogen tests: shamash-core's `test_tectonics.Generate` checks it through `map plates`.
 
+## Progress (2026-12-09, shamash 0.4.1, question 5)
+
+Every slow build takes `progress=None`, a callable `(done, total)` or `(done, total, label)`, so a caller can show how far it is; shamash-core logs each call as `(n/N) label`, which shamash-server turns into a `progress` event for the desktop's build bar. Nothing here prints them.
+
+- `climate.build`: after each orbit of the spin-up, `(orbit, MAX_ORBITS)`. A climate that settles ends before 60 (Earth at 1°: 32–43 orbits), so the bar jumps to the end there.
+- `erosion.build`: after each erosion step, `(step, steps)`.
+- `dem.build`: five stages of the base with labels (crust sampled, plate boundaries classified, coasts measured, uplift found, uplands raised), then the growth steps as before, without a label.
+- `hydrology.build`: the six `lap` names of `STAGES`, each with its label (the optional area lap is not counted).
+- `deserts.build` four stages, `settlements.build` two, `networks.build` three, all labelled; `texture.build` the rows painted after each chunk of 256.
+
 ## Köppen per DEM cell (2026-12-08, desktop 0.4.0-rc.5)
 
 Step 5's second part, decided in the session (asked in the chat): TropoPlate's Köppen map follows the terrain, ours was blocks of the climate grid. `climate.build` now classifies every DEM cell (`downscaled_classes`): the 12 sea-level monthly temperatures and the monthly rain are interpolated bilinearly (`sample`) to the cell, the temperature lowered by the lapse rate to the cell's own height, then `koppen.classify`. `koppen.asc` is written on the DEM's grid; the temperature, rain and wind outputs stay on the climate grid. Every reader takes the fine classes (Fabian's answer "everything"): the Köppen lens and legend, Texture, Deserts and Networks (both through `runoff.coarse_index`, which samples a finer grid at the corner of each of its cells). Rain is only interpolated (answer: no sub-grid rain), so rain shadows stay as coarse as the climate grid. The classes come from the DEM climate reads: Terrain's, not the eroded one.

@@ -24,6 +24,9 @@ class Events(unittest.TestCase):
             ["terrain failed", "Traceback (most recent call last):", '  File "dem.py", line 1'],
         )
         self.assertTrue(all(e.get("level") == "ERROR" for e in events if e["type"] == "log"))
+        self.assertEqual(
+            events[1], {"type": "progress", "done": 3, "total": 20, "label": "Myr of ranges grown"}
+        )
 
     def test_a_verbose_job_keeps_every_line(self):
         events = list(srv.jobs.events(LINES, verbose=True))

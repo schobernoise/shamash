@@ -119,6 +119,7 @@ class ErosionService:
             tuple(elevation),
             aoi or None,
             orogen.dem.volcano_heights(dem),
+            sh.utils.reporter("steps of erosion"),
         )
         crs = sh.services.CartographyService().crs(body_id, "equirectangular")
         sh.services.cartography.georeference(

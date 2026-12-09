@@ -7,7 +7,7 @@ The top bar holds everything: the logo menu (projects, save, settings, build, do
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:
 
-- **New project…**: choose an empty folder, then name the galaxy, solar system, planet and moon and set the map width; shamash writes the Milky Way, Sol, Earth and the Moon under your names as an editable `world.yml` and starts the maps of the planet and its moon from Earth's and the Moon's real elevation
+- **New project…**: choose an empty folder, then name the galaxy, solar system, planet and moon and set the map width; shamash writes the Milky Way, Sol, Earth and the Moon under your names as an editable `world.yml` and starts the maps of the planet and its moon from Earth's and the Moon's real elevation. The project opens in Σ on its star; the switch to φ appears once the project is created
 - **Open project…**: a folder that holds a `world.yml`
 - **Get started…**: this guide
 
@@ -26,7 +26,7 @@ The system lenses at the top right show the whole system: the solar system with 
 A new project starts its maps at once. A folder that holds only a `world.yml` offers **Start maps** in φ: one `map.yml` and Inkscape template per body, its moons included.
 
 ### 4. Plates
-In φ, **Tectonics** comes first. Its hammer, at the left of the bar under the map, creates the starting plates, their motion and continents from the planet's Tectonics, following the convection wells you place on the map; or draw the plates yourself in `tectonics/temp/plates.gpkg`. The timeline plays the reconstruction from snapshot to snapshot; **+** beside play plans the next snapshot after the latest, and **Apply** beside the hammer computes it. Terrain, climate, erosion, rivers, sand seas, cities and the texture all start from the plates.
+In φ, **Tectonics** comes first: the first switch to φ after opening shamash shows the planet's Tectonics, later switches the layer you left. Its hammer, at the left of the bar under the map, creates the starting plates, their motion and continents from the planet's Tectonics, following the convection wells you place on the map; or draw the plates yourself in `tectonics/temp/plates.gpkg`. The timeline plays the reconstruction from snapshot to snapshot; **+** beside play plans the next snapshot after the latest, and **Apply** beside the hammer computes it. Terrain, climate, erosion, rivers, sand seas, cities and the texture all start from the plates.
 
 ### 5. The layers
 The stack on the left of φ holds the layers in build order: Tectonics, Terrain, Climate, Hydrology, Deserts, Networks, Texture and Painted. Erosion is part of Terrain: its settings are a card there, its duration a band on the timeline, and Terrain has two hammers: **DEM** builds the terrain, **E** erodes it once the snapshot's terrain and climate are built (the duration must be above 0); the dashed height lens shows the terrain before erosion. Each layer's settings are in the panel and its lenses under the map; hover a lens button to see what it shows. The hammer at the left of the lenses builds the layer for the snapshot under the playhead. A layer that is not built yet shows a preview at a coarse resolution. On Terrain, **fresh** chooses whether a build in an area works on the existing topography or makes a new one, which **clip** keeps to the area with sea level everywhere else.

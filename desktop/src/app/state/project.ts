@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
+import { Router } from "@angular/router";
 import { ApiError } from "@src/api/client";
 import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
@@ -42,6 +43,7 @@ export const desktop = (window as unknown as { shamashDesktop?: DesktopBridge })
 export class ProjectState {
   private readonly world = inject(WorldState);
   private readonly watch = inject(WatchState);
+  private readonly router = inject(Router);
   private readonly busy = signal(false);
   readonly info = signal<ProjectInfo | null>(null);
   readonly recent = signal<string[]>([]);
@@ -58,6 +60,7 @@ export class ProjectState {
   private seenOutside: string | null = null;
 
   readonly dirty = computed(() => this.world.draft() !== this.saved());
+  readonly created = computed(() => !!this.info()?.has_world && !this.needsWorld());
 
   constructor() {
     effect((onCleanup) => {
@@ -103,6 +106,8 @@ export class ProjectState {
     this.info.update((info) => info && { ...info, has_world: true, has_map: true });
     this.needsWorld.set(false);
     await this.opened();
+    const star = this.world.entities().find((entity) => entity.type === "Star");
+    await this.router.navigate(star ? ["/sigma", star.id, "foundation"] : ["/sigma"]);
   }
 
   async startMaps(width: number): Promise<void> {

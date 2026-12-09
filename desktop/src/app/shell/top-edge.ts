@@ -6,7 +6,7 @@ import { CreateForm } from "../pages/create-form";
 import type { Entity, EntityValue } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { nameOf, starOf, stellarObjects, type StellarObject } from "../sigma/model";
-import { lastLens, lastPhiRoute, rememberLens, rememberPhiRoute } from "../state/preferences";
+import { lastLens, rememberLens } from "../state/preferences";
 import { JobState } from "../state/jobs";
 import { LogState } from "../state/log";
 import { ProjectState, desktop } from "../state/project";
@@ -244,10 +244,12 @@ const COPIED_MS = 1500;
       </div>
       }
 
+      @if (project.created()) {
       <div class="sh-mode sh-grid" shGrid role="group" aria-label="Mode">
         <button [attr.aria-pressed]="mode() === 'sigma'" aria-label="Parameters (Σ)" [disabled]="jobs.locked()" [innerHTML]="glyph.sigma" (click)="toSigma()"></button>
         <button [attr.aria-pressed]="mode() === 'phi'" aria-label="Mapping (φ)" [innerHTML]="glyph.phi" (click)="toPhi()"></button>
       </div>
+      }
       </div>
     </div>
 
@@ -456,10 +458,7 @@ export class TopEdge {
       if (!(event instanceof NavigationEnd)) return;
       this.url.set(event.urlAfterRedirects);
       if (event.urlAfterRedirects.startsWith("/sigma")) this.lastSigma = event.urlAfterRedirects;
-      if (event.urlAfterRedirects.startsWith("/phi/")) {
-        this.lastPhi = event.urlAfterRedirects;
-        rememberPhiRoute(this.lastPhi);
-      }
+      if (event.urlAfterRedirects.startsWith("/phi/") && this.project.created()) this.lastPhi = event.urlAfterRedirects;
       this.menu.set(null);
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
@@ -623,7 +622,10 @@ export class TopEdge {
   }
 
   protected toPhi(): void {
-    this.router.navigateByUrl(this.lastPhi || lastPhiRoute() || "/phi");
+    if (this.lastPhi) return void this.router.navigateByUrl(this.lastPhi);
+    const chosen = this.chosenBody();
+    const planet = chosen?.kind === "planet" ? chosen : this.planets()[0];
+    this.router.navigateByUrl(planet ? `/phi/${planet.entity.id}/tectonics` : "/phi");
   }
 
   protected placed(created: boolean): void {

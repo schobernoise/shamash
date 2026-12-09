@@ -357,6 +357,7 @@ SECTION_SOURCES = {
         sh.utils.sources.BIRD_2003,
         sh.utils.sources.GURNIS_1988,
         sh.utils.sources.CORTIAL_2019,
+        sh.utils.sources.CLARK_ROYDEN_2000,
         sh.utils.sources.PERLIN_2002,
     ),
     "terrain": (

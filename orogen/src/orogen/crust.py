@@ -1,3 +1,5 @@
+import math
+
 import numpy
 import shapely
 
@@ -12,6 +14,12 @@ MANTLE_DENSITY = 3300.0
 SPREAD_ROUNDS = 20
 THINNING = 25.0
 LABEL_PASSES = 5
+FLOW_FROM = 50.0
+FLOW_FULL = 60.0
+CHANNEL_THICKNESS = 15.0
+CHANNEL_VISCOSITY = 1e18
+GRAVITY = 9.81
+SECONDS_PER_MYR = 1e6 * 31557600.0
 
 FIELDS = ("lon", "lat", "continental", "age", "thickness", "then", "orogeny_age")
 
@@ -24,6 +32,7 @@ FIELDS = ("lon", "lat", "continental", "age", "thickness", "then", "orogeny_age"
 def simulate(directory, drawn_plates, land, poles, progress=None) -> dict:
     settings = phase.settings(directory)
     duration, spacing = float(settings["duration"]), float(settings["resolution"])
+    cell_km = spacing * math.radians(float(settings["radius"])) / 1000
     crust = start(directory, spacing, drawn_plates, land)
     home = rotation.unit(crust["lon"], crust["lat"])
     owner = owners(crust, len(home))
@@ -44,6 +53,7 @@ def simulate(directory, drawn_plates, land, poles, progress=None) -> dict:
         crust["age"][alive & ~crust["continental"]] += dt
         crust["orogeny_age"][alive] += dt
         thinned(crust, dt)
+        flowed(crust, owner, neighbours, cell_km, dt)
         if duration - elapsed >= growth.GROWTH - 1e-9:
             crust["then"] = crust["thickness"].copy()
         if progress:
@@ -74,6 +84,44 @@ def thinned(crust, dt) -> None:
     on = crust["continental"] & crust["alive"]
     excess = crust["thickness"][on] - NORMAL_THICKNESS
     crust["thickness"][on] -= excess * (1 - numpy.exp(-dt / THINNING))
+
+
+# Thick crust's hot lower part flows and evens out the thickness above it, which
+# keeps a plateau's interior flat: channel flow of a lower crust of thickness h
+# and viscosity mu spreads like diffusion with K = h^3 rho g (1 - rho/rho_m) /
+# (12 mu) (Clark & Royden 2000,
+# https://doi.org/10.1130/0091-7613(2000)28%3C703:TOBTEM%3E2.0.CO;2).
+def flowed(crust, owner, neighbours, cell_km, dt) -> None:
+    thickness = crust["thickness"]
+    on = crust["continental"] & crust["alive"]
+    mobile = numpy.clip((thickness - FLOW_FROM) / (FLOW_FULL - FLOW_FROM), 0, 1) * on
+    first, second = [], []
+    for plate_id, owner_cells in owner.items():
+        mine = numpy.flatnonzero((crust["plate"] == plate_id) & (mobile > 0))
+        if mine.size == 0:
+            continue
+        found = owned(owner_cells, neighbours[crust["cell"][mine]], crust["alive"])
+        pairs = numpy.column_stack([numpy.repeat(mine, found.shape[1]), found.ravel()])
+        first.append(pairs[pairs[:, 1] >= 0])
+    if not first:
+        return
+    pairs = numpy.unique(numpy.sort(numpy.vstack(first), axis=1), axis=0)
+    pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+    weight = numpy.minimum(mobile[pairs[:, 0]], mobile[pairs[:, 1]])
+    pairs, weight = pairs[weight > 0], weight[weight > 0]
+    rate = channel_diffusivity() / cell_km**2
+    substeps = max(1, math.ceil(8 * rate * dt))
+    share = rate * dt / substeps * weight
+    for _ in range(substeps):
+        moving = share * (thickness[pairs[:, 0]] - thickness[pairs[:, 1]])
+        numpy.subtract.at(thickness, pairs[:, 0], moving)
+        numpy.add.at(thickness, pairs[:, 1], moving)
+
+
+def channel_diffusivity() -> float:
+    h = CHANNEL_THICKNESS * 1000
+    per_second = h**3 * CRUST_DENSITY * GRAVITY * isostasy() / (12 * CHANNEL_VISCOSITY)
+    return per_second * SECONDS_PER_MYR / 1e6
 
 
 def start(directory, spacing, drawn_plates, land) -> dict:

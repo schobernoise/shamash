@@ -110,6 +110,12 @@ BRAUN_WILLETT_2013 = source(
 CAHALAN_COAKLEY_1981 = source(
     "Cahalan & Coakley", 1981, "", "https://doi.org/10.1029/RG019i001p00091"
 )
+CLARK_ROYDEN_2000 = source(
+    "Clark & Royden",
+    2000,
+    "Topographic ooze: Building the eastern margin of Tibet by lower crustal flow",
+    "https://doi.org/10.1130/0091-7613(2000)28%3C703:TOBTEM%3E2.0.CO;2",
+)
 CORDONNIER_2016 = source(
     "Cordonnier et al.",
     2016,

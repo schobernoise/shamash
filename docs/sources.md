@@ -47,6 +47,7 @@ Where shamash's formulas come from, as recorded in its code.
 - [Bird (2003)](https://doi.org/10.1029/2001GC000252)
 - [Gurnis (1988)](https://doi.org/10.1038/332695a0)
 - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
+- [Clark & Royden (2000), *Topographic ooze: Building the eastern margin of Tibet by lower crustal flow*](https://doi.org/10.1130/0091-7613(2000)28%3C703:TOBTEM%3E2.0.CO;2)
 - [Perlin (2002)](https://doi.org/10.1145/566654.566636)
 
 ### Terrain

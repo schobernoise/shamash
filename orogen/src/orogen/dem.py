@@ -42,6 +42,8 @@ UPLAND_FREQUENCY = 6.0
 UPLAND_NOISE_SHARE = 0.5
 UPLAND_SHIFT = -0.2
 UPLAND_FLOOR = 0.5
+INTERIOR_RANGE_RATE = 1.2e-4
+INTERIOR_RANGE_FREQUENCY = 40.0
 
 
 def compose(
@@ -73,6 +75,8 @@ def compose(
     rise = INTERIOR_HEIGHT - (INTERIOR_HEIGHT - COAST_HEIGHT) * numpy.exp(
         -coast / INTERIOR_SCALE
     )
+    thick = numpy.where(on_land, thickened(found["then"]), 0.0)
+    rise = rise - (rise - COAST_HEIGHT) * thick
     width = moved(shelf_width(samples, grid, radius_km), at)
     shelf = -SHELF_DEPTH * numpy.minimum(coast / width, 1)
     slope = numpy.clip((coast - width) / SLOPE_WIDTH, 0, 1)
@@ -89,7 +93,7 @@ def compose(
     uplift = moved(
         orogeny.uplift(samples, grid, radius_km, float(settings["duration"]), seed),
         at,
-    )
+    ) + interior_ranges(grid, seed, thick)
     report(4, 5, "uplift found")
     raised = numpy.where(on_land, lighter * uplands(directory, grid, seed), 0.0)
     report(5, 5, "uplands raised")
@@ -104,6 +108,7 @@ def compose(
         rooting,
         1 - crust.isostasy(),
         lighter * growth.PLATEAU_HEIGHT,
+        thick,
         progress,
     )
     depression = lighter * moved(orogeny.depression(samples, grid, radius_km), at)
@@ -117,6 +122,18 @@ def compose(
         high,
     )
     return built, built - bare
+
+
+def thickened(thickness) -> numpy.ndarray:
+    span = crust.FLOW_FULL - crust.FLOW_FROM
+    return numpy.clip((numpy.nan_to_num(thickness) - crust.FLOW_FROM) / span, 0, 1)
+
+
+def interior_ranges(grid, seed, thick) -> numpy.ndarray:
+    ranges = noise.on_sphere(
+        grid, seed + 12000, octaves=3, frequency=INTERIOR_RANGE_FREQUENCY, ridged=True
+    )
+    return INTERIOR_RANGE_RATE * thick * ranges
 
 
 # Dynamic topography: land lifted over the mantle's upwellings (Glisovic &

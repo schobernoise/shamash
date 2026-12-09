@@ -21,6 +21,7 @@ PLATEAU_LOWEST = 0.6
 PLATEAU_FREQUENCY = 6.0
 RAIN_EVERY = 5
 DRY_SMOOTHING = 0.5
+BASIN_KEPT = 150.0
 
 
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
@@ -43,6 +44,7 @@ def grown(
     rooting,
     rebound,
     plateau,
+    thick=0.0,
     progress=None,
 ) -> numpy.ndarray:
     random = numpy.random.default_rng(seed)
@@ -70,7 +72,7 @@ def grown(
         used = numpy.minimum(numpy.maximum(cut, 0.0), root)
         root -= used
         z = (z.ravel() - cut + rebound * used).reshape(z.shape)
-        z = smoothed(z, dry.reshape(z.shape))
+        z = smoothed(z, dry.reshape(z.shape) * (1 - thick))
         if progress:
             progress(done, steps)
     return z
@@ -138,5 +140,6 @@ def eroded(z, floor, area, grid, radius, k_dt, random, dryness=0.0) -> numpy.nda
         base = numpy.where(basin[below], level[below], new[below])
         solved = (new[cells] + factor[cells] * base) / (1 + factor[cells])
         new[cells] = numpy.maximum(solved, floor[cells])
-    new = numpy.where(basin, new + dryness * (level - new), new)
+    kept = numpy.maximum(level - BASIN_KEPT * dryness - new, 0.0)
+    new = numpy.where(basin, new + dryness * kept, new)
     return numpy.where(land.ravel(), new, z.ravel()).reshape(z.shape)

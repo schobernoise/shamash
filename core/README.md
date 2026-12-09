@@ -157,6 +157,27 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.12.0
+
+- [x] Snapshots replace variants: a body's tectonics in snapshots named by
+  the star's age (`<body>-<years>`), the Datum, a history of parameter
+  changes, per-snapshot build states, map export
+- [x] The greenhouse effect follows the atmosphere (a grey infrared optical
+  depth), methane included
+- [x] Rename an entity's id; offered units per field in the entity schema
+- [x] Sources on every map layer; every markdown page in the monorepo's
+  `docs/`, copied into the package
+- [x] Tectonics carries the crust with the plates across snapshots; Terrain
+  grows ranges from uplift, warps the coast, keeps lakes, writes
+  `relief.png` and volcanoes, builds plateaus with dry, inward-draining
+  interiors and sags over mantle downwellings; Erosion runs inside Terrain
+  by default and keeps dry basins; Köppen classes per terrain cell; the
+  texture redrawn
+- [x] Progress from every step, verbose builds
+- [x] Global time and the Epoch; asteroid belts and comets
+- [x] Needs naturedynamics 1.8 and shamash-orogen 0.8.0; snapshots built
+  before need Tectonics again
+
 ### 2026.11.0
 
 - [x] Galaxies: `Galaxy` entities with a place in kpc, the Local Group from

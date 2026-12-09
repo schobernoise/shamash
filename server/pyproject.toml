@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamash-server"
-version = "2026.5.0"
+version = "2026.6.0"
 description = "The shamash-core worldbuilding engine over HTTP."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "psycopg[binary]",
-    "shamash-core==2026.11.0",
+    "shamash-core==2026.12.0",
 ]
 
 [project.urls]

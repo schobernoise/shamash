@@ -290,9 +290,8 @@ sh-root {
 @media print {
   :root.printing-matrix, :root.printing-matrix body, :root.printing-matrix sh-root { height: auto; overflow: visible; background: white; }
   :root.printing-matrix body * { visibility: hidden; }
-  :root.printing-matrix sh-matrix-lens, :root.printing-matrix sh-matrix-lens * { visibility: visible; }
-  :root.printing-matrix sh-matrix-lens { position: absolute; left: 0; top: 0; width: 100%; height: auto; color: black; }
-  :root.printing-matrix sh-matrix-lens .toolbar { display: none; }
-  :root.printing-matrix sh-matrix-lens .wrap { overflow: visible; }
-  :root.printing-matrix sh-matrix-lens th { position: static; background: none; }
+  :root.printing-matrix .matrix-print, :root.printing-matrix .matrix-print * { visibility: visible; }
+  :root.printing-matrix .matrix-print { display: table !important; position: absolute; left: 0; top: 0; width: 100%; color: black; border-collapse: collapse; font-size: 10px; }
+  :root.printing-matrix .matrix-print td, :root.printing-matrix .matrix-print th { padding: 2px 6px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+  :root.printing-matrix .sh-page { display: none; }
 }

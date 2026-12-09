@@ -1673,6 +1673,24 @@ async def cancel_job(job_id: int = _JOB_ID) -> dict:
     return job.describe()
 
 
+@v1.get("/video", tags=["meta"], summary="Which video formats the server converts to")
+async def video_formats() -> dict:
+    """`mp4` is true when ffmpeg is on the server's PATH; WebM needs no server."""
+    return {"mp4": srv.video.converter() is not None}
+
+
+@v1.post(
+    "/video:mp4",
+    tags=["meta"],
+    summary="Convert a WebM video to MP4",
+    response_class=Response,
+    responses={200: {"content": {"video/mp4": {}}}, 503: {"model": srv.schemas.ErrorResponse, "description": "No ffmpeg (VIDEO_CONVERTER_MISSING)."}},
+)
+async def video_to_mp4(request: Request) -> Response:
+    """The WebM in the body as H.264 MP4, through ffmpeg."""
+    return Response(await run_in_threadpool(srv.video.to_mp4, await request.body()), media_type="video/mp4")
+
+
 @router.get("/healthz", tags=["meta"], summary="Liveness", response_model=dict)
 def healthz() -> dict:
     """Confirm the process is up and can answer."""

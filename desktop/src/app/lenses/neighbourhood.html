@@ -1,5 +1,6 @@
 <div class="params lensview">
 <div class="figure">
+  <sh-save-graphic name="neighborhood" />
   <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet" (click)="deselect()">
     @for (line of grid(); track $index) {
       <line [attr.x1]="line.from[0]" [attr.y1]="line.from[1]" [attr.x2]="line.to[0]" [attr.y2]="line.to[1]" class="hair" />

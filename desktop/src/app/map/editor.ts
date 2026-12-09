@@ -178,6 +178,28 @@ export class MapEditor {
     if (lon !== this.globeCentre[0] || lat !== this.globeCentre[1]) this.events.recentred([Number(lon.toFixed(2)), Number(lat.toFixed(2))]);
   }
 
+  composite(scale: number): HTMLCanvasElement | null {
+    const size = this.map.getSize();
+    if (!size) return null;
+    this.map.renderSync();
+    const out = document.createElement("canvas");
+    out.width = Math.round(size[0] * scale);
+    out.height = Math.round(size[1] * scale);
+    const context = out.getContext("2d")!;
+    context.imageSmoothingQuality = "high";
+    for (const canvas of Array.from(this.map.getTargetElement()?.querySelectorAll<HTMLCanvasElement>(".ol-layer canvas, canvas.ol-layer") ?? [])) {
+      if (!canvas.width) continue;
+      const opacity = (canvas.parentElement as HTMLElement).style.opacity || canvas.style.opacity;
+      context.globalAlpha = opacity === "" ? 1 : Number(opacity);
+      const matrix = /^matrix\(([^(]*)\)$/.exec(canvas.style.transform)?.[1].split(",").map(Number) ?? [1, 0, 0, 1, 0, 0];
+      context.setTransform(...(matrix.map((value) => value * scale) as [number, number, number, number, number, number]));
+      context.drawImage(canvas, 0, 0);
+    }
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalAlpha = 1;
+    return out;
+  }
+
   show(project: ProjectInfo, body: BodyInfo, view: ViewName, centre: [number, number] = [0, 0]): void {
     const turnedResolution = this.view === "globe" && view === "globe" && this.body?.id === body.id && !this.keepFitted ? this.map.getView().getResolution() : undefined;
     registerBody(body);

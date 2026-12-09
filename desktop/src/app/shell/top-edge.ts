@@ -73,6 +73,7 @@ const COPIED_MS = 1500;
                 <button role="menuitem" (click)="project.dirty() ? closing.set(true) : act(project.close())">Close world</button>
               }
             }
+            <button role="menuitem" (click)="sheet('export')">Export…</button>
             <button role="menuitem" (click)="act(project.exportYaml())">Export .yml</button>
             <hr />
             <button role="menuitem" [disabled]="!world.history().length" (click)="undo()">Undo <span class="sub">ctrl+z</span></button>
@@ -235,6 +236,10 @@ const COPIED_MS = 1500;
             <label><span class="sh-micro">star's age · the end of its newest snapshot</span><span class="row"><input type="text" aria-label="Star's age" [value]="d.age" [readOnly]="!!d.newest" [shTip]="d.newest ? ageLocked(d.newest) : ''" (change)="setAge($any($event.target).value)" /> Gyr<button class="sh-chip" shTip="Move the moment to the star's age" (click)="momentToAge()">go there</button></span></label>
           </div>
         }
+      </div>
+
+      <div class="sh-mode sh-grid" role="group" aria-label="Export">
+        <button [attr.aria-pressed]="sheets.open() === 'export'" aria-label="Export" [innerHTML]="glyph.export" (click)="sheet('export')"></button>
       </div>
 
       <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
@@ -413,6 +418,7 @@ export class TopEdge {
       phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
       docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
       log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
+      export: trust.bypassSecurityTrustHtml(MODE_GLYPH.export),
       history: trust.bypassSecurityTrustHtml(MODE_GLYPH.history),
       copy: trust.bypassSecurityTrustHtml(COPY_GLYPH),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),
@@ -628,8 +634,7 @@ export class TopEdge {
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
     if (!button || button.matches(".sh-logo, .sh-chooser, .epoch, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
-    if (!button.matches("[aria-label=Docs]")) this.sheets.open.set(null);
-    this.sheets.exporting.set(null);
+    if (!button.matches("[aria-label=Docs], [aria-label=Export]")) this.sheets.open.set(null);
     this.placing.set(null);
   }
 
@@ -662,7 +667,7 @@ export class TopEdge {
     this.router.navigate(commands);
   }
 
-  protected sheet(kind: "project" | "log" | "settings"): void {
+  protected sheet(kind: "project" | "log" | "settings" | "export"): void {
     this.menu.set(null);
     this.sheets.open.set(kind);
   }

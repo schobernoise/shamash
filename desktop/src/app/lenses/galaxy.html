@@ -1,5 +1,6 @@
 <div class="params lensview">
 <div class="figure">
+  <sh-save-graphic name="galaxy" />
   <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" preserveAspectRatio="xMidYMid meet" shFigure #fig="figure" (dragged)="drag($event)">
     @if (galaxy()) {
       @for (ring of rings(); track ring.r) {

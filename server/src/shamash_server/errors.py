@@ -291,6 +291,26 @@ class UnknownPreviewError(sh.core.exceptions.AppError):
         )
 
 
+class VideoConverterMissingError(sh.core.exceptions.AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            message="MP4 needs ffmpeg on the server's PATH; save the video as WebM, or install ffmpeg.",
+            error_code="VIDEO_CONVERTER_MISSING",
+            status_code=JOBS + 6,
+            log_level=logging.DEBUG,
+        )
+
+
+class VideoRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            message="ffmpeg could not convert the video: {}".format(reason),
+            error_code="VIDEO_REJECTED",
+            status_code=JOBS + 7,
+            details={"reason": reason},
+        )
+
+
 class NamesRejectedError(sh.core.exceptions.AppError):
     def __init__(self, reason: str) -> None:
         super().__init__(
@@ -342,6 +362,8 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     UnknownPreviewError: 422,
     InvalidLensError: 422,
     JobProgramMissingError: 500,
+    VideoConverterMissingError: 503,
+    VideoRejectedError: 422,
     sh.core.exceptions.FileError: 500,
     sh.core.exceptions.ConfigurationError: 500,
     sh.core.exceptions.AppError: DEFAULT_STATUS,

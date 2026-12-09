@@ -13,6 +13,7 @@ _EXPORTS = {
     "routes": ("shamash_server.routes", None),
     "schemas": ("shamash_server.schemas", None),
     "storage": ("shamash_server.storage", None),
+    "video": ("shamash_server.video", None),
     "config": ("shamash_server.config", None),
     "settings": ("shamash_server.config", "settings"),
     "create_app": ("shamash_server.app", "create_app"),
@@ -49,6 +50,7 @@ if TYPE_CHECKING:
         routes,
         schemas,
         storage,
+        video,
     )
     from shamash_server.config import settings
     from shamash_server.app import create_app, serve
@@ -67,6 +69,7 @@ __all__ = [
     "serve",
     "settings",
     "storage",
+    "video",
     "error_body",
     "error_response",
     "http_status_for",

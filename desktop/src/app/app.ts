@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, untracked } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 import { Welcome } from "./pages/welcome";
 import { DocsSheet } from "./shell/docs-sheet";
+import { ExportPage } from "./shell/export-page";
 import { Foot } from "./shell/foot";
 import { LogSheet } from "./shell/log-sheet";
 import { NewWorldSheet } from "./shell/new-world-sheet";
@@ -18,7 +19,7 @@ import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [DocsSheet, Foot, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
+  imports: [DocsSheet, ExportPage, Foot, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
   template: `
     @if (project.welcome()) {
       <sh-welcome />
@@ -32,6 +33,7 @@ import { WorldState } from "./state/world";
       @if (sheets.open() === "log") { <sh-log-sheet /> }
       @if (sheets.open() === "settings") { <sh-settings-sheet /> }
       @if (sheets.open() === "docs") { <sh-docs-sheet /> }
+      @if (sheets.open() === "export") { <sh-export-page /> }
     </main>
     @if (viewport.compact()) { <sh-foot /> }
     }

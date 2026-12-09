@@ -1,3 +1,4 @@
+import { SaveGraphic } from "../shell/save-graphic";
 import { Info } from "../shell/info";
 import { Cards } from "../sigma/cards";
 import { Editable } from "../sigma/editable";
@@ -85,7 +86,7 @@ function ticksFor(widest: number, px: number, unit: string): Tick[] {
 
 @Component({
   selector: "sh-solar-system",
-  imports: [Cards, Editable, Info],
+  imports: [SaveGraphic, Cards, Editable, Info],
   templateUrl: "./solar-system.html",
   styleUrl: "./solar-system.css",
 })

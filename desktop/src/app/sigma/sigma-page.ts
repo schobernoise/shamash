@@ -1,3 +1,4 @@
+import { SaveGraphic } from "../shell/save-graphic";
 import { Tip } from "../shell/tooltip";
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
@@ -38,9 +39,11 @@ const RAIL_SWIPE = 24;
 const RAIL_STAYS = 80;
 const SCROLL_SLACK = 4;
 
+const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics", "biosphere"]);
+
 @Component({
   selector: "sh-sigma",
-  imports: [Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
+  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -89,6 +92,7 @@ const SCROLL_SLACK = 4;
         </div>
 
         <div class="figure">
+          @if (lens() || (morph() && hasDrawing(morph()!.key))) { <sh-save-graphic [name]="o.entity.id + '-' + (lens()?.key ?? morph()!.key)" /> }
           @if (lens()?.key === "main-sequence") {
             <sh-hr-diagram class="hr" [mass]="starMass()" (massChange)="setStarMass($event)" />
           } @else if (lens()?.key === "seasons") {
@@ -238,6 +242,10 @@ export class SigmaPage {
     return o ? lensesOf(o, this.world.entities()) : [];
   });
   protected readonly lens = computed(() => this.lenses().find((l) => l.key === this.morphKey()) ?? null);
+  protected hasDrawing(key: string): boolean {
+    return DRAWN.has(key);
+  }
+
   protected readonly morph = computed(() => {
     const morphs = this.object()?.morphs ?? [];
     return morphs.find((m) => m.key === this.morphKey()) ?? morphs.at(0);

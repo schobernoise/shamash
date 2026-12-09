@@ -1,3 +1,4 @@
+import { SaveGraphic } from "../shell/save-graphic";
 import { Info } from "../shell/info";
 import { Cards } from "../sigma/cards";
 import { Editable } from "../sigma/editable";
@@ -77,7 +78,7 @@ function isHome(entity: Entity): boolean {
 
 @Component({
   selector: "sh-neighbourhood",
-  imports: [Cards, Editable, Info, Tip],
+  imports: [SaveGraphic, Cards, Editable, Info, Tip],
   templateUrl: "./neighbourhood.html",
   styleUrls: ["./solar-system.css", "./neighbourhood.css"],
 })

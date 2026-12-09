@@ -1,4 +1,4 @@
-import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "./export-tabs";
+import { SaveGraphic } from "../shell/save-graphic";
 import { LENS_HELP, LENS_ICONS } from "./lens-icons";
 import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, linkedSignal, resource, signal, untracked, viewChild } from "@angular/core";
@@ -161,7 +161,7 @@ const WELL_ICONS = {
 
 @Component({
   selector: "sh-phi",
-  imports: [Tip, Grid, Info, MapWidth, SettingControl],
+  imports: [SaveGraphic, Tip, Grid, Info, MapWidth, SettingControl],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -231,6 +231,7 @@ const WELL_ICONS = {
           <div class="mapbox">
             <div #map class="olmap" [inert]="jobs.locked()"></div>
             <span class="mapbadge sh-micro">{{ badge() }}</span>
+            <sh-save-graphic [name]="(body()?.id ?? 'map') + '-' + layer() + (viewedSnapshot() ? '-' + viewedSnapshot() : '')" [canvas]="mapCanvas" />
             <span class="cursor sh-micro">{{ cursorText() }}</span>
             @if (jobs.locked()) {
               <div class="locked" role="status">
@@ -242,7 +243,6 @@ const WELL_ICONS = {
               <div class="building"><i [style.width.%]="progress()"></i></div>
             }
           </div>
-          <button class="sh-button export-out" [inert]="jobs.locked()" aria-label="Export" shTip="Export" [innerHTML]="EXPORT_STACK" (click)="assembling.set('qgis')"></button>
           <div class="bottombar" [inert]="jobs.locked()">
             @if (jobs.running()) {
               <div class="sh-grid build" role="group" aria-label="Build">
@@ -453,31 +453,6 @@ const WELL_ICONS = {
       </aside>
     </div>
 
-    @if (assembling(); as kind) {
-      <div class="sh-page">
-      <div class="sheet paged" role="dialog" aria-label="Export">
-        <button class="sh-cell close" aria-label="Close" (click)="assembling.set(null)">✕</button>
-        <div class="tabs sh-grid app-tabs" shGrid role="tablist" aria-label="Export">
-          @for (tab of EXPORT_TABS; track tab.kind) {
-            <button class="sh-cell" role="tab" [attr.aria-pressed]="kind === tab.kind" [attr.aria-label]="tab.name" [shTip]="tab.name" [innerHTML]="tab.glyph" (click)="assembling.set(tab.kind)"></button>
-          }
-        </div>
-        <h2>{{ exportName(kind) }}<sh-info [text]="EXPORT_HELP[kind](body()?.id ?? '', viewedSnapshot())" docs="app/export" /></h2>
-        <span class="sh-micro">{{ viewedSnapshot() ?? "—" }}</span>
-        @if (kind === "qgis" || kind === "png") {
-          @for (row of chosenRows(); track row.step) {
-            <div class="row"><span>{{ row.step }}</span><span class="sh-pill" [class.warn]="!row.built">{{ row.built ? "built" : "not built" }}</span></div>
-          }
-        }
-        @if (kind === "qgis") {
-          <div class="row"><span>tectonics</span><span class="sh-pill" [class.warn]="!frames().snapshots.length">{{ frames().snapshots.length ? "built" : "not built" }}</span></div>
-        }
-        <div class="sh-grid export-go">
-          <button class="sh-cell" [attr.aria-disabled]="exportBlocked()" [attr.aria-label]="exportLabel(kind)" [shTip]="jobs.refusal() ?? exportLabel(kind)" [innerHTML]="EXPORT_ICON" (click)="exportBlocked() || exportKind(kind)"></button>
-        </div>
-      </div>
-      </div>
-    }
   `,
   styles: `
     :host { display: block; height: 100%; }
@@ -485,7 +460,7 @@ const WELL_ICONS = {
     .no-project .phi { text-transform: none; }
     .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .olmap { position: absolute; inset: 0; touch-action: none; }
-    .mapbadge { left: auto; right: 14px; }
+    .mapbadge { left: auto; right: 56px; }
     :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; }
     :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
     .mapbox { width: 100%; height: 100%; aspect-ratio: auto; }
@@ -515,9 +490,7 @@ const WELL_ICONS = {
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
     .bottombar > .sh-grid { background: var(--surface-raised); }
-    .marker, .play, .export-out { box-shadow: var(--shadow-raise); }
-    .export-out { position: absolute; left: -62px; bottom: 12px; padding: 0 12px; }
-    .export-out ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+    .marker, .play { box-shadow: var(--shadow-raise); }
     .build .sh-cell.due:not(:disabled) { background: var(--accent); color: var(--on-accent); }
     .bottombar .sh-cell { min-width: 40px; padding: 0 9px; font: 600 11px var(--font-ui); }
     .views .sh-cell, .lens { min-width: 34px; }
@@ -571,9 +544,6 @@ const WELL_ICONS = {
     .build .sh-cell .hammer { display: inline-grid; }
     .build .dot { position: absolute; top: 4px; right: 4px; width: 5px; height: 5px; border-width: 1px; }
     .build-mark { align-self: end; margin-left: 1px; font: 600 8px var(--font-micro); letter-spacing: 0.04em; }
-    .app-tabs .sh-cell, .export-go .sh-cell { min-width: 38px; }
-    .app-tabs ::ng-deep svg, .export-go ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-    .export-go { justify-self: start; }
     .build .running { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .build span.running { cursor: default; }
     .build .running .hammer { display: flex; opacity: 0.35; }
@@ -594,7 +564,7 @@ const WELL_ICONS = {
     .build ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
     .build .sh-cell.go { color: var(--accent); }
-    .build .sh-cell[aria-disabled="true"], .export-go .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .build .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
     .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
     .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
@@ -606,8 +576,7 @@ const WELL_ICONS = {
     :is(.layer-strip, .build) .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
     @media (max-width: 1023px) {
       .mapbox { grid-column: 1 / -1; height: min(60vw, 55vh); }
-      .export-out { position: static; align-self: center; }
-      .bottombar { position: static; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
+        .bottombar { position: static; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
       .bottombar > * { flex: none; }
       :host ::ng-deep .sh-scale { bottom: 12px; }
       .cursor { bottom: 12px; }
@@ -745,9 +714,7 @@ export class PhiPage {
   protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
   protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
-  private lastJob: "plates" | "next-snapshot" | "export" | "other" = "other";
-  protected readonly assembling = inject(SheetState).exporting;
-  private exported: ExportKind | null = null;
+  private lastJob: "plates" | "next-snapshot" | "other" = "other";
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
   protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
@@ -764,18 +731,10 @@ export class PhiPage {
   protected placeholderPattern(index: number): string {
     return PLACEHOLDER_PATTERNS[index % PLACEHOLDER_PATTERNS.length].id;
   }
-  protected readonly EXPORT_TABS = EXPORT_TABS.map((tab) => ({ ...tab, glyph: inject(DomSanitizer).bypassSecurityTrustHtml(tab.glyph) }));
   protected readonly LABELS = LABELS;
-  protected readonly EXPORT_HELP = EXPORT_HELP;
-  protected readonly EXPORT_ICON = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11V2.5M6 5.5l3-3 3 3M3.5 9v6.5h11V9" /></svg>');
-  protected readonly EXPORT_STACK = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5l7 3.5-7 3.5-7-3.5zM2 9l7 3.5L16 9M2 12l7 3.5 7-3.5" /></svg>');
   protected readonly sheets = inject(SheetState);
   protected readonly viewport = inject(ViewportState);
   protected readonly bridge = desktop;
-  protected readonly chosenRows = computed(() => {
-    const steps = this.stepsOf(this.viewedSnapshot());
-    return STACK.filter((s) => s.perSnapshot).map((s) => ({ step: s.id, built: steps.includes(s.id) }));
-  });
 
   private readonly showKey = computed(() => {
     const [project, body] = [this.project(), this.body()];
@@ -974,6 +933,7 @@ export class PhiPage {
   private readonly target = viewChild.required<ElementRef<HTMLElement>>("map");
   private readonly ready = signal(false);
   private editor: MapEditor | null = null;
+  protected readonly mapCanvas = () => this.editor?.composite(2) ?? null;
   private wasRunning = false;
 
   constructor() {
@@ -1432,7 +1392,6 @@ export class PhiPage {
       this.jobs.start(["tectonics"]);
       return;
     }
-    if (this.lastJob === "export" && succeeded) this.deliverExport();
     this.lastJob = "other";
     if (!succeeded) this.applying = [];
     if (succeeded && this.applying.length) this.nextPlanned();
@@ -1488,36 +1447,6 @@ export class PhiPage {
     }, PREVIEW_DEBOUNCE_MS);
   }
 
-  protected exportName(kind: ExportKind): string {
-    return EXPORT_TABS.find((tab) => tab.kind === kind)!.name;
-  }
-
-  protected exportLabel(kind: ExportKind): string {
-    const snapshot = this.viewedSnapshot();
-    return snapshot === null ? "Move the playhead onto a snapshot to export" : `Export ${this.exportName(kind)} of ${snapshot}`;
-  }
-
-  protected readonly exportBlocked = computed(() => !!this.jobs.refusal() || this.viewedSnapshot() === null);
-
-  protected exportKind(kind: ExportKind): void {
-    const body = this.body();
-    if (!body) return;
-    this.exported = kind;
-    this.lastJob = "export";
-    this.jobs.start(null, this.viewedSnapshot(), false, false, kind, body.id);
-  }
-
-  private deliverExport(): void {
-    const [kind, body] = [this.exported, this.body()];
-    this.exported = null;
-    if (!kind || !body) return;
-    const folder = `exports/${body.id}-${kind}`;
-    if (!desktop) return this.notes.inform(`Exported into the project's ${folder}`);
-    desktop.exportFromProject(folder).then((result) => {
-      if (result.error) this.notes.fail(result.error);
-      else if (result.path) this.notes.inform(`Exported to ${result.path}`);
-    });
-  }
 
 
 
@@ -1555,7 +1484,6 @@ export class PhiPage {
 
   protected onKey(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement) return;
-    if (event.key === "Escape" && this.assembling()) return this.assembling.set(null);
   }
 
   protected load(): void {

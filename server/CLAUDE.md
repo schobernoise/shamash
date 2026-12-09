@@ -190,3 +190,7 @@ Recovered from the comments and docstrings stripped on 2026-10-09: what the sect
 ## Time (round 0.4.1, question 9)
 
 `GET`/`PUT /v1/project/time` read and write the open project's `time.yml`: per star id an `epoch` and a `moment`, each `{years, seconds}` (whole Julian years since the star formed, `seconds` in [0, 31 557 600)), validated by `schemas.ProjectTime`; a missing file is `{"stars": {}}`. Nothing else reads it: moving the moment builds and changes nothing. The desktop's `TimeState` is its only client.
+
+## Video (round 0.4.1, question 12)
+
+`GET /v1/video` answers `{"mp4": bool}` (ffmpeg on PATH); `POST /v1/video:mp4` takes a WebM body and returns it as H.264 MP4 (`video.to_mp4`: ffmpeg in a temporary folder, `yuv420p`, even size padded, faststart, no audio, 300 s timeout). No ffmpeg is 503 `VIDEO_CONVERTER_MISSING`, a body ffmpeg cannot read 422 `VIDEO_REJECTED` with its last stderr line. The desktop records the WebM itself (`map/video.ts`). `tests/test_video.py` makes its WebM with ffmpeg's `lavfi` and skips without ffmpeg.

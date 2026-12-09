@@ -2,7 +2,7 @@
 
 shamash builds a world from physics: stars, planets and moons in a world file, and from them maps you paint in Inkscape or Photoshop, analyse in QGIS and render in Blender. This window drives it while those programs stay open beside it.
 
-The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the History button, the **Epoch** (the moment you are looking at, see [Snapshots](../app/timeline.md)), the Log and docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
+The top bar holds everything: the logo menu (projects, save, settings, build, docs, About), the solar system you are in, its bodies, the system lenses, the History button, the **Epoch** (the moment you are looking at, see [Snapshots](../app/timeline.md)), **Export** (the table, the map products, a video of the plates; see [Export](../app/export.md)), the Log and docs buttons and the switch between **Σ** (parameters) and **φ** (maps). Hover a field, a value or an ⓘ to see what it is, its unit and range.
 
 ### 1. A folder and a world
 Without an open project the window starts on the welcome screen:
@@ -20,7 +20,7 @@ Pick a body in the top bar; hovering it unfolds its objects (magnetosphere, atmo
 
 The **+** at the end of the bodies adds a planet, a moon or, once the star has a gas giant (a planet of at least 10 Earth masses), its asteroid belt. The belt is a body of its own: its page draws it between the giant's 4:1 and 2:1 resonances, lists its asteroids and the star's comets, and adds either; an asteroid outside the belt's edges is marked.
 
-The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value (saved as CSV, YAML or PDF from its top right), the stellar neighborhood and the galaxy.
+The system lenses at the top right show the whole system: the solar system with its zones and belts, the matrix of every value (saved as CSV, YAML or PDF from Export), the stellar neighborhood and the galaxy.
 
 ### 3. Maps
 A new project starts its maps at once. A folder that holds only a `world.yml` offers **Start maps** in φ: one `map.yml` and Inkscape template per body, its moons included.

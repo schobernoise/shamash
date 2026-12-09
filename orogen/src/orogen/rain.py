@@ -10,6 +10,7 @@ RESOLUTION = 1.0
 SHADOW_SCALE = 3000.0
 DRIEST = 0.05
 DRY_FROM = 0.4
+BASIN_KEPT = 150.0
 
 
 def coarsening(grid) -> int:

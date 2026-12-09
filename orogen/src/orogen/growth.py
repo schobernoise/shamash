@@ -21,7 +21,6 @@ PLATEAU_LOWEST = 0.6
 PLATEAU_FREQUENCY = 6.0
 RAIN_EVERY = 5
 DRY_SMOOTHING = 0.5
-BASIN_KEPT = 150.0
 
 
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
@@ -140,6 +139,6 @@ def eroded(z, floor, area, grid, radius, k_dt, random, dryness=0.0) -> numpy.nda
         base = numpy.where(basin[below], level[below], new[below])
         solved = (new[cells] + factor[cells] * base) / (1 + factor[cells])
         new[cells] = numpy.maximum(solved, floor[cells])
-    kept = numpy.maximum(level - BASIN_KEPT * dryness - new, 0.0)
+    kept = numpy.maximum(level - rain.BASIN_KEPT * dryness - new, 0.0)
     new = numpy.where(basin, new + dryness * kept, new)
     return numpy.where(land.ravel(), new, z.ravel()).reshape(z.shape)

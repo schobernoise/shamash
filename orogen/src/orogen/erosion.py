@@ -5,7 +5,16 @@ from pathlib import Path
 
 import numpy
 
-from orogen import climate, depressions, drainage, hydrology, lakes, relief, runoff
+from orogen import (
+    climate,
+    depressions,
+    drainage,
+    hydrology,
+    lakes,
+    rain,
+    relief,
+    runoff,
+)
 from orogen.grid import Grid, great_circle
 
 FLUVIAL_ERODIBILITY = 1e-7
@@ -131,7 +140,8 @@ def step(
     with numpy.errstate(divide="ignore", invalid="ignore"):
         rise = numpy.where(lake_area > 0, into_lakes / lake_area, 0.0)
     wanted = z.ravel() + rise[label.ravel().clip(min=0)]
-    raised = numpy.minimum(wanted, filled.ravel())
+    kept = filled.ravel() - rain.BASIN_KEPT * climate_fields["dryness"]
+    raised = numpy.maximum(numpy.minimum(wanted, kept), z.ravel())
     result = numpy.where(lake, raised, result).reshape(z.shape)
     smoothed = hillslope(result, sea, grid, planet["radius"], dt)
     diffused = float(((result - smoothed).ravel() * area).sum())
@@ -176,6 +186,7 @@ def erode(
         "rain_m": found["precipitation_mm"] / 1000,
         "warmest": found["temperature_warmest_c"],
         "height": heights.ravel().copy(),
+        "dryness": rain.dryness(rain.wetness(heights, grid)).ravel(),
     }
     weight = None if aoi is None else grid.area_weight(aoi, planet["radius"])
     steps = max(1, int(settings["steps"]))

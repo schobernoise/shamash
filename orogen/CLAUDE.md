@@ -495,6 +495,20 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Dry plateaus (2026-12-09, shamash 0.4.1, M7)
+
+Question 28 of rc.6, deferred to 0.4.1: Tibet is flat because it is dry and drains inward, while the growth eroded everywhere under uniform rain. Prototyped on `~/Dev/shamashtest/tibet-*` (rc417, Terrain at 0.25°), measured with the ranges harness against Earth; then `~/Dev/shamashtest/rc418`, rc417 with Terrain, Climate, Erosion and Hydrology again at 0.1°.
+
+- **Rain in the growth** (`rain.py`, `growth.grown`): every `RAIN_EVERY` 5 Myr, the climb moist air needs on its easiest way in from the sea (Dijkstra from every sea cell, each step costing its rise, descents free), on a grid of about `RESOLUTION` 1° that takes each block's highest ground, smoothed back onto the DEM grid. Wetness = `DRIEST` 0.05 + 0.95 exp(−climb / `SHADOW_SCALE` 3000 m) weights the drainage area of the stream-power law. After Roe 2005. Median wetness on rc417's land: 0.86 below 500 m, 0.16 above 3 km (at a 2000 m scale).
+- **Dry ground levels** (`rain.dryness`: 0 at wetness `DRY_FROM` 0.4, 1 at `DRIEST`): closed basins fill that share of their depth to the spill level every step (`growth.eroded(dryness=)`), and land diffuses by `DRY_SMOOTHING` 0.5 × dryness of a 5-point Laplacian step (`growth.smoothed`). Fielding et al. 1994 for the flatness of Tibet's internally drained interior (title and DOI checked through Crossref; the text was not read, the finding is recalled).
+- **Tried and dropped**:
+  - The climb *beyond* the cell's own height (the rim it hides behind): air nearly always reaches a cell up a valley, so it was about 0 everywhere (median 0 m, p90 under 160 m) and changed nothing.
+  - Filling every closed basin by 1 − wetness: the wet lowlands' basins filled by up to 470 m (the lakes kept since rc.4 gone); hence `DRY_FROM`.
+  - Two 3 × 3 box passes for the smoothing: their response has a zero at a 3-cell wavelength, and the short spectral slope at 0.25° (1–5 cells) fell to 0.88.
+  - Rivers dying out in dry ground (water accumulated net of an evaporation share, clamped at 0) with basins kept 50 m below their spill level and no fold relief on dry plateaus: at a share of 0.3 every dry high area stopped eroding (land above 3 km 9.9%, above 5 km 3.2%, Earth 3.4 and 0.5); at 0.15 it changed little. Neither made inward drainage: land above 3 km in closed basins deeper than 10 m went 0.5% (rc417's world at 0.25°) to 3.9% at best. The levelling builds a dome, and nothing raises the rims above the interior; that would be the uplift's job (Tectonics), not erosion's.
+- **Measured at 0.1°** (rc417 → rc418, eroded DEMs, 60° S – 60° N; Earth in brackets): land at 0–0.2 / 0.2–0.5 / 0.5–1 / 1–2 / 2–3 / 3–5 / above 5 km 30.0 / 32.8 / 17.8 / 14.0 / 2.6 / 2.6 / 0.1 → 29.2 / 32.0 / 16.9 / 13.0 / 3.0 / 5.1 / 0.7% (27.5 / 30.5 / 20.4 / 15.3 / 2.9 / 2.9 / 0.6); largest area above 2 km 0.84 → 2.20 M km² (3.89); relief above 3 km 406 → 335 m (224), smooth there 6 → 18% (29); at 1.5–3 km 176 → 208 m (212). Hydrology: endorheic share 0.082 → 0.079, terminal lakes 82 → 81, salt flats 33 → 39. Terrain 516 s (rc417's about 490). Board: `~/Nextcloud/projekte/350 shamash/research/2026-12-09-0.4.1-tibet-rc417-rc418.png`.
+- **What it does and does not**: one broad, smooth plateau with steep flanks where the dry interior was a crest with radial valleys, and the other high areas smoother; too much ground stands above 3 km (5.8% of land against Earth's 3.5%), because dry ground erodes less. It does not drain inward.
+
 ## Mountain ranges refined (2026-12-09, desktop 0.4.0-rc.6)
 
 Fabian's request: compare our ranges with TropoPlate's and Earth's and refine them. Decided as questions 22–26 under rc.6 in Obsidian "2026-12-05 shamash 0.4 plan". The comparison used GMT's 5-arcminute `earth_relief` averaged to 0.1° (`~/Dev/shamashtest/reference/earth_0.1.bil`, Int16, heights × 2; the ETOPO download kept breaking off), land between 60° S and 60° N, area-weighted. The scratch scripts are not kept.
@@ -1605,7 +1619,19 @@ Functions:
 
 - `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), the share of cut rock the root replaces and the plateau height (m, gravity-scaled by the caller); `progress(done, total)` after each step.
 - `levelled()`, `strength()`, `plateau_levels()`: the plateau levelling, the rock strength and the plateau height per cell (a share of `PLATEAU_HEIGHT`) of *Mountain ranges refined*.
-- `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor.
+- `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor; `dryness` fills closed basins that share of their depth (see *Dry plateaus*).
+- `smoothed()`, `RAIN_EVERY`, `DRY_SMOOTHING`: the dry-ground diffusion and how often the rain is found.
+
+### `rain.py`
+
+The rain shadow the growth erodes under (see *Dry plateaus*).
+
+Constants: `RESOLUTION` (degrees of the coarse grid the climb is found on), `SHADOW_SCALE` (m of climb over which the air dries by e), `DRIEST` (the wetness of the driest ground), `DRY_FROM` (the wetness below which ground counts as dry).
+
+Functions:
+
+- `coarsening()`, `blocks()`: the coarse grid's factor (a divisor of the grid) and a block reduction.
+- `shadow()`: m of climb from the sea per cell; `wetness()`: 0..1 from it; `dryness()`: 0..1 below `DRY_FROM`.
 
 ### `phase.py`
 

@@ -1,6 +1,6 @@
 import numpy
 
-from orogen import depressions, drainage, noise
+from orogen import depressions, drainage, noise, rain
 from orogen.erosion import receiver_distance
 from orogen.grid import box_mean
 
@@ -19,12 +19,16 @@ ROCK_SPREAD = 0.7
 ROCK_FREQUENCY = 24.0
 PLATEAU_LOWEST = 0.6
 PLATEAU_FREQUENCY = 6.0
+RAIN_EVERY = 5
+DRY_SMOOTHING = 0.5
 
 
 # Relief grown from an uplift rate against the stream power law, Cordonnier et
 # al. 2016, https://doi.org/10.1111/cgf.12820 (their k, m and n = 1), solved
 # implicitly receiver-first as Braun & Willett 2013,
-# https://doi.org/10.1016/j.geomorph.2012.10.008, under uniform rain. Where
+# https://doi.org/10.1016/j.geomorph.2012.10.008, the drainage area weighted
+# by the rain that reaches each cell past the ranges (rain.wetness); closed
+# basins in dry ground fill with the debris of their rims. Where
 # the crust has a root (m of crust beyond normal), the rock cut away from it is
 # replaced by the share rebound rising from below (Airy isostasy). Closed
 # basins are routed across but neither eroded nor filled, so lakes can stay.
@@ -57,14 +61,32 @@ def grown(
     root = root.ravel().copy()
     for done in range(1, steps + 1):
         z = z + levelled(z, uplift, plateau * levels, cell_km) * dt
+        if (done - 1) % RAIN_EVERY == 0:
+            wetness = rain.wetness(z, grid).ravel()
+            wet = area * wetness
+            dry = rain.dryness(wetness)
         root += rooting.ravel() * dt
-        cut = z.ravel() - eroded(z, floor, area, grid, radius, k * dt, random).ravel()
+        cut = z.ravel() - eroded(z, floor, wet, grid, radius, k * dt, random, dry).ravel()
         used = numpy.minimum(numpy.maximum(cut, 0.0), root)
         root -= used
         z = (z.ravel() - cut + rebound * used).reshape(z.shape)
+        z = smoothed(z, dry.reshape(z.shape))
         if progress:
             progress(done, steps)
     return z
+
+
+# Dry ground is levelled by its own debris rather than cut by rivers: Tibet's
+# internally drained interior is its flattest part (Fielding et al. 1994,
+# https://doi.org/10.1130/0091-7613(1994)022%3C0163:HFIT%3E2.3.CO;2). A
+# diffusion step whose share grows with the dryness.
+def smoothed(z, dryness) -> numpy.ndarray:
+    share = DRY_SMOOTHING * dryness * (z > 0)
+    padded = numpy.pad(z, ((1, 1), (0, 0)), mode="edge")
+    around = (
+        padded[:-2] + padded[2:] + numpy.roll(z, 1, axis=1) + numpy.roll(z, -1, axis=1)
+    ) / 4
+    return z + share * (around - z)
 
 
 def strength(grid, seed) -> numpy.ndarray:
@@ -97,7 +119,7 @@ def levelled(z, uplift, plateau, cell_km) -> numpy.ndarray:
     return kept + moved * (mean < plateau)
 
 
-def eroded(z, floor, area, grid, radius, k_dt, random) -> numpy.ndarray:
+def eroded(z, floor, area, grid, radius, k_dt, random, dryness=0.0) -> numpy.ndarray:
     land = z > 0
     filled, _, _ = depressions.flood(z, land, grid)
     receiver = drainage.receivers(filled, land, grid, random)
@@ -116,4 +138,5 @@ def eroded(z, floor, area, grid, radius, k_dt, random) -> numpy.ndarray:
         base = numpy.where(basin[below], level[below], new[below])
         solved = (new[cells] + factor[cells] * base) / (1 + factor[cells])
         new[cells] = numpy.maximum(solved, floor[cells])
+    new = numpy.where(basin, new + dryness * (level - new), new)
     return numpy.where(land.ravel(), new, z.ravel()).reshape(z.shape)

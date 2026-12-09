@@ -194,6 +194,18 @@ LEHMAN_MULLA_2014 = source(
 )
 MARK_1984 = source("Mark", 1984, "", "https://doi.org/10.1016/S0734-189X(84)80011-0")
 PEEL_2007 = source("Peel et al.", 2007, "", "https://doi.org/10.5194/hess-11-1633-2007")
+FIELDING_1994 = source(
+    "Fielding, Isacks, Barazangi & Duncan",
+    1994,
+    "How flat is Tibet?",
+    "https://doi.org/10.1130/0091-7613(1994)022%3C0163:HFIT%3E2.3.CO;2",
+)
+ROE_2005 = source(
+    "Roe",
+    2005,
+    "Orographic precipitation",
+    "https://doi.org/10.1146/annurev.earth.33.092203.122541",
+)
 MORGAN_1971 = source(
     "Morgan",
     1971,

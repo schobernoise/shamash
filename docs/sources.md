@@ -61,6 +61,8 @@ Where shamash's formulas come from, as recorded in its code.
 - [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
 - [England, Engdahl & Thatcher (2004), *Systematic variation in the depths of slabs beneath arc volcanoes*](https://doi.org/10.1111/j.1365-246x.2003.02132.x)
 - [Morgan (1971), *Convection plumes in the lower mantle*](https://doi.org/10.1038/230042a0)
+- [Roe (2005), *Orographic precipitation*](https://doi.org/10.1146/annurev.earth.33.092203.122541)
+- [Fielding, Isacks, Barazangi & Duncan (1994), *How flat is Tibet?*](https://doi.org/10.1130/0091-7613(1994)022%3C0163:HFIT%3E2.3.CO;2)
 - [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
 
 ### Climate

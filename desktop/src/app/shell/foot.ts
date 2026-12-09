@@ -20,7 +20,7 @@ const TOGGLE_PAGES = "toggle-pages";
       </div>
     }
     <button class="latest" aria-label="Log" [attr.aria-pressed]="sheets.open() === 'log'" (click)="openLog()">
-      @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
+      @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
       <span class="text" [class.bad]="latest()?.weight === 'major'">{{ latest()?.text }}</span>
     </button>
   `,
@@ -34,6 +34,7 @@ const TOGGLE_PAGES = "toggle-pages";
     .bad { color: var(--bad); }
     .log-spin { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); animation: log-turn 1s linear infinite; }
     .log-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+    .log-dot.ok { background: var(--ok); }
     @keyframes log-turn { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .log-spin { animation: none; } }
   `,

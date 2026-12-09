@@ -3,7 +3,7 @@ import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
 import { LogState } from "../state/log";
-import { applyShadows, shadowsOn } from "../state/preferences";
+import { applyShadows, setSystemNotifications, setVerboseLog, shadowsOn, systemNotifications, verboseLog } from "../state/preferences";
 import { SheetState } from "../state/sheets";
 import { Info } from "./info";
 
@@ -34,6 +34,15 @@ import { Info } from "./info";
         <span class="sh-micro">Drop shadows</span>
         <input type="checkbox" class="switch" [checked]="shadows()" (change)="setShadows($any($event.target).checked)" />
       </label>
+      <label class="row" shTip="Builds log every sub-step: the engine's debug lines and every line the algorithms print.">
+        <span class="sh-micro">Verbose log</span>
+        <input type="checkbox" class="switch" [checked]="verbose()" (change)="setVerbose($any($event.target).checked)" />
+      </label>
+      <label class="row" shTip="A finished build and every error show as a system notification while shamash is not in front.">
+        <span class="sh-micro">System notifications</span>
+        <input type="checkbox" class="switch" [checked]="notify()" (change)="setNotify($any($event.target).checked)" />
+      </label>
+      @if (notify() && permission() === "denied") { <p class="hint">Notifications are blocked for shamash in the system or browser settings.</p> }
     </div>
     </div>
   `,
@@ -54,6 +63,9 @@ export class SettingsSheet {
   private readonly notes = inject(LogState);
   protected readonly label = labelOf;
   protected readonly shadows = signal(shadowsOn());
+  protected readonly verbose = signal(verboseLog());
+  protected readonly notify = signal(systemNotifications());
+  protected readonly permission = signal(typeof Notification === "undefined" ? "denied" : Notification.permission);
 
   constructor() {
     this.load();
@@ -66,6 +78,19 @@ export class SettingsSheet {
       this.values.set(Object.fromEntries(Object.entries(config).map(([k, v]) => [k, String(v)])));
     } catch (error) {
       this.notes.fail((error as Error).message);
+    }
+  }
+
+  protected setVerbose(on: boolean): void {
+    this.verbose.set(on);
+    setVerboseLog(on);
+  }
+
+  protected setNotify(on: boolean): void {
+    this.notify.set(on);
+    setSystemNotifications(on);
+    if (on && typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().then((answer) => this.permission.set(answer));
     }
   }
 

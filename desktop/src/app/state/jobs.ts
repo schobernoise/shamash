@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from "@angular/core";
 import type { BuildStep, Job, JobDone, JobLog, JobProgress, JobStep } from "@src/api/types";
 import { request } from "../map/api";
 import { LogState } from "./log";
+import { verboseLog } from "./preferences";
 import { ProjectState } from "./project";
 import { WorldState } from "./world";
 
@@ -47,7 +48,7 @@ export class JobState {
     const asked = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body }),
+      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body, verbose: verboseLog() }),
     };
     const saved = this.project.dirty() ? this.project.save() : Promise.resolve();
     this.report(
@@ -87,7 +88,8 @@ export class JobState {
       source.close();
       if (!notify) return;
       const error = [...this.log()].reverse().find((l) => l.level === "ERROR");
-      if (done.state === "failed") this.notes.fail(error ? `failed · ${error.message}` : "last job failed");
+      if (done.state === "failed") this.notes.finished("failed", error ? `failed · ${error.message}` : "last job failed");
+      else if (done.state === "succeeded") this.notes.finished("succeeded", "last job succeeded");
       else this.notes.inform(`last job ${done.state}`);
     });
     this.source = source;

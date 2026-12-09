@@ -34,7 +34,9 @@ def _load_config(path: str) -> "Settings.Config":
 @dataclass
 class Settings:
     debug: bool = False
-    log_level: str = "DEBUG"
+    log_level: str = field(
+        default_factory=lambda: os.getenv("SHAMASH_LOG_LEVEL", "DEBUG")
+    )
     log_file: str = "shamash.log"
     log_to_file: bool = False
     app_name: str = field(init=False)

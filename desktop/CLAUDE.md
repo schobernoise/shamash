@@ -448,3 +448,12 @@ Question 2 of 0.4.1 (Obsidian "2026-12-05 shamash 0.4 plan"): round I4's belt an
 - **Positions**: asteroids stand at their angle at moment 0 (`sigma/time.ts`: `seconds`, `fraction`), until round 0.4.1's global moment gives them one.
 - **The Solar system lens** draws the star's asteroids and comets and lists the comets with "Add comet" (also without a belt); a selected comet's cards join the panel. Comets have no orientation field, so their ellipses all point the same way.
 - **Verified 2026-12-09** in headless Chromium against a seed-Earth project with Earth at 20 M⊕: the "+" sheet offered Planet, Moon, Asteroid belt and made `asteroidbelt_1` (0.397–0.63 ASol); Add asteroid placed one at 0.513 ASol, Add comet one of 74.9 years; the Solar system lens listed both comets after a second Add comet, drew two ellipses and the asteroid.
+
+## Log and notifications (round 0.4.1, questions 4, 6–8)
+
+- **The Log button's dot** (`LogState.outcome`, replacing `unseenFailure`): after a job, green (`--ok`) when it succeeded and red when it failed or anything failed (`fail`), until the Log opens (`seen`). `JobState` reports the end through `LogState.finished(outcome, text)`; a cancelled job leaves no dot.
+- **Filter**: the log sheet's All / Warnings / Errors (`LEAST` over the level's rank; a note without a known level counts as INFO), remembered in `localStorage` (`shamash-desktop.log-filter`).
+- **Verbose log** (Settings, Application; `shamash-desktop.verbose-log`, off): every job is started with `verbose`, the server's *Jobs*, *Verbose*.
+- **System notifications** (Settings; `shamash-desktop.system-notifications`, off): `LogState.system` shows a `Notification` for a finished build and every `fail` while `document.hasFocus()` is false and permission is granted; turning the switch on asks for permission when it is `default`, and a denied permission is named under the switch. The same code runs in Electron (its renderer has the web Notification API) and in a browser.
+- **Verified 2026-12-09** in headless Chromium against a seed-Earth project: a quiet Build everything sent `verbose: false`, ended with the green dot and logged no DEBUG line; a verbose one sent `true` and logged 111; the filter showed warnings only, then nothing for errors. **Not verified**: a system notification (headless has no focus or permission), Electron.
+

@@ -54,7 +54,7 @@ A recipe weighs factors from 0 to 1: fertile, flat, steep, high, low, river, coa
 - **the layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
 - **unsaved**: the world in the window differs from `world.yml`.
 - **History** (the clock button before the Log): the parameter changes of this session, newest first, with their old and new values. A click on a change takes the world back to before it; **ctrl+z** undoes the last change and **ctrl+shift+z** redoes it, also as Undo and Redo in the logo menu. Maps are not part of it.
-- **Log** (the button beside the docs): every notification and everything a build reports, in time order. Lines with `!` are warnings, red lines are errors. Failures also show at the bottom right for 7 seconds, other news for 4.
+- **Log** (the button beside the docs): every notification and everything a build reports, in time order. Lines with `!` are warnings, red lines are errors; **All**, **Warnings** and **Errors** choose what it shows. Failures also show at the bottom right for 7 seconds, other news for 4. After a build a dot on the Log button says how it ended, green or red, until the Log is opened.
 
 ### Programs
 shamash finds Inkscape, QGIS and Blender in their install folders or on your PATH. `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point it at others. Close an SVG in Inkscape before a step that rewrites it: Inkscape would otherwise save its old copy over the new one.

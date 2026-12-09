@@ -11,7 +11,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List
+from typing import Any, AsyncIterator, Dict, Iterator, List
 
 import shamash as sh
 import shamash_server as srv
@@ -19,6 +19,7 @@ import shamash_server as srv
 RUNNING, SUCCEEDED, FAILED, CANCELLED = "running", "succeeded", "failed", "cancelled"
 STEP = re.compile(r"^\[(\d+)/(\d+)\] (.*)$")
 PART = re.compile(r"^\((\d+)/(\d+)\) (.*)$")
+LOUD = ("WARNING", "ERROR", "CRITICAL")
 POLL_SECONDS = 0.1
 WINDOWS = sys.platform == "win32"
 OWN_PROCESS_GROUP: Dict[str, Any] = (
@@ -38,6 +39,7 @@ class Job:
     state: str = RUNNING
     exit_code: int | None = None
     cancelled: bool = False
+    verbose: bool = False
     events: List[Dict[str, Any]] = field(default_factory=list)
 
     def describe(self) -> Dict[str, Any]:
@@ -102,6 +104,7 @@ def start(
     next_snapshot: bool = False,
     export: str | None = None,
     body: str | None = None,
+    verbose: bool = False,
 ) -> Job:
     directory = srv.projects.open_project()
     if export:
@@ -139,10 +142,11 @@ def start(
                 **sh.services.build.host_environment(),
                 "PYTHONUNBUFFERED": "1",
                 "PYTHONIOENCODING": "utf-8",
+                "SHAMASH_LOG_LEVEL": "DEBUG" if verbose else "INFO",
             },
             **OWN_PROCESS_GROUP,
         )
-        job = Job(next(_ids), chosen, process)
+        job = Job(next(_ids), chosen, process, verbose=verbose)
         _jobs[job.id] = job
     threading.Thread(target=_read, args=(job,), daemon=True).start()
     sh.logger.info("Job %d started: %s", job.id, " ".join(command))
@@ -151,7 +155,7 @@ def start(
 
 def _event(line: str, level: str) -> Dict[str, Any]:
     record = sh.utils.parse_record(line)
-    level, message = record or (level, line)
+    level, message = record or (level if level in LOUD else "DEBUG", line)
     step = STEP.match(message)
     if step:
         return {
@@ -166,11 +170,17 @@ def _event(line: str, level: str) -> Dict[str, Any]:
     return {"type": "log", "level": level, "message": message}
 
 
-def _read(job: Job) -> None:
+def events(lines, verbose: bool) -> Iterator[Dict[str, Any]]:
     level = "INFO"
-    for line in job.process.stdout:
+    for line in lines:
         event = _event(line.rstrip(), level)
         level = event.get("level", "INFO")
+        if verbose or event.get("level") != "DEBUG":
+            yield event
+
+
+def _read(job: Job) -> None:
+    for event in events(job.process.stdout, job.verbose):
         job.events.append(event)
     job.exit_code = job.process.wait()
     job.ended = time.time()

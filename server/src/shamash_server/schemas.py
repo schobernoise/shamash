@@ -172,6 +172,12 @@ class JobRequest(BaseModel):
         "a build; steps is ignored.",
     )
     body: str | None = Field(default=None, description="The body to export.")
+    verbose: bool = Field(
+        default=False,
+        description="Log every sub-step: core at DEBUG and every line the "
+        "algorithms print. Otherwise core logs at INFO and lines that are no log "
+        "record are left out, unless they follow a warning or an error.",
+    )
     snapshot: str | None = Field(
         default=None,
         pattern=r"^[A-Za-z0-9_]+-[0-9]+$",

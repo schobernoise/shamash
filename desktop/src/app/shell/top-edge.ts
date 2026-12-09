@@ -228,7 +228,7 @@ const COPIED_MS = 1500;
 
       <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
         <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
-        @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.unseenFailure()) { <i class="log-dot" aria-hidden="true"></i> }
+        @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
         @if (menu() === "log") {
           <div class="log-pop" role="menu" aria-label="Latest log entries">
             @for (entry of latestNotes(); track entry.id) {
@@ -299,6 +299,7 @@ const COPIED_MS = 1500;
     .history-pop .none { margin: 2px 0; color: var(--ink-dim); }
     .log-spin { position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); pointer-events: none; animation: log-turn 1s linear infinite; }
     .log-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 1.5px var(--surface-raised); pointer-events: none; }
+    .log-dot.ok { background: var(--ok); }
     @keyframes log-turn { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .log-spin { animation: none; } }
     .log-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: 340px; padding: 10px 12px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--shadow-float), inset 0 0 0 1px var(--hair); font-size: 12px; color: var(--ink); text-align: left; }

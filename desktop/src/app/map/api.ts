@@ -212,3 +212,48 @@ export async function readVector(url: string): Promise<{ collection: object; eta
   const { body, etag } = await request<object>(url);
   return { collection: body, etag };
 }
+
+export interface ImportLayer {
+  name: string;
+  kind: string;
+  fields: string[];
+  count: number;
+}
+
+export interface ImportGiven {
+  intent: "land" | "plates" | null;
+  layer: string | null;
+  continentsLayer: string | null;
+  fields: Record<string, string>;
+}
+
+export interface ImportFound {
+  layers?: ImportLayer[];
+  report: (Record<string, unknown> & { needs_tectonics?: boolean; seconds?: number; generated?: boolean; problems?: string[] }) | null;
+  lines: string[];
+  repairs: string[];
+}
+
+const IMPORTS = "/v1/project/imports";
+
+function importUrl(body: string, action: "check" | "place", file: File, given: ImportGiven, build = false): string {
+  const query = new URLSearchParams({ name: file.name });
+  if (given.intent) query.set("intent", given.intent);
+  if (given.layer) query.set("layer", given.layer);
+  if (given.continentsLayer) query.set("continents_layer", given.continentsLayer);
+  for (const [field, column] of Object.entries(given.fields)) query.append("field", `${field}=${column}`);
+  if (build) query.set("build", "true");
+  return `${IMPORTS}/${encodeURIComponent(body)}:${action}?${query}`;
+}
+
+export async function checkImport(body: string, file: File, given: ImportGiven): Promise<ImportFound> {
+  return (await request<ImportFound>(importUrl(body, "check", file, given), { method: "POST", body: file })).body;
+}
+
+export async function placeImport(body: string, file: File, given: ImportGiven, build: boolean): Promise<ImportFound> {
+  return (await request<ImportFound>(importUrl(body, "place", file, given, build), { method: "POST", body: file })).body;
+}
+
+export function skeletonUrl(body: string): string {
+  return `${IMPORTS}/${encodeURIComponent(body)}/skeleton`;
+}

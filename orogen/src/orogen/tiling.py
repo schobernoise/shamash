@@ -27,6 +27,12 @@ def invalid_reason(geometry: dict) -> str | None:
     return None if shape.is_valid else shapely.is_valid_reason(shape)
 
 
+def land_share(geometries: list) -> float:
+    return surface_fraction(
+        unary_union([shapely.geometry.shape(g) for g in geometries])
+    )
+
+
 def parts(geometry) -> list:
     if geometry.is_empty:
         return []

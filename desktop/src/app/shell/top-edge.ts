@@ -238,6 +238,12 @@ const COPIED_MS = 1500;
         }
       </div>
 
+      @if (mode() === "sigma" && project.info()) {
+        <div class="sh-mode sh-grid" role="group" aria-label="Map Import">
+          <button class="import" [attr.aria-pressed]="sheets.open() === 'import'" aria-label="Map Import" (click)="sheet('import')"><span class="sh-micro">Map Import</span></button>
+        </div>
+      }
+
       <div class="sh-mode sh-grid" role="group" aria-label="Export">
         <button [attr.aria-pressed]="sheets.open() === 'export'" aria-label="Export" [innerHTML]="glyph.export" (click)="sheet('export')"></button>
       </div>
@@ -292,6 +298,7 @@ const COPIED_MS = 1500;
     }
   `,
   styles: `
+    .sh-mode button.import { width: auto; padding: 0 12px; white-space: nowrap; }
     .log-anchor, .history-anchor, .epoch-anchor { position: relative; }
     .epoch-anchor { display: flex; }
     .snap { cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -634,7 +641,7 @@ export class TopEdge {
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
     if (!button || button.matches(".sh-logo, .sh-chooser, .epoch, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
-    if (!button.matches("[aria-label=Docs], [aria-label=Export]")) this.sheets.open.set(null);
+    if (!button.matches("[aria-label=Docs], [aria-label=Export], [aria-label='Map Import']")) this.sheets.open.set(null);
     this.placing.set(null);
   }
 
@@ -667,7 +674,7 @@ export class TopEdge {
     this.router.navigate(commands);
   }
 
-  protected sheet(kind: "project" | "log" | "settings" | "export"): void {
+  protected sheet(kind: "project" | "log" | "settings" | "export" | "import"): void {
     this.menu.set(null);
     this.sheets.open.set(kind);
   }

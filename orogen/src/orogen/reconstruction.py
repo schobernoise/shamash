@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 
+import shapely
 from shapely.geometry import MultiPolygon, mapping, shape
 from shapely.ops import unary_union
 
@@ -128,6 +129,36 @@ def snapshot(features, poles, duration, t) -> dict:
 def drawn_shape(geometry):
     cleaned = tiling.cleaned(shape(geometry).buffer(0), rotation.JOIN_GRID)
     return rotation.folded(cleaned)
+
+
+def repaired(geometry: dict) -> tuple:
+    original = shape(geometry)
+    reason = None if original.is_valid else shapely.is_valid_reason(original)
+    valid = shapely.make_valid(original) if reason else original
+    kept = MultiPolygon(tiling.parts(tiling.cleaned(valid, rotation.JOIN_GRID)))
+    change = (kept.area - valid.area) / valid.area if valid.area else 0.0
+    return mapping(kept), reason, change
+
+
+def drawn_report(plates: list, polar_limit) -> dict:
+    drawn = [
+        (
+            plate_id,
+            name,
+            drawn_shape({"type": "MultiPolygon", "coordinates": polygons}),
+            fids,
+        )
+        for plate_id, name, polygons, fids in plates
+    ]
+    drawn, sliver_overlap, sliver_gap = tiling.without_slivers(drawn, polar_limit)
+    overlap, gap = tiling.tiling({plate_id: [s] for plate_id, _, s, _ in drawn})
+    return {
+        "sliver_overlap": sliver_overlap,
+        "sliver_gap": sliver_gap,
+        "overlap": overlap,
+        "gap": gap,
+        "problems": tiling.drawing_problems(drawn, polar_limit),
+    }
 
 
 def read(path: Path) -> list:

@@ -495,6 +495,11 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Imported drawings (2026-12-10, shamash 0.4.3-rc.3)
+
+shamash-core's Map Import uses three functions here, since core does not import shapely: `reconstruction.repaired(geometry)` gives (the repaired MultiPolygon as GeoJSON, `shapely.is_valid_reason` or None, the change in lon/lat area as a share), `make_valid` then `tiling.cleaned` at `rotation.JOIN_GRID` and `tiling.parts`; `reconstruction.drawn_report(plates, polar_limit)` is the drawing as Tectonics will read it (`drawn_shape`, `tiling.without_slivers`, `tiling.tiling`, `tiling.drawing_problems`) as a dict; `tiling.land_share(geometries)` the union's `surface_fraction`. A bow tie becomes two parts with "Self-intersection[5 5]" and change 0.
+
+
 ## Needles in the next snapshot (2026-12-09, after shamash 0.4.1)
 
 Tectonics of a second snapshot failed with `GEOSException: TopologyException: unable to assign free hole to a shell` (seen on the 0.4.1 scratch project, `earth` at 5° tectonics). Traced on copies of it:

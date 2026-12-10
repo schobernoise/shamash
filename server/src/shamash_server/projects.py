@@ -4,6 +4,7 @@ import dataclasses
 import io
 import os
 import re
+import tempfile
 import threading
 import unicodedata
 from contextlib import contextmanager, redirect_stdout
@@ -17,6 +18,7 @@ import shamash_server as srv
 
 NO_FILE_ETAG = '"none"'
 TIME_FILE = "time.yml"
+IMPORT_SUFFIXES = (".gpkg", ".geojson", ".json")
 _writes = threading.Lock()
 
 
@@ -86,6 +88,109 @@ def save_time(time: srv.schemas.ProjectTime) -> Dict[str, Any]:
         partial.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
         os.replace(partial, path)
     return time.model_dump()
+
+
+def check_import(
+    body_id: str, name: str, data: bytes, given: Dict[str, Any]
+) -> Dict[str, Any]:
+    directory = _open_body(body_id)
+    with _uploaded(name, data) as path, _project_world(directory), _import_refusals(
+        name, path
+    ):
+        found = {
+            "layers": sh.services.imports.layers(path, body_id),
+            "report": None,
+            "lines": [],
+            "repairs": [],
+        }
+        if given["intent"]:
+            report = sh.services.imports.report(
+                *_import_arguments(directory, body_id, path, given)
+            )
+            found.update(_described(report))
+        return found
+
+
+def place_import(
+    body_id: str, name: str, data: bytes, given: Dict[str, Any], build: bool
+) -> Dict[str, Any]:
+    directory = _open_body(body_id)
+    active = srv.jobs.running()
+    if active:
+        raise srv.errors.JobRunningError(active.id)
+    with _writes, _uploaded(name, data) as path, _project_world(
+        directory
+    ), _import_refusals(name, path):
+        report = sh.services.imports.place(
+            *_import_arguments(directory, body_id, path, given), build=build
+        )
+        return _described(report)
+
+
+def _described(report: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "report": report,
+        "lines": sh.services.imports.describe(report),
+        "repairs": sh.services.imports.repairs(report),
+    }
+
+
+def import_skeleton(body_id: str) -> bytes:
+    directory = _open_body(body_id)
+    with tempfile.TemporaryDirectory() as folder, _project_world(directory):
+        target = Path(folder) / "skeleton.gpkg"
+        sh.services.imports.skeleton(body_id, target)
+        return target.read_bytes()
+
+
+def _open_body(body_id: str) -> Path:
+    directory = open_project()
+    if body_id not in sh.services.cartography.read_manifest(directory)["bodies"]:
+        raise srv.errors.LayerNotFoundError(directory.name, body_id, "", "body")
+    return directory
+
+
+def _import_arguments(
+    directory: Path, body_id: str, path: Path, given: Dict[str, Any]
+) -> tuple:
+    layer = given["layer"] or sh.services.imports.default_layer(path, given["intent"])
+    return (
+        directory,
+        body_id,
+        given["intent"],
+        path,
+        layer,
+        given["continents_layer"],
+        given["fields"],
+    )
+
+
+@contextmanager
+def _uploaded(name: str, data: bytes):
+    file_name = Path(name).name
+    if Path(file_name).suffix.lower() not in IMPORT_SUFFIXES:
+        raise srv.errors.ImportRejectedError(
+            file_name, "takes a GeoPackage (.gpkg) or GeoJSON (.geojson, .json)"
+        )
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / file_name
+        path.write_bytes(data)
+        yield path
+
+
+@contextmanager
+def _import_refusals(name: str, path: Path):
+    try:
+        yield
+    except (
+        sh.core.exceptions.MapProjectError,
+        sh.core.exceptions.PlateDrawingError,
+        ValueError,
+    ) as error:
+        reason = getattr(error, "message", None) or str(error)
+        raise srv.errors.ImportRejectedError(
+            name, _relative(reason.replace(str(path), Path(name).name))
+        ) from error
 
 
 def save_world(if_match: str | None, text: str) -> str:

@@ -665,6 +665,62 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     export.add_argument("--overwrite", action="store_true", help="replace what PATH holds")
     add_snapshot_argument(export)
     add_common_args(export, suppress=True)
+
+    imported = actions.add_parser(
+        "import",
+        help="Place a drawing from a GeoPackage or GeoJSON file in the project.",
+        description="Read a layer of FILE (GeoPackage or GeoJSON, in longitude/latitude), "
+        "repair invalid polygons and needles, report what it holds and place it: "
+        "--as land into <id>/continents.gpkg with terrain.continents 1, --as plates "
+        "into <id>/tectonics/temp/plates.gpkg (temp/ is started from the latest "
+        "snapshot first when it has none). The replaced file is kept as .bak. Land "
+        "on a body without a snapshot also generates plates and builds Tectonics, "
+        "after asking. --skeleton writes an empty GeoPackage to draw in instead.",
+    )
+    imported.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    imported.add_argument("--file", type=Path, metavar="FILE", help="the drawing to import")
+    imported.add_argument(
+        "--as", dest="intent", choices=sh.services.imports.INTENTS, help="what the drawing is"
+    )
+    imported.add_argument(
+        "--layer",
+        metavar="NAME",
+        help="the layer to read (default: continents for land, plates for plates)",
+    )
+    imported.add_argument(
+        "--continents-layer",
+        metavar="NAME",
+        help="with --as plates: the layer of continents riding on them",
+    )
+    imported.add_argument(
+        "--field",
+        dest="fields",
+        action="append",
+        default=[],
+        metavar="FIELD=COLUMN",
+        help="read FIELD (plate_id, name, direction, speed, spin) from the file's "
+        "COLUMN; a field left out is read from the column of its own name. Repeatable.",
+    )
+    imported.add_argument("--body", metavar="ID", help="the body (default: the mapped planet)")
+    imported.add_argument("--check", action="store_true", help="report only, place nothing")
+    imported.add_argument(
+        "-y", "--yes", action="store_true", help="build Tectonics without asking"
+    )
+    imported.add_argument(
+        "--skeleton",
+        type=Path,
+        metavar="PATH",
+        help="write an empty GeoPackage to draw in (plates, continents, graticule, "
+        "antimeridian) to PATH instead",
+    )
+    add_common_args(imported, suppress=True)
     args = parser.parse_args(argv)
     args.helped = args.verb is None and not (
         args.export or args.print_world or args.worldfile
@@ -946,6 +1002,50 @@ def map_set(args: argparse.Namespace) -> None:
         )
 
 
+def map_import(args: argparse.Namespace) -> None:
+    if args.worldfile:
+        raise ValueError("map import takes no -w: a project's world is its world.yml")
+    directory = args.directory
+    with sh.god.scope():
+        sh.services.Worldloader().load(sh.services.cartography.project_world(directory))
+        body_id = args.body or sh.services.cartography.mapped_planet(
+            sh.services.cartography.read_manifest(directory)
+        )
+        if args.skeleton:
+            sh.services.imports.skeleton(body_id, args.skeleton)
+            return
+        if not (args.file and args.intent):
+            raise ValueError("map import takes --file and --as, or --skeleton")
+        layer = args.layer or sh.services.imports.default_layer(args.file, args.intent)
+        given = (directory, body_id, args.intent, args.file, layer, args.continents_layer)
+        fields = parse_values(args.fields)
+        found = sh.services.imports.report(*given, fields)
+        for line in sh.services.imports.describe(found) + sh.services.imports.repairs(found):
+            sh.logger.info("%s", line)
+        if args.check:
+            return
+        build = args.intent == "land" and found["needs_tectonics"]
+        if build and not args.yes:
+            confirm_build(body_id, found["seconds"])
+        found = sh.services.imports.place(*given, fields, build=build)
+        if found["generated"]:
+            sh.services.TectonicsService().prepare(directory, [body_id])
+
+
+def confirm_build(body_id: str, seconds: int) -> None:
+    answer = sh.services.InteractionService({}).ask(
+        [
+            {
+                "name": "build",
+                "question": sh.services.imports.build_question(body_id, seconds),
+                "options": {"build": "Place and build", "cancel": "Cancel"},
+            }
+        ]
+    )["build"]
+    if answer != "build":
+        raise ValueError("cancelled: nothing was placed")
+
+
 MAP_ACTIONS = {
     "init": map_init,
     "refresh": in_project_world(
@@ -990,6 +1090,7 @@ MAP_ACTIONS = {
         )
     )(args),
     "set": map_set,
+    "import": map_import,
     "export": lambda args: in_project_world(
         lambda directory: sh.services.export.export(
             directory,

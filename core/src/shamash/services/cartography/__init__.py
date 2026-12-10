@@ -56,6 +56,8 @@ _EXPORTS = {
     "move_into_app_folders": _SERVICE,
     "qgis_folder": _SERVICE,
     "template_path": _SERVICE,
+    "NAMED": _LAYERS,
+    "PLATE_LAYERS": _LAYERS,
     "create_file": _LAYERS,
     "map_layers": _LAYERS,
     "read_features": _LAYERS,
@@ -130,6 +132,8 @@ if TYPE_CHECKING:
         world_file,
     )
     from shamash.services.cartography.layers import (
+        NAMED,
+        PLATE_LAYERS,
         Layer,
         create_file,
         map_layers,

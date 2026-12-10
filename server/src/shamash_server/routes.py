@@ -1493,6 +1493,119 @@ async def start_project_maps(body: srv.schemas.NewProject | None = None) -> dict
     return {"bodies": await run_in_threadpool(srv.projects.start_maps, width)}
 
 
+_IMPORT_ERRORS: Dict[int | str, Dict[str, Any]] = {
+    404: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "No such body (LAYER_NOT_FOUND).",
+    },
+    409: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "A job is running (JOB_RUNNING).",
+    },
+    422: {
+        "model": srv.schemas.ErrorResponse,
+        "description": "The file is refused: its kind, CRS, layer, fields or drawing (IMPORT_REJECTED).",
+    },
+    **_OPEN_PROJECT_ERRORS,
+}
+
+
+def _import_given(
+    intent: str | None = Query(
+        default=None, description="land or plates; left out: only the file's layers."
+    ),
+    layer: str | None = Query(
+        default=None,
+        description="The layer to read (default: continents for land, plates for plates, a GeoJSON's only one).",
+    ),
+    continents_layer: str | None = Query(
+        default=None, description="With plates: the layer of continents riding on them."
+    ),
+    field: list[str] = Query(
+        default=[],
+        description="FIELD=COLUMN: read plate_id, name, direction, speed or spin from COLUMN. Repeatable.",
+    ),
+) -> Dict[str, Any]:
+    fields = {}
+    for pair in field:
+        key, sep, column = pair.partition("=")
+        if not sep:
+            raise srv.errors.ImportRejectedError(
+                "", "field takes FIELD=COLUMN, got {!r}".format(pair)
+            )
+        fields[key] = column
+    return {
+        "intent": intent,
+        "layer": layer,
+        "continents_layer": continents_layer,
+        "fields": fields,
+    }
+
+
+@v1.post(
+    "/project/imports/{body}:check",
+    tags=["project"],
+    summary="Read a drawing to import and report on it",
+    responses=_IMPORT_ERRORS,
+)
+async def check_import(
+    request: Request,
+    body: str,
+    name: str = Query(
+        ..., description="The file's name; its extension says GeoPackage or GeoJSON."
+    ),
+    given: Dict[str, Any] = Depends(_import_given),
+) -> dict:
+    """The request body is the file. Answers its layers and, with intent, what placing it would do: the repaired features, the land share or the plates' tiling and motion, and the target."""
+    data = await request.body()
+    return await run_in_threadpool(srv.projects.check_import, body, name, data, given)
+
+
+@v1.post(
+    "/project/imports/{body}:place",
+    tags=["project"],
+    summary="Place a drawing in the project",
+    responses=_IMPORT_ERRORS,
+)
+async def place_import(
+    request: Request,
+    body: str,
+    name: str = Query(
+        ..., description="The file's name; its extension says GeoPackage or GeoJSON."
+    ),
+    given: Dict[str, Any] = Depends(_import_given),
+    build: bool = Query(
+        default=False,
+        description="Land on a body without a snapshot: also generate its plates. Without it such land is refused.",
+    ),
+) -> dict:
+    """The request body is the file. Writes it, repaired, to <body>/continents.gpkg (land, terrain.continents 1) or <body>/tectonics/temp/plates.gpkg (plates), the old file kept as .bak. report.generated says plates were generated: build Tectonics next."""
+    data = await request.body()
+    return await run_in_threadpool(
+        srv.projects.place_import, body, name, data, given, build
+    )
+
+
+@v1.get(
+    "/project/imports/{body}/skeleton",
+    tags=["project"],
+    summary="An empty GeoPackage to draw in",
+    responses=_IMPORT_ERRORS,
+)
+async def import_skeleton(body: str) -> Response:
+    """Layers plates and continents with the drawing standard's fields, a graticule every 10° and the antimeridian, in the body's CRS."""
+    data = await run_in_threadpool(srv.projects.import_skeleton, body)
+    return Response(
+        content=data,
+        media_type="application/geopackage+sqlite3",
+        headers={
+            "Content-Disposition": 'attachment; filename="{} skeleton.gpkg"'.format(
+                body
+            )
+        },
+    )
+
+
 def _written(written: Dict[str, Any], status: int) -> Response:
     return Response(
         content=srv.payload.render(written, srv.payload.JSON),

@@ -321,6 +321,17 @@ class NamesRejectedError(sh.core.exceptions.AppError):
         )
 
 
+class ImportRejectedError(sh.core.exceptions.AppError):
+    def __init__(self, file: str, reason: str) -> None:
+        super().__init__(
+            message=reason,
+            error_code="IMPORT_REJECTED",
+            status_code=PROJECTS + 14,
+            details={"file": file},
+            log_level=logging.DEBUG,
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -355,6 +366,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     SettingRejectedError: 422,
     SnapshotRejectedError: 422,
     NamesRejectedError: 422,
+    ImportRejectedError: 422,
     JobRunningError: 409,
     JobNotFoundError: 404,
     JobNotRunningError: 409,

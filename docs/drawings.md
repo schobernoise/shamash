@@ -5,6 +5,7 @@ Some of a world's maps can come from your own drawing instead of a simulation: t
 ## Format and coordinates
 
 - **GeoPackage** (`.gpkg`), one file per drawing, with a named layer inside. shamash creates each file, empty and with the right fields, when it builds the body's QGIS project (**Assemble** in φ, or `shamash map qgis`), so the easiest way to draw is in that project.
+- A drawing made elsewhere, as GeoPackage or GeoJSON, comes in through **Map Import** (see [Importing a drawing](#importing-a-drawing)).
 - **Longitude and latitude, in degrees**: the body's own CRS (*<Body> - Sphere / Ocentric*, which the files are created in) or EPSG:4326. Any other geographic CRS is read as longitude/latitude too. A projected CRS is refused, never converted: a layer saved in the polar or equirectangular views' CRS would otherwise be read as metres taken for degrees.
 - Every coordinate lies within longitude ±180° and latitude ±90°.
 
@@ -45,6 +46,24 @@ as drawn (200 Ma) the plates overlap on 1.20% of the surface and leave 0.40% unc
   0.40% gap: no plate, around (12, -8)
 ```
 
+## Importing a drawing
+
+**Map Import** (Σ's top row) or `shamash map import` reads a layer of a GeoPackage, or a GeoJSON FeatureCollection, and places it in the project:
+
+- **Land for the terrain** (`--as land`): into `<body>/continents.gpkg`, and sets `terrain.continents: 1`. The report gives the land's share of the surface beside Tectonics' `continental_fraction`. Terrain needs a tectonic snapshot; on a body without one, placing the land also generates plates and builds Tectonics, after asking (`-y` answers yes).
+- **Starting plates and continents** (`--as plates`, with `--continents-layer` for the continents): into `<body>/tectonics/temp/plates.gpkg`. When there is no `temp/` but snapshots exist, `temp/` is started from the latest one first. The report gives the plates' overlaps and gaps as Tectonics will see them, and plates without motion; a motion problem refuses the import.
+
+The file replaced is kept as `.bak`. Each field (`plate_id`, `name`, `direction`, `speed`, `spin`) is read from a column of your choice, by default the one of its own name (`--field plate_id=PLATEID1`). A GeoJSON is one layer, named after the file; its `crs` member, when it has one, must be CRS84, EPSG:4326 or the body's CRS.
+
+Invalid polygons are repaired, needles cleaned, and every feature that changed is listed (under **Clean**) with the change in its area; a feature with nothing left is left out. The other checks of [Format and coordinates](#format-and-coordinates) refuse the file as usual. `--check` reports without placing anything.
+
+**Download skeleton project** (`--skeleton PATH`) writes an empty GeoPackage in the body's CRS to draw in: `plates` and `continents` with their fields, a graticule every 10° and the antimeridian.
+
+```
+shamash map import . --file drawn.gpkg --as plates --continents-layer continents --field plate_id=PLATEID1 --check
+shamash map import . --file land.geojson --as land -y
+```
+
 ## Error messages
 
 Every check refuses the whole drawing and names the file. `<…>` is filled in.
@@ -71,3 +90,10 @@ Every check refuses the whole drawing and names the file. `<…>` is filled in.
 | `has no area fid <n> (fids: <…>); draw it in QGIS's areas layer or choose another` | The `area` setting names a feature that isn't there. Pick one of the fids listed, or 0 for everywhere. |
 | `area fid <n> has no polygon` | That area feature has no geometry. Draw it, or delete the feature. |
 | `city fid <n> has no point` | That city feature has no geometry. Place it, or delete the feature. |
+| `is neither a GeoPackage (.gpkg) nor GeoJSON (.geojson, .json)` | Map Import reads only these two; save the layer as one of them. |
+| `not GeoJSON (<…>)`, `must be a GeoJSON FeatureCollection`, `holds an item that is no Feature` | The file is damaged, or holds a single geometry or feature. Save the layer as GeoJSON from QGIS. |
+| `has the CRS '<name>'; drawings must be in longitude/latitude: …` | Save the GeoJSON in EPSG:4326 or the body's CRS. |
+| `has no column '<…>'` | A field is mapped to a column the layer doesn't have. Choose another, or none. |
+| `plate_id must be a whole number; fids <…> are not` | Those `plate_id`s hold text or fractions. |
+| `<n> problem(s) in the drawing: …` | The plates' motion, as in the `plate <id>: …` rows above. Fix them and import again. |
+| `<Body> has no tectonic snapshot yet, and Terrain needs one. …` | Placing the land would also build Tectonics. Answer yes, or pass `-y`. |

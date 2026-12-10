@@ -95,6 +95,12 @@ DRAWINGS_CRS = "drawings must be in longitude/latitude: the body's CRS or EPSG:4
 
 
 def read_layer(path: Path, layer: str) -> list:
+    features = read_unrepaired(path, layer)
+    _require_valid(path, layer, [f for f in features if f["geometry"] is not None])
+    return features
+
+
+def read_unrepaired(path: Path, layer: str) -> list:
     if not path.is_file():
         raise sh.core.exceptions.MapProjectError(str(path), "missing")
     connection = sqlite3.connect("file:{}?mode=ro".format(path.as_posix()), uri=True)
@@ -137,12 +143,37 @@ def read_layer(path: Path, layer: str) -> list:
         ) from error
     finally:
         connection.close()
-    drawn = [f for f in features if f["geometry"] is not None]
+    require_drawable(path, layer, [f for f in features if f["geometry"] is not None])
+    return features
+
+
+def require_drawable(path: Path, layer: str, drawn: list) -> None:
     if layer in LAYER_KINDS:
         _require_kind(path, layer, drawn)
     _require_range(path, layer, drawn)
-    _require_valid(path, layer, drawn)
-    return features
+
+
+def layers(path: Path) -> list:
+    if not path.is_file():
+        raise sh.core.exceptions.MapProjectError(str(path), "missing")
+    connection = sqlite3.connect("file:{}?mode=ro".format(path.as_posix()), uri=True)
+    try:
+        found = []
+        for name, kind, column in connection.execute(
+            "SELECT table_name, geometry_type_name, column_name "
+            "FROM gpkg_geometry_columns ORDER BY table_name"
+        ):
+            info = connection.execute(f'PRAGMA table_info("{name}")').fetchall()
+            (count,) = connection.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()
+            fields = [c[1] for c in info if not c[5] and c[1] != column]
+            found.append({"name": name, "kind": kind, "fields": fields, "count": count})
+        return found
+    except sqlite3.DatabaseError as error:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "not a GeoPackage ({})".format(error)
+        ) from error
+    finally:
+        connection.close()
 
 
 def _require_lon_lat(path: Path, layer: str, srs_name, definition) -> None:

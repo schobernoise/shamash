@@ -51,6 +51,7 @@ _EXPORTS = {
     "networks": ("shamash.services.networks", None),
     "snapshots": ("shamash.services.snapshots", None),
     "export": ("shamash.services.export", None),
+    "imports": ("shamash.services.imports", None),
     "lenses": ("shamash.services.lenses", None),
     "neighbourhood": ("shamash.services.neighbourhood", None),
     "pipeline": ("shamash.services.pipeline", None),
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
     from shamash.services import build
     from shamash.services.cartography.service import CartographyService
     from shamash.services import cartography
+    from shamash.services import imports
     from shamash.services.celestial.service import CelestialService
     from shamash.services.climate.service import ClimateService
     from shamash.services.create.service import (

@@ -197,10 +197,12 @@ def output(directory: Path, body_id: str) -> Path:
 
 class TectonicsService:
 
-    def prepare(self, directory: Path) -> list:
+    def prepare(self, directory: Path, bodies: list | None = None) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
+            if bodies is not None and body_id not in bodies:
+                continue
             reason = missing(directory, body_id, entry)
             if reason:
                 sh.logger.info("%s: %s, skipped", body_id, reason)
@@ -324,16 +326,9 @@ class TectonicsService:
         manifest = sh.services.cartography.read_manifest(directory)
         started = []
         for body_id in manifest["bodies"]:
-            latest = working_folder(directory, body_id)
-            present = latest / "next"
-            if not (present / "plates.geojson").is_file():
-                continue
-            following = latest.with_name(TEMP)
-            following.mkdir()
-            shutil.copytree(present, following / "seed")
-            carry_motion(latest, following / "seed" / "plates.geojson")
-            sh.logger.info("%s: started %s from %s", body_id, following, present)
-            started.append(following)
+            following = self.start_next(directory, body_id)
+            if following is not None:
+                started.append(following)
         if not started:
             raise sh.core.exceptions.MapProjectError(
                 str(directory),
@@ -341,6 +336,28 @@ class TectonicsService:
                 "run `shamash map tectonics` first".format(TEMP),
             )
         return started
+
+    def start_next(self, directory: Path, body_id: str) -> Path | None:
+        latest = working_folder(directory, body_id)
+        present = latest / "next"
+        if not (present / "plates.geojson").is_file():
+            return None
+        following = latest.with_name(TEMP)
+        following.mkdir()
+        shutil.copytree(present, following / "seed")
+        carry_motion(latest, following / "seed" / "plates.geojson")
+        sh.logger.info("%s: started %s from %s", body_id, following, present)
+        return following
+
+    def generate_body(self, directory: Path, body_id: str, overwrite: bool = False) -> None:
+        needs = generation_needs(body_id)
+        if needs:
+            raise sh.core.exceptions.MapProjectError(
+                str(directory), "plates are generated from {}, which is missing".format(needs)
+            )
+        entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+        tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
+        self._generate_body(directory, body_id, entry, tectonics, overwrite)
 
     def _prepare_body(self, directory, body_id, gpkg, read, timeline) -> None:
         body = sh.god.summons(body_id)
@@ -567,6 +584,19 @@ def plate_motions(
         for plate_id, omega in motions.items()
         if numpy.linalg.norm(omega) > 0
     }
+
+
+def motion_report(plates: dict) -> tuple:
+    problems, still = [], []
+    for plate_id, plate in plates.items():
+        try:
+            given = _given_motion(plate)
+        except ValueError as error:
+            problems.append("plate {}: {}".format(_plate(plates, plate_id), error))
+            continue
+        if given is None or given[1:] == (0.0, 0.0):
+            still.append(plate_id)
+    return problems, still
 
 
 def _given_motion(plate: dict):

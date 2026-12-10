@@ -1294,6 +1294,12 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
             "tectonics.resolution is in degrees per cell, more than 0 and at most 5",
         )
     _check_whole_cells(path, body_id, body, "tectonics", TECTONICS)
+    if timeline["drawn"] not in (0, 1):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "tectonics.drawn is 0 for a drawing at the start of the snapshot or 1 "
+            "for one at its end (a reverse run)",
+        )
     if not 0 < timeline["step"] <= timeline["duration"]:
         raise sh.core.exceptions.MapProjectError(
             str(path),

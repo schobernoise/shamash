@@ -8,6 +8,8 @@ from shapely.ops import unary_union
 
 from orogen import crust, phase, ridges, rotation, tiling
 
+DRAWN_AT_END = 1
+
 
 def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     inputs = directory / "gplates"
@@ -48,12 +50,13 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
         for plate in settings["plates"]
     }
+    drawn_at = 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
 
     for t in times(duration, step):
         for kind, features in (("plates", plates), ("continents", continents)):
             write_geojson(
                 phase.snapshot(directory, kind, t),
-                snapshot(features, poles, duration, t).items(),
+                snapshot(features, poles, duration, t, drawn_at).items(),
             )
     print("wrote", out)
 
@@ -61,33 +64,51 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         "slivers along shared edges resolved: {:.2%} of the surface where plates "
         "overlapped, {:.2%} where none reached".format(sliver_overlap, sliver_gap)
     )
-    tiling.report(
-        "as drawn ({:g} Ma)".format(duration),
-        snapshot(plates, poles, duration, duration),
-    )
+    start_plates = snapshot(plates, poles, duration, duration, drawn_at)
+    tiling.report(stage(duration, drawn_at), start_plates)
     problems = tiling.drawing_problems(drawn, polar_limit)
     for line in problems[: tiling.LISTED]:
         print("  " + line)
     if len(problems) > tiling.LISTED:
         print("  ... and {} smaller ones".format(len(problems) - tiling.LISTED))
-    present_plates = snapshot(plates, poles, duration, 0.0)
-    present_continents = snapshot(continents, poles, duration, 0.0)
-    tiling.report("at 0 Ma", present_plates)
+    present_plates = snapshot(plates, poles, duration, 0.0, drawn_at)
+    present_continents = snapshot(continents, poles, duration, 0.0, drawn_at)
+    tiling.report(stage(0.0, drawn_at), present_plates)
     following = (inputs / settings["next"]).resolve()
     following.mkdir(parents=True, exist_ok=True)
-    land = unary_union(
-        [
-            drawn_shape(item["geometry"])
-            for item in read(inputs / "continents.geojson")
+    if drawn_at == duration:
+        land = unary_union(
+            [
+                drawn_shape(item["geometry"])
+                for item in read(inputs / "continents.geojson")
+            ]
+        )
+        present_crust = crust.simulate(
+            directory,
+            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
+            land,
+            poles,
+            progress,
+        )
+    else:
+        held = [
+            (plate_id, unary_union(polygons))
+            for (plate_id, _), polygons in snapshot(
+                continents, poles, duration, duration, drawn_at
+            ).items()
+            if plate_id
         ]
-    )
-    present_crust = crust.simulate(
-        directory,
-        [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
-        land,
-        poles,
-        progress,
-    )
+        present_crust = crust.simulate(
+            directory,
+            [
+                (plate_id, unary_union(polygons))
+                for (plate_id, _), polygons in start_plates.items()
+            ],
+            unary_union([geometry for _, geometry in held]),
+            poles,
+            progress,
+            held,
+        )
     crust.write(directory, present_crust, following)
     print(
         "crust moved in {:g} Myr steps; continental crust lost beyond {:g} km: "
@@ -113,17 +134,21 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     )
 
 
-def snapshot(features, poles, duration, t) -> dict:
+def snapshot(features, poles, duration, t, drawn_at) -> dict:
     found = {}
     for (plate_id, name), drawn_pieces in features:
         lat, lon, angle = poles.get(plate_id, (90.0, 0.0, 0.0))
-        turn = rotation.matrix(lat, lon, angle * (duration - t) / duration)
+        turn = rotation.matrix(lat, lon, angle * (drawn_at - t) / duration)
         found.setdefault((plate_id, name), []).extend(
             rotation.rotated(
                 drawn_pieces, turn, "plate {} at {:g} Ma".format(plate_id, t)
             )
         )
     return {key: polygons for key, polygons in found.items() if polygons}
+
+
+def stage(t, drawn_at) -> str:
+    return "as drawn ({:g} Ma)".format(t) if t == drawn_at else "at {:g} Ma".format(t)
 
 
 def drawn_shape(geometry):

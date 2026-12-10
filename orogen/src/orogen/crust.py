@@ -29,11 +29,11 @@ FIELDS = ("lon", "lat", "continental", "age", "thickness", "then", "orogeny_age"
 # (their 2 Myr step, subduction of ocean under continent and of older ocean,
 # continental collision, new ocean joining the plate beside it); thickening
 # conserves crust instead of their surge.
-def simulate(directory, drawn_plates, land, poles, progress=None) -> dict:
+def simulate(directory, drawn_plates, land, poles, progress=None, held=None) -> dict:
     settings = phase.settings(directory)
     duration, spacing = float(settings["duration"]), float(settings["resolution"])
     cell_km = spacing * math.radians(float(settings["radius"])) / 1000
-    crust = start(directory, spacing, drawn_plates, land)
+    crust = start(directory, spacing, drawn_plates, land, held)
     home = rotation.unit(crust["lon"], crust["lat"])
     owner = owners(crust, len(home))
     neighbours = lattice_neighbours(spacing)
@@ -124,11 +124,13 @@ def channel_diffusivity() -> float:
     return per_second * SECONDS_PER_MYR / 1e6
 
 
-def start(directory, spacing, drawn_plates, land) -> dict:
+def start(directory, spacing, drawn_plates, land, held=None) -> dict:
     lon, lat = lattice_centres(spacing)
     plate = numpy.zeros(lon.size, dtype=int)
     for plate_id, geometry in drawn_plates:
         plate[shapely.contains_xy(geometry, lon, lat) & (plate == 0)] = plate_id
+    if held is not None:
+        plate = resolved(plate, lon, lat, held)
     continental = shapely.contains_xy(land, lon, lat)
     thickness = numpy.where(continental, NORMAL_THICKNESS, 0.0)
     age = numpy.where(continental, numpy.nan, seafloor.INITIAL_AGE)
@@ -357,6 +359,15 @@ def opened(crust, home, owner, turns, spacing, neighbours) -> tuple:
         mine = numpy.flatnonzero(added["plate"] == plate_id)
         owner[plate_id][cell[mine]] = first_new + mine
     return grown, numpy.concatenate([home] + added_home)
+
+
+def resolved(plate, lon, lat, held) -> numpy.ndarray:
+    for plate_id, continent in held:
+        plate[shapely.contains_xy(continent, lon, lat)] = plate_id
+    loose = plate == 0
+    on = numpy.flatnonzero(~loose)
+    plate[loose] = plate[on][nearest_index(lon[on], lat[on], lon[loose], lat[loose])]
+    return plate
 
 
 def nearest_index(from_lon, from_lat, lon, lat) -> numpy.ndarray:

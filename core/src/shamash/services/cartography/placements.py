@@ -84,9 +84,9 @@ class Observer:
 class Tectonics:
     duration: float = setting(
         200.0,
-        "How long the plates move until the snapshot being drawn. The drawing is "
-        "the state this long before it; the plates turn at constant rates from there "
-        "to 0 Ma, and the star ages by as much.",
+        "How long the plates move until the snapshot being drawn. The plates turn "
+        "at constant rates over it, from the start to 0 Ma, and the star ages by as "
+        "much.",
         unit="Myr",
         plausible=sh.utils.span(10, 1000, scale=LOG),
     )
@@ -112,6 +112,14 @@ class Tectonics:
         unit="°/cell",
         plausible=sh.utils.span(0.5, 5),
         presets=(0.5, 1.0, 2.0, 4.0, 5.0),
+    )
+    drawn: int = setting(
+        0,
+        "When the drawing is: at the start, duration before the snapshot, and the "
+        "plates move on from it; or at the end, the snapshot itself, and the plates "
+        "are turned back from it for the start (a reverse run). Between the two the "
+        "plates leave gaps and overlap where seafloor is born and consumed.",
+        choices=((0, "at the start"), (1, "at the end")),
     )
 
 

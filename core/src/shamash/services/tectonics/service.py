@@ -347,7 +347,15 @@ class TectonicsService:
             planet["plate_speed"],
             summary["capped"],
         )
-        if fitted:
+        if fitted and settings["drawn"] == orogen.reconstruction.DRAWN_AT_END:
+            sh.logger.info(
+                "%s: the plates are fitted to the drawn continents%s; the drawing is "
+                "the land at the end of the first snapshot (tectonics.drawn 1), and "
+                "the plates are turned back from it",
+                body_id,
+                ", which break up" if result["breakup"] else "",
+            )
+        elif fitted:
             sh.logger.info(
                 "%s: the plates are fitted to the drawn continents%s; the drawing is "
                 "the land at the start of the first snapshot, so terrain.continents "
@@ -387,6 +395,19 @@ class TectonicsService:
         shutil.copytree(present, following / "seed")
         carry_motion(latest, following / "seed" / "plates.geojson")
         sh.logger.info("%s: started %s from %s", body_id, following, present)
+        entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+        timeline = sh.services.cartography.placement(
+            entry, "tectonics", sh.services.cartography.TECTONICS
+        )
+        if timeline["drawn"] == orogen.reconstruction.DRAWN_AT_END:
+            sh.logger.info(
+                "%s: the new snapshot starts where the last one ended, so "
+                "tectonics.drawn is set to 0",
+                body_id,
+            )
+            sh.services.cartography.set_body_settings(
+                directory, body_id, "tectonics", {"drawn": 0}
+            )
         return following
 
     def generate_body(self, directory: Path, body_id: str, overwrite: bool = False) -> None:
@@ -496,6 +517,7 @@ class TectonicsService:
                     "step": float(timeline["step"]),
                     "resolution": float(timeline["resolution"]),
                     "polar_limit": POLAR_LIMIT,
+                    "drawn": int(timeline["drawn"]),
                     "reconstructed": "../reconstructed",
                     "next": "../next",
                     "plates": summary,

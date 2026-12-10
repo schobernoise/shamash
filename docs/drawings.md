@@ -22,7 +22,7 @@ Some of a world's maps can come from your own drawing instead of a simulation: t
 
 ### Plates and continents
 
-The drawing in `temp/` is the planet `duration` Myr ago (200 by default, `tectonics.duration` in `map.yml`); each plate's motion carries it to the present. `shamash map plates` (the hammer in φ) fills the same layers with generated plates, which you can edit; it refuses to replace a drawing unless told to (`--overwrite`, which keeps the drawing as `plates.gpkg.bak`).
+The drawing in `temp/` is the planet `duration` Myr ago (200 by default, `tectonics.duration` in `map.yml`); each plate's motion carries it to the present. With `tectonics.drawn: 1` it is the present instead, see [The reverse run](#the-reverse-run). `shamash map plates` (the hammer in φ) fills the same layers with generated plates, which you can edit; it refuses to replace a drawing unless told to (`--overwrite`, which keeps the drawing as `plates.gpkg.bak`).
 
 - **Use snapping** (*Project → Snapping Options*, snap to vertices and segments) so neighbouring plates share their edges.
 - **Across the seam and over the poles.** QGIS cannot pan past ±180°. To draw a plate across it, switch the canvas CRS (bottom right) to *<Body> - Sphere / Ocentric / Equirectangular, clon = 180*, where the seam is in the middle of the map; for a polar plate, to *North Polar* or *South Polar*. All are in the user-defined list. Save the layer in the body's CRS: QGIS keeps the layer's own CRS when you only change the canvas.
@@ -74,7 +74,17 @@ With `terrain.continents: 1` and land in `<body>/continents.gpkg`, **Generate pl
 - When one continent holds at least 80 % of the land, it is a supercontinent and breaks up: an upwelling under it, and fragments of at least a tenth of it.
 - Each plate turns at most 90° over the snapshot, 45° when the drawing breaks up, so the fragments drift apart rather than closing again. The log gives the plates' average speed beside the one Tectonics asks for, which is lower under these limits.
 
-The drawing is the land at the start of the first snapshot: generating sets `terrain.continents` back to 0, and Terrain builds on the land where the plates have carried it. Regenerating after that makes plates without the drawing; the Regenerate plates button then shows a warning dot, and setting `terrain.continents` to 1 fits them to it again.
+With `tectonics.drawn: 0` (the default) the drawing is the land at the start of the first snapshot: generating sets `terrain.continents` back to 0, and Terrain builds on the land where the plates have carried it. Regenerating after that makes plates without the drawing; the Regenerate plates button then shows a warning dot, and setting `terrain.continents` to 1 fits them to it again.
+
+With `tectonics.drawn: 1` the drawing is the land at the end of the first snapshot: `terrain.continents` stays 1, and the plates are turned back from it ([The reverse run](#the-reverse-run)). A drawn supercontinent still breaks up, so its fragments overlap at the start.
+
+## The reverse run
+
+`tectonics.drawn` says when a snapshot's drawing is. At 0 (**at the start**, the default) it is the planet `duration` Myr before the snapshot, and the plates move on from it. At 1 (**at the end**) it is the snapshot itself: each plate is turned back about its Euler pole for the start, and the build runs forward from there, so the snapshot ends exactly at the drawing.
+
+- The frames before 0 Ma show the plates as they turn back: they overlap where seafloor is born later at the ridges and leave gaps where seafloor is consumed later at the trenches, together about a third of the surface after 200 Myr at Earth's speeds. The 0 Ma frame and the next snapshot's start are the drawing.
+- The crust starts with every sample on a plate: continental crust on its own continent's plate, the ocean in an overlap or a gap on the nearest plate.
+- It works on any snapshot. **Next snapshot** sets `tectonics.drawn` back to 0, since the new snapshot starts where the last one ended; set it to 1 again after redrawing the new snapshot's plates as its end.
 
 ## Error messages
 

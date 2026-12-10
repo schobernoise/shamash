@@ -16,6 +16,7 @@ class Step:
     output: Callable
     inputs: tuple
     off: Callable | None = None
+    imported: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class State:
     state: str
     reason: str | None
     built: Path | None
+    imported: str | None = None
 
 
 def drawing(directory: Path, body_id: str) -> Path:
@@ -109,6 +111,7 @@ def _steps() -> tuple:
             services.texture.missing,
             services.texture.output,
             (climate.output,),
+            imported=services.texture.imported_from,
         ),
         Step("export", nothing_missing, png, (svg,)),
         Step("qgis", needs_export, qgz, (png,)),
@@ -127,6 +130,10 @@ def _state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
     reason = step.off(entry) if step.off else None
     if reason:
         return State(step, OFF, reason, None)
+    source = step.imported(directory, body_id) if step.imported else None
+    if source:
+        built = step.output(directory, body_id)
+        return State(step, BUILT, "imported from {}".format(source), built, source)
     reason = step.missing(directory, body_id, entry)
     if reason:
         return State(step, BLOCKED, reason, None)
@@ -155,7 +162,7 @@ def states(directory: Path, body_id: str, entry: dict) -> list:
             for earlier in found
             if earlier.step.output in step.inputs and earlier.state == STALE
         ]
-        if current.state == BUILT and stale:
+        if current.state == BUILT and stale and not current.imported:
             current = State(step, STALE, "{} is stale".format(stale[0]), current.built)
         found.append(current)
     return found

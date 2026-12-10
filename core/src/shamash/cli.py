@@ -554,7 +554,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "texture: a colour per Köppen class, rock on high ground, the sea by depth, "
         "rivers and lakes, relief shading and seeded noise, from map.yml's texture "
         "settings. Experimental and not based on real science. Writes "
-        "<id>/texture/ and links it under what is painted in map.svg and map.psd.",
+        "<id>/texture/ and links it under what is painted in map.svg and map.psd. "
+        "A texture placed by `map import --as texture` is kept unless --overwrite.",
     )
     texture.add_argument(
         "directory",
@@ -563,6 +564,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         nargs="?",
         default=Path("."),
         help="the map project (default: the current directory)",
+    )
+    texture.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="paint over an imported texture (kept as texture.png.bak)",
     )
     add_snapshot_argument(texture)
     add_common_args(texture, suppress=True)
@@ -675,7 +681,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "into <id>/tectonics/temp/plates.gpkg (temp/ is started from the latest "
         "snapshot first when it has none). The replaced file is kept as .bak. Land "
         "on a body without a snapshot also generates plates and builds Tectonics, "
-        "after asking. --skeleton writes an empty GeoPackage to draw in instead.",
+        "after asking. --as texture reads an image of the whole globe (2:1, PNG, "
+        "TIFF or JPEG), resamples it to the body's width and places it as the "
+        "current snapshot's texture/texture.png. --skeleton writes an empty "
+        "GeoPackage to draw in instead.",
     )
     imported.add_argument(
         "directory",
@@ -686,6 +695,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="the map project (default: the current directory)",
     )
     imported.add_argument("--file", type=Path, metavar="FILE", help="the drawing to import")
+    add_snapshot_argument(imported)
     imported.add_argument(
         "--as", dest="intent", choices=sh.services.imports.INTENTS, help="what the drawing is"
     )
@@ -1073,9 +1083,11 @@ MAP_ACTIONS = {
     "hydrology": with_areas(lambda: sh.services.HydrologyService()),
     "deserts": with_areas(lambda: sh.services.DesertService()),
     "networks": with_areas(lambda: sh.services.NetworkService()),
-    "texture": in_project_world(
-        lambda directory: sh.services.TextureService().build(directory)
-    ),
+    "texture": lambda args: in_project_world(
+        lambda directory: sh.services.TextureService().build(
+            directory, args.overwrite
+        )
+    )(args),
     "plates": lambda args: in_project_world(
         lambda directory: sh.services.TectonicsService().generate(
             directory, args.overwrite

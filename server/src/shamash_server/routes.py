@@ -1512,7 +1512,12 @@ _IMPORT_ERRORS: Dict[int | str, Dict[str, Any]] = {
 
 def _import_given(
     intent: str | None = Query(
-        default=None, description="land or plates; left out: only the file's layers."
+        default=None,
+        description="land, plates or texture; left out: only the file's layers.",
+    ),
+    snapshot: str | None = Query(
+        default=None,
+        description="With texture: the snapshot whose texture it becomes (default: the latest).",
     ),
     layer: str | None = Query(
         default=None,
@@ -1536,6 +1541,7 @@ def _import_given(
         fields[key] = column
     return {
         "intent": intent,
+        "snapshot": snapshot,
         "layer": layer,
         "continents_layer": continents_layer,
         "fields": fields,
@@ -1552,7 +1558,8 @@ async def check_import(
     request: Request,
     body: str,
     name: str = Query(
-        ..., description="The file's name; its extension says GeoPackage or GeoJSON."
+        ...,
+        description="The file's name; its extension says GeoPackage, GeoJSON or an image.",
     ),
     given: Dict[str, Any] = Depends(_import_given),
 ) -> dict:
@@ -1571,7 +1578,8 @@ async def place_import(
     request: Request,
     body: str,
     name: str = Query(
-        ..., description="The file's name; its extension says GeoPackage or GeoJSON."
+        ...,
+        description="The file's name; its extension says GeoPackage, GeoJSON or an image.",
     ),
     given: Dict[str, Any] = Depends(_import_given),
     build: bool = Query(
@@ -1579,7 +1587,7 @@ async def place_import(
         description="Land on a body without a snapshot: also generate its plates. Without it such land is refused.",
     ),
 ) -> dict:
-    """The request body is the file. Writes it, repaired, to <body>/continents.gpkg (land, terrain.continents 1) or <body>/tectonics/temp/plates.gpkg (plates), the old file kept as .bak. report.generated says plates were generated: build Tectonics next."""
+    """The request body is the file. Writes it, repaired, to <body>/continents.gpkg (land, terrain.continents 1) or <body>/tectonics/temp/plates.gpkg (plates), or an image resampled to <body>/texture/<snapshot>/texture.png (texture), the old file kept as .bak. report.generated says plates were generated: build Tectonics next."""
     data = await request.body()
     return await run_in_threadpool(
         srv.projects.place_import, body, name, data, given, build
@@ -1678,7 +1686,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture
     )
     return job.describe()
 

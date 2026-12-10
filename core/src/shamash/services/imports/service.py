@@ -5,11 +5,12 @@ import re
 from pathlib import Path
 
 import orogen.reconstruction
+import orogen.texture
 import orogen.tiling
 
 import shamash as sh
 
-INTENTS = ("land", "plates")
+INTENTS = ("land", "plates", "texture")
 FIELDS = {
     "land": ("name",),
     "plates": ("plate_id", "name", "direction", "speed", "spin"),
@@ -17,6 +18,7 @@ FIELDS = {
 TARGET_LAYERS = {"land": "continents", "plates": "plates"}
 GEOPACKAGE = ".gpkg"
 GEOJSON = (".geojson", ".json")
+IMAGES = (".png", ".tif", ".tiff", ".jpg", ".jpeg")
 WGS84_NAMES = (
     "urn:ogc:def:crs:OGC:1.3:CRS84",
     "urn:ogc:def:crs:OGC::CRS84",
@@ -29,6 +31,8 @@ GRATICULE_DEGREES = 10
 
 
 def layers(path: Path, body_id: str) -> list:
+    if _is_image(path):
+        return [{"name": path.stem, "kind": "image", "fields": [], "count": 1}]
     if _is_geojson(path):
         features = _geojson(path, body_id)
         return [
@@ -45,7 +49,9 @@ def layers(path: Path, body_id: str) -> list:
     return sh.services.tectonics.gpkg.layers(path)
 
 
-def default_layer(path: Path, intent: str) -> str:
+def default_layer(path: Path, intent: str) -> str | None:
+    if intent == "texture":
+        return None
     return path.stem if _is_geojson(path) else TARGET_LAYERS[intent]
 
 
@@ -76,6 +82,8 @@ def place(
     found, features, continents = _prepared(
         directory, body_id, intent, path, layer, continents_layer, fields
     )
+    if intent == "texture":
+        return _placed_texture(directory, body_id, path, found)
     crs = sh.services.CartographyService().crs(body_id, "geographic")
     if intent == "land":
         if found["needs_tectonics"] and not build:
@@ -122,9 +130,23 @@ def place(
     return found
 
 
+def _placed_texture(directory: Path, body_id: str, path: Path, found: dict) -> dict:
+    if found["problem"]:
+        raise sh.core.exceptions.MapProjectError(str(path), found["problem"])
+    target = sh.services.texture.output(directory, body_id)
+    for kept in (target, target.with_name("texture.json")):
+        if kept.exists():
+            kept.replace(kept.with_name(kept.name + ".bak"))
+    orogen.texture.imported(path, found["size"][0], target.parent)
+    sh.services.CartographyService().refresh(directory)
+    found["placed"] = target.relative_to(directory).as_posix()
+    sh.logger.info("%s: placed %s as %s", body_id, path.name, target)
+    return found
+
+
 def repairs(found: dict) -> list:
     lines = []
-    for change in found["repaired"]:
+    for change in found.get("repaired", []):
         where = "{} fid {}".format(change["layer"], change["fid"])
         if change["change"] == -1.0:
             lines.append("{}: nothing left after repair, left out".format(where))
@@ -142,6 +164,8 @@ def repairs(found: dict) -> list:
 
 
 def describe(found: dict) -> list:
+    if found["intent"] == "texture":
+        return _texture_lines(found)
     lines = [
         "{}, layer {}: {} features as {}".format(
             found["file"], found["layer"], found["features"], found["intent"]
@@ -189,6 +213,27 @@ def describe(found: dict) -> list:
         )
     )
     return lines
+
+
+def _texture_lines(found: dict) -> list:
+    image = found["image"]
+    return [
+        "{}: a {} image, {} × {} pixels ({})".format(
+            found["file"],
+            image["format"],
+            image["width"],
+            image["height"],
+            image["mode"],
+        ),
+        (
+            "refused: it {}".format(found["problem"])
+            if found["problem"]
+            else "resampled to {} × {}, the body's width".format(*found["size"])
+        ),
+        "places {}{}".format(
+            found["target"], ", the old one kept as .bak" if found["replaces"] else ""
+        ),
+    ]
 
 
 def build_question(body_id: str, seconds: int) -> str:
@@ -248,6 +293,8 @@ def _prepared(
         raise ValueError(
             "import takes {}, not {!r}".format(" or ".join(INTENTS), intent)
         )
+    if intent == "texture":
+        return _texture_found(directory, body_id, path), [], []
     features, repairs = _repaired(
         _read(path, layer, TARGET_LAYERS[intent], body_id), layer
     )
@@ -301,6 +348,29 @@ def _prepared(
     found["target"] = target.relative_to(directory).as_posix()
     found["replaces"] = target.is_file()
     return found, features, continents
+
+
+def _texture_found(directory: Path, body_id: str, path: Path) -> dict:
+    try:
+        image = orogen.texture.image_report(path)
+    except ValueError as error:
+        raise sh.core.exceptions.MapProjectError(
+            str(path), "is no image that can be read ({})".format(error)
+        ) from error
+    width = sh.services.cartography.read_manifest(directory)["bodies"][body_id]["width"]
+    target = sh.services.texture.output(directory, body_id)
+    return {
+        "body": body_id,
+        "intent": "texture",
+        "file": path.name,
+        "layer": None,
+        "image": image,
+        "problem": orogen.texture.image_problem(image),
+        "size": [width, width // 2],
+        "generated": False,
+        "target": target.relative_to(directory).as_posix(),
+        "replaces": target.is_file(),
+    }
 
 
 def _tiling(plates: list, polar_limit) -> dict:
@@ -455,6 +525,10 @@ def _tectonics_seconds(directory: Path, body_id: str) -> int:
         entry, "tectonics", sh.services.cartography.TECTONICS
     )
     return round(TECTONICS_SECONDS_AT_ONE_DEGREE / float(settings["resolution"]) ** 2)
+
+
+def _is_image(path: Path) -> bool:
+    return path.suffix.lower() in IMAGES
 
 
 def _is_geojson(path: Path) -> bool:

@@ -371,6 +371,13 @@ const WELL_ICONS = {
             <p class="hint caution">{{ REGENERATE_CAUTION }}</p>
           }
         }
+        @if (repainting(); as source) {
+          <div class="timeline-actions" [inert]="jobs.locked()">
+            <button class="sh-button go" (click)="repaint()">Paint over it</button>
+            <button class="sh-button" (click)="repainting.set(null)">Keep</button>
+          </div>
+          <p class="hint caution">The texture was imported from {{ source }}. Painting replaces it; the imported one is kept as texture.png.bak.</p>
+        }
       </div>
 
       <aside class="mpanel" [inert]="jobs.locked()">
@@ -713,6 +720,7 @@ export class PhiPage {
   protected readonly wellsDirty = signal(false);
   protected readonly showWells = signal(true);
   protected readonly confirming = signal(false);
+  protected readonly repainting = signal<string | null>(null);
   protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
   protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
@@ -1101,7 +1109,17 @@ export class PhiPage {
       this.notes.fail(refusal);
       return;
     }
+    const imported = this.states().find((s) => s.step === step)?.imported;
+    if (imported) {
+      this.repainting.set(imported);
+      return;
+    }
     this.jobs.start([step], this.viewedSnapshot());
+  }
+
+  protected repaint(): void {
+    this.repainting.set(null);
+    this.jobs.start(null, this.viewedSnapshot(), false, false, null, null, true);
   }
 
   private builtAt(layer: string, snapshot: string | null): boolean {

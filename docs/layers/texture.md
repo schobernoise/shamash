@@ -1,6 +1,6 @@
 # Texture
 
-The settings of the texture layer, kept per body in its map.yml.
+The settings of the texture layer, kept per body in its map.yml. A texture imported with Map Import replaces the painted one; see [Importing a drawing](../drawings.md#importing-a-drawing).
 
 | setting | default | unit | range | what it does |
 |---|---|---|---|---|

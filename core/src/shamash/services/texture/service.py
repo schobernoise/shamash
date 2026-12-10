@@ -17,18 +17,23 @@ def output(directory: Path, body_id: str) -> Path:
     return texture_directory(directory, body_id) / "texture.png"
 
 
+def imported_from(directory: Path, body_id: str) -> str | None:
+    return orogen.texture.imported_from(texture_directory(directory, body_id))
+
+
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     return sh.services.climate.climate_missing(directory, body_id, entry)
 
 
 class TextureService:
 
-    def build(self, directory: Path) -> list:
+    def build(self, directory: Path, overwrite: bool = False) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         built = [
             body_id
             for body_id, entry in manifest["bodies"].items()
             if missing(directory, body_id, entry) is None
+            and (overwrite or not self._keeps_import(directory, body_id))
         ]
         if not built:
             sh.logger.warning(
@@ -42,7 +47,22 @@ class TextureService:
         sh.services.CartographyService().refresh(directory)
         return built
 
+    def _keeps_import(self, directory: Path, body_id: str) -> bool:
+        source = imported_from(directory, body_id)
+        if source:
+            sh.logger.info(
+                "%s keeps its texture imported from %s; `shamash map texture "
+                "--overwrite` paints over it and keeps it as texture.png.bak",
+                body_id,
+                source,
+            )
+        return source is not None
+
     def _build_body(self, directory: Path, body_id: str, entry: dict) -> None:
+        out = texture_directory(directory, body_id)
+        if imported_from(directory, body_id):
+            for kept in (out / "texture.png", out / "texture.json"):
+                kept.replace(kept.with_name(kept.name + ".bak"))
         dem = sh.services.terrain.current_dem(directory, body_id, entry)
         elevation = json.loads(dem.with_name("dem.json").read_text())["elevation"]
         climate = sh.services.climate.climate_directory(directory, body_id)

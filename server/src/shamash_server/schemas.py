@@ -195,6 +195,12 @@ class JobRequest(BaseModel):
         "a build; steps is ignored.",
     )
     body: str | None = Field(default=None, description="The body to export.")
+    repaint_texture: bool = Field(
+        default=False,
+        description="Run `shamash map texture <dir> --overwrite` instead of a build: "
+        "the texture painted again where one was imported (kept as texture.png.bak); "
+        "steps is ignored.",
+    )
     verbose: bool = Field(
         default=False,
         description="Log every sub-step: core at DEBUG and every line the "

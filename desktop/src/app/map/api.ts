@@ -132,6 +132,7 @@ export interface StepState {
   step: string;
   state: "built" | "stale" | "ready" | "blocked" | "off";
   reason: string | null;
+  imported: string | null;
 }
 
 export async function readStates(project: string, body: string, snapshot: string | null = null): Promise<StepState[]> {
@@ -222,7 +223,7 @@ export interface ImportLayer {
 }
 
 export interface ImportGiven {
-  intent: "land" | "plates" | null;
+  intent: "land" | "plates" | "texture" | null;
   layer: string | null;
   continentsLayer: string | null;
   fields: Record<string, string>;
@@ -230,7 +231,7 @@ export interface ImportGiven {
 
 export interface ImportFound {
   layers?: ImportLayer[];
-  report: (Record<string, unknown> & { needs_tectonics?: boolean; seconds?: number; generated?: boolean; problems?: string[] }) | null;
+  report: (Record<string, unknown> & { needs_tectonics?: boolean; seconds?: number; generated?: boolean; problems?: string[]; problem?: string | null }) | null;
   lines: string[];
   repairs: string[];
 }

@@ -48,10 +48,11 @@ as drawn (200 Ma) the plates overlap on 1.20% of the surface and leave 0.40% unc
 
 ## Importing a drawing
 
-**Map Import** (Σ's top row) or `shamash map import` reads a layer of a GeoPackage, or a GeoJSON FeatureCollection, and places it in the project:
+**Map Import** (Σ's top row) or `shamash map import` reads a layer of a GeoPackage, a GeoJSON FeatureCollection or an image, and places it in the project:
 
 - **Land for the terrain** (`--as land`): into `<body>/continents.gpkg`, and sets `terrain.continents: 1`. The report gives the land's share of the surface beside Tectonics' `continental_fraction`. Terrain needs a tectonic snapshot; on a body without one, placing the land also generates plates fitted to it and builds Tectonics, after asking (`-y` answers yes); see [Plates fitted to drawn land](#plates-fitted-to-drawn-land).
 - **Starting plates and continents** (`--as plates`, with `--continents-layer` for the continents): into `<body>/tectonics/temp/plates.gpkg`. When there is no `temp/` but snapshots exist, `temp/` is started from the latest one first. The report gives the plates' overlaps and gaps as Tectonics will see them, and plates without motion; a motion problem refuses the import.
+- **Texture image** (`--as texture`): an equirectangular image of the whole globe (twice as wide as high, ±180° by ±90°; PNG, TIFF or JPEG, at most 21600 × 10800 pixels), resampled to the body's width and placed as the current snapshot's `<body>/texture/<snapshot>/texture.png` (`--snapshot` for another; Map Import takes the latest). Georeferencing tags are not read: an image that is not 2:1 is refused, never guessed. A body needs neither a DEM nor a climate for it. An imported texture stays when the world changes, so its coasts may drift from the terrain's; building all leaves it, and painting it (the hammer in φ, which asks first, or `shamash map texture --overwrite`) keeps it as `texture.png.bak`.
 
 The file replaced is kept as `.bak`. Each field (`plate_id`, `name`, `direction`, `speed`, `spin`) is read from a column of your choice, by default the one of its own name (`--field plate_id=PLATEID1`). A GeoJSON is one layer, named after the file; its `crs` member, when it has one, must be CRS84, EPSG:4326 or the body's CRS.
 

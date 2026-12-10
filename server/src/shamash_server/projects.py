@@ -18,7 +18,6 @@ import shamash_server as srv
 
 NO_FILE_ETAG = '"none"'
 TIME_FILE = "time.yml"
-IMPORT_SUFFIXES = (".gpkg", ".geojson", ".json")
 _writes = threading.Lock()
 
 
@@ -94,9 +93,9 @@ def check_import(
     body_id: str, name: str, data: bytes, given: Dict[str, Any]
 ) -> Dict[str, Any]:
     directory = _open_body(body_id)
-    with _uploaded(name, data) as path, _project_world(directory), _import_refusals(
-        name, path
-    ):
+    with _uploaded(name, data) as path, _project_world(
+        directory
+    ), _import_refusals(name, path), sh.services.snapshots.chosen(given["snapshot"]):
         found = {
             "layers": sh.services.imports.layers(path, body_id),
             "report": None,
@@ -120,7 +119,7 @@ def place_import(
         raise srv.errors.JobRunningError(active.id)
     with _writes, _uploaded(name, data) as path, _project_world(
         directory
-    ), _import_refusals(name, path):
+    ), _import_refusals(name, path), sh.services.snapshots.chosen(given["snapshot"]):
         report = sh.services.imports.place(
             *_import_arguments(directory, body_id, path, given), build=build
         )
@@ -168,9 +167,14 @@ def _import_arguments(
 @contextmanager
 def _uploaded(name: str, data: bytes):
     file_name = Path(name).name
-    if Path(file_name).suffix.lower() not in IMPORT_SUFFIXES:
+    imports = sh.services.imports
+    if Path(file_name).suffix.lower() not in (
+        (imports.GEOPACKAGE,) + imports.GEOJSON + imports.IMAGES
+    ):
         raise srv.errors.ImportRejectedError(
-            file_name, "takes a GeoPackage (.gpkg) or GeoJSON (.geojson, .json)"
+            file_name,
+            "takes a GeoPackage (.gpkg), GeoJSON (.geojson, .json) or an image "
+            "(.png, .tif, .tiff, .jpg, .jpeg)",
         )
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / file_name
@@ -476,7 +480,12 @@ def states(name: str, body_id: str, snapshot: str | None = None) -> Dict[str, An
         found = sh.services.pipeline.states(directory, body_id, entry)
     return {
         "states": [
-            {"step": state.step.name, "state": state.state, "reason": state.reason}
+            {
+                "step": state.step.name,
+                "state": state.state,
+                "reason": state.reason,
+                "imported": state.imported,
+            }
             for state in found
         ]
     }

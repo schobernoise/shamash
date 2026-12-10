@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING
 _SERVICE = "shamash.services.imports.service"
 
 _EXPORTS = {
+    "GEOJSON": _SERVICE,
+    "GEOPACKAGE": _SERVICE,
+    "IMAGES": _SERVICE,
     "INTENTS": _SERVICE,
     "FIELDS": _SERVICE,
     "TARGET_LAYERS": _SERVICE,
@@ -35,6 +38,9 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:
     from shamash.services.imports.service import (
         FIELDS,
+        GEOJSON,
+        GEOPACKAGE,
+        IMAGES,
         INTENTS,
         TARGET_LAYERS,
         build_question,

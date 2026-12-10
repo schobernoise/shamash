@@ -105,6 +105,7 @@ def start(
     export: str | None = None,
     body: str | None = None,
     verbose: bool = False,
+    repaint_texture: bool = False,
 ) -> Job:
     directory = srv.projects.open_project()
     if export:
@@ -113,6 +114,11 @@ def start(
         target = directory / EXPORTS / "{}-{}".format(body, export)
         command = [cli(), "map", "export", str(directory), export, "--to", str(target), "--body", body, "--overwrite"]
         chosen = ["export"]
+        if snapshot is not None:
+            command += ["--snapshot", snapshot]
+    elif repaint_texture:
+        command = [cli(), "map", "texture", str(directory), "--overwrite"]
+        chosen = ["texture"]
         if snapshot is not None:
             command += ["--snapshot", snapshot]
     elif next_snapshot:

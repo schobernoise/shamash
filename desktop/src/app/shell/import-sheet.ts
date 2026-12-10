@@ -6,13 +6,14 @@ import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
 import { Select } from "./select";
 
-type Intent = "land" | "plates";
+type Intent = "land" | "plates" | "texture";
 
 const INTENTS: [Intent, string][] = [
   ["land", "Land for the terrain"],
   ["plates", "Starting plates and continents"],
+  ["texture", "Texture image"],
 ];
-const FIELDS: Record<Intent, string[]> = { land: ["name"], plates: ["plate_id", "name", "direction", "speed", "spin"] };
+const FIELDS: Record<Intent, string[]> = { land: ["name"], plates: ["plate_id", "name", "direction", "speed", "spin"], texture: [] };
 const NONE = "";
 
 @Component({
@@ -27,8 +28,8 @@ const NONE = "";
       <h3 class="sh-micro">1 · Source</h3>
       <div class="row">
         <sh-select label="Body" [options]="bodyOptions()" [value]="body()" (changed)="chooseBody($event)" />
-        <label class="sh-button">Choose file…<input type="file" accept=".gpkg,.geojson,.json" (change)="chooseFile($event.target)" hidden /></label>
-        <span class="sh-micro dim">{{ file()?.name ?? "GeoPackage or GeoJSON, in longitude/latitude" }}</span>
+        <label class="sh-button">Choose file…<input type="file" accept=".gpkg,.geojson,.json,.png,.tif,.tiff,.jpg,.jpeg" (change)="chooseFile($event.target)" hidden /></label>
+        <span class="sh-micro dim">{{ file()?.name ?? "GeoPackage or GeoJSON, in longitude/latitude, or an image of the whole globe" }}</span>
       </div>
       @if (body(); as b) { <a class="sh-button" [href]="skeleton(b)" download>Download skeleton project</a> }
 
@@ -40,7 +41,9 @@ const NONE = "";
       </div>
 
       <h3 class="sh-micro">3 · Fields</h3>
-      @if (layerOptions().length) {
+      @if (intent() === "texture") {
+        <p class="hint">An image has no layers or fields.</p>
+      } @else if (layerOptions().length) {
         <div class="fields">
           <span class="sh-micro">layer</span>
           <sh-select label="Layer" [options]="layerOptions()" [value]="layer()" (changed)="set(layer, $event)" />
@@ -120,7 +123,7 @@ export class ImportSheet {
   protected readonly continentOptions = computed((): [string, string][] => [[NONE, "none"], ...this.layerOptions().filter(([name]) => name !== this.layer())]);
   protected readonly fieldNames = computed(() => (this.intent() ? FIELDS[this.intent()!] : []));
   protected readonly columnOptions = computed((): [string, string][] => [[NONE, "none"], ...(this.layers().find((l) => l.name === this.layer())?.fields ?? []).map((f): [string, string] => [f, f])]);
-  protected readonly placeable = computed(() => !!this.found()?.report && !this.error() && !(this.found()!.report!.problems ?? []).length);
+  protected readonly placeable = computed(() => !!this.found()?.report && !this.error() && !(this.found()!.report!.problems ?? []).length && !this.found()!.report!.problem);
 
   constructor() {
     listProjects().then(([first]) => {
@@ -194,6 +197,7 @@ export class ImportSheet {
   }
 
   private defaultLayer(intent: Intent): string | null {
+    if (intent === "texture") return null;
     const names = this.layers().map((l) => l.name);
     const wanted = intent === "land" ? "continents" : "plates";
     return names.includes(wanted) ? wanted : (names[0] ?? null);

@@ -5,9 +5,13 @@ from pathlib import Path
 
 import numpy
 import shapely
+from PIL import Image
 
 from orogen import climate, hydrology, runoff
 from orogen.grid import Grid, box_mean, read_asc, read_rgba, write_rgba
+
+LARGEST_IMPORT = (21600, 10800)
+Image.MAX_IMAGE_PIXELS = LARGEST_IMPORT[0] * LARGEST_IMPORT[1]
 
 SETTINGS = {
     "seed": 0.0,
@@ -359,6 +363,56 @@ def build(
         json.dumps(summary, indent=1) + "\n", encoding="utf-8"
     )
     return summary
+
+
+def image_report(path: Path) -> dict:
+    try:
+        with Image.open(path) as image:
+            return {
+                "format": image.format,
+                "mode": image.mode,
+                "width": image.width,
+                "height": image.height,
+            }
+    except (Image.UnidentifiedImageError, Image.DecompressionBombError) as error:
+        raise ValueError("{}: {}".format(path, error)) from error
+
+
+def image_problem(found: dict) -> str | None:
+    if found["width"] != 2 * found["height"]:
+        return "is {} × {} pixels; a whole globe is twice as wide as high".format(
+            found["width"], found["height"]
+        )
+    if found["width"] > LARGEST_IMPORT[0]:
+        return "is {} × {} pixels; at most {} × {} are read".format(
+            found["width"], found["height"], *LARGEST_IMPORT
+        )
+    return None
+
+
+def imported(path: Path, width: int, out: Path) -> dict:
+    found = image_report(path)
+    problem = image_problem(found)
+    if problem:
+        raise ValueError("{} {}".format(path, problem))
+    with Image.open(path) as image:
+        rgba = image.convert("RGBA").resize(
+            (width, width // 2), Image.Resampling.LANCZOS
+        )
+    out.mkdir(parents=True, exist_ok=True)
+    write_rgba(out / "texture.png", numpy.asarray(rgba))
+    summary = {"imported": path.name, "source": found, "width": width}
+    (out / "texture.json").write_text(
+        json.dumps(summary, indent=1) + "\n", encoding="utf-8"
+    )
+    return summary
+
+
+def imported_from(out: Path) -> str | None:
+    record = out / "texture.json"
+    if not record.is_file():
+        return None
+    return json.loads(record.read_text(encoding="utf-8")).get("imported")
 
 
 def painted(layers: dict, rows, width, height, chosen) -> numpy.ndarray:

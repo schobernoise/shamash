@@ -8,6 +8,7 @@ _SERVICE = "shamash.services.texture.service"
 _EXPORTS = {
     "TextureService": _SERVICE,
     "texture_directory": _SERVICE,
+    "imported_from": _SERVICE,
     "missing": _SERVICE,
     "output": _SERVICE,
 }
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from shamash.services.texture.service import (
         TextureService,
         texture_directory,
+        imported_from,
         missing,
         output,
     )

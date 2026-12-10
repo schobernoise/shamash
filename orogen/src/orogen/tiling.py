@@ -22,6 +22,11 @@ def cleaned(geometry, grid_size):
     return shapely.set_precision(geometry, grid_size)
 
 
+def invalid_reason(geometry: dict) -> str | None:
+    shape = shapely.geometry.shape(geometry)
+    return None if shape.is_valid else shapely.is_valid_reason(shape)
+
+
 def parts(geometry) -> list:
     if geometry.is_empty:
         return []

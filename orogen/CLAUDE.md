@@ -1880,6 +1880,7 @@ Constants:
 
 Functions:
 
+- `invalid_reason()`: shapely's reason a GeoJSON geometry is invalid, or None; shamash-core's `gpkg.read_layer` refuses a drawn polygon with it (2026-12-10, desktop 0.4.3-rc.1), so core gets the check without importing shapely.
 - `parts()`: The polygons of whatever an overlay returned, slivers dropped, and sliver holes filled.
 - `cleaned()`, `NEEDLE`: needles and cracks narrower than twice `NEEDLE` degrees removed by a closing and an opening, then snapped to a grid (see *Needles in the next snapshot*).
 - `surface_fraction()`: Area on the sphere, as a fraction of it: lon/lat polygons measured in Lambert's cylindrical equal-area plane (longitude, sine of latitude).

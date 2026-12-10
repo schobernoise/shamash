@@ -6,6 +6,8 @@ import struct
 from contextlib import contextmanager
 from pathlib import Path
 
+import orogen.tiling
+
 import shamash as sh
 
 ENVELOPE_BYTES = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}
@@ -75,6 +77,22 @@ WKB_TYPES = {
 }
 WKB_CODES = {kind: code for code, kind in WKB_TYPES.items()}
 
+POLYGONS = ("Polygon", "MultiPolygon")
+POINTS = ("Point", "MultiPoint")
+LINES = ("LineString", "MultiLineString")
+KIND_NAMES = {POLYGONS: "polygons", POINTS: "points", LINES: "lines"}
+LAYER_KINDS = {
+    "plates": POLYGONS,
+    "continents": POLYGONS,
+    "areas": POLYGONS,
+    "aoi": POLYGONS,
+    "cities": POINTS,
+    "motion": LINES,
+}
+GEOGRAPHIC_WKT = ("GEOGCS[", "GEOGCRS[", "GEOGRAPHICCRS[")
+PROJECTED_WKT = ("PROJCS[", "PROJCRS[", "PROJECTEDCRS[")
+DRAWINGS_CRS = "drawings must be in longitude/latitude: the body's CRS or EPSG:4326"
+
 
 def read_layer(path: Path, layer: str) -> list:
     if not path.is_file():
@@ -82,14 +100,23 @@ def read_layer(path: Path, layer: str) -> list:
     connection = sqlite3.connect("file:{}?mode=ro".format(path.as_posix()), uri=True)
     try:
         row = connection.execute(
-            "SELECT column_name FROM gpkg_geometry_columns WHERE table_name = ?",
+            "SELECT g.column_name, s.srs_name, s.definition "
+            "FROM gpkg_geometry_columns g LEFT JOIN gpkg_spatial_ref_sys s "
+            "ON s.srs_id = g.srs_id WHERE g.table_name = ?",
             (layer,),
         ).fetchone()
         if row is None:
+            held = connection.execute(
+                "SELECT table_name FROM gpkg_geometry_columns ORDER BY table_name"
+            ).fetchall()
             raise sh.core.exceptions.MapProjectError(
-                str(path), "no layer {!r}".format(layer)
+                str(path),
+                "no layer {!r}; it holds {}".format(
+                    layer, ", ".join(repr(name) for (name,) in held) or "no layers"
+                ),
             )
-        geometry_column = row[0]
+        geometry_column, srs_name, definition = row
+        _require_lon_lat(path, layer, srs_name, definition)
         info = connection.execute(f'PRAGMA table_info("{layer}")').fetchall()
         columns = [c[1] for c in info]
         key = next((c[1] for c in info if c[5]), columns[0])
@@ -104,13 +131,88 @@ def read_layer(path: Path, layer: str) -> list:
                     "properties": record,
                 }
             )
-        return features
     except sqlite3.DatabaseError as error:
         raise sh.core.exceptions.MapProjectError(
             str(path), "not a GeoPackage ({})".format(error)
         ) from error
     finally:
         connection.close()
+    drawn = [f for f in features if f["geometry"] is not None]
+    if layer in LAYER_KINDS:
+        _require_kind(path, layer, drawn)
+    _require_range(path, layer, drawn)
+    _require_valid(path, layer, drawn)
+    return features
+
+
+def _require_lon_lat(path: Path, layer: str, srs_name, definition) -> None:
+    wkt = (definition or "").lstrip().upper()
+    if wkt.startswith(GEOGRAPHIC_WKT):
+        return
+    problem = (
+        "is in a projected CRS"
+        if wkt.startswith(PROJECTED_WKT)
+        else "has no longitude/latitude CRS"
+    )
+    raise sh.core.exceptions.MapProjectError(
+        str(path),
+        "layer {!r} {} ({}); {}".format(layer, problem, srs_name, DRAWINGS_CRS),
+    )
+
+
+def _require_kind(path: Path, layer: str, drawn: list) -> None:
+    allowed = LAYER_KINDS[layer]
+    wrong = {}
+    for feature in drawn:
+        kind = feature["geometry"]["type"]
+        if kind not in allowed:
+            wrong.setdefault(kind, []).append(feature["fid"])
+    if wrong:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "layer {!r} must hold {}; {}".format(
+                layer,
+                KIND_NAMES[allowed],
+                ", ".join(
+                    "fids {} are {}".format(", ".join(map(str, fids)), kind)
+                    for kind, fids in wrong.items()
+                ),
+            ),
+        )
+
+
+def _require_range(path: Path, layer: str, drawn: list) -> None:
+    outside = [
+        f["fid"]
+        for f in drawn
+        if any(
+            abs(x) > 180 or abs(y) > 90
+            for x, y in _flattened(f["geometry"]["coordinates"])
+        )
+    ]
+    if outside:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "layer {!r} has coordinates outside longitude ±180 / latitude ±90 "
+            "(fids {})".format(layer, ", ".join(map(str, outside))),
+        )
+
+
+def _require_valid(path: Path, layer: str, drawn: list) -> None:
+    invalid = [
+        (f["fid"], reason)
+        for f in drawn
+        if f["geometry"]["type"] in POLYGONS
+        and (reason := orogen.tiling.invalid_reason(f["geometry"])) is not None
+    ]
+    if invalid:
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "layer {!r} has invalid polygons: {}".format(
+                layer,
+                ", ".join("fid {} ({})".format(fid, reason) for fid, reason in invalid),
+            ),
+        )
 
 
 def has_layer(path: Path, layer: str) -> bool:

@@ -93,9 +93,18 @@ def write_gpkg(path: Path, layer: str, rows: list, columns: tuple = ()) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     connection.execute(
-        "CREATE TABLE gpkg_geometry_columns (table_name TEXT, column_name TEXT)"
+        "CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT, srs_id INTEGER, definition TEXT)"
     )
-    connection.execute("INSERT INTO gpkg_geometry_columns VALUES (?, 'geom')", (layer,))
+    connection.execute(
+        "INSERT INTO gpkg_spatial_ref_sys VALUES ('WGS 84 geodetic', 4326, ?)",
+        (sh.services.tectonics.gpkg.WGS84_WKT,),
+    )
+    connection.execute(
+        "CREATE TABLE gpkg_geometry_columns (table_name TEXT, column_name TEXT, srs_id INTEGER)"
+    )
+    connection.execute(
+        "INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 4326)", (layer,)
+    )
     connection.execute(
         'CREATE TABLE "{}" (fid INTEGER PRIMARY KEY, geom BLOB{})'.format(
             layer, "".join(", {}".format(column) for column in columns)

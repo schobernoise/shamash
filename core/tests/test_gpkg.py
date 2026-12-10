@@ -20,6 +20,7 @@ SPHERE = (
     "0.0174532925199433]]]"
 )
 SQUARE = [[[10.0, 10.0], [20.0, 10.0], [20.0, 20.0], [10.0, 20.0], [10.0, 10.0]]]
+BESIDE = [[[30.0, 10.0], [40.0, 10.0], [40.0, 20.0], [30.0, 20.0], [30.0, 10.0]]]
 HOLED = SQUARE + [
     [[12.0, 12.0], [12.0, 14.0], [14.0, 14.0], [14.0, 12.0], [12.0, 12.0]]
 ]
@@ -32,7 +33,7 @@ GEOMETRIES = {
         "type": "MultiLineString",
         "coordinates": [[[0.0, 0.0], [1.0, 1.0]], [[2.0, 2.0], [3.0, 3.0]]],
     },
-    "MULTIPOLYGON": {"type": "MultiPolygon", "coordinates": [SQUARE, HOLED]},
+    "MULTIPOLYGON": {"type": "MultiPolygon", "coordinates": [BESIDE, HOLED]},
 }
 
 

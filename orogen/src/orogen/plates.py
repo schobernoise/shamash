@@ -55,6 +55,14 @@ def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
         labels, hosts = with_microplates(labels, flow, grid, weights, rng)
     else:
         labels, big, hosts = numpy.zeros(potential.shape, int), 1, {}
+    return {
+        **moving(labels, big, hosts, flow, grid, weights, planet, rng, 160.0),
+        "continents": continents(potential, grid, weights, planet, seed),
+        "potential": potential,
+    }
+
+
+def moving(labels, big, hosts, flow, grid: Grid, weights, planet, rng, turn) -> dict:
     spins = fitted_rotations(labels, flow, grid, weights)
     scale = speed_scale(spins, labels, grid, weights, planet)
     spins = {k: w * scale for k, w in spins.items()}
@@ -64,7 +72,7 @@ def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
                 spins[host]
             ) * unit_random(rng)
     fastest = (
-        math.radians(min(FASTEST_TURN, 160 / planet["duration"])) / SECONDS_PER_MYR
+        math.radians(min(FASTEST_TURN, turn / planet["duration"])) / SECONDS_PER_MYR
     )
     capped = sum(numpy.linalg.norm(w) > fastest for w in spins.values())
     spins = {
@@ -80,24 +88,27 @@ def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
         "capped": int(capped) if planet["regime"] == "mobile lid" else 0,
         "spins": spins,
         "motion": plate_motion(spins, polygons, planet["radius"]),
-        "continents": continents(potential, grid, weights, planet, seed),
-        "potential": potential,
         "flow": flow * scale * planet["radius"],
     }
 
 
 def with_wells(potential, grid: Grid, wells, degree: float) -> numpy.ndarray:
-    lon, lat = (numpy.radians(axis) for axis in grid.centres())
-    width = math.radians(WELL_WIDTH / degree)
     for well_lon, well_lat, sign in wells:
-        wlon, wlat = math.radians(well_lon), math.radians(well_lat)
-        cos_angle = numpy.sin(lat) * math.sin(wlat) + numpy.cos(lat) * math.cos(
-            wlat
-        ) * numpy.cos(lon - wlon)
-        angle = numpy.arccos(numpy.clip(cos_angle, -1.0, 1.0))
-        weight = numpy.exp(-((angle / width) ** 2))
-        potential = potential * (1 - weight) + sign * WELL_STRENGTH * weight
+        potential = towards(
+            potential, grid, well_lon, well_lat, sign, WELL_WIDTH / degree
+        )
     return potential
+
+
+def towards(potential, grid: Grid, well_lon, well_lat, sign, width) -> numpy.ndarray:
+    lon, lat = (numpy.radians(axis) for axis in grid.centres())
+    wlon, wlat = math.radians(well_lon), math.radians(well_lat)
+    cos_angle = numpy.sin(lat) * math.sin(wlat) + numpy.cos(lat) * math.cos(
+        wlat
+    ) * numpy.cos(lon - wlon)
+    angle = numpy.arccos(numpy.clip(cos_angle, -1.0, 1.0))
+    weight = numpy.exp(-((angle / math.radians(width)) ** 2))
+    return potential * (1 - weight) + sign * WELL_STRENGTH * weight
 
 
 def velocity(potential, stream, grid: Grid) -> numpy.ndarray:
@@ -186,11 +197,16 @@ def borders(labels) -> dict:
 def merged(labels, weights, smallest_share, within=None, keep=1) -> numpy.ndarray:
     labels = labels.copy()
     total = weights.sum() if within is None else weights[within].sum()
+    isolated = set()
     while True:
         area = numpy.bincount(labels.ravel(), weights.ravel(), labels.max() + 1)
         present = numpy.flatnonzero(area > 0)
         candidates = [k for k in present if within is None or within[labels == k].any()]
-        small = [k for k in candidates if area[k] / total < smallest_share]
+        small = [
+            k
+            for k in candidates
+            if area[k] / total < smallest_share and k not in isolated
+        ]
         if not small or len(candidates) <= keep:
             break
         victim = min(small, key=lambda k: area[k])
@@ -200,7 +216,8 @@ def merged(labels, weights, smallest_share, within=None, keep=1) -> numpy.ndarra
             if one == victim and (within is None or within[labels == other].any())
         }
         if not shared:
-            break
+            isolated.add(victim)
+            continue
         labels[labels == victim] = max(shared, key=shared.get)
     return numpy.unique(labels, return_inverse=True)[1].reshape(labels.shape)
 
@@ -221,7 +238,7 @@ def rigid(labels, flow, grid: Grid, weights, degree) -> numpy.ndarray:
     return numpy.unique(labels, return_inverse=True)[1].reshape(labels.shape)
 
 
-def split(labels, grid: Grid, weights, seed) -> numpy.ndarray:
+def split(labels, grid: Grid, weights, seed, whole=None) -> numpy.ndarray:
     total = weights.sum()
     finer = noise.on_sphere(
         grid,
@@ -243,15 +260,33 @@ def split(labels, grid: Grid, weights, seed) -> numpy.ndarray:
                     inside, basins(steepest(-masked, 1)).reshape(inside.shape), -1
                 )
             )
-            sub = merged(sub, weights, 1.0, within=inside, keep=pieces)
+            if whole is None:
+                sub = merged(sub, weights, 1.0, within=inside, keep=pieces)
+            else:
+                sub = kept_with_land(sub, inside, whole, weights, pieces)
             offset = labels.max() + 1
             labels = numpy.where(inside, offset + sub, labels)
         labels = numpy.unique(labels, return_inverse=True)[1].reshape(labels.shape)
     return labels
 
 
+def kept_with_land(sub, inside, whole, weights, pieces) -> numpy.ndarray:
+    for piece in numpy.unique(whole[inside & (whole >= 0)]):
+        kept = inside & (whole == piece)
+        sub[kept] = numpy.bincount(sub[kept]).argmax()
+    loose = inside & (whole < 0) & numpy.isin(sub, sub[inside & (whole >= 0)])
+    sub = components(
+        numpy.where(inside, numpy.where(loose, sub + sub.max() + 1, sub), -1)
+    )
+    held = inside & numpy.isin(sub, sub[inside & (whole >= 0)])
+    ocean_pieces = max(1, pieces - len(numpy.unique(sub[held])))
+    sub = merged(sub, weights, 1.0, within=inside & ~held, keep=ocean_pieces)
+    smallest = MIN_PLATE_SHARE * weights.sum() / weights[inside].sum()
+    return merged(sub, weights, smallest, within=inside)
+
+
 # Bird 2003, https://doi.org/10.1029/2001GC000252
-def with_microplates(labels, flow, grid: Grid, weights, rng) -> tuple:
+def with_microplates(labels, flow, grid: Grid, weights, rng, land=None) -> tuple:
     big = int(labels.max()) + 1
     count = round(MICROPLATES_PER_PLATE * big)
     lon, lat = grid.centres()
@@ -269,6 +304,8 @@ def with_microplates(labels, flow, grid: Grid, weights, rng) -> tuple:
     chance = (
         convergence / max(convergence.max(), 1e-12) + JUNCTION_WEIGHT * junction
     ) * edge
+    if land is not None:
+        chance = chance * ~land
     chance = (chance * weights).ravel()
     hosts = {}
     if chance.sum() <= 0:
@@ -288,6 +325,8 @@ def with_microplates(labels, flow, grid: Grid, weights, rng) -> tuple:
         inside = ((distance < reach * bumps) & (labels.ravel() == host)).reshape(
             labels.shape
         )
+        if land is not None:
+            inside &= ~land
         if inside.sum() < 4:
             continue
         new = int(labels.max()) + 1
@@ -460,18 +499,22 @@ def write(result, seed_dir: Path, convection_dir: Path, grid: Grid, crs=None) ->
 
 
 def summary(result, weights=None) -> dict:
-    areas = sorted(
-        (
-            tiling.surface_fraction(shapely.union_all(parts))
-            for _, parts in result["plates"]
-            if parts
-        ),
-        reverse=True,
-    )
+    shares = {
+        plate_id: tiling.surface_fraction(shapely.union_all(parts))
+        for plate_id, parts in result["plates"]
+        if parts
+    }
+    areas = sorted(shares.values(), reverse=True)
+    speeds = [result["motion"].get(k, {}).get("speed", 0.0) for k in shares]
     return {
         "plates": len(areas),
         "big_plates": result["big_plates"],
         "capped": result["capped"],
+        "mean_speed": (
+            round(float(numpy.average(speeds, weights=list(shares.values()))), 1)
+            if shares
+            else 0.0
+        ),
         "largest_share": round(areas[0], 3) if areas else 0.0,
         "over_4_percent": sum(a > 0.04 for a in areas),
         "continents": len(result["continents"]),

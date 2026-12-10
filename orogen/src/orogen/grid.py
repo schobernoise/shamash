@@ -54,11 +54,13 @@ class Grid:
         row = min(int((90 - lat) / self.resolution), self.height - 1)
         return values[row, column]
 
-    def nearest(self, lon, lat, radius_km: float, reach_km: float) -> tuple:
+    def nearest(self, lon, lat, radius_km: float, reach_km: float, among=None) -> tuple:
         lon, lat = numpy.asarray(lon), numpy.asarray(lat)
         copies = numpy.concatenate([lon - 360, lon, lon + 360])
         tree = shapely.STRtree(shapely.points(copies, numpy.tile(lat, 3)))
         c_lon, c_lat = (axis.ravel() for axis in self.centres())
+        if among is not None:
+            c_lon, c_lat = c_lon[among], c_lat[among]
         (cell, hit), _ = tree.query_nearest(
             shapely.points(c_lon, c_lat),
             max_distance=reach_km / (radius_km * math.pi / 180),
@@ -67,7 +69,7 @@ class Grid:
         )
         point = hit % len(lon)
         km = great_circle(c_lon[cell], c_lat[cell], lon[point], lat[point], radius_km)
-        return cell, point, km
+        return (cell if among is None else among[cell]), point, km
 
     def write_png16(self, path: Path, values: numpy.ndarray, low: float, high: float):
         grey = numpy.round((numpy.clip(values, low, high) - low) / (high - low) * 65535)

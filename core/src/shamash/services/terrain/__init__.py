@@ -8,6 +8,7 @@ _SERVICE = "shamash.services.terrain.service"
 _EXPORTS = {
     "CONTINENT_LAYER": _SERVICE,
     "IMAGE_ID": _SERVICE,
+    "RECONSTRUCTED": _SERVICE,
     "TerrainService": _SERVICE,
     "continents_path": _SERVICE,
     "current_dem": _SERVICE,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from shamash.services.terrain.service import (
         CONTINENT_LAYER,
         IMAGE_ID,
+        RECONSTRUCTED,
         TerrainService,
         continents_path,
         current_dem,

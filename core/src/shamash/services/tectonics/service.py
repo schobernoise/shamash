@@ -7,6 +7,7 @@ from pathlib import Path
 
 from naturedynamics.geophysics import plate_kinematics
 import numpy
+import orogen.fitting
 import orogen.grid
 import orogen.motion
 import orogen.plates
@@ -289,7 +290,29 @@ class TectonicsService:
             )
         grid = orogen.grid.Grid(float(settings["resolution"]))
         crs = sh.services.CartographyService().crs(body_id, "geographic")
-        result = orogen.plates.generate(planet, grid, int(settings["seed"]), wells_of(entry))
+        fitted = (
+            sh.services.cartography.placement(
+                entry, "terrain", sh.services.cartography.TERRAIN
+            )["continents"]
+            != sh.services.terrain.RECONSTRUCTED
+        )
+        if fitted:
+            if wells_of(entry):
+                sh.logger.warning(
+                    "%s: the convection wells in map.yml are left out; plates fitted "
+                    "to drawn continents place their own",
+                    body_id,
+                )
+            result = orogen.fitting.fit(
+                planet,
+                grid,
+                int(settings["seed"]),
+                sh.services.terrain.drawn_continents(directory, body_id),
+            )
+        else:
+            result = orogen.plates.generate(
+                planet, grid, int(settings["seed"]), wells_of(entry)
+            )
         if drawn.is_file():
             if is_drawn:
                 shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))
@@ -309,7 +332,8 @@ class TectonicsService:
         summary = orogen.plates.summary(result)
         sh.logger.info(
             "%s: %d plates (%d large, the largest %.0f%% of the surface), %d "
-            "continents on %.0f%% of it, convection degree %d, %.0f mm/yr, each "
+            "continents on %.0f%% of it, convection degree %d, %.0f mm/yr on "
+            "average (%.0f asked, %d plates held to the largest turn), each "
             "plate's motion as its direction, speed and spin; draw them into QGIS "
             "with `shamash map qgis` and <body>/qgis/build_project.py",
             body_id,
@@ -319,8 +343,24 @@ class TectonicsService:
             summary["continents"],
             100 * summary["continental_share"],
             planet["degree"],
+            summary["mean_speed"],
             planet["plate_speed"],
+            summary["capped"],
         )
+        if fitted:
+            sh.logger.info(
+                "%s: the plates are fitted to the drawn continents%s; the drawing is "
+                "the land at the start of the first snapshot, so terrain.continents "
+                "is set to 0 and Terrain builds on the land where the plates carry it",
+                body_id,
+                ", which break up" if result["breakup"] else "",
+            )
+            sh.services.cartography.set_body_settings(
+                directory,
+                body_id,
+                "terrain",
+                {"continents": sh.services.terrain.RECONSTRUCTED},
+            )
 
     def next_snapshot(self, directory: Path) -> list:
         manifest = sh.services.cartography.read_manifest(directory)

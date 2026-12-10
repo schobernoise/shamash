@@ -15,7 +15,7 @@ Some of a world's maps can come from your own drawing instead of a simulation: t
 |---|---|---|---|---|
 | `<body>/tectonics/temp/plates.gpkg` | `plates` | polygons that together cover the globe, without gaps or overlaps | `name`; `plate_id` if you want to choose it; the motion as `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above), all at the plate's centre. Empty means the plate stands still | Tectonics |
 | same file | `continents` | polygons of continental crust, anywhere: they ride on the plates they lie on | `name` | Tectonics |
-| `<body>/continents.gpkg` | `continents` | polygons of land | `name` | Terrain, with `terrain.continents: 1` |
+| `<body>/continents.gpkg` | `continents` | polygons of land | `name` | Terrain, with `terrain.continents: 1`; Generate plates fits the plates to it |
 | `<body>/areas.gpkg` | `areas` | polygons; each feature is one area, chosen by its fid | `name` | Terrain, Erosion, Hydrology, Deserts and Networks, with their `area` setting or `--area FID` |
 | `<body>/networks/cities.gpkg` | `cities` | points | `name`; `population`, or empty for the largest size left in the city ranks | Networks |
 | `<body>/tectonics/temp/plates.gpkg` | `motion` | lines, one arrow per plate (projects from before 2026-10-20 only) | `plate_id` | Tectonics, which turns each arrow into the plate's `direction`, `speed` and `spin` and stops reading the layer |
@@ -50,7 +50,7 @@ as drawn (200 Ma) the plates overlap on 1.20% of the surface and leave 0.40% unc
 
 **Map Import** (Σ's top row) or `shamash map import` reads a layer of a GeoPackage, or a GeoJSON FeatureCollection, and places it in the project:
 
-- **Land for the terrain** (`--as land`): into `<body>/continents.gpkg`, and sets `terrain.continents: 1`. The report gives the land's share of the surface beside Tectonics' `continental_fraction`. Terrain needs a tectonic snapshot; on a body without one, placing the land also generates plates and builds Tectonics, after asking (`-y` answers yes).
+- **Land for the terrain** (`--as land`): into `<body>/continents.gpkg`, and sets `terrain.continents: 1`. The report gives the land's share of the surface beside Tectonics' `continental_fraction`. Terrain needs a tectonic snapshot; on a body without one, placing the land also generates plates fitted to it and builds Tectonics, after asking (`-y` answers yes); see [Plates fitted to drawn land](#plates-fitted-to-drawn-land).
 - **Starting plates and continents** (`--as plates`, with `--continents-layer` for the continents): into `<body>/tectonics/temp/plates.gpkg`. When there is no `temp/` but snapshots exist, `temp/` is started from the latest one first. The report gives the plates' overlaps and gaps as Tectonics will see them, and plates without motion; a motion problem refuses the import.
 
 The file replaced is kept as `.bak`. Each field (`plate_id`, `name`, `direction`, `speed`, `spin`) is read from a column of your choice, by default the one of its own name (`--field plate_id=PLATEID1`). A GeoJSON is one layer, named after the file; its `crs` member, when it has one, must be CRS84, EPSG:4326 or the body's CRS.
@@ -63,6 +63,18 @@ Invalid polygons are repaired, needles cleaned, and every feature that changed i
 shamash map import . --file drawn.gpkg --as plates --continents-layer continents --field plate_id=PLATEID1 --check
 shamash map import . --file land.geojson --as land -y
 ```
+
+## Plates fitted to drawn land
+
+With `terrain.continents: 1` and land in `<body>/continents.gpkg`, **Generate plates** (`shamash map plates`) fits the plates to the drawing instead of generating them freely:
+
+- No plate boundary cuts a drawn continent, except across a neck narrower than about 300 km. Each continent rides on one plate with its shelf (88 km).
+- The plate count and the spread of their sizes are like generated plates'. One continent larger than a quarter of the sphere keeps a plate larger than generated plates ever are.
+- The plates move towards downwellings placed in the open ocean, farthest from the land (Gurnis 1988, https://doi.org/10.1038/332695a0). Convection wells placed by hand in map.yml are left out.
+- When one continent holds at least 80 % of the land, it is a supercontinent and breaks up: an upwelling under it, and fragments of at least a tenth of it.
+- Each plate turns at most 90° over the snapshot, 45° when the drawing breaks up, so the fragments drift apart rather than closing again. The log gives the plates' average speed beside the one Tectonics asks for, which is lower under these limits.
+
+The drawing is the land at the start of the first snapshot: generating sets `terrain.continents` back to 0, and Terrain builds on the land where the plates have carried it.
 
 ## Error messages
 

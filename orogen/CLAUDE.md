@@ -495,6 +495,18 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Fitted plates (2026-12-10, shamash 0.4.3-rc.4, `fitting.py`)
+
+Plates fitted to drawn continents, decided as questions 51–63 in Obsidian "2026-12-10 shamash 0.4.3"; the research and experiment are in "2026-12-10 shamash fitted plates research". `fit(planet, grid, seed, polygons)` takes the drawn land as coordinate rings (core imports no shapely) and returns what `plates.generate` does, plus `breakup`, so `plates.write` and `plates.summary` take it unchanged.
+
+- **Land** is every cell a drawn polygon touches (`pieces_of`, an STRtree query of the cell boxes), so small islands keep a cell. Polygons sharing cells are one continent (`joined`, union-find). A continent is cut across a neck under `NECK_KM` 300: its cells farther than 150 km from the sea are its inland cores, and each cell goes to the nearest core (`Grid.nearest(..., among=)`).
+- **Breakup** when one continent holds `SUPERCONTINENT_SHARE` 0.8 of the land: an upwelling at its centroid as wide as the 70th percentile of its reach (`upwelling`), and the supercontinent cut along the basins into fragments of at least `FRAGMENT_SHARE` 0.1 of it (`fragments`).
+- **Downwellings** (`downwellings`, after Gurnis 1988): at the ocean cells farthest from land, at least `WELL_SPACING` 36° apart and `OPEN_OCEAN` 15° from land, each as wide as its distance to land. Hand-placed wells are not used (question 60a).
+- **Boundaries** follow generate's potential (the noise plus the wells at `WELL_WIDTH`/degree, `morse_smale`); the **motion** follows the wide wells (`velocity`). The wide wells alone gave one basin over a compact supercontinent.
+- Each continent with its margin (`with_margins`: `dem.PASSIVE_SHELF_WIDTH` 88 km, at least `MARGIN_CELLS` 1.5 cells) is a locked core: `merged`, `rigid`, then `split(..., whole=cores)` (`kept_with_land` merges ocean pieces only among themselves), `kept_whole`, and `with_microplates(..., land)` keeps microplates off land.
+- **Turn cap**: `LARGEST_TURN` 90° over the snapshot, `BREAKUP_TURN` 45° on a breakup (at 90° the fragments close again within 200 Myr). `plates.moving(..., turn)` is the shared tail of `generate` (160°) and `fit`. Most fitted plates are capped: mean speed 34.5 mm/yr on fitted Earth, 21 on a breakup, against 49.3 asked; `summary` gives `mean_speed` (area-weighted) for the log.
+- `generate` stays byte-identical (md5 of its written outputs at 1, 2, 4° × 4 seeds × with and without wells). 3–9 s per fit at 1°. One continent over a quarter of the sphere keeps a plate of 36–42 % (63a); a breakup for it is an option for the Wilson cycle round, as are the caps.
+
 ## Imported drawings (2026-12-10, shamash 0.4.3-rc.3)
 
 shamash-core's Map Import uses three functions here, since core does not import shapely: `reconstruction.repaired(geometry)` gives (the repaired MultiPolygon as GeoJSON, `shapely.is_valid_reason` or None, the change in lon/lat area as a share), `make_valid` then `tiling.cleaned` at `rotation.JOIN_GRID` and `tiling.parts`; `reconstruction.drawn_report(plates, polar_limit)` is the drawing as Tectonics will read it (`drawn_shape`, `tiling.without_slivers`, `tiling.tiling`, `tiling.drawing_problems`) as a dict; `tiling.land_share(geometries)` the union's `surface_fraction`. A bow tie becomes two parts with "Self-intersection[5 5]" and change 0.
@@ -1712,7 +1724,13 @@ Phase-1 plates, their motion and continents, generated from a convection
 flow field; see *Generated plates* above. `generate` returns plates as
 (plate id, shapely parts), motion as {plate id: {direction, speed, spin}},
 continents as lists of parts, the potential phi, the flow in m/s and the
-fitted spins in rad/s keyed by label.
+fitted spins in rad/s keyed by label. `moving` is its tail, shared with
+`fitting.fit`; `towards` blends one well; `split(..., whole=)` keeps held
+land whole.
+
+### `fitting.py`
+
+Plates fitted to drawn continents; see *Fitted plates* above.
 
 Constants:
 

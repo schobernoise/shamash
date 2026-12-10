@@ -1,6 +1,6 @@
 {
   "name": "shamash-desktop",
-  "version": "0.4.3-rc.3",
+  "version": "0.4.3-rc.4",
   "private": true,
   "description": "shamash's world builder: Electron around the Angular UI and shamash-server",
   "author": "Fabian Schober",

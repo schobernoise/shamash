@@ -22,6 +22,14 @@ def continents_path(directory: Path, body_id: str) -> Path:
     return directory / body_id / "continents.gpkg"
 
 
+def holds_continents(directory: Path, body_id: str) -> bool:
+    path = continents_path(directory, body_id)
+    return path.is_file() and any(
+        feature["geometry"]
+        for feature in sh.services.tectonics.gpkg.read_layer(path, CONTINENT_LAYER)
+    )
+
+
 def drawn_continents(directory: Path, body_id: str) -> list:
     path = continents_path(directory, body_id)
     polygons = (

@@ -22,6 +22,7 @@ export interface BodyInfo {
   painter: "inkscape" | "photoshop";
   ocean: boolean;
   view: { ocean: boolean };
+  drawn_land: boolean;
   layers: LayerInfo[];
 }
 

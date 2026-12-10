@@ -266,8 +266,8 @@ const WELL_ICONS = {
               </div>
             } @else if (layer() === "tectonics") {
               <div class="sh-grid build" role="group" aria-label="Build">
-                <button class="sh-cell" [class.due]="!platesExist() && !regenerateBlocked()" [shTip]="platesExist() ? 'Regenerate plates. ' + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
-                        [attr.aria-disabled]="regenerateBlocked()" [innerHTML]="HAMMER" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"></button>
+                <button class="sh-cell" [class.due]="!platesExist() && !regenerateBlocked()" [shTip]="platesExist() ? 'Regenerate plates. ' + (drawingUnused() ? DRAWING_UNUSED + ' ' : '') + REGENERATE_CAUTION : 'Generate plates'" [attr.aria-label]="platesExist() ? 'Regenerate plates' : 'Generate plates'"
+                        [attr.aria-disabled]="regenerateBlocked()" (click)="regenerateBlocked() || (platesExist() ? confirming.set(true) : regenerate())"><span class="hammer" [innerHTML]="HAMMER"></span>@if (drawingUnused()) {<i class="dot warn"></i>}</button>
                 <button class="sh-cell" [class.due]="!applyBlocked()" [shTip]="'Apply. ' + APPLY_HELP" aria-label="Apply" [attr.aria-disabled]="applyBlocked()" [innerHTML]="TIMELINE_ICONS.apply" (click)="applyBlocked() || applySnapshots()"></button>
               </div>
             }
@@ -572,6 +572,7 @@ const WELL_ICONS = {
     :is(.layer-strip, .build) .dot.built { background: var(--accent); border-color: var(--accent); }
     :is(.layer-strip, .build) .dot.stale { background: var(--ink); }
     :is(.layer-strip, .build) .dot.ready { background: var(--ground); }
+    :is(.layer-strip, .build) .dot.warn { background: var(--warn); border-color: var(--warn); }
     :is(.layer-strip, .build) .dot.off { background: var(--ground); border-color: var(--ink-faint); }
     :is(.layer-strip, .build) .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
     @media (max-width: 1023px) {
@@ -672,6 +673,7 @@ export class PhiPage {
     return ticks;
   });
   protected readonly platesExist = computed(() => this.stateOf("tectonics")?.state !== "blocked");
+  protected readonly drawingUnused = computed(() => this.platesExist() && !!this.body()?.drawn_land && this.settings()?.["terrain"]?.["continents"] === 0);
   protected readonly pending = computed(
     () =>
       this.latestDraft() !== null ||
@@ -726,6 +728,7 @@ export class PhiPage {
   protected readonly WELL_ICONS = Object.fromEntries(Object.entries(WELL_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof WELL_ICONS, SafeHtml>;
   protected readonly APPLY_HELP =
     "Computes how the plates move up to each snapshot that is not applied yet: the motion starts at the snapshot before and runs for the time between them. Applied snapshots stay as they are, except the latest when its time changed.";
+  protected readonly DRAWING_UNUSED = "The land drawn in continents.gpkg is left out: terrain.continents is 0 since the plates were fitted to it. Set it to 1 to fit the plates to it again.";
   protected readonly REGENERATE_CAUTION = "New plates replace the starting plates, the ones before the first snapshot. A drawn plates.gpkg is kept as plates.gpkg.bak; then the snapshots are applied again.";
 
   protected placeholderPattern(index: number): string {

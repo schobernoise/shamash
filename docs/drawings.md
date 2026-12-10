@@ -74,7 +74,7 @@ With `terrain.continents: 1` and land in `<body>/continents.gpkg`, **Generate pl
 - When one continent holds at least 80 % of the land, it is a supercontinent and breaks up: an upwelling under it, and fragments of at least a tenth of it.
 - Each plate turns at most 90° over the snapshot, 45° when the drawing breaks up, so the fragments drift apart rather than closing again. The log gives the plates' average speed beside the one Tectonics asks for, which is lower under these limits.
 
-The drawing is the land at the start of the first snapshot: generating sets `terrain.continents` back to 0, and Terrain builds on the land where the plates have carried it.
+The drawing is the land at the start of the first snapshot: generating sets `terrain.continents` back to 0, and Terrain builds on the land where the plates have carried it. Regenerating after that makes plates without the drawing; the Regenerate plates button then shows a warning dot, and setting `terrain.continents` to 1 fits them to it again.
 
 ## Error messages
 

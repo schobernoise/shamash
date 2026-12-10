@@ -333,6 +333,7 @@ def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
                 "painter": sh.services.photoshop.painter(entry),
                 "ocean": sh.services.cartography.has_ocean(body_id, entry),
                 "view": {"ocean": sh.services.cartography.ocean_shown(entry)},
+                "drawn_land": sh.services.terrain.holds_continents(directory, body_id),
                 "layers": [
                     _layer_summary(directory, layer)
                     for layer in sh.services.cartography.map_layers(

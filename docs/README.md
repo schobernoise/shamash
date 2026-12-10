@@ -6,6 +6,7 @@ shamash builds a world from physics: stars, planets and moons, and from them the
 
 - [Guide](guides/general-guide.md): the desktop app, from a new project to the maps
 - [Command-line guide](guides/cli-guide.md): one planet end to end with the `shamash` command line
+- [Drawings](drawings.md): the plates, continents, areas and cities you draw yourself, their format and what shamash checks
 - The app's views: [solar system](app/solar-system.md), [stellar neighborhood](app/neighborhood.md), [galaxy](app/galaxy.md), [phases and snapshots](app/timeline.md), [convection wells](app/wells.md), [previews](app/previews.md), [export](app/export.md), [settings](app/settings.md)
 
 ## Computation

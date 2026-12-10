@@ -1,0 +1,73 @@
+# Drawings
+
+Some of a world's maps can come from your own drawing instead of a simulation: the starting plates and their continents, the land the terrain is built on, the areas a step runs in, and cities you place yourself. This page is the standard those drawings follow: where each one lives, what it holds, and what shamash checks when it reads it.
+
+## Format and coordinates
+
+- **GeoPackage** (`.gpkg`), one file per drawing, with a named layer inside. shamash creates each file, empty and with the right fields, when it builds the body's QGIS project (**Assemble** in φ, or `shamash map qgis`), so the easiest way to draw is in that project.
+- **Longitude and latitude, in degrees**: the body's own CRS (*<Body> - Sphere / Ocentric*, which the files are created in) or EPSG:4326. Any other geographic CRS is read as longitude/latitude too. A projected CRS is refused, never converted: a layer saved in the polar or equirectangular views' CRS would otherwise be read as metres taken for degrees.
+- Every coordinate lies within longitude ±180° and latitude ±90°.
+
+## The drawings
+
+| File | Layer | Draw | Fields | Read by |
+|---|---|---|---|---|
+| `<body>/tectonics/temp/plates.gpkg` | `plates` | polygons that together cover the globe, without gaps or overlaps | `name`; `plate_id` if you want to choose it; the motion as `direction` (degrees clockwise from north), `speed` (mm/yr) and `spin` (degrees per Myr, anticlockwise seen from above), all at the plate's centre. Empty means the plate stands still | Tectonics |
+| same file | `continents` | polygons of continental crust, anywhere: they ride on the plates they lie on | `name` | Tectonics |
+| `<body>/continents.gpkg` | `continents` | polygons of land | `name` | Terrain, with `terrain.continents: 1` |
+| `<body>/areas.gpkg` | `areas` | polygons; each feature is one area, chosen by its fid | `name` | Terrain, Erosion, Hydrology, Deserts and Networks, with their `area` setting or `--area FID` |
+| `<body>/networks/cities.gpkg` | `cities` | points | `name`; `population`, or empty for the largest size left in the city ranks | Networks |
+| `<body>/tectonics/temp/plates.gpkg` | `motion` | lines, one arrow per plate (projects from before 2026-10-20 only) | `plate_id` | Tectonics, which turns each arrow into the plate's `direction`, `speed` and `spin` and stops reading the layer |
+
+### Plates and continents
+
+The drawing in `temp/` is the planet `duration` Myr ago (200 by default, `tectonics.duration` in `map.yml`); each plate's motion carries it to the present. `shamash map plates` (the hammer in φ) fills the same layers with generated plates, which you can edit; it refuses to replace a drawing unless told to (`--overwrite`, which keeps the drawing as `plates.gpkg.bak`).
+
+- **Use snapping** (*Project → Snapping Options*, snap to vertices and segments) so neighbouring plates share their edges.
+- **Across the seam and over the poles.** QGIS cannot pan past ±180°. To draw a plate across it, switch the canvas CRS (bottom right) to *<Body> - Sphere / Ocentric / Equirectangular, clon = 180*, where the seam is in the middle of the map; for a polar plate, to *North Polar* or *South Polar*. All are in the user-defined list. Save the layer in the body's CRS: QGIS keeps the layer's own CRS when you only change the canvas.
+- **No single edge may be wider than 180° of longitude.** shamash reads every edge the short way round; add a vertex in the middle of a long one.
+- `plate_id` 0 is the fixed reference every plate moves against, so it cannot be a plate. Plates without an id are numbered for you. Several features with the same `plate_id` are one plate, and must give the same motion.
+- Save the edits (the pencil icon).
+
+## What is fixed for you
+
+When Tectonics reads the plates:
+
+- **Slivers**: an overlap or gap under 10% of the smaller plate it touches is snapping that missed, and is shared out without asking. The run prints how much of the surface that was.
+- **Needles and cracks** narrower than about 0.1 m (on an Earth-sized world) are cleaned from every plate and continent.
+- **Vertices at the poles** are held at 89.99° of latitude.
+
+Larger overlaps and gaps are not fixed. The run prints the ten largest, with the plates, their fids and a point inside each, and counts the rest. For example:
+
+```
+as drawn (200 Ma) the plates overlap on 1.20% of the surface and leave 0.40% uncovered
+  0.95% overlap: plates 104 Laurentia (fid 3) and 107 (fid 6), around (-62, 41)
+  0.40% gap: no plate, around (12, -8)
+```
+
+## Error messages
+
+Every check refuses the whole drawing and names the file. `<…>` is filled in.
+
+| Message | What to do |
+|---|---|
+| `layer '<layer>' is in a projected CRS (<name>); drawings must be in longitude/latitude: the body's CRS or EPSG:4326` | Save the layer in the body's CRS: in QGIS, *Export → Save Features As…*, CRS *<Body> - Sphere / Ocentric*, then replace the file. |
+| `layer '<layer>' has no longitude/latitude CRS (<name>); drawings must be …` | The file has no CRS, or one that is neither geographic nor projected. Set the body's CRS on the layer (*Layer Properties → Source*) and save it. |
+| `layer '<layer>' must hold polygons; fids <…> are <kind>` (or points, or lines) | Those features are of the wrong kind, often lines traced instead of polygons. Delete them and draw polygons (or points for cities). |
+| `layer '<layer>' has coordinates outside longitude ±180 / latitude ±90 (fids <…>)` | Those features run past the seam or a pole, usually because they were drawn in a shifted canvas CRS and saved in it. Redraw them inside ±180°, or save the layer in the body's CRS. |
+| `layer '<layer>' has invalid polygons: fid <n> (<reason>), …` | The outline crosses itself (a bow tie) or a feature's parts overlap; the reason gives the point. In QGIS, *Vector → Geometry Tools → Check Validity* shows them, and the Processing Toolbox's *Fix geometries* repairs most. |
+| `no layer '<layer>'; it holds <…>` | The file has no layer of that name. Rename the layer, or let shamash create the file again (move the old one away and run Assemble). |
+| `missing` | The file does not exist: run Assemble, or `shamash map qgis`, to create it. |
+| `not a GeoPackage (<…>)` | The file is damaged or of another format. Save the layer as GeoPackage. |
+| `plates: plate_id 0 is the fixed reference every plate moves against; give the plate another id or leave it empty` | Change that `plate_id`, or clear it. |
+| `plates: nothing drawn yet` | The `plates` layer is empty. Draw plates, or generate them. |
+| `plate <id>: its features (fids <…>) give different direction, speed or spin` | Give every feature of that plate the same motion, or leave all but one empty. |
+| `plate <id>: direction, speed and spin must be numbers` | One of them holds text. |
+| `plate <id>: speed is <n> mm/yr; it cannot be negative` | Use a positive speed and turn the direction by 180° instead. |
+| `plate <id>: it moves at <n> mm/yr but has no direction` | Give it a `direction`. |
+| `motion fid <n>: …`, `motion fids <…> both move plate <id>; a plate takes one arrow` | Old projects only: fix or delete the arrow. Once a plate carries its motion as fields, arrows are no longer read. |
+| `the first snapshot is drawn or seeded already; pass --overwrite to replace it (a drawn plates.gpkg is kept as plates.gpkg.bak)` | Generating would replace your drawing. Pass `--overwrite` if that is what you want. |
+| ``holds no continents; draw them in QGIS's continents layer (`shamash map qgis` creates it) or set terrain.continents to 0`` | `terrain.continents` is 1 but `continents.gpkg` is empty. |
+| `has no area fid <n> (fids: <…>); draw it in QGIS's areas layer or choose another` | The `area` setting names a feature that isn't there. Pick one of the fids listed, or 0 for everywhere. |
+| `area fid <n> has no polygon` | That area feature has no geometry. Draw it, or delete the feature. |
+| `city fid <n> has no point` | That city feature has no geometry. Place it, or delete the feature. |

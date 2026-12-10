@@ -1,4 +1,5 @@
 - [Home](README.md)
+- [Drawings](drawings.md)
 
 - Galaxy
   - [description](properties/Galaxy/description.md)

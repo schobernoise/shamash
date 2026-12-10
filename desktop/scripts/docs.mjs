@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.resolve(DESKTOP, "../docs");
 const OUT = path.join(DESKTOP, "public/docs");
-const PAGES = ["README.md", "_sidebar.md", "guides", "sources.md", "app", "properties", "layers", "orogen", "server"];
+const PAGES = ["README.md", "_sidebar.md", "guides", "sources.md", "drawings.md", "app", "properties", "layers", "orogen", "server"];
 
 if (!existsSync(SOURCE)) {
   console.error(`no ${SOURCE}: the docs are written in the monorepo's docs/, build from a checkout of it`);

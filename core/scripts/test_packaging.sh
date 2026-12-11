@@ -21,8 +21,8 @@ diff "$work/expected.yml" "$work/actual.yml"
 echo "  CLI output matches make run"
 
 echo "checking every property doc page shipped"
-diff -r ../docs/properties "$work/installed/shamash/docs/properties"
-echo "  $(find ../docs/properties -name '*.md' | wc -l) pages, identical to docs/properties"
+diff -r ../docs/development/definitions/properties "$work/installed/shamash/docs/properties"
+echo "  $(find ../docs/development/definitions/properties -name '*.md' | wc -l) pages, identical to docs/development/definitions/properties"
 
 echo "checking the QGIS/Blender scripts shipped"
 diff <(cd src/shamash/apps && find . -name '*.py' | sort) \

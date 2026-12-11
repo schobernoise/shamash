@@ -2,6 +2,7 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 
 function inline(text: string): string {
   return escape(text)
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*]+)\*/g, "<em>$1</em>")
@@ -16,7 +17,7 @@ function table(rows: string[]): string {
 }
 
 export function markdown(source: string): string {
-  const blocks = source.replace(/\r\n/g, "\n").split(/\n{2,}/);
+  const blocks = source.replace(/\r\n/g, "\n").replace(/^---\n[\s\S]*?\n---\n/, "").split(/\n{2,}/);
   return blocks
     .map((block) => {
       const lines = block.split("\n");

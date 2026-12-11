@@ -9,7 +9,7 @@ def properties_directory() -> Path:
     package = Path(sh.__file__).resolve().parent
     checkout = package.parents[1]
     if not getattr(sys, "frozen", False) and (checkout / "pyproject.toml").is_file():
-        pages = checkout.parent / "docs" / "properties"
+        pages = checkout.parent / "docs" / "development" / "definitions" / "properties"
         if pages.is_dir():
             return pages
     return package / "docs" / "properties"

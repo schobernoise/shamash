@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-readonly SOURCE=../docs/properties
+readonly SOURCE=../docs/development/definitions/properties
 readonly TARGET=src/shamash/docs/properties
 
 if [ ! -d "$SOURCE" ]; then

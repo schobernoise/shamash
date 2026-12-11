@@ -1,0 +1,17 @@
+---
+tags:
+title: Moon.habitability_factors (computed)
+cover:
+draft:
+updated: 2026-12-11T19:36:42
+---
+Every applicable habitability factor's individual score (0-1), by name —
+what `habitability`'s geometric mean is built from. Most graded factors
+are one of two shapes: a **band** (full marks inside a tolerable range,
+Gaussian decay outside, floored at 0.01 so nothing but an explicit veto
+reaches exactly zero) or a **ramp** (linear between a zero-point and a
+one-point). A factor that doesn't apply to a Moon (there is no
+`surface_temperature` factor here, since a Moon has no such property) is
+left out entirely, not scored zero — only `orbital_stability` (built on
+`stable`) and `atmosphere_present` can actually veto a Moon's score to
+0.0.

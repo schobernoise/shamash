@@ -1,5 +1,10 @@
-# CLI Guide
-
+---
+tags:
+title: CLI Guide
+cover:
+draft:
+updated: 2026-12-11T19:36:42
+---
 This tutorial builds one planet end to end with the `shamash` command line. shamash generates or reads its tectonic plates and turns them into mountains, ocean floor, a climate, rivers, deserts and cities. You paint the surface over that, and get:
 
 - an **Inkscape** template per body, where you paint (or a **Photoshop** document, see step 9);
@@ -110,7 +115,7 @@ shamash map plates
 
 This makes the starting plates, in `earth/tectonics/temp/`, from the planet's `Tectonics`: plates broken out of a mantle convection flow, each moving with its own direction, speed and spin, and continents gathered over the sinking mantle. On the seed world at 1°, it takes two seconds and gives 53 plates (16 large) and 16 continents on 29% of the surface. `tectonics: {seed, resolution}` in `map.yml` picks the layout and the grid it is computed on, in degrees, and `duration` and `step` the timeline in millions of years (200 and 10). `--overwrite` replaces an earlier generation or a drawing (kept as `plates.gpkg.bak`). A planet whose lithosphere is too strong to break, like Venus, gets one plate that stands still, and a warning.
 
-**Or draw them**, or edit the generated ones. Build the QGIS project (step 11) and open `earth/qgis/earth.qgz`. The group **tectonics temp / drawn** has two layers in `earth/tectonics/temp/plates.gpkg`: **plates**, polygons that cover the globe and carry each plate's motion, and **continents**. [Drawings](../drawings.md) has their fields, how to draw across the seam and over the poles, and what shamash checks. QGIS labels every moving plate with its motion. Generated plates also have a hidden **generated** group beside it, holding what `map plates` made, for comparison.
+**Or draw them**, or edit the generated ones. Build the QGIS project (step 11) and open `earth/qgis/earth.qgz`. The group **tectonics temp / drawn** has two layers in `earth/tectonics/temp/plates.gpkg`: **plates**, polygons that cover the globe and carry each plate's motion, and **continents**. [[guides/drawings|Drawings]] has their fields, how to draw across the seam and over the poles, and what shamash checks. QGIS labels every moving plate with its motion. Generated plates also have a hidden **generated** group beside it, holding what `map plates` made, for comparison.
 
 Save the edits (the pencil icon).
 
@@ -156,7 +161,7 @@ shamash-orogen turns the reconstruction into a global elevation map, `earth/terr
 
 A snapshot starts geologically fresh: the terrain is built from its present alone, so a snapshot whose plates stood still comes out nearly flat. In Inkscape the DEM is at the bottom of the **height** layer, under anything you paint there.
 
-Two settings change where the land is. `terrain.continents: 1` takes the land from your own drawing in `earth/continents.gpkg` (a layer at the top of QGIS; see [Drawings](../drawings.md)) instead of the reconstruction, while the mountains still rise where the plates converge. `terrain.seed` rolls different detail.
+Two settings change where the land is. `terrain.continents: 1` takes the land from your own drawing in `earth/continents.gpkg` (a layer at the top of QGIS; see [[guides/drawings|Drawings]]) instead of the reconstruction, while the mountains still rise where the plates converge. `terrain.seed` rolls different detail.
 
 ## 6. Climate
 

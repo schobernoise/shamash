@@ -1,7 +1,7 @@
 *
 !desktop
 !docs
-docs/paper
+docs/.obsidian
 !server/pyproject.toml
 !server/README.md
 !server/src

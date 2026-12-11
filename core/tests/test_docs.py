@@ -29,10 +29,10 @@ class PropertyDocs(unittest.TestCase):
     def test_every_page_documents_a_description(self):
         self.assertEqual(written_pages() - described_pages(), set())
 
-    def test_sidebar_links_exactly_the_pages(self):
-        sidebar = (DOCS.parent / "_sidebar.md").read_text(encoding="utf-8")
-        linked = set(re.findall(r"\(properties/([^)]+\.md)\)", sidebar))
-        self.assertEqual(linked, written_pages())
+    def test_the_index_links_exactly_the_pages(self):
+        index = (DOCS / "index.md").read_text(encoding="utf-8")
+        linked = set(re.findall(r"\[\[development/definitions/properties/(\w+/\w+)\|", index))
+        self.assertEqual({f"{page}.md" for page in linked}, written_pages())
 
 
 def map_settings():

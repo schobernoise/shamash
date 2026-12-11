@@ -79,7 +79,13 @@ def _steps() -> tuple:
     tectonics, terrain, climate = services.tectonics, services.terrain, services.climate
     return (
         Step("tectonics", tectonics.missing, tectonics.output, (drawing,)),
-        Step("terrain", terrain.missing, terrain.output, (tectonics.output,)),
+        Step(
+            "terrain",
+            terrain.missing,
+            terrain.output,
+            (tectonics.output,),
+            imported=terrain.imported_from,
+        ),
         Step("climate", climate.missing, climate.output, (terrain.output,)),
         Step(
             "erosion",

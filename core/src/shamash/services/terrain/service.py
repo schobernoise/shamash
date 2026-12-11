@@ -12,6 +12,7 @@ import shamash as sh
 IMAGE_ID = "shamash-terrain"
 CONTINENT_LAYER = "continents"
 RECONSTRUCTED = 0
+KEPT_ON_OVERWRITE = ("dem.png", "dem_8bit.png", "relief.png", "dem.json")
 
 
 def terrain_directory(directory: Path, body_id: str) -> Path:
@@ -65,6 +66,10 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
     return terrain
 
 
+def imported_from(directory: Path, body_id: str) -> str | None:
+    return orogen.dem.imported_from(terrain_directory(directory, body_id))
+
+
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     if sh.services.tectonics.reconstruction(directory, body_id) is None:
         return "no reconstructed snapshot: run `shamash map tectonics` first"
@@ -92,7 +97,7 @@ def dem_grid(dem: Path, heights) -> orogen.grid.Grid:
 
 class TerrainService:
 
-    def build(self, directory: Path, areas=None) -> list:
+    def build(self, directory: Path, areas=None, overwrite: bool = False) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         sources = {
             body_id: sh.services.tectonics.reconstruction(directory, body_id)
@@ -106,11 +111,27 @@ class TerrainService:
                 directory,
             )
             return []
-        for body_id, tectonics in sources.items():
+        built = [
+            body_id
+            for body_id in sources
+            if overwrite or not self._keeps_import(directory, body_id)
+        ]
+        for body_id in built:
             entry = manifest["bodies"][body_id]
             area = sh.services.areas.chosen_area(entry, "terrain", body_id, areas)
-            self._build_body(directory, body_id, entry, tectonics, area)
-        return list(sources)
+            self._build_body(directory, body_id, entry, sources[body_id], area)
+        return built
+
+    def _keeps_import(self, directory: Path, body_id: str) -> bool:
+        source = imported_from(directory, body_id)
+        if source:
+            sh.logger.info(
+                "%s keeps its DEM imported from %s; `shamash map terrain "
+                "--overwrite` builds over it and keeps it as dem.png.bak",
+                body_id,
+                source,
+            )
+        return source is not None
 
     def _build_body(self, directory, body_id, entry, tectonics, area=0) -> None:
         cartography = sh.services.CartographyService()
@@ -122,6 +143,10 @@ class TerrainService:
             body_id, entry["elevation"]
         )[0]
         out = terrain_directory(directory, body_id)
+        if imported_from(directory, body_id):
+            for name in KEPT_ON_OVERWRITE:
+                if (out / name).is_file():
+                    shutil.copy2(out / name, out / (name + ".bak"))
         fresh = bool(settings["fresh"])
         if fresh and not settings["clip"]:
             area = 0

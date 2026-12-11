@@ -222,6 +222,31 @@ def shelf_width(samples, grid, radius_km) -> numpy.ndarray:
     return ACTIVE_SHELF_WIDTH + (PASSIVE_SHELF_WIDTH - ACTIVE_SHELF_WIDTH) * passive
 
 
+def imported(heights, grid, out, elevation, radius, source) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    grid.write_png16(out / "dem.png", heights, *elevation)
+    grid.write_grey8(out / "dem_8bit.png", grid.png8_grey(heights, *elevation))
+    relief.write(out / "relief.png", heights, radius)
+    (out / "dem.json").write_text(
+        json.dumps(
+            {
+                "resolution": grid.resolution,
+                "elevation": list(elevation),
+                "imported": source,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def imported_from(out) -> str | None:
+    record = out / "dem.json"
+    if not record.is_file():
+        return None
+    return json.loads(record.read_text(encoding="utf-8")).get("imported")
+
+
 def volcano_heights(dem_path):
     described = json.loads(dem_path.with_name("dem.json").read_text(encoding="utf-8"))
     path = dem_path.with_name(VOLCANOES)

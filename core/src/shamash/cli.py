@@ -447,7 +447,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "a global DEM of the latest one's present with shamash-orogen, at the "
         "body's terrain.resolution in <id>/map.yml, over its elevation range: "
         "<id>/terrain/dem.png, georeferenced as a height map and linked into "
-        "the bottom of the height channel of its map.svg.",
+        "the bottom of the height channel of its map.svg. A DEM imported with "
+        "the Earth template is kept unless --overwrite.",
     )
     terrain.add_argument(
         "directory",
@@ -456,6 +457,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         nargs="?",
         default=Path("."),
         help="the map project (default: the current directory)",
+    )
+    terrain.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="build over an imported DEM (kept as dem.png.bak)",
     )
     add_area_argument(terrain, "terrain")
     add_snapshot_argument(terrain)
@@ -1098,7 +1104,11 @@ MAP_ACTIONS = {
     "tectonics": in_project_world(
         lambda directory: sh.services.TectonicsService().prepare(directory)
     ),
-    "terrain": with_areas(lambda: sh.services.TerrainService()),
+    "terrain": lambda args: in_project_world(
+        lambda directory: sh.services.TerrainService().build(
+            directory, area_overrides(args), args.overwrite
+        )
+    )(args),
     "climate": in_project_world(
         lambda directory: sh.services.ClimateService().build(directory)
     ),

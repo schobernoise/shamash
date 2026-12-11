@@ -1,13 +1,12 @@
 import json
 import math
-import struct
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy
 import shapely
 import shapely.geometry
+from PIL import Image, PngImagePlugin
 
 NODATA = -9999.0
 AREA_TAPER = 50.0
@@ -87,7 +86,8 @@ class Grid:
         self._write_png(path, grey, 8)
 
     def _write_png(self, path: Path, grey: numpy.ndarray, depth: int):
-        write_png(path, grey.reshape(self.height, -1), self.width, depth, 0)
+        rows = grey.reshape(self.height, -1)
+        write_png(path, rows, rows.shape[1], depth, 0)
 
     def cell_areas(self, radius: float) -> numpy.ndarray:
         edges = numpy.radians(90 - self.resolution * numpy.arange(self.height + 1))
@@ -121,24 +121,15 @@ class Grid:
         print("wrote", path)
 
 
+PNG_MODES = {(8, 0): ("L",), (16, 0): ("I;16B", "I;16"), (8, 6): ("RGBA",)}
+
+
 def write_png(path: Path, rows: numpy.ndarray, width: int, depth: int, colour: int):
-    raw = b"".join(b"\x00" + row.tobytes() for row in rows)
-
-    def chunk(kind, data):
-        return (
-            struct.pack(">I", len(data))
-            + kind
-            + data
-            + struct.pack(">I", zlib.crc32(kind + data))
-        )
-
-    header = struct.pack(">IIBBBBB", width, len(rows), depth, colour, 0, 0, 0)
-    path.write_bytes(
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", header)
-        + chunk(b"IDAT", zlib.compress(raw, 6))
-        + chunk(b"IEND", b"")
+    mode = PNG_MODES[(depth, colour)][0]
+    image = Image.frombytes(
+        mode, (width, len(rows)), numpy.ascontiguousarray(rows).tobytes()
     )
+    image.save(path, "PNG", compress_level=6)
     print("wrote", path)
 
 
@@ -160,24 +151,24 @@ def read_asc(path: Path) -> tuple:
     )
 
 
+def opened_without_size_limit(path: Path):
+    return PngImagePlugin.PngImageFile(path)
+
+
 def read_png_rows(path: Path, depth: int, colour: int) -> numpy.ndarray:
-    data, i, idat = Path(path).read_bytes(), 8, b""
-    while i < len(data):
-        length = struct.unpack(">I", data[i : i + 4])[0]
-        kind, body = data[i + 4 : i + 8], data[i + 8 : i + 8 + length]
-        if kind == b"IHDR":
-            height, found = struct.unpack(">I", body[4:8])[0], tuple(body[8:10])
-            if found != (depth, colour):
-                raise ValueError(
-                    "{}: not a {}-bit PNG of colour type {}".format(path, depth, colour)
-                )
-        if kind == b"IDAT":
-            idat += body
-        i += 12 + length
-    raw = numpy.frombuffer(zlib.decompress(idat), numpy.uint8).reshape(height, -1)
-    if raw[:, 0].any():
-        raise ValueError("{}: filtered rows; write_png writes none".format(path))
-    return raw[:, 1:].copy()
+    try:
+        image = opened_without_size_limit(path)
+    except SyntaxError as error:
+        raise ValueError("{}: not a PNG ({})".format(path, error)) from error
+    with image:
+        if image.mode not in PNG_MODES[(depth, colour)]:
+            raise ValueError(
+                "{}: not a {}-bit PNG of colour type {}".format(path, depth, colour)
+            )
+        values = numpy.asarray(image)
+    if depth == 16:
+        values = values.astype(">u2").view(numpy.uint8)
+    return values.reshape(values.shape[0], -1)
 
 
 def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:

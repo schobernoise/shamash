@@ -291,6 +291,10 @@ const WELL_ICONS = {
               <div class="sh-grid multi views" role="group" aria-label="Ocean">
                 <button class="sh-cell" [attr.aria-pressed]="ocean()" aria-label="Ocean" [shTip]="'Ocean'" [innerHTML]="VIEW_ICONS.ocean" (click)="toggleOcean()"></button>
               </div>
+            } @else if (boiledTip(); as tip) {
+              <div class="sh-grid multi views" role="group" aria-label="Ocean">
+                <button class="sh-cell boiled" aria-disabled="true" aria-label="Ocean" [shTip]="tip" [innerHTML]="VIEW_ICONS.ocean"></button>
+              </div>
             }
           </div>
         </div>
@@ -462,6 +466,8 @@ const WELL_ICONS = {
 
   `,
   styles: `
+    .sh-cell.boiled { cursor: default; opacity: 0.35; }
+    .sh-cell.boiled:hover { background: transparent; }
     :host { display: block; height: 100%; }
     .no-project { max-width: 520px; margin: 18vh auto 0; }
     .no-project .phi { text-transform: none; }
@@ -680,6 +686,14 @@ export class PhiPage {
     return ticks;
   });
   protected readonly platesExist = computed(() => this.stateOf("tectonics")?.state !== "blocked");
+  protected readonly boiledTip = computed(() => {
+    const boiled = this.body()?.boiled;
+    if (!boiled) return null;
+    const surface = `The oceans have boiled off: ${Math.round(boiled.surface_c)} °C on average`;
+    return boiled.critical
+      ? `${surface}, above water's critical point (${Math.round(boiled.critical_c)} °C).`
+      : `${surface}, water boils at ${Math.round(boiled.boiling_c)} °C under ${Number(boiled.pressure_bar.toPrecision(3))} bar.`;
+  });
   protected readonly drawingUnused = computed(() => this.platesExist() && !!this.body()?.drawn_land && this.settings()?.["terrain"]?.["continents"] === 0);
   protected readonly pending = computed(
     () =>

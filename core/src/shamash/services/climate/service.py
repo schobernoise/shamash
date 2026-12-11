@@ -14,6 +14,9 @@ import shamash as sh
 
 STEPS = 96
 LATITUDES = [float(lat) for lat in range(-90, 91)]
+# From about 54 deg of axial tilt the poles get more sunlight over a year than the
+# equator: Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759
+POLES_SUNNIER_FROM_TILT = 54.0
 
 
 def climate_directory(directory: Path, body_id: str) -> Path:
@@ -71,6 +74,13 @@ class ClimateService:
         planet = planet_parameters(
             body_id, sh.services.cartography.has_ocean(body_id, entry)
         )
+        boiled = sh.services.cartography.boiled_off(body_id)
+        if boiled and sh.services.cartography.stored_ocean(body_id, entry):
+            sh.logger.info(
+                "%s: the oceans have boiled off: %s, so there is no sea and no rain",
+                body_id,
+                boiled_reason(boiled),
+            )
         out = climate_directory(directory, body_id)
         out.mkdir(parents=True, exist_ok=True)
         (out / "planet.json").write_text(json.dumps(planet) + "\n", encoding="utf-8")
@@ -101,9 +111,14 @@ class ClimateService:
         if summary["annual_gradient"] <= 0:
             sh.logger.warning(
                 "%s: the poles are as warm as the tropics over a year (gradient "
-                "%.3f, a high axial tilt), so its Hadley cells reach the poles",
+                "%.3f, %s), so its Hadley cells reach the poles",
                 body_id,
                 summary["annual_gradient"],
+                (
+                    "a high axial tilt"
+                    if planet["obliquity_deg"] >= POLES_SUNNIER_FROM_TILT
+                    else "a thick atmosphere carries the heat to the poles"
+                ),
             )
         elif summary.get("nearly_uniform"):
             sh.logger.warning(
@@ -113,6 +128,20 @@ class ClimateService:
                 body_id,
                 summary["equator_pole_contrast_k"],
             )
+
+
+def boiled_reason(boiled: dict) -> str:
+    if boiled["critical"]:
+        return (
+            "the surface averages {:.0f} C, above water's critical point "
+            "({:.0f} C)".format(boiled["surface_c"], boiled["critical_c"])
+        )
+    return (
+        "the surface averages {:.0f} C and water boils at {:.0f} C under "
+        "{:.3g} bar".format(
+            boiled["surface_c"], boiled["boiling_c"], boiled["pressure_bar"]
+        )
+    )
 
 
 def planet_parameters(body_id: str, ocean: bool) -> dict:

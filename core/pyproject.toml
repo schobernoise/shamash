@@ -14,7 +14,7 @@ dependencies = [
     "pyyaml",
     "ruamel.yaml>=0.18",
     "rich",
-    "naturedynamics>=1.9",
+    "naturedynamics>=1.10",
     "shamash-orogen>=0.8.0",
 ]
 

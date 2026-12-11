@@ -1023,7 +1023,7 @@ async def describe_project(
         None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
 ) -> dict:
-    """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable."""
+    """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable. A body's boiled says why its oceans boiled off (surface_c, boiling_c, pressure_bar, critical, critical_c), or is null."""
     return await run_in_threadpool(srv.projects.describe, project, snapshot)
 
 

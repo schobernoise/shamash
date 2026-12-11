@@ -336,6 +336,11 @@ def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
                 "grid": entry["grid"],
                 "painter": sh.services.photoshop.painter(entry),
                 "ocean": sh.services.cartography.has_ocean(body_id, entry),
+                "boiled": (
+                    sh.services.cartography.boiled_off(body_id)
+                    if sh.services.cartography.stored_ocean(body_id, entry)
+                    else None
+                ),
                 "view": {"ocean": sh.services.cartography.ocean_shown(entry)},
                 "drawn_land": sh.services.terrain.holds_continents(directory, body_id),
                 "layers": [

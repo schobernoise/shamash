@@ -206,3 +206,7 @@ The import routes take images too (`.png`, `.tif`, `.tiff`, `.jpg`, `.jpeg`, fro
 ## Drawn land unused (desktop 0.4.3-rc.4)
 
 `describe` gives each body `drawn_land` (core's `terrain.holds_continents`: continents.gpkg holds a geometry). The desktop puts a warn dot on Regenerate plates when it is true and `terrain.continents` is 0, since regenerating then ignores the drawing.
+
+## Boiled oceans (desktop 0.4.4-rc.2)
+
+`projects.describe` gives each body `boiled`: core's `cartography.boiled_off` (surface_c, boiling_c, pressure_bar, critical, critical_c) when its map.yml keeps an ocean that has boiled off, else null; `ocean` is then false (core's `has_ocean`).

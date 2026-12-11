@@ -21,6 +21,7 @@ export interface BodyInfo {
   grid: { major: number; minor: number };
   painter: "inkscape" | "photoshop";
   ocean: boolean;
+  boiled: { surface_c: number; boiling_c: number; pressure_bar: number; critical: boolean; critical_c: number } | null;
   view: { ocean: boolean };
   drawn_land: boolean;
   layers: LayerInfo[];

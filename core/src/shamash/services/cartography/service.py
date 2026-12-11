@@ -13,6 +13,8 @@ from xml.sax.saxutils import escape
 import orogen.relief
 import ruamel.yaml
 import yaml
+from naturedynamics import constants as nd_constants
+from naturedynamics.astrophysics import atmospheric
 
 import shamash as sh
 
@@ -312,7 +314,7 @@ class CartographyService:
                     if body_id in sampled
                     else list(ELEVATION_RANGE)
                 ),
-                "ocean": has_ocean(body_id, {}),
+                "ocean": stored_ocean(body_id, {}),
                 "camera": dict(CAMERA),
                 "observer": dict(OBSERVER),
                 "tectonics": dict(TECTONICS),
@@ -1581,9 +1583,31 @@ def ocean_shown(entry: dict) -> bool:
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:
+    return stored_ocean(body_id, entry) and boiled_off(body_id) is None
+
+
+def stored_ocean(body_id: str, entry: dict) -> bool:
     if "ocean" in entry:
         return entry["ocean"]
     return sh.god.summons_companion(body_id, sh.models.Atmosphere) is not None
+
+
+def boiled_off(body_id: str) -> dict | None:
+    atmosphere = sh.god.summons_companion(body_id, sh.models.Atmosphere)
+    if atmosphere is None:
+        return None
+    surface = sum(sh.god.summons(body_id).surface_temperature) / 2
+    boiling = atmospheric.water_boiling_point(atmosphere.atmospheric_pressure)
+    critical = surface >= nd_constants.WATER_CRITICAL_TEMPERATURE
+    if surface < boiling and not critical:
+        return None
+    return {
+        "surface_c": surface - 273.15,
+        "boiling_c": boiling - 273.15,
+        "pressure_bar": atmosphere.atmospheric_pressure / 1e5,
+        "critical": critical,
+        "critical_c": nd_constants.WATER_CRITICAL_TEMPERATURE - 273.15,
+    }
 
 
 def _check_template(body_id: str, width: int, major: float, minor: float) -> None:

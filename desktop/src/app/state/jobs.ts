@@ -50,7 +50,7 @@ export class JobState {
     );
   }
 
-  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false): void {
+  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false, then: (() => void) | null = null): void {
     const asked = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -60,7 +60,7 @@ export class JobState {
     this.report(
       saved.then(() => {
         if (this.project.conflict()) throw new Error(WORLD_CHANGED);
-        return request<Job>(BASE, asked).then(({ body }) => this.follow(body));
+        return request<Job>(BASE, asked).then(({ body }) => this.follow(body, true, then));
       }),
     );
   }
@@ -69,7 +69,7 @@ export class JobState {
     this.report(request<Job>(`${BASE}/${this.job()!.id}:cancel`, { method: "POST" }));
   }
 
-  private follow(job: Job, notify = true): void {
+  private follow(job: Job, notify = true, then: (() => void) | null = null): void {
     this.source?.close();
     this.job.set(job);
     this.step.set(null);
@@ -92,6 +92,7 @@ export class JobState {
       const done = JSON.parse(event.data) as JobDone;
       this.job.update((current) => current && { ...current, state: done.state, exit_code: done.exit_code });
       source.close();
+      if (done.state === "succeeded" && then) then();
       if (!notify) return;
       const error = [...this.log()].reverse().find((l) => l.level === "ERROR");
       if (done.state === "failed") this.notes.finished("failed", error ? `failed · ${error.message}` : "last job failed");

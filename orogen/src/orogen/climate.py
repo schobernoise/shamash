@@ -22,6 +22,7 @@ EARTH_HADLEY = 30.0
 # rotator about 4 deg, so banded planets keep their cells; the failures seen
 # were 0.008 and 0.08 deg, which would have made hundreds of cells.
 MIN_HADLEY = 1.0
+UNIFORM_CONTRAST = 5.0
 
 EARTH_DIFFUSION = 0.2
 
@@ -584,7 +585,9 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
     # instead would split each hemisphere into hundreds of thin cells (Fabian,
     # 2026-12-04).
     uniform = gradient > 0 and (
-        hadley < MIN_HADLEY or not (numpy.abs(lats) <= itcz_reach * hadley).any()
+        hadley < MIN_HADLEY
+        or tropics - poles < UNIFORM_CONTRAST
+        or not (numpy.abs(lats) <= itcz_reach * hadley).any()
     )
     if uniform:
         hadley = 90.0

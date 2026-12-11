@@ -5,8 +5,10 @@ import type { Envelope } from "@src/api/types";
 import { request } from "../map/api";
 import { WatchState } from "./watch";
 import { WorldState } from "./world";
+import { PRESETS, type Preset } from "./presets";
 
 const SAVE_AS = "shamash-desktop.save-as";
+const PRESET = "shamash-desktop.preset";
 const AUTO_SAVE_MS = 1000;
 
 export interface DesktopBridge {
@@ -101,8 +103,19 @@ export class ProjectState {
     await this.opened();
   }
 
+  readonly preset = signal<Preset | null>(PRESETS.find((preset) => preset.key === sessionStorage.getItem(PRESET)) ?? null);
+
+  async createFrom(preset: Preset): Promise<boolean> {
+    sessionStorage.setItem(PRESET, preset.key);
+    const went = await this.create();
+    if (!went) sessionStorage.removeItem(PRESET);
+    return went;
+  }
+
   async createWorld(width: number, names: WorldNames | null = null): Promise<void> {
-    await request(`${BASE}:create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width, names }) });
+    const preset = this.preset()?.key ?? null;
+    await request(`${BASE}:create`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width, names, preset }) });
+    sessionStorage.removeItem(PRESET);
     this.info.update((info) => info && { ...info, has_world: true, has_map: true });
     this.needsWorld.set(false);
     await this.opened();

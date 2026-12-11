@@ -1,0 +1,18 @@
+world:
+  earth:
+    albedo_bond: 0.77
+    rotation_period:
+      value: 5832.5
+      unit: h
+  solar_stable_habitable_orbit:
+    semi_major_axis:
+      value: 0.723
+      unit: ASol
+  earth_atmosphere:
+    atmospheric_pressure:
+      value: 92
+      unit: atm
+    atm_composition:
+      co_2: 96.5
+      water_vapor: 0.002
+map: {}

@@ -210,3 +210,7 @@ The import routes take images too (`.png`, `.tif`, `.tiff`, `.jpg`, `.jpeg`, fro
 ## Boiled oceans (desktop 0.4.4-rc.2)
 
 `projects.describe` gives each body `boiled`: core's `cartography.boiled_off` (surface_c, boiling_c, pressure_bar, critical, critical_c) when its map.yml keeps an ocean that has boiled off, else null; `ocean` is then false (core's `has_ocean`).
+
+## Presets (desktop 0.4.4-rc.3)
+
+`NewProject.preset` (one of core's `presets.PRESETS`, or null) goes to `create_world(width, names, preset)`: core's `presets.write_world` writes the preset's world into a temporary directory, it is loaded and exported into the project, and `init_project` gets `settings=presets.map_settings(preset)`. Without a preset a new project is a generated planet with the seed world's settings (answer 107): `samples_of` is no longer passed, so no sample data is copied, and `SAMPLED_ROLES` is gone. The desktop then runs Generate plates and a full build.

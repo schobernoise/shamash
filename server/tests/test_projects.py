@@ -460,7 +460,7 @@ class OpenProject(unittest.TestCase):
         self.assertEqual((entities["samas"]["parent_galaxy"], entities["ea_prime"]["parent_star"], entities["luna"]["parent_planet"]), ("weltenrad", "samas", "ea_prime"))
         self.assertEqual(entities["ea_prime_atmosphere"]["parent_moon_or_planet"], "ea_prime")
         self.assertEqual(sh.services.cartography.mapped_bodies(self.root / "Mesosania"), ["ea_prime", "luna"])
-        self.assertTrue((self.root / "Mesosania" / "ATTRIBUTION.md").is_file())
+        self.assertFalse((self.root / "Mesosania" / "ATTRIBUTION.md").exists())
 
     def test_create_refuses_names_without_letters_or_with_one_id(self):
         self.open(self.root / "clash")

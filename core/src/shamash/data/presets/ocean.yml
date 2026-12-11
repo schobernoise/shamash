@@ -1,0 +1,8 @@
+world:
+  solar_stable_habitable_orbit:
+    semi_major_axis:
+      value: 0.98
+      unit: ASol
+  earth_tectonics:
+    continental_fraction: 0.03
+map: {}

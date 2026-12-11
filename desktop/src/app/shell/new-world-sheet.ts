@@ -3,6 +3,7 @@ import { Component, computed, inject, input, output, signal } from "@angular/cor
 import { ProjectState, type WorldNames } from "../state/project";
 import { Tip } from "./tooltip";
 import { WorldState } from "../state/world";
+import { JobState } from "../state/jobs";
 
 export const DEFAULT_MAP_WIDTH = 10000;
 const MIN_MAP_WIDTH = 512;
@@ -41,6 +42,7 @@ const MIN_MAP_WIDTH = 512;
 export class MapWidth {
   private readonly project = inject(ProjectState);
   private readonly world = inject(WorldState);
+  private readonly jobs = inject(JobState);
   readonly label = input("Start maps");
   readonly create = input(false);
   readonly advanced = input(false);
@@ -53,8 +55,12 @@ export class MapWidth {
 
   protected go(): void {
     this.busy.set(true);
+    const preset = this.create() ? this.project.preset() : null;
     (this.create() ? this.project.createWorld(this.width(), this.names()) : this.project.startMaps(this.width()))
-      .then(() => this.done.emit())
+      .then(() => {
+        if (preset) this.jobs.start(null, null, true, false, null, null, false, () => this.jobs.start(null));
+        this.done.emit();
+      })
       .catch((error: Error) => this.world.failure.set(error))
       .finally(() => this.busy.set(false));
   }
@@ -65,7 +71,7 @@ export class MapWidth {
   imports: [MapWidth, Tip],
   template: `
     <div class="sheet bare" role="dialog" aria-label="New project">
-      <h2>New project</h2>
+      <h2>New project{{ project.preset() ? " · " + project.preset()!.name : "" }}</h2>
       <div class="names">
         <span class="sh-micro">world</span>
         <span class="world"><span class="sh-pill">{{ project.info()?.name }}</span><button class="sh-chip" (click)="project.create()">Select…</button></span>

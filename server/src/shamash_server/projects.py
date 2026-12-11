@@ -212,7 +212,6 @@ def save_world(if_match: str | None, text: str) -> str:
 
 
 SEED_IDS = {"galaxy": "milky_way", "star": "sol", "planet": "earth", "moon": "earth_moon_1"}
-SAMPLED_ROLES = ("planet", "moon")
 
 
 def id_from_name(name: str) -> str:
@@ -242,22 +241,27 @@ def renamed_ids(names: Dict[str, str]) -> Dict[str, str]:
     return renames
 
 
-def create_world(width: int | None, names: Dict[str, str] | None = None) -> str:
+def create_world(width: int | None, names: Dict[str, str] | None = None, preset: str | None = None) -> str:
     directory = open_project()
     world = _world_file(directory)
     renames = renamed_ids(names) if names else {}
     with _writes:
         if directory.exists() and any(directory.iterdir()):
             raise srv.errors.ProjectNotEmptyError(directory.name)
-        if width is None and names is None:
+        if width is None and names is None and preset is None:
             directory.mkdir(parents=True, exist_ok=True)
             sh.services.BaseService.new_world(world)
             return etag(world)
-        with sh.god.scope(), redirect_stdout(io.StringIO()):
+        with sh.god.scope(), redirect_stdout(io.StringIO()), tempfile.TemporaryDirectory() as scratch:
+            seed = sh.services.BaseService.default_world_path()
+            if preset:
+                seed = Path(scratch) / sh.services.cartography.WORLD_FILE
+                sh.services.presets.write_world(preset, seed)
             loader = sh.services.Worldloader()
-            loader.load(sh.services.BaseService.default_world_path())
+            loader.load(seed)
             if names:
                 _name_world(loader, directory.name, names, renames)
+            if names or preset:
                 directory.mkdir(parents=True, exist_ok=True)
                 loader.export(world)
             if width is not None:
@@ -265,9 +269,9 @@ def create_world(width: int | None, names: Dict[str, str] | None = None) -> str:
                 sh.services.CartographyService().init_project(
                     planet._id,
                     directory,
-                    world_path=world if names else None,
+                    world_path=world if names or preset else None,
                     width=width,
-                    samples_of={renames[SEED_IDS[role]]: SEED_IDS[role] for role in SAMPLED_ROLES} if names else None,
+                    settings=sh.services.presets.map_settings(preset) if preset else None,
                 )
         return etag(world)
 

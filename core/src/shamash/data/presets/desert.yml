@@ -1,0 +1,16 @@
+world:
+  earth_atmosphere:
+    atm_composition:
+      o_2: 20.95
+      co_2: 0.04
+      ar: 0.93
+      water_vapor: 0.1
+  solar_stable_habitable_orbit:
+    semi_major_axis:
+      value: 0.772
+      unit: ASol
+  earth_tectonics:
+    continental_fraction: 0.9
+map:
+  climate:
+    rainfall: 1.5

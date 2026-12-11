@@ -343,6 +343,7 @@ def build(
         "floor_shade": shaded(floor, planet["radius"], chosen["azimuth"], SEA_EXAGGERATION),
         "ice": sea_ice(climate_dir),
         "water": water_mask(water_png, width),
+        "ocean": planet.get("ocean", True),
         "noise": value_noise(int(chosen["seed"]), width, height),
     }
     image = numpy.empty((height, width, 4), numpy.uint8)
@@ -417,7 +418,7 @@ def imported_from(out: Path) -> str | None:
 
 def painted(layers: dict, rows, width, height, chosen) -> numpy.ndarray:
     metres = resampled(layers["heights"], rows, width, height)
-    land = metres > 0
+    land = (metres > 0) | (not layers["ocean"])
     colour = resampled(layers["ground"], rows, width, height)
     bright, dry = noise_rows(layers["noise"], rows, width, height)
     colour = colour + chosen["noise"] * NOISE_DRYNESS * numpy.maximum(dry, 0)[

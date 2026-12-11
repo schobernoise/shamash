@@ -1,0 +1,6 @@
+world:
+  solar_stable_habitable_orbit:
+    semi_major_axis:
+      value: 1.15
+      unit: ASol
+map: {}

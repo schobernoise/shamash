@@ -1474,10 +1474,10 @@ async def save_project_time(time: srv.schemas.ProjectTime) -> dict:
     },
 )
 async def create_project_world(body: srv.schemas.NewProject | None = None) -> Response:
-    """Start a project in the empty folder: the seed world as world.yml, renamed when names are given, and, with a width, maps for its planet and moons as `shamash map init` writes them."""
+    """Start a project in the empty folder: the seed world, or a preset planet, as world.yml, renamed when names are given, and, with a width, maps for its planet and moons as `shamash map init` writes them. Renamed or preset worlds get generated maps, no sample data."""
     body = body or srv.schemas.NewProject()
     names = body.names.model_dump() if body.names else None
-    return _written({"etag": await run_in_threadpool(srv.projects.create_world, body.width, names)}, 201)
+    return _written({"etag": await run_in_threadpool(srv.projects.create_world, body.width, names, body.preset)}, 201)
 
 
 @v1.post(

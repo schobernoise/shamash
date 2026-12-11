@@ -41,6 +41,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 shamash = [
     "data/*.yml",
+    "data/presets/*.yml",
     "data/*.md",
     "docs/properties/*.md",
     "docs/properties/*/*.md",

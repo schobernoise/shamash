@@ -272,6 +272,7 @@ class CartographyService:
         major: float = 30.0,
         minor: float = 10.0,
         samples_of: dict[str, str] | None = None,
+        settings: dict | None = None,
     ) -> None:
         world = directory / WORLD_FILE
         own_world = (
@@ -329,6 +330,16 @@ class CartographyService:
             }
             for body_id, body_width in widths.items()
         }
+        for section, values in (settings or {}).items():
+            unknown = set(values) - set(bodies[entity_id].get(section, {}))
+            if section not in bodies[entity_id] or unknown:
+                raise sh.core.exceptions.MapProjectError(
+                    str(directory),
+                    "{} has no setting {}".format(
+                        section, ", ".join(sorted(unknown)) or "section"
+                    ),
+                )
+            bodies[entity_id][section].update(values)
 
         directory.mkdir(parents=True, exist_ok=True)
         if world_path is None:

@@ -249,6 +249,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Long edge of each moon's template, in pixels (default 4096).",
     )
     init.add_argument(
+        "--preset",
+        choices=sh.services.presets.PRESETS,
+        help="Start from a preset planet instead of the seed world (not with -w); "
+        "its world is generated, no sample data.",
+    )
+    init.add_argument(
         "--major", type=float, default=30.0, metavar="DEG", help="Major grid spacing."
     )
     init.add_argument(
@@ -952,17 +958,34 @@ def crs(args: argparse.Namespace) -> None:
 
 def map_init(args: argparse.Namespace) -> None:
     input_path = args.worldfile or sh.services.BaseService.default_world_path()
+    settings = None
+    if args.preset:
+        input_path, settings = preset_world(args)
     with sh.god.scope():
         sh.services.Worldloader().load(input_path)
         sh.services.CartographyService().init_project(
             args.entity_id,
             args.directory,
-            world_path=args.worldfile,
+            world_path=input_path if args.preset else args.worldfile,
             width=args.width,
             moon_width=args.moon_width,
             major=args.major,
             minor=args.minor,
+            settings=settings,
         )
+
+
+def preset_world(args: argparse.Namespace) -> tuple[Path, dict]:
+    if args.worldfile:
+        raise ValueError("map init takes --preset or -w, not both")
+    if args.directory.exists() and any(args.directory.iterdir()):
+        raise sh.core.exceptions.MapProjectError(
+            str(args.directory), "not empty; --preset only starts a new project"
+        )
+    world = args.directory / sh.services.cartography.WORLD_FILE
+    args.directory.mkdir(parents=True, exist_ok=True)
+    sh.services.presets.write_world(args.preset, world)
+    return world, sh.services.presets.map_settings(args.preset)
 
 
 def in_project_world(action):

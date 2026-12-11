@@ -4,6 +4,7 @@ import { LOGO_FULL } from "../shell/glyphs";
 import { ProjectState } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
+import { PRESETS } from "../state/presets";
 
 const GUIDE = "guides/general-guide";
 
@@ -19,6 +20,15 @@ const GUIDE = "guides/general-guide";
         <button class="sh-button" (click)="run(project.open())">Open project…</button>
         <button class="sh-button" (click)="sheets.docs(GUIDE)">Get started…</button>
       </div>
+      <div class="presets" role="group" aria-label="Templates">
+        @for (preset of PRESETS; track preset.key) {
+          <button class="sh-card preset" (click)="run(project.createFrom(preset))">
+            <img [src]="'presets/' + preset.key + '.webp'" alt="" />
+            <span class="name">{{ preset.name }}</span>
+            <span class="line">{{ preset.line }}</span>
+          </button>
+        }
+      </div>
       @if (project.recent().length) {
         <section class="sh-card">
           <span class="title">Recent</span>
@@ -33,12 +43,19 @@ const GUIDE = "guides/general-guide";
   `,
   styles: `
     :host { display: grid; place-items: center; height: 100vh; }
-    .welcome { display: grid; gap: 28px; justify-items: center; width: min(520px, calc(100vw - 32px)); }
+    .welcome { display: grid; gap: 28px; justify-items: center; width: min(820px, calc(100vw - 32px)); }
     header { display: flex; align-items: center; gap: 18px; }
     .logo { margin: 0; color: var(--ink); line-height: 0; }
     .logo ::ng-deep svg { width: min(360px, calc(100vw - 32px)); height: auto; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    section { gap: 4px; width: 100%; box-sizing: border-box; }
+    .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; width: min(820px, calc(100vw - 32px)); }
+    .preset { all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px; cursor: pointer; text-align: center; }
+    .preset:hover { background: var(--hover-wash); }
+    .preset:focus-visible { outline: 2px solid var(--accent-ink); }
+    .preset img { width: 96px; height: 96px; }
+    .preset .name { font-size: 13px; color: var(--ink); }
+    .preset .line { font-size: 11px; color: var(--ink-dim); line-height: 1.35; }
+    section { gap: 4px; width: min(520px, 100%); box-sizing: border-box; }
     .rows { display: grid; max-height: calc(8 * var(--recent-row)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --recent-row: 25px; }
     .recent { all: unset; cursor: pointer; padding: 4px 0; height: calc(var(--recent-row) - 8px); line-height: calc(var(--recent-row) - 8px); font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recent:hover { color: var(--accent-ink); }
@@ -48,6 +65,7 @@ export class Welcome {
   protected readonly project = inject(ProjectState);
   protected readonly sheets = inject(SheetState);
   protected readonly GUIDE = GUIDE;
+  protected readonly PRESETS = PRESETS;
   private readonly world = inject(WorldState);
   protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO_FULL);
 

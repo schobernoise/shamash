@@ -166,6 +166,11 @@ class NewProject(BaseModel):
         description="Pixel width of the planet's map; its moons get 4096. "
         "Left out or null on project:create: the world only, no maps.",
     )
+    preset: str | None = Field(
+        default=None,
+        description="Start from a preset planet (desert, hothouse, ice, ocean or "
+        "jungle, as `shamash map init --preset`) instead of the seed world.",
+    )
 
 
 class JobRequest(BaseModel):

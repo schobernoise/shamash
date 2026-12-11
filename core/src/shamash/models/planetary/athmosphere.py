@@ -6,6 +6,7 @@ from naturedynamics.astrophysics import atmospheric, photometry, stellar
 from naturedynamics.thermodynamics import laws
 
 SKY_AIR_MASS = 1.0
+WATER_VAPOUR_CALIBRATION = 3.8973
 
 
 @dataclass(kw_only=True, repr=False)
@@ -108,29 +109,52 @@ class Atmosphere(sh.models.Metaphysical):
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
-        description="Grey infrared optical depth of the column, summed over "
-        "water vapour, CO2 and methane from their partial pressures, after "
-        "Pujol & North 2003; methane's opacity is calibrated to Etminan et "
-        "al. 2016. The other gases are left out. Earth: 0.571.",
+        description="Grey infrared optical depth of the column. Water vapour "
+        "is linear in its partial pressure (Pujol & North 2003), scaled by one "
+        "factor that also stands for clouds and keeps the seed Earth at its "
+        "temperature. CO2 levels off with its column and is broadened by "
+        "pressure, fitted so it carries about 20% of Earth's greenhouse "
+        "effect (Schmidt et al. 2010), a doubling warms Earth 3 K and Venus "
+        "reaches 737 K. Methane grows with the square root of its column "
+        "(Myhre et al. 1998, Etminan et al. 2016). Earth: 1.252.",
         sources=(
             sh.utils.sources.PUJOL_NORTH_2003,
             sh.utils.sources.STAGNANT_LID_2023,
+            sh.utils.sources.MYHRE_1998,
+            sh.utils.sources.SCHMIDT_2010,
             sh.utils.sources.ETMINAN_2016,
         ),
     )
     def infrared_optical_depth(self) -> float:
-        gravity = sh.god.summons(self.parent_moon_or_planet).surface_gravity
-        return sum(
-            atmospheric.grey_optical_depth(
-                absorption,
-                self.atm_composition.get(species, 0.0)
-                / 100.0
-                * self.atmospheric_pressure,
-                nd_constants.MOLAR_MASSES[species],
-                self.atm_molar_mass,
-                gravity,
+        water = WATER_VAPOUR_CALIBRATION * atmospheric.grey_optical_depth(
+            nd_constants.GREY_MASS_ABSORPTION["water_vapor"],
+            self._partial_pressure("water_vapor"),
+            nd_constants.MOLAR_MASSES["water_vapor"],
+            self.atm_molar_mass,
+            self._gravity(),
+        )
+        return (
+            water
+            + atmospheric.co2_optical_depth(
+                self._column("co_2"), self.atmospheric_pressure
             )
-            for species, absorption in nd_constants.GREY_MASS_ABSORPTION.items()
+            + atmospheric.ch4_optical_depth(self._column("ch_4"))
+        )
+
+    def _partial_pressure(self, species: str) -> float:
+        return (
+            self.atm_composition.get(species, 0.0) / 100.0 * self.atmospheric_pressure
+        )
+
+    def _gravity(self) -> float:
+        return sh.god.summons(self.parent_moon_or_planet).surface_gravity
+
+    def _column(self, species: str) -> float:
+        return atmospheric.absorber_column(
+            self._partial_pressure(species),
+            nd_constants.MOLAR_MASSES[species],
+            self.atm_molar_mass,
+            self._gravity(),
         )
 
     @property

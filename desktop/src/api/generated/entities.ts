@@ -381,7 +381,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "infrared_optical_depth",
-        "description": "Grey infrared optical depth of the column, summed over water vapour, CO2 and methane from their partial pressures, after Pujol & North 2003; methane's opacity is calibrated to Etminan et al. 2016. The other gases are left out. Earth: 0.571.",
+        "description": "Grey infrared optical depth of the column. Water vapour is linear in its partial pressure (Pujol & North 2003), scaled by one factor that also stands for clouds and keeps the seed Earth at its temperature. CO2 levels off with its column and is broadened by pressure, fitted so it carries about 20% of Earth's greenhouse effect (Schmidt et al. 2010), a doubling warms Earth 3 K and Venus reaches 737 K. Methane grows with the square root of its column (Myhre et al. 1998, Etminan et al. 2016). Earth: 1.252.",
         "sources": [
           {
             "authors": "Pujol & North",
@@ -394,6 +394,18 @@ export const ENTITY_SCHEMA = {
             "year": 2023,
             "title": "Redox state and interior structure control on the long-term habitability of stagnant-lid planets",
             "link": "https://arxiv.org/abs/2301.03466"
+          },
+          {
+            "authors": "Myhre et al.",
+            "year": 1998,
+            "title": "New estimates of radiative forcing due to well mixed greenhouse gases",
+            "link": "https://doi.org/10.1029/98GL01908"
+          },
+          {
+            "authors": "Schmidt et al.",
+            "year": 2010,
+            "title": "Attribution of the present-day total greenhouse effect",
+            "link": "https://doi.org/10.1029/2010JD014287"
           },
           {
             "authors": "Etminan et al.",
@@ -2281,7 +2293,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "greenhouse_effect",
-        "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = no atmosphere, a bare blackbody. From the atmosphere's infrared_optical_depth, scaled by one factor fitted so the seed Earth stays at 289 K. Earth = 0.615.",
+        "description": "Effective emissivity for the greenhouse effect -- lower is warmer. 1.0 = no atmosphere, a bare blackbody. From the atmosphere's infrared_optical_depth. Earth = 0.615.",
         "sources": [
           {
             "authors": "Pujol & North",
@@ -2300,7 +2312,7 @@ export const ENTITY_SCHEMA = {
         "si_unit": null,
         "export_unit": null,
         "span": {
-          "low": 0.0098,
+          "low": 0.0089,
           "high": 1,
           "scale": "log",
           "plausible": true

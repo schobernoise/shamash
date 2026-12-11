@@ -28,14 +28,14 @@ $T_s = T_{eq}\,(1 + \tau/2)^{1/4}$ (arXiv:2301.03466, eq. 3f, after Catling &
 Kasting 2017), which is the formula above with
 
 $$
-\varepsilon = \frac{1}{1 + C\,\tau/2}
+\varepsilon = \frac{1}{1 + \tau/2}
 $$
 
-where $\tau$ is the atmosphere's `infrared_optical_depth` (water vapour and
-CO₂) and $C = 2.193$ is **one calibration factor, fitted** so the seed Earth
-keeps the 289 K it had before: the grey coefficients alone give Earth about
-273 K. Raising the pressure or the CO₂ or water vapour share now warms the
-planet; nitrogen, oxygen, argon and methane do not.
+where $\tau$ is the atmosphere's `infrared_optical_depth` (water vapour, CO₂
+and methane). Since round 0.4.4 the calibration lives there: CO₂ levels off
+with its column and Venus reaches its 737 K, where the earlier linear CO₂
+gave 3433 K. Raising the pressure or the CO₂, methane or water vapour share
+warms the planet; nitrogen, oxygen and argon do not.
 
 A world file that still sets `greenhouse_effect` has the value ignored, like
 any other computed value in an export.
@@ -47,5 +47,7 @@ here.
 ## How it's used here
 
 `surface_temperature` = a function of stellar flux (at perihelion and
-aphelion), `albedo_bond`, and this value. Earth models to 289 K (256 K with no
-greenhouse effect at all), against a real ~288 K.
+aphelion), `albedo_bond`, and this value. Earth models to 289 K at perihelion
+(256 K with no greenhouse effect at all), against a real ~288 K. The
+plausible range ends at Venus, $(226.6\,\mathrm{K} / 737\,\mathrm{K})^4 = 0.0089$
+([NSSDC](https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html)).

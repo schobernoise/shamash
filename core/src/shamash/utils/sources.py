@@ -56,6 +56,12 @@ MORESI_SOLOMATOV_1998 = source(
     "Mantle convection with a brittle lithosphere: thoughts on the global tectonic styles of the Earth and Venus",
     "https://doi.org/10.1046/j.1365-246X.1998.00521.x",
 )
+MYHRE_1998 = source(
+    "Myhre et al.",
+    1998,
+    "New estimates of radiative forcing due to well mixed greenhouse gases",
+    "https://doi.org/10.1029/98GL01908",
+)
 POLAR_CAP_2025 = source(
     "arXiv:2511.16370, read from its abstract only",
     2025,
@@ -67,6 +73,12 @@ PUJOL_NORTH_2003 = source(
     2003,
     "Analytical investigation of the atmospheric radiation limits in semigray atmospheres in radiative equilibrium",
     "https://doi.org/10.3402/tellusa.v55i4.12101",
+)
+SCHMIDT_2010 = source(
+    "Schmidt et al.",
+    2010,
+    "Attribution of the present-day total greenhouse effect",
+    "https://doi.org/10.1029/2010JD014287",
 )
 STAGNANT_LID_2023 = source(
     "arXiv:2301.03466",

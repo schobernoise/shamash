@@ -8,6 +8,8 @@ Where shamash's formulas come from, as recorded in its code.
 
 - [Pujol & North (2003), *Analytical investigation of the atmospheric radiation limits in semigray atmospheres in radiative equilibrium*](https://doi.org/10.3402/tellusa.v55i4.12101): infrared_optical_depth
 - [arXiv:2301.03466 (2023), *Redox state and interior structure control on the long-term habitability of stagnant-lid planets*](https://arxiv.org/abs/2301.03466): infrared_optical_depth
+- [Myhre et al. (1998), *New estimates of radiative forcing due to well mixed greenhouse gases*](https://doi.org/10.1029/98GL01908): infrared_optical_depth
+- [Schmidt et al. (2010), *Attribution of the present-day total greenhouse effect*](https://doi.org/10.1029/2010JD014287): infrared_optical_depth
 - [Etminan et al. (2016), *Radiative forcing of carbon dioxide, methane, and nitrous oxide: a significant revision of the methane radiative forcing*](https://doi.org/10.1002/2016GL071930): infrared_optical_depth
 
 ### Biosphere

@@ -11,8 +11,6 @@ from naturedynamics.astrophysics import (
 )
 from naturedynamics.electromagnetism import magnetostatics
 
-GREENHOUSE_CALIBRATION = 2.193
-
 
 @dataclass(kw_only=True, repr=False)
 class Planet(sh.models.Object, sh.models.Habitable):
@@ -284,12 +282,11 @@ class Planet(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
-        # Venus, (231.7 K / 737 K)^4: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
-        plausible=sh.utils.span(0.0098, 1.0, scale="log"),
+        # Venus, (226.6 K / 737 K)^4: https://nssdc.gsfc.nasa.gov/planetary/factsheet/venusfact.html
+        plausible=sh.utils.span(0.0089, 1.0, scale="log"),
         description="Effective emissivity for the greenhouse effect -- lower "
         "is warmer. 1.0 = no atmosphere, a bare blackbody. From the "
-        "atmosphere's infrared_optical_depth, scaled by one factor fitted so "
-        "the seed Earth stays at 289 K. Earth = 0.615.",
+        "atmosphere's infrared_optical_depth. Earth = 0.615.",
         sources=(
             sh.utils.sources.PUJOL_NORTH_2003,
             sh.utils.sources.STAGNANT_LID_2023,
@@ -299,9 +296,7 @@ class Planet(sh.models.Object, sh.models.Habitable):
         atmosphere = self.habitability_atmosphere()
         if atmosphere is None:
             return 1.0
-        return atmospheric.grey_emissivity(
-            GREENHOUSE_CALIBRATION * atmosphere.infrared_optical_depth
-        )
+        return atmospheric.grey_emissivity(atmosphere.infrared_optical_depth)
 
     @property
     @sh.utils.PropertyMeta(

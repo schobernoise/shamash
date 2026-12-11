@@ -192,7 +192,7 @@ def read(path: Path) -> list:
 
 def split_continents(plates: list, continents: list) -> list:
     out, stranded = [], 0
-    everywhere = unary_union([geometry for _, geometry in plates])
+    everywhere = ridges.polygonal(unary_union([geometry for _, geometry in plates]))
     for item in continents:
         land = drawn_shape(item["geometry"])
         name = item["properties"].get("NAME")
@@ -200,7 +200,9 @@ def split_continents(plates: list, continents: list) -> list:
             pieces = tiling.parts(land.intersection(plate))
             if pieces:
                 out.append(((plate_id, name), pieces))
-        rest = tiling.parts(land.difference(everywhere))
+        rest = tiling.parts(
+            ridges.polygonal(land).difference(everywhere, grid_size=rotation.JOIN_GRID)
+        )
         if rest:
             stranded += len(rest)
             out.append(((0, name), rest))

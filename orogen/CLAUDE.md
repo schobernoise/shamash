@@ -499,6 +499,14 @@ Step 5 of the proposal, the look, decided in the session (asked in the chat): Te
 - **Shading**: `texture.hillshade` (its exaggeration and 45° sun) at azimuth 315°, on land 0.55 + 0.45 × shade, at sea 0.9 + 0.1 × shade. Lakes and rivers are not drawn in; they stay Hydrology's layers over it.
 - The image is opaque RGBA at the DEM's resolution: about 8 MB at 0.1°.
 
+## Many small continents (2026-12-11, shamash 0.4.4-rc.4)
+
+Earth's history from Müller et al. 2019 (questions 114–122 in Obsidian "2026-12-10 shamash 0.4.4"; converter and measurements in `~/Dev/shamashtest/muller2019/research`) draws Müller's coastlines as continents: about 260 pieces and 26 000 vertices a snapshot, simplified to 0.05°, where generated and drawn worlds have tens. Two things broke:
+
+- **`ridges.next_state` was quadratic in the pieces of land**: for each piece it rebuilt every continent's union to find the one it overlaps most (9008 `unary_union` calls, 268 of 278 s on the 245 Ma snapshot with the unsimplified coastlines). Each union is built once now (`joined`): 10.7 s.
+- **`split_continents` found land on no plate that was not**: `drawn_shape` can return a GeometryCollection with stray lines, and GEOS's difference of the land with the plates' union then returned a 49 deg² piece lying wholly inside the plates (Müller at 100 Ma), which was kept fixed beside the same land moving on its plates. Both sides are taken through `ridges.polygonal` and the difference is snapped to `rotation.JOIN_GRID` (a snapped overlay refuses mixed-dimension input).
+- **Byte-identical elsewhere**: the 49 files `reconstructed/`, `next/` and `crust/` of three snapshots (rc443p ocean, rc443 jungle, rc442-flat) hash the same as with the committed code; core's `test_tectonics` passes. The 50 Müller snapshots build in 7 min 43 s (Tectonics 4.1–14.5 s each) without a warning.
+
 ## Imported textures (2026-12-10, shamash 0.4.3-rc.6)
 
 Questions 72–77 in Obsidian "2026-12-10 shamash 0.4.3". **Pillow is a dependency since then** (72a; Fabian's approval): orogen's own PNG reader takes only the unfiltered PNGs orogen writes, and a numpy decoder of PNG's Paeth filter took about 110 s for 10000 × 5000. `texture.image_report(path)` (format, mode, size; Pillow's unreadable and decompression-bomb errors become a `ValueError` naming the file), `image_problem(found)` (not 2:1, or wider than `LARGEST_IMPORT` 21600 × 10800; `Image.MAX_IMAGE_PIXELS` is set to that), `imported(path, width, out)` (RGBA, Lanczos to `width × width/2`, written with `write_rgba` so `read_rgba` and the Photoshop export read it, `texture.json` with `imported`, `source` and `width`) and `imported_from(out)` (the file name, or None for a painted texture).

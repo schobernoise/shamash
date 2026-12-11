@@ -26,14 +26,15 @@ def next_state(plates: dict, continents: dict, polar_limit) -> tuple:
             disjoint[key] = own
         taken = taken.union(whole[key])
     grown, seafloor = ridged(disjoint, polar_limit)
+    joined = {key: unary_union(polygons) for key, polygons in continents.items()}
     landmasses = [
         (
             (
                 None,
                 max(
-                    continents,
+                    joined,
                     key=lambda key: tiling.surface_fraction(
-                        unary_union(continents[key]).intersection(piece)
+                        joined[key].intersection(piece)
                     ),
                 )[1],
             ),

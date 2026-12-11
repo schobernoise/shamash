@@ -2,7 +2,7 @@
 tags:
 title: Datum
 cover:
-draft:
+draft: true
 updated: 2026-12-07T01:34:05
 ---
 Epoch is used to describe the [[moment]] in time where a solar system's star begins its life. Every solar system has its own [[geological-timeline]] and therefor an independent epoch and moment. 

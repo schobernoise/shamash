@@ -3,7 +3,7 @@ tags:
   - system-lens
 title: System Lenses
 cover:
-draft:
+draft: true
 updated: 2026-12-07T01:40:17
 ---
 ## Facts

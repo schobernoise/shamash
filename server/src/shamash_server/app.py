@@ -119,6 +119,12 @@ def create_app() -> FastAPI:
 
 
 class _Revalidated(StaticFiles):
+    def lookup_path(self, path: str):
+        found, stat = super().lookup_path(path)
+        if stat is None and not path.endswith(".html"):
+            return super().lookup_path(path + ".html")
+        return found, stat
+
     async def get_response(self, path: str, scope) -> Response:
         response = await super().get_response(path, scope)
         response.headers["Cache-Control"] = "no-cache"

@@ -35,7 +35,7 @@ function compare(a: Row, b: Row, column: Column): number {
               <td>{{ row.entity }}</td>
               <td>{{ row.type }}</td>
               <td>
-                @if (described(row)) { <a [href]="'/docs/#/development/definitions/properties/' + row.type + '/' + row.key" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/' + row.type + '/' + row.key)" [shTip]="described(row)">{{ label(row.key) }}</a> }
+                @if (described(row)) { <a [href]="'/docs/development/definitions/properties/' + row.type + '/' + row.key" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/' + row.type + '/' + row.key)" [shTip]="described(row)">{{ label(row.key) }}</a> }
                 @else { {{ label(row.key) }} }
               </td>
               <td class="dim">{{ row.source }}</td>

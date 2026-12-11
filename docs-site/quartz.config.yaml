@@ -1,0 +1,22 @@
+extends: default
+configuration:
+  pageTitle: shamash
+  pageTitleSuffix: " · shamash"
+  analytics: null
+  baseUrl: docs.shamash-worldbuilding.net
+  ignorePatterns:
+    - .obsidian
+    - attachments/templates
+  theme:
+    fontOrigin: local
+    typography:
+      header: Space Grotesk
+      body: Space Grotesk
+      code: IBM Plex Mono
+  links:
+    markdownLinkResolution: shortest
+plugins:
+  - source: "@quartz-community/footer"
+    options:
+      links:
+        Codeberg: https://codeberg.org/schobernoise/shamash

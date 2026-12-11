@@ -20,7 +20,8 @@ import { SheetState } from "../state/sheets";
 export class DocsSheet {
   protected readonly sheets = inject(SheetState);
   private readonly trust = inject(DomSanitizer);
-  protected readonly source = computed(() =>
-    this.trust.bypassSecurityTrustResourceUrl(`/docs/?theme=${document.documentElement.dataset["theme"]}#/${this.sheets.docsPath()}`),
-  );
+  protected readonly source = computed(() => {
+    localStorage.setItem("theme", document.documentElement.dataset["theme"] === "dark" ? "dark" : "light");
+    return this.trust.bypassSecurityTrustResourceUrl(`/docs/${this.sheets.docsPath()}`);
+  });
 }

@@ -3,7 +3,7 @@ tags:
   - mapping-view
 title: Phases
 cover:
-draft:
+draft: true
 updated: 2026-12-07T01:41:03
 ---
 Phases are the timespans between [[snapshots]], containing the movement of tectonic plates over time. The concept of phases is not needed in [[shamash-desktop]]

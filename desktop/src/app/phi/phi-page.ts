@@ -424,7 +424,7 @@ const WELL_ICONS = {
           <section class="sh-card">
             <span class="title sh-micro">{{ card.title }}</span>
             @for (entry of card.entries; track entry[0]) {
-              <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0], card.section); as help) {<sh-info [text]="help" [docs]="'layers/' + card.section" />}</span>
+              <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0], card.section); as help) {<sh-info [text]="help" [docs]="'development/definitions/layers/' + card.section" />}</span>
                 <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areaIds()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
             }
           </section>

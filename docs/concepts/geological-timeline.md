@@ -2,7 +2,7 @@
 tags:
 title: Geological Timeline
 cover:
-draft:
+draft: true
 updated: 2026-12-07T01:34:55
 ---
 The geological timeline is the lifetime of a solar system that begins with the creation of its parent star. All [[stellar-objects|stellar objects]] that live in a solar system are bound by this timeline and share the same [[epoch]].

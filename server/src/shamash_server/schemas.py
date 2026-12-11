@@ -200,6 +200,13 @@ class JobRequest(BaseModel):
         "a build; steps is ignored.",
     )
     body: str | None = Field(default=None, description="The body to export.")
+    template: str | None = Field(
+        default=None,
+        description="Run `shamash map init <template> <dir> --template <template>` "
+        "instead of a build, in the open project's empty folder: the template "
+        "copied from the cache, its relief drawn and, when another orogen built "
+        "its snapshots, Tectonics run again from their inputs; steps is ignored.",
+    )
     repaint_texture: bool = Field(
         default=False,
         description="Run `shamash map texture <dir> --overwrite` instead of a build: "
@@ -264,6 +271,17 @@ class Job(BaseModel):
     started: float = Field(description="Unix time.")
     ended: float | None
     events: int = Field(description="How many events the job has produced so far.")
+
+
+class TemplateStatus(BaseModel):
+    """Whether a template is in the cache, and its download."""
+
+    template: str
+    cached: bool = Field(description="The template is downloaded (or SHAMASH_TEMPLATE names a folder).")
+    state: str = Field(description="idle, running or failed: the download.")
+    done_mb: int = Field(description="MB downloaded so far.")
+    total_mb: int | None = Field(description="MB to download, once known.")
+    error: str | None = Field(description="Why the last download failed.")
 
 
 class JobList(BaseModel):

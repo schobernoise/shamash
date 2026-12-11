@@ -80,7 +80,17 @@ export class MapWidth {
           <input class="sh-pill" type="text" [id]="'name-' + role.key" [value]="names()[role.key]" [class.clash]="!!problems()[role.key]" [shTip]="problems()[role.key]" (input)="rename(role.key, $any($event.target).value)" />
         }
       </div>
-      <sh-map-width label="Create the project" [create]="true" [advanced]="true" [names]="names()" [blocked]="blocked()" />
+      @if (!project.preset()?.template) {
+        <sh-map-width label="Create the project" [create]="true" [advanced]="true" [names]="names()" [blocked]="blocked()" />
+      } @else if (jobs.running()) {
+        <div class="unpacking" role="status">
+          <div class="bar"><i [style.width.%]="100 * (jobs.fraction() ?? 0)"></i></div>
+          @if (jobs.status(); as status) { <span class="sh-micro">{{ status }}</span> }
+          <button class="sh-button" (click)="jobs.cancel()">Cancel</button>
+        </div>
+      } @else {
+        <button class="sh-button go" [disabled]="blocked()" (click)="unpack()">Create the project</button>
+      }
     </div>
   `,
   styles: `
@@ -88,10 +98,15 @@ export class MapWidth {
     .world { display: flex; gap: 8px; align-items: center; }
     input { border: none; font: inherit; font-size: 13px; }
     .clash { box-shadow: inset 0 0 0 1.5px var(--bad); }
+    .unpacking { display: grid; gap: 8px; justify-items: start; }
+    .bar { width: 100%; height: 3px; border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--accent); }
   `,
 })
 export class NewWorldSheet {
   protected readonly project = inject(ProjectState);
+  protected readonly jobs = inject(JobState);
+  private readonly world = inject(WorldState);
   protected readonly ROLES: { key: keyof WorldNames; label: string }[] = [
     { key: "galaxy", label: "galaxy" },
     { key: "star", label: "solar system" },
@@ -99,8 +114,13 @@ export class NewWorldSheet {
     { key: "moon", label: "moon" },
   ];
   protected readonly names = signal<WorldNames>({ galaxy: "Milky Way", star: "Sol", planet: "Earth", moon: "Moon" });
-  protected readonly problems = computed(() => namesProblems(this.names()));
+  protected readonly problems = computed(() => (this.project.preset()?.template ? blankNames(this.names()) : namesProblems(this.names())));
   protected readonly blocked = computed(() => Object.keys(this.problems()).length > 0);
+
+  protected unpack(): void {
+    const [template, names] = [this.project.preset()!.key, this.names()];
+    this.jobs.start(null, null, false, false, null, null, false, () => this.project.openTemplate(names).catch((error: Error) => this.world.failure.set(error)), template);
+  }
 
   protected rename(key: keyof WorldNames, value: string): void {
     this.names.update((names) => ({ ...names, [key]: value }));
@@ -110,6 +130,10 @@ export class NewWorldSheet {
 export function idFromName(name: string): string {
   const folded = name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "");
   return folded.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function blankNames(names: WorldNames): Partial<Record<keyof WorldNames, string>> {
+  return Object.fromEntries((Object.keys(names) as (keyof WorldNames)[]).filter((role) => !idFromName(names[role])).map((role) => [role, "needs a name with a letter or digit"]));
 }
 
 function namesProblems(names: WorldNames): Partial<Record<keyof WorldNames, string>> {

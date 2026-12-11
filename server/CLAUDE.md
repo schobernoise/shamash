@@ -211,6 +211,10 @@ The import routes take images too (`.png`, `.tif`, `.tiff`, `.jpg`, `.jpeg`, fro
 
 `projects.describe` gives each body `boiled`: core's `cartography.boiled_off` (surface_c, boiling_c, pressure_bar, critical, critical_c) when its map.yml keeps an ocean that has boiled off, else null; `ocean` is then false (core's `has_ocean`).
 
+## The Earth template (desktop 0.4.4-rc.6)
+
+`templates.py`: `GET /v1/templates/{template}` gives `{template, cached, state, done_mb, total_mb, error}` (`schemas.TemplateStatus`; state idle, running or failed); `POST /v1/templates/{template}:download` (202) starts core's `templates.install` in a thread unless the template is cached or downloading, and answers the same. Neither needs an open project: the desktop downloads on the welcome screen, before the folder is chosen and the sidecar restarted (155a). A failed download keeps core's message (`AppError.message`) in `error`. An unknown template is 404 `UNKNOWN_TEMPLATE` (`PROJECTS + 15`). `JobRequest.template` runs `shamash map init <template> <dir> --template <template>` in the open project, which must be empty (`PROJECT_NOT_EMPTY`); its one step event is "Unpacking the Earth template". Checked with curl against a local copy of the release: the download, the 404, the job (23 s, relief drawn), a second start refused as not empty. No tests (Fabian's rule).
+
 ## Presets (desktop 0.4.4-rc.3)
 
 `NewProject.preset` (one of core's `presets.PRESETS`, or null) goes to `create_world(width, names, preset)`: core's `presets.write_world` writes the preset's world into a temporary directory, it is loaded and exported into the project, and `init_project` gets `settings=presets.map_settings(preset)`. Without a preset a new project is a generated planet with the seed world's settings (answer 107): `samples_of` is no longer passed, so no sample data is copied, and `SAMPLED_ROLES` is gone. The desktop then runs Generate plates and a full build.

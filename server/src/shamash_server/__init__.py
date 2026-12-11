@@ -13,6 +13,7 @@ _EXPORTS = {
     "routes": ("shamash_server.routes", None),
     "schemas": ("shamash_server.schemas", None),
     "storage": ("shamash_server.storage", None),
+    "templates": ("shamash_server.templates", None),
     "video": ("shamash_server.video", None),
     "config": ("shamash_server.config", None),
     "settings": ("shamash_server.config", "settings"),
@@ -50,6 +51,7 @@ if TYPE_CHECKING:
         routes,
         schemas,
         storage,
+        templates,
         video,
     )
     from shamash_server.config import settings

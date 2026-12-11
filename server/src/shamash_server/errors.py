@@ -332,6 +332,19 @@ class ImportRejectedError(sh.core.exceptions.AppError):
         )
 
 
+class UnknownTemplateError(sh.core.exceptions.AppError):
+    def __init__(self, template: str, known: tuple) -> None:
+        super().__init__(
+            message="There is no template {}; there is {}.".format(
+                template, ", ".join(known)
+            ),
+            error_code="UNKNOWN_TEMPLATE",
+            status_code=PROJECTS + 15,
+            details={"template": template, "templates": list(known)},
+            log_level=logging.DEBUG,
+        )
+
+
 _STATUS_BY_TYPE: Dict[type, int] = {
     sh.core.exceptions.InvalidWorldDataError: 422,
     sh.core.exceptions.MissingRequiredFieldError: 422,
@@ -367,6 +380,7 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     SnapshotRejectedError: 422,
     NamesRejectedError: 422,
     ImportRejectedError: 422,
+    UnknownTemplateError: 404,
     JobRunningError: 409,
     JobNotFoundError: 404,
     JobNotRunningError: 409,

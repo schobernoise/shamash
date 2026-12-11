@@ -1686,9 +1686,34 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture, asked.template
     )
     return job.describe()
+
+
+@v1.get(
+    "/templates/{template}",
+    tags=["jobs"],
+    summary="Whether a template is downloaded",
+    response_model=srv.schemas.TemplateStatus,
+    responses={404: {"model": srv.schemas.ErrorResponse, "description": "No such template (UNKNOWN_TEMPLATE)."}},
+)
+def template_status(template: str) -> dict:
+    """The template's cache and its download; needs no open project."""
+    return srv.templates.status(template)
+
+
+@v1.post(
+    "/templates/{template}:download",
+    tags=["jobs"],
+    summary="Download a template into the cache",
+    status_code=202,
+    response_model=srv.schemas.TemplateStatus,
+    responses={404: {"model": srv.schemas.ErrorResponse, "description": "No such template (UNKNOWN_TEMPLATE)."}},
+)
+def download_template(template: str) -> dict:
+    """Start the download unless the template is cached or downloading; poll GET for its progress."""
+    return srv.templates.download(template)
 
 
 @v1.get(

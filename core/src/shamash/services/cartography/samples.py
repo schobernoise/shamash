@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -62,12 +63,14 @@ def published() -> tuple[str, str]:
     return assets[ARCHIVE], assets[ARCHIVE + ".sha256"]
 
 
-def download(url: str, target: Path) -> str:
+def download(url: str, target: Path, progress=None) -> str:
     digest = hashlib.sha256()
     with fetch(url) as response, open(target, "wb") as out:
         while chunk := response.read(CHUNK):
             digest.update(chunk)
             out.write(chunk)
+            if progress:
+                progress(len(chunk))
     return digest.hexdigest()
 
 
@@ -80,6 +83,9 @@ def unpack(archive: Path, into: Path) -> None:
                     str(archive), "refusing the entry {}".format(member)
                 )
         bundle.extractall(into)
+        for member in bundle.infolist():
+            stamp = time.mktime(member.date_time + (0, 0, -1))
+            os.utime(into / member.filename, (stamp, stamp))
 
 
 def install(into: Path) -> None:

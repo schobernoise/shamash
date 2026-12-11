@@ -106,9 +106,16 @@ def start(
     body: str | None = None,
     verbose: bool = False,
     repaint_texture: bool = False,
+    template: str | None = None,
 ) -> Job:
     directory = srv.projects.open_project()
-    if export:
+    if template:
+        srv.templates.known(template)
+        if directory.exists() and any(directory.iterdir()):
+            raise srv.errors.ProjectNotEmptyError(directory.name)
+        command = [cli(), "map", "init", template, str(directory), "--template", template]
+        chosen = ["template"]
+    elif export:
         if export not in sh.services.export.KINDS or not body:
             raise srv.errors.UnknownBuildStepError([export], list(sh.services.export.KINDS))
         target = directory / EXPORTS / "{}-{}".format(body, export)

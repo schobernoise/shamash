@@ -1,10 +1,11 @@
-import { Component, inject } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { LOGO_FULL } from "../shell/glyphs";
 import { ProjectState } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { WorldState } from "../state/world";
-import { PRESETS } from "../state/presets";
+import { PRESETS, type Preset } from "../state/presets";
+import { TemplateState } from "../state/templates";
 
 const GUIDE = "guides/general-guide";
 
@@ -22,10 +23,18 @@ const GUIDE = "guides/general-guide";
       </div>
       <div class="presets" role="group" aria-label="Templates">
         @for (preset of PRESETS; track preset.key) {
-          <button class="sh-card preset" (click)="run(project.createFrom(preset))">
+          <button class="sh-card preset" [disabled]="downloading()" (click)="run(choose(preset))">
             <img [src]="'presets/' + preset.key + '.webp'" alt="" />
             <span class="name">{{ preset.name }}</span>
             <span class="line">{{ preset.line }}</span>
+            @if (preset.template && templates.status(); as status) {
+              @if (status.state === "running") {
+                <span class="line">Downloading · {{ status.done_mb }} of {{ status.total_mb ?? "…" }} MB</span>
+                <span class="bar"><i [style.width.%]="status.total_mb ? (100 * status.done_mb) / status.total_mb : 0"></i></span>
+              } @else if (status.state === "failed") {
+                <span class="line bad">Download failed · {{ status.error }}</span>
+              }
+            }
           </button>
         }
       </div>
@@ -55,6 +64,9 @@ const GUIDE = "guides/general-guide";
     .preset img { width: 96px; height: 96px; }
     .preset .name { font-size: 13px; color: var(--ink); }
     .preset .line { font-size: 11px; color: var(--ink-dim); line-height: 1.35; }
+    .preset .bad { color: var(--bad); }
+    .preset .bar { width: 100%; height: 3px; border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
+    .preset .bar i { display: block; height: 100%; background: var(--accent); }
     section { gap: 4px; width: min(520px, 100%); box-sizing: border-box; }
     .rows { display: grid; max-height: calc(8 * var(--recent-row)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --recent-row: 25px; }
     .recent { all: unset; cursor: pointer; padding: 4px 0; height: calc(var(--recent-row) - 8px); line-height: calc(var(--recent-row) - 8px); font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -66,8 +78,15 @@ export class Welcome {
   protected readonly sheets = inject(SheetState);
   protected readonly GUIDE = GUIDE;
   protected readonly PRESETS = PRESETS;
+  protected readonly templates = inject(TemplateState);
+  protected readonly downloading = computed(() => this.templates.status()?.state === "running");
   private readonly world = inject(WorldState);
   protected readonly logo = inject(DomSanitizer).bypassSecurityTrustHtml(LOGO_FULL);
+
+  protected async choose(preset: Preset): Promise<void> {
+    if (preset.template && !(await this.templates.downloaded(preset.key))) return;
+    await this.project.createFrom(preset);
+  }
 
   protected run(action: Promise<unknown>): void {
     action.catch((error: Error) => this.world.failure.set(error));

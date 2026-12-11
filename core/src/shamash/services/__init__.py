@@ -38,6 +38,7 @@ _EXPORTS = {
     "cartography": ("shamash.services.cartography", None),
     "formats": ("shamash.services.world.formats", None),
     "svg": ("shamash.services.cartography.svg", None),
+    "templates": ("shamash.services.cartography.templates", None),
     "psd": ("shamash.services.cartography.psd", None),
     "photoshop": ("shamash.services.cartography.photoshop", None),
     "tectonics": ("shamash.services.tectonics", None),
@@ -118,7 +119,7 @@ if TYPE_CHECKING:
     from shamash.services.hydrology.service import HydrologyService
     from shamash.services.world.service import Worldloader
     from shamash.services.world import formats
-    from shamash.services.cartography import svg
+    from shamash.services.cartography import svg, templates
     from shamash.services.cartography import photoshop, psd
 
 __all__ = [
@@ -140,5 +141,6 @@ __all__ = [
     "photoshop",
     "psd",
     "svg",
+    "templates",
     "tectonics",
 ]

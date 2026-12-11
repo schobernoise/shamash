@@ -1,3 +1,4 @@
+import importlib.metadata
 import json
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from shapely.ops import unary_union
 from orogen import crust, phase, ridges, rotation, tiling
 
 DRAWN_AT_END = 1
+BUILT_BY = "orogen.json"
 
 
 def build(directory: Path, overwrite: bool = False, progress=None) -> None:
@@ -121,6 +123,9 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         "new seafloor shared out along mid-ocean ridges for the next phase: "
         "{:.2%} of the surface".format(seafloor)
     )
+    (out / BUILT_BY).write_text(
+        json.dumps({"orogen": version()}) + "\n", encoding="utf-8"
+    )
     write_geojson(following / "plates.geojson", grown.items())
     write_geojson(following / "continents.geojson", merged)
     print("wrote", following)
@@ -132,6 +137,17 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
             phase.snapshot(directory, "continents", 0.0).resolve(),
         )
     )
+
+
+def version() -> str:
+    return importlib.metadata.version("shamash-orogen")
+
+
+def built_by(directory: Path) -> str | None:
+    record = directory / "reconstructed" / BUILT_BY
+    if not record.is_file():
+        return None
+    return json.loads(record.read_text(encoding="utf-8"))["orogen"]
 
 
 def snapshot(features, poles, duration, t, drawn_at) -> dict:

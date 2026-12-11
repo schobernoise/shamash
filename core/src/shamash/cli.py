@@ -255,6 +255,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "its world is generated, no sample data.",
     )
     init.add_argument(
+        "--template",
+        choices=sh.services.templates.TEMPLATES,
+        help="Start from a built template project (not with -w or --preset), "
+        "downloaded once into the cache; ENTITY_ID must be the template's body.",
+    )
+    init.add_argument(
         "--major", type=float, default=30.0, metavar="DEG", help="Major grid spacing."
     )
     init.add_argument(
@@ -963,6 +969,14 @@ def crs(args: argparse.Namespace) -> None:
 
 
 def map_init(args: argparse.Namespace) -> None:
+    if args.template:
+        if args.worldfile or args.preset or args.entity_id != args.template:
+            raise ValueError(
+                "map init --template {0} takes {0} as ENTITY_ID, and no -w or "
+                "--preset".format(args.template)
+            )
+        sh.services.templates.create(args.template, args.directory, sh.utils.reporter())
+        return
     input_path = args.worldfile or sh.services.BaseService.default_world_path()
     settings = None
     if args.preset:

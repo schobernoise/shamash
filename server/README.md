@@ -50,3 +50,7 @@ make gen           # regenerate desktop's schema types against a running server
 `make run` and `make web-dev` in two shells.
 
 The engine is pinned to one exact `shamash-core` version: the API's schema is the engine's, so changing it is a deliberate commit here.
+
+## Licence
+
+Copyright (C) 2026 Fabian Schober. Free software under the [GNU Affero General Public License, version 3 or later](LICENSE).

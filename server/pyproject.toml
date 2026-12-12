@@ -8,7 +8,7 @@ version = "2026.6.0"
 description = "The shamash-core worldbuilding engine over HTTP."
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 dependencies = [
     "fastapi",

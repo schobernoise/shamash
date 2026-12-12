@@ -32,3 +32,7 @@ The physics is grounded in Artifexian's spreadsheet *The WorldSmith 8.00*, adapt
 - [[development/shamash-server|The HTTP API]] of shamash-server
 - Each package's README: [core](https://codeberg.org/schobernoise/shamash/src/branch/main/core/README.md), [orogen](https://codeberg.org/schobernoise/shamash/src/branch/main/orogen/README.md), [server](https://codeberg.org/schobernoise/shamash/src/branch/main/server/README.md), [desktop](https://codeberg.org/schobernoise/shamash/src/branch/main/desktop/README.md)
 
+
+## Licence
+
+The text of these pages is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), shamash's code under the [GNU Affero General Public License, version 3 or later](https://codeberg.org/schobernoise/shamash/src/branch/main/LICENSE).

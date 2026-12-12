@@ -55,6 +55,7 @@ async function text(url: string): Promise<string> {
       <section class="sh-card prose" [innerHTML]="guide()"></section>
       <section class="sh-card prose">
         <span class="title sh-micro">Credits and licences</span>
+        <p>shamash, AGPL-3.0-or-later: <a href="LICENSE.txt" target="_blank" rel="noopener">licence</a></p>
         <div [innerHTML]="attribution()"></div>
         <h3>Fonts</h3>
         <ul>

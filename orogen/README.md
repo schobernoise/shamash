@@ -39,3 +39,7 @@ One verb per algorithm, `python -m orogen VERB PHASE OUT`. What each does is in 
   months where the real one is five, so this stays open
 - [ ] Climate: a North Atlantic Drift that reaches Norway, cloud-albedo
 - [x] Release to PyPI, since shamash-core depends on it (0.3.0, 2026-10-20)
+
+## Licence
+
+Copyright (C) 2026 Fabian Schober. Free software under the [GNU Affero General Public License, version 3 or later](LICENSE).

@@ -39,3 +39,7 @@ But the very thing you are seeking to do - describing a reality by natural laws 
 
 So you should use this tool as a basis to argue _why_ something is where, but not as a complete world-generation tool.
 
+
+## Licence
+
+Copyright (C) 2026 Fabian Schober. shamash is free software under the [GNU Affero General Public License, version 3 or later](LICENSE). The documentation in [docs/](docs) is under [CC BY-SA 4.0](docs/LICENSE).

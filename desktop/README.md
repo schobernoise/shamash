@@ -66,3 +66,7 @@ venv/Scripts/python -m pip install fastapi "uvicorn[standard]" "psycopg[binary]"
 The map (F5) opens the map projects under `SHAMASH_PROJECT_ROOT`, e.g. `export SHAMASH_PROJECT_ROOT=~/Dev/shamashtest` in `~/.local_bashrc`. Without it the page says so.
 
 Keys: F2 system · F3 datasheet · F4 project · F5 map · F9 dark/paper · F11 fullscreen · Ctrl+S save world.yml · Ctrl+Q quit. A project is a folder holding `world.yml`; open or start one on F4. In the map: Delete removes the selected feature, Esc restarts a drawing.
+
+## Licence
+
+Copyright (C) 2026 Fabian Schober. Free software under the [GNU Affero General Public License, version 3 or later](public/LICENSE.txt).

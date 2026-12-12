@@ -629,3 +629,7 @@ Finally, first working version finished, shamash.
     And its `uv pip install -r requirements.txt` now names `venv/bin/python`:
     uv looks for `.venv` or an activated env, so it failed unless `venv` was
     activated.
+
+## Licence
+
+Copyright (C) 2026 Fabian Schober. Free software under the [GNU Affero General Public License, version 3 or later](LICENSE).

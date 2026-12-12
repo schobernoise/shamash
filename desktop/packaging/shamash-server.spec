@@ -14,7 +14,7 @@ HIDDEN = [
     for package in ("uvicorn", "shamash", "shamash_server", "orogen", "naturedynamics")
     for module in collect_submodules(package)
 ]
-EXCLUDES = ["scipy", "matplotlib", "PIL", "PySide6", "tkinter"]
+EXCLUDES = ["scipy", "matplotlib", "PySide6", "tkinter"]
 
 
 

@@ -1,6 +1,6 @@
 {
   "name": "shamash-desktop",
-  "version": "0.4.5-rc.6",
+  "version": "0.4.6-rc.1",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "shamash's world builder: Electron around the Angular UI and shamash-server",
@@ -56,6 +56,18 @@
       "target": "AppImage",
       "category": "Science",
       "icon": "packaging/icon.png",
+      "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "packaging/icon.png",
+      "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.education",
+      "icon": "packaging/icon.png",
+      "identity": "-",
       "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
     }
   }

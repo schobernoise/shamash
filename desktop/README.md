@@ -33,13 +33,13 @@ Click an image for the full size.
 
 ## Building an executable
 
-On Linux with Docker:
+GitHub Actions builds the installers for Linux, Windows and macOS (`.github/workflows/build-desktop.yml`, on a build-only mirror) and uploads them to the tag's Codeberg release. The same script builds for the system it runs on, with Python 3.14 and Node 24:
 
 ```bash
-packaging/build-linux.sh   # release/shamash-desktop-<version>-x86_64.AppImage
+packaging/build.sh   # release/shamash-desktop-<version>-<arch>.{AppImage,exe,dmg}
 ```
 
-It builds in `ubuntu:22.04` (the AppImage runs on glibc 2.34+), freezes shamash-server with PyInstaller and packs it with the UI through electron-builder. Needs `../../naturedynamics` beside the monorepo, or `NATUREDYNAMICS=/path`. The app keeps its files (`config.yml`, Electron's cache) in `~/.config/shamash-desktop`.
+It freezes shamash-server with PyInstaller (naturedynamics from PyPI) and packs it with the UI through electron-builder. The app keeps its files (`config.yml`, Electron's cache) in `~/.config/shamash-desktop`.
 
 ## Running it
 

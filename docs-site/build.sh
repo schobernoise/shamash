@@ -13,7 +13,8 @@ if [[ $# -lt 1 || $# -gt 2 ]]; then
   echo "usage: $0 OUTPUT_DIRECTORY [BASE_PATH]" >&2
   exit 2
 fi
-output="$(realpath -m "$1")"
+mkdir -p "$1"
+output="$(cd "$1" && pwd)"
 base_path="${2:-}"
 
 if [[ ! -f "$QUARTZ/package-lock.json" ]]; then
@@ -56,7 +57,7 @@ grep -rhoE "$CDN_URL" "$output" --exclude-dir=cdn --include='*.html' --include='
   vendor "$url"
 done
 grep -rlE "$CDN_URL" "$output" --exclude-dir=cdn --include='*.html' --include='*.js' | while read -r file; do
-  sed -i -E "s#https://cdn\.jsdelivr\.net/npm/#$base_path/static/cdn/#g" "$file"
+  sed -i.bak -E "s#https://cdn\.jsdelivr\.net/npm/#$base_path/static/cdn/#g" "$file" && rm "$file.bak"
 done
 if grep -rlq 'cdn.jsdelivr.net\|fonts.googleapis.com\|unpkg.com' "$output" --exclude-dir=cdn --include='*.html' --include='*.js' --include='*.css'; then
   echo "pages still load from a CDN:" >&2

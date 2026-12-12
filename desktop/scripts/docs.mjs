@@ -8,5 +8,5 @@ const REPOSITORY = path.resolve(DESKTOP, "..");
 const OUT = path.join(DESKTOP, "public/docs");
 const ABOUT_GUIDE = "guides/general-guide.md";
 
-execFileSync(path.join(REPOSITORY, "docs-site/build.sh"), [OUT, "/docs"], { stdio: "inherit" });
+execFileSync("bash", [path.join(REPOSITORY, "docs-site/build.sh"), OUT, "/docs"], { stdio: "inherit" });
 copyFileSync(path.join(REPOSITORY, "docs", ABOUT_GUIDE), path.join(OUT, ABOUT_GUIDE));

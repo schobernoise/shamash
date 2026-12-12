@@ -1,5 +1,6 @@
 import type { FeatureLike } from "ol/Feature";
 import { LineString, MultiPolygon, Point, Polygon } from "ol/geom";
+import { asArray } from "ol/color";
 import { Circle, Fill, Stroke, Style, Text } from "ol/style";
 
 export interface Tokens {
@@ -120,11 +121,12 @@ export function generatedStyle(tokens: () => Tokens, layer: string) {
 
 const GOLDEN_ANGLE = 137.508;
 
-export function frameStyle(tokens: () => Tokens, colour: keyof Tokens) {
+export function frameStyle(tokens: () => Tokens, colour: keyof Tokens, filled = false) {
   return (feature: FeatureLike): Style => {
     const t = tokens();
     const plate = feature.get("PLATEID1");
-    const fill = colour === "tectonics" && typeof plate === "number" ? `hsla(${(plate * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : "rgba(0,0,0,0)";
+    const [r, g, b] = asArray(t[colour]);
+    const fill = colour === "tectonics" && typeof plate === "number" ? `hsla(${(plate * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : filled ? `rgba(${r}, ${g}, ${b}, 0.45)` : "rgba(0,0,0,0)";
     return new Style({ stroke: new Stroke({ color: t[colour], width: 1.2 }), fill: new Fill({ color: fill }) });
   };
 }

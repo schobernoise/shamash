@@ -250,7 +250,10 @@ class Painter(BaseModel):
 class View(BaseModel):
     """How φ draws a body's map, kept in its map.yml under view."""
 
-    ocean: bool = Field(description="Draw the ocean under the map where no raster covers it.")
+    ocean: bool | None = Field(None, description="Draw the ocean under the map where no raster covers it.")
+    merged: bool | None = Field(
+        None, description="Draw the continents of each moment as one mass, closed by 50 km."
+    )
 
 
 class SettingValues(BaseModel):

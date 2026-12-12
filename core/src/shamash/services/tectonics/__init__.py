@@ -13,6 +13,8 @@ _EXPORTS = {
     "TectonicsService": _SERVICE,
     "densify": _SERVICE,
     "frames": _SERVICE,
+    "merged_continents": _SERVICE,
+    "MERGE_DISTANCE_M": _SERVICE,
     "frames_folder": _SERVICE,
     "frame_times": _SERVICE,
     "reconstructed_duration": _SERVICE,

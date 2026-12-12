@@ -15,7 +15,7 @@ import { Info } from "./info";
     <div class="sheet paged" role="dialog" aria-label="Settings">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
       <h2>Settings</h2>
-      <h3 class="section sh-micro">Default values<sh-info docs="app/settings" text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h3>
+      <h3 class="section sh-micro">Default values<sh-info docs="user-interface/settings" text="Simulation defaults the server uses when it creates orbits and moons, saved in its config.yml." /></h3>
       @for (field of fields(); track field.name) {
         <label class="row" [shTip]="field.description">
           <span class="sh-micro">

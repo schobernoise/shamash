@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from shapely.geometry import Polygon, shape
+import shapely
+from shapely.geometry import Polygon, box, shape
 from shapely.ops import unary_union
 
 
@@ -23,6 +24,13 @@ def plates(path: Path) -> dict:
 def land(path: Path):
     features = json.loads(path.read_text(encoding="utf-8"))["features"]
     return unary_union([shape(f["geometry"]).buffer(0) for f in features])
+
+
+def merged_land(path: Path, distance: float):
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    polygons = shapely.get_parts([shape(f["geometry"]).buffer(0) for f in features])
+    grown = shapely.union_all(shapely.buffer(polygons, distance, quad_segs=4))
+    return grown.buffer(-distance, quad_segs=4).intersection(box(-180, -90, 180, 90))
 
 
 def present_land(phase: Path):

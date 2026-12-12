@@ -22,7 +22,7 @@ export interface BodyInfo {
   painter: "inkscape" | "photoshop";
   ocean: boolean;
   boiled: { surface_c: number; boiling_c: number; pressure_bar: number; critical: boolean; critical_c: number } | null;
-  view: { ocean: boolean };
+  view: View;
   drawn_land: boolean;
   layers: LayerInfo[];
 }
@@ -160,9 +160,14 @@ export async function readWells(project: string, body: string): Promise<Well[]> 
   return (await request<{ wells: Well[] }>(`${bodyUrl(project, body)}/wells`)).body.wells;
 }
 
-export async function writeView(project: string, body: string, view: { ocean: boolean }): Promise<void> {
+export interface View {
+  ocean: boolean;
+  merged: boolean;
+}
+
+export async function writeView(project: string, body: string, view: Partial<View>): Promise<void> {
   const init = { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(view) };
-  await request<{ ocean: boolean }>(`${bodyUrl(project, body)}/view`, init);
+  await request<Partial<View>>(`${bodyUrl(project, body)}/view`, init);
 }
 
 export async function writePainter(project: string, body: string, painter: string): Promise<void> {
@@ -179,8 +184,8 @@ export async function readFrames(project: string, body: string): Promise<Frames>
   return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
 }
 
-export function frameUrl(project: string, body: string, snapshot: string, time: number, layer: "plates" | "continents", version: number): string {
-  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?snapshot=${encodeURIComponent(snapshot)}&v=${version}`;
+export function frameUrl(project: string, body: string, snapshot: string, time: number, layer: "plates" | "continents", version: number, merged = false): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?snapshot=${encodeURIComponent(snapshot)}&v=${version}${merged ? "&merged=true" : ""}`;
 }
 
 

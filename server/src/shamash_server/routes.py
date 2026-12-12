@@ -1155,7 +1155,9 @@ async def choose_painter(project: str, body: str, given: srv.schemas.Painter) ->
 )
 async def set_view(project: str, body: str, given: srv.schemas.View) -> dict:
     """Write view to the body's map.yml; the project description gives it back."""
-    return await run_in_threadpool(srv.projects.set_view, project, body, given.ocean)
+    return await run_in_threadpool(
+        srv.projects.set_view, project, body, given.model_dump(exclude_none=True)
+    )
 
 
 @v1.put(
@@ -1202,8 +1204,18 @@ async def tectonic_frame(
     snapshot: str | None = Query(
         None, description="A snapshot as frames lists it, earth-4800000000; left out: the latest."
     ),
-) -> FileResponse:
+    merged: bool = Query(
+        False, description="The continents as one mass, closed by 50 km; continents only."
+    ),
+) -> Response:
     """The plates or continents of that moment as GeoJSON."""
+    if merged:
+        return Response(
+            await run_in_threadpool(
+                srv.projects.merged_frame, project, body, time, layer, snapshot
+            ),
+            media_type=_GEOJSON,
+        )
     return FileResponse(
         await run_in_threadpool(srv.projects.frame, project, body, time, layer, snapshot),
         media_type=_GEOJSON,

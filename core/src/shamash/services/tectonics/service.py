@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import math
 import shutil
@@ -10,6 +11,7 @@ import numpy
 import orogen.fitting
 import orogen.grid
 import orogen.motion
+import orogen.phase
 import orogen.plates
 import orogen.reconstruction
 
@@ -25,6 +27,8 @@ LAYERS = ("plates", "motion", "continents")
 
 
 TEMP = "temp"
+
+MERGE_DISTANCE_M = 50e3
 
 
 def moved(done: int, total: int) -> None:
@@ -99,6 +103,17 @@ def frames(directory: Path, body_id: str) -> dict:
         "preview": preview,
         "snapshots": listed[::-1],
     }
+
+
+def merged_continents(path: Path, radius_m: float) -> str:
+    return _merged(path, path.stat().st_mtime_ns, math.degrees(MERGE_DISTANCE_M / radius_m))
+
+
+@functools.lru_cache(maxsize=64)
+def _merged(path: Path, modified: int, distance: float) -> str:
+    land = orogen.phase.merged_land(path, distance)
+    features = [] if land.is_empty else [{"type": "Feature", "properties": {}, "geometry": land.__geo_interface__}]
+    return json.dumps({"type": "FeatureCollection", "features": features})
 
 
 def reconstructed_duration(folder: Path) -> float:

@@ -298,14 +298,14 @@ export class MapEditor {
     this.map.addLayer(layer);
   }
 
-  setFrame(urls: { plates: string; continents: string } | null): void {
+  setFrame(urls: { plates: string; continents: string; merged: boolean } | null): void {
     this.frame.forEach((layer) => this.map.removeLayer(layer));
     this.frame = [];
     if (!urls) return;
     for (const [url, colour] of [[urls.continents, "foundation"], [urls.plates, "tectonics"]] as const) {
       const layer = new VectorLayer({
         source: new VectorSource({ url, format: new GeoJSON({ dataProjection: this.geographic() }), wrapX: this.view === "equirectangular" }),
-        style: frameStyle(() => this.tokens, colour),
+        style: frameStyle(() => this.tokens, colour, urls.merged && colour === "foundation"),
         zIndex: 2,
       });
       this.frame.push(layer);

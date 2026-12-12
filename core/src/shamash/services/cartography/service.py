@@ -33,6 +33,7 @@ PROJECTIONS = (
 MANIFEST = "map.yml"
 WORLD_FILE = "world.yml"
 MANIFEST_WIDTH = 4096
+VIEW = {"ocean": True, "merged": False}
 EXPORT_SCRIPT = "export.sh"
 BUILD_SCRIPT = "build.sh"
 OLD_BUILD_SCRIPT = "setup.sh"
@@ -1195,11 +1196,11 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
     view = body.get("view", {})
     if (
         not isinstance(view, dict)
-        or set(view) - {"ocean"}
-        or not isinstance(view.get("ocean", True), bool)
+        or set(view) - set(VIEW)
+        or not all(isinstance(view.get(key, VIEW[key]), bool) for key in VIEW)
     ):
         raise sh.core.exceptions.MapProjectError(
-            str(path), "view takes ocean, true or false (got {!r})".format(view)
+            str(path), "view takes ocean and merged, true or false (got {!r})".format(view)
         )
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
@@ -1379,7 +1380,7 @@ def set_body_painter(directory: Path, body_id: str, painter: str) -> None:
     sh.logger.info("%s paints in %s now", body_id, painter)
 
 
-def set_body_view(directory: Path, body_id: str, ocean: bool) -> None:
+def set_body_view(directory: Path, body_id: str, view: dict) -> None:
     if body_id not in read_manifest(directory)["bodies"]:
         raise sh.core.exceptions.MapProjectError(
             str(directory),
@@ -1388,10 +1389,10 @@ def set_body_view(directory: Path, body_id: str, ocean: bool) -> None:
     path = manifest_path(directory, body_id)
     round_trip = _round_trip()
     body = round_trip.load(path.read_text(encoding="utf-8"))
-    body.setdefault("view", {})["ocean"] = ocean
+    body.setdefault("view", {}).update(view)
     checked_body(path, body_id, dict(body))
     _write_body(path, body_id, round_trip, body)
-    sh.logger.info("%s shows the ocean in its map: %s", body_id, ocean)
+    sh.logger.info("%s's map view: %s", body_id, view)
 
 
 def painting_path(directory: Path, body_id: str) -> Path:
@@ -1589,8 +1590,8 @@ def _check_objects(path: Path, body_id: str, recipes) -> None:
             refuse("{}.weights must be numbers".format(kind))
 
 
-def ocean_shown(entry: dict) -> bool:
-    return entry.get("view", {}).get("ocean", True)
+def view_of(entry: dict) -> dict:
+    return {**VIEW, **entry.get("view", {})}
 
 
 def has_ocean(body_id: str, entry: dict) -> bool:

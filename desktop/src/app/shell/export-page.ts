@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from "@angular
 import { DomSanitizer } from "@angular/platform-browser";
 import { formatSnapshotId } from "@src/lib/format";
 import { COLUMNS, buildRows, download, matrixCsv, matrixYaml } from "../lenses/matrix-rows";
-import { listProjects, readSnapshots, type Snapshots } from "../map/api";
+import { describeProject, listProjects, readSnapshots, type Snapshots } from "../map/api";
 import { mp4Offered, recordWebm, toMp4, videoFrames } from "../map/video";
 import { downloadBlob } from "@src/lib/graphic";
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "../phi/export-tabs";
@@ -32,7 +32,7 @@ const TABLE_HELP = {
     <div class="sh-page">
     <div class="sheet paged export-page" role="dialog" aria-label="Export">
       <button class="sh-cell close" aria-label="Close" (click)="sheets.open.set(null)">✕</button>
-      <h2>Export<sh-info text="Files to take elsewhere: the table of every value, and for one snapshot of a mapped body its QGIS project, painting files, Blender scenes and layer images." docs="app/export" /></h2>
+      <h2>Export<sh-info text="Files to take elsewhere: the table of every value, and for one snapshot of a mapped body its QGIS project, painting files, Blender scenes and layer images." docs="user-interface/export" /></h2>
       <div class="columns">
         <section class="formats">
           <h3 class="sh-micro">Table · {{ rowCount() }} values</h3>
@@ -51,7 +51,7 @@ const TABLE_HELP = {
             </div>
             @for (tab of tabs; track tab.kind) {
               <div class="format">
-                <span class="glyph" [innerHTML]="tab.glyph"></span><span class="name">{{ tab.name }}</span><sh-info [text]="help(tab.kind)" docs="app/export" />
+                <span class="glyph" [innerHTML]="tab.glyph"></span><span class="name">{{ tab.name }}</span><sh-info [text]="help(tab.kind)" docs="user-interface/export" />
                 <button class="sh-cell go" [attr.aria-label]="'Export ' + tab.name" [attr.aria-disabled]="!!refusal()" [shTip]="refusal() ?? 'Export ' + tab.name + ' of ' + shownSnapshot()" [innerHTML]="icon" (click)="refusal() || exportKind(tab.kind)"></button>
               </div>
             }
@@ -61,7 +61,7 @@ const TABLE_HELP = {
                 <button class="sh-cell" [attr.aria-pressed]="videoFormat() === 'webm'" (click)="videoFormat.set('webm')"><span class="sh-micro">webm</span></button>
                 <button class="sh-cell" [attr.aria-pressed]="videoFormat() === 'mp4'" [attr.aria-disabled]="!mp4()" [shTip]="mp4() ? 'H.264 through ffmpeg' : 'MP4 needs ffmpeg on the server'" (click)="mp4() && videoFormat.set('mp4')"><span class="sh-micro">mp4</span></button>
               </div>
-              <sh-info [text]="videoHelp()" docs="app/export" />
+              <sh-info [text]="videoHelp()" docs="user-interface/export" />
               <button class="sh-cell go" aria-label="Export Video" [attr.aria-disabled]="!!recording()" [shTip]="recording() ?? 'Record the reconstruction of ' + (body() ?? '')" [innerHTML]="icon" (click)="recording() || saveVideo()"></button>
             </div>
             @if (recording(); as r) { <p class="sh-micro progress">{{ r }}</p> }
@@ -157,7 +157,7 @@ export class ExportPage {
   protected readonly videoFormat = signal<"webm" | "mp4">("webm");
   protected readonly mp4 = signal(false);
   protected readonly recording = signal<string | null>(null);
-  protected readonly videoHelp = computed(() => `${this.body() ?? "The body"}'s reconstruction from its starting plates to its newest snapshot, one frame per step at 4 a second, 1920 × 960, equirectangular: plates, their continents and the star's age.`);
+  protected readonly videoHelp = computed(() => `${this.body() ?? "The body"}'s reconstruction from its starting plates to its newest snapshot, one frame per step at 4 a second, 1920 × 960, equirectangular: plates, their continents (merged when Merge continents is on in φ) and the star's age.`);
   private pending: { kind: ExportKind; body: string; before: number | null } | null = null;
 
   protected readonly bodyOptions = computed(() =>
@@ -246,8 +246,9 @@ export class ExportPage {
     if (!project || !body) return;
     this.recording.set("reading the frames…");
     try {
-      const frames = await videoFrames(project, body);
-      const webm = await recordWebm(project, body, frames, (done, total) => this.recording.set(`recording ${done}/${total}`));
+      const [frames, info] = await Promise.all([videoFrames(project, body), describeProject(project)]);
+      const merged = info.bodies.find((b) => b.id === body)?.view.merged ?? false;
+      const webm = await recordWebm(project, body, frames, merged, (done, total) => this.recording.set(`recording ${done}/${total}`));
       if (format === "mp4") this.recording.set("converting to MP4…");
       const video = format === "mp4" ? await toMp4(webm) : webm;
       const name = `${this.world.draft()?.world.name || "world"}-${body}-reconstruction.${format}`.replace(/[^\w.-]+/g, "_");

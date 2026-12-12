@@ -148,6 +148,7 @@ const VIEW_ICONS: Record<ViewName, string> = {
 const OCEAN_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 7c2-2 4 2 6 0s4-2 6 0 2 1 3 0M1.5 11.5c2-2 4 2 6 0s4-2 6 0 2 1 3 0" /></svg>';
 
 const TIMELINE_ICONS = {
+  merge: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5c-1.5-3 1-6.5 4.5-6 1.8.3 2.6 1.6 3.4 2.4 1 .9 3.4.6 4 2.6.8 2.6-1.4 5.7-4.4 5.9-2.4.2-3.3-1.2-4.6-1.7-1.5-.5-2.2-1-2.9-3.2z" /></svg>',
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
 };
 
@@ -302,6 +303,9 @@ const WELL_ICONS = {
           <div class="timeline snapshots" [inert]="jobs.locked()">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
             <button class="sh-button marker" [shTip]="'Plan ' + id(nextSnapshot())" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
+            <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
+              <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
+            </div>
             <div class="track">
               @for (seg of segments(); track seg.snapshot) {
                 <span class="band" [class.applied]="seg.applied" [style.left.%]="seg.start" [style.width.%]="seg.end - seg.start"></span>
@@ -388,13 +392,13 @@ const WELL_ICONS = {
         <div class="head">
           @if (statePill(); as pill) { <span class="state-pill" [class]="'state-pill ' + pill" [shTip]="layerState()?.reason">{{ pill }}</span> }
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
-          <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" docs="app/previews" /> }</h1>
+          <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" docs="concepts/previews" /> }</h1>
         </div>
 
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
-            <span class="title sh-micro">Snapshots · {{ frames().snapshots.length }}<sh-info [text]="snapshotsHelp()" docs="app/timeline" /></span>
+            <span class="title sh-micro">Snapshots · {{ frames().snapshots.length }}<sh-info [text]="snapshotsHelp()" docs="concepts/snapshots" /></span>
             <ul class="list">
               @for (p of frames().snapshots; track p.snapshot) {
                 <li><span>{{ id(p.snapshot) }}{{ p.snapshot === frames().snapshot ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.snapshot === frames().snapshot && frames().snapshots.length > 1) {<button class="remove-listed" [shTip]="'Remove ' + p.snapshot" [attr.aria-label]="'Remove ' + p.snapshot" [disabled]="busy()" (click)="removingSnapshot.set('card')">×</button>}</span></li>
@@ -409,7 +413,7 @@ const WELL_ICONS = {
             }
           </section>
           <section class="sh-card">
-            <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" docs="app/wells" /></span>
+            <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" docs="user-interface/wells" /></span>
             <div class="sh-grid wells" role="group" aria-label="Convection wells">
               <button class="sh-cell" [attr.aria-pressed]="showWells()" [attr.aria-label]="(showWells() ? 'hide' : 'show') + ' on the map'" [shTip]="(showWells() ? 'hide' : 'show') + ' on the map'" [innerHTML]="WELL_ICONS.eye" (click)="toggleWells()"></button>
               <button class="sh-cell" aria-label="+ upwelling" shTip="+ upwelling" [disabled]="laterSnapshots()" [innerHTML]="WELL_ICONS.up" (click)="addWell('up')"></button>
@@ -503,7 +507,10 @@ const WELL_ICONS = {
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
     .bottombar > .sh-grid { background: var(--surface-raised); }
-    .marker, .play { box-shadow: var(--shadow-raise); }
+    .marker, .play, .merge { box-shadow: var(--shadow-raise); }
+    .merge { align-self: center; background: var(--surface-raised); }
+    .merge .sh-cell { min-width: 34px; }
+    .merge ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
     .build .sh-cell.due:not(:disabled) { background: var(--accent); color: var(--on-accent); }
     .bottombar .sh-cell { min-width: 40px; padding: 0 9px; font: 600 11px var(--font-ui); }
     .views .sh-cell, .lens { min-width: 34px; }
@@ -536,7 +543,7 @@ const WELL_ICONS = {
     .remove-mark:hover { color: var(--bad); }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
-    .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
+    .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
     .snap-group { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
     .snap-group:hover { --leave-delay: 0ms; }
@@ -594,7 +601,7 @@ const WELL_ICONS = {
       .bottombar > * { flex: none; }
       :host ::ng-deep .sh-scale { bottom: 12px; }
       .cursor { bottom: 12px; }
-      .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
+      .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
       .timeline.snapshots .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
     }
     .build ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -771,6 +778,7 @@ export class PhiPage {
     return project?.bodies.find((b) => b.id === this.bodyParam()) ?? project?.bodies.find((b) => b.id === project.planet) ?? null;
   });
   protected readonly ocean = linkedSignal(() => this.body()?.view.ocean ?? true);
+  protected readonly merged = linkedSignal(() => this.body()?.view.merged ?? false);
   protected readonly layer = computed(() => {
     const id = stackIdOf(this.layerParam());
     return STACK.some((s) => s.id === id) ? id : "tectonics";
@@ -1051,6 +1059,7 @@ export class PhiPage {
     });
     effect(() => {
       const [project, body, slot, tectonic, ready] = [this.project(), this.body(), this.slot(), this.layer() === "tectonics", this.ready()];
+      this.merged();
       if (!ready || !project || !body) return;
       untracked(() => this.editor?.setFrame(tectonic && slot ? this.frameOf(project.name, body.id, slot) : null));
     });
@@ -1094,6 +1103,13 @@ export class PhiPage {
     if (!project || !body) return;
     this.ocean.set(!this.ocean());
     this.run(writeView(project.name, body.id, { ocean: this.ocean() }));
+  }
+
+  protected toggleMerged(): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.merged.set(!this.merged());
+    this.run(writeView(project.name, body.id, { merged: this.merged() }));
   }
 
   protected toggle(lens: LayerInfo): void {
@@ -1405,7 +1421,8 @@ export class PhiPage {
   private frameOf(project: string, body: string, slot: { snapshot: string; time: number }) {
     return {
       plates: frameUrl(project, body, slot.snapshot, slot.time, "plates", this.framesVersion()),
-      continents: frameUrl(project, body, slot.snapshot, slot.time, "continents", this.framesVersion()),
+      continents: frameUrl(project, body, slot.snapshot, slot.time, "continents", this.framesVersion(), this.merged()),
+      merged: this.merged(),
     };
   }
 

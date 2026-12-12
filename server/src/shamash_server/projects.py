@@ -345,7 +345,7 @@ def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
                     if sh.services.cartography.stored_ocean(body_id, entry)
                     else None
                 ),
-                "view": {"ocean": sh.services.cartography.ocean_shown(entry)},
+                "view": sh.services.cartography.view_of(entry),
                 "drawn_land": sh.services.terrain.holds_continents(directory, body_id),
                 "layers": [
                     _layer_summary(directory, layer)
@@ -575,11 +575,11 @@ def set_painter(name: str, body_id: str, painter: str) -> str:
     return painter
 
 
-def set_view(name: str, body_id: str, ocean: bool) -> dict:
+def set_view(name: str, body_id: str, view: dict) -> dict:
     directory, _ = _body(name, body_id)
     with _writes:
-        sh.services.cartography.set_body_view(directory, body_id, ocean)
-    return {"ocean": ocean}
+        sh.services.cartography.set_body_view(directory, body_id, view)
+    return view
 
 
 def frames(name: str, body_id: str) -> Dict[str, Any]:
@@ -606,6 +606,18 @@ def frame(
             "frame",
         )
     return path
+
+
+def merged_frame(
+    name: str, body_id: str, time: int, layer: str, snapshot: str | None = None
+) -> str:
+    path = frame(name, body_id, time, layer, snapshot)
+    if layer != "continents":
+        raise srv.errors.LayerNotFoundError(name, body_id, "merged " + layer, "frame")
+    directory, _ = _body(name, body_id)
+    with _project_world(directory):
+        radius = sh.god.summons(body_id).radius
+    return sh.services.tectonics.merged_continents(path, radius)
 
 
 def remove_snapshot(name: str, body_id: str, snapshot: str) -> Dict[str, Any]:

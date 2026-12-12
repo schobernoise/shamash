@@ -111,7 +111,7 @@ export function videoLabel(body: string, years: number): string {
   return `${body} · ${formatNumber(years / 1e9, 5)} Ga`;
 }
 
-export async function recordWebm(project: string, body: string, frames: VideoFrame[], progress: (done: number, total: number) => void): Promise<Blob> {
+export async function recordWebm(project: string, body: string, frames: VideoFrame[], merged: boolean, progress: (done: number, total: number) => void): Promise<Blob> {
   if (!frames.length) throw new Error(`${body} has no reconstruction to record`);
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [WIDTH, HEIGHT];
@@ -124,7 +124,7 @@ export async function recordWebm(project: string, body: string, frames: VideoFra
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
-  const load = (frame: VideoFrame, layer: "plates" | "continents") => request<Collection>(frameUrl(project, body, frame.snapshot, frame.time, layer, 0)).then(
+  const load = (frame: VideoFrame, layer: "plates" | "continents") => request<Collection>(frameUrl(project, body, frame.snapshot, frame.time, layer, 0, merged && layer === "continents")).then(
       ({ body }) => body,
       (): Collection => ({ features: [] }),
     );

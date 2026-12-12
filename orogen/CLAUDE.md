@@ -1946,3 +1946,5 @@ Functions:
 - `drawn_world()`: Where plates are drawn: shamash-core holds them within the polar limit.
 - `without_slivers()`: The drawing, (plate_id, name, shape, fids) tuples, with the slivers along its shared edges resolved, and how much of the surface that moved: (drawn, overlap, gap). An overlap sliver stays with the plate of lower id; a gap sliver joins the neighbour it shares the longest border with. Anything larger is left as drawn.
 - `drawing_problems()`: Every noticeable overlap and gap between the drawn plates, largest first, located and naming the plates' ids and QGIS fids.
+
+**`phase.merged_land(path, distance)`** (2026-12-12, for shamash's Merge continents): a continents GeoJSON as one geometry, closed by `distance` degrees (each polygon grown on its own, unioned, shrunk), clipped to the globe. Display only; nothing here reads it.

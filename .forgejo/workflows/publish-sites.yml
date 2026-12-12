@@ -1,0 +1,40 @@
+name: Publish the website and the docs
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: docker
+    container:
+      image: node:24
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rsync and ssh
+        run: apt-get update && apt-get install -y --no-install-recommends rsync openssh-client
+
+      - name: Build
+        run: |
+          site/build.sh build/site
+          docs-site/build.sh build/docs
+
+      - name: Trust the host and load the key
+        env:
+          SITE_SSH_KEY: ${{ secrets.SITE_SSH_KEY }}
+          SITE_KNOWN_HOSTS: ${{ secrets.SITE_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SITE_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SITE_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Upload
+        env:
+          TARGET: ${{ secrets.SITE_USER }}@${{ secrets.SITE_HOST }}:${{ secrets.SITE_PATH }}
+        run: |
+          rsync -a --delete --exclude=/docs/ build/site/ "$TARGET/"
+          rsync -a --delete build/docs/ "$TARGET/docs/"

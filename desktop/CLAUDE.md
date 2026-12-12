@@ -79,6 +79,8 @@ Round 3 (2026-11-21 to 11-24, from the annotated R5 PDF and a UX page in the int
 
 **v0.4.4-rc.3, planet presets (2026-12-11; questions 100–112 in Obsidian "2026-12-10 shamash 0.4.4").** The welcome screen shows five preset cards (`state/presets.ts` `PRESETS`: key, name and the approved line; image `public/presets/<key>.webp`, rendered by core's `scripts/preset_previews.py`) above Recent; `.welcome` is 820 px wide, Recent stays at 520 px. A card calls `ProjectState.createFrom(preset)`, which stashes the key in sessionStorage (`PRESET`; it survives the reload of `create()`), and the New project sheet's title reads "New project · <name>". `createWorld` sends `preset` and clears the stash. With a preset, the sheet's Go then starts Generate plates and, when it succeeds, a full build (answer 80a), chained through `JobState.start(..., then)` (`follow` calls `then` only on success). Without a preset a new project is a generated planet with the seed world's settings and no sample data (answer 107), and nothing is built.
 
+**v0.4.5-rc.6, publishing (2026-12-12).** No app change: a `desktop-v*` tag now also publishes the website and the docs (root CLAUDE.md, *Publishing the sites*).
+
 **v0.4.5-rc.5, the website (2026-12-12).** No app change: the monorepo's `site/` is the website (root CLAUDE.md, *The website*), built from `public/`'s logo, favicons and fonts.
 
 **v0.4.5-rc.4, the licence (2026-12-12).** `public/LICENSE.txt` is the AGPL text (root CLAUDE.md, *Licence*); About's "Credits and licences" opens with "shamash, AGPL-3.0-or-later" linking it.

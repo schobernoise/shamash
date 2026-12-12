@@ -31,6 +31,7 @@ cp "$REPOSITORY/desktop/public/favicon.png" "$QUARTZ/quartz/static/icon.png"
 
 (cd "$QUARTZ" && npx quartz build --directory "$REPOSITORY/docs" --output "$output")
 cp "$REPOSITORY/site/robots.txt" "$output/robots.txt"
+cp "$REPOSITORY/docs-site/.htaccess" "$output/.htaccess"
 
 vendor() {
   local url="$1" spec file package directory

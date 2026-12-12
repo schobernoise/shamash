@@ -1,9 +1,12 @@
 FROM node:24-slim AS web
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /desktop
 COPY desktop/package.json desktop/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY desktop ./
 COPY docs /docs
+COPY docs-site /docs-site
 RUN npm run build
 
 FROM python:3.12-slim AS build

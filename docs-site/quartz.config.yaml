@@ -20,3 +20,5 @@ plugins:
     options:
       links:
         Codeberg: https://codeberg.org/schobernoise/shamash
+  - source: "@quartz-community/note-properties"
+    enabled: false

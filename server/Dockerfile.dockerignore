@@ -1,6 +1,7 @@
 *
 !desktop
 !docs
+!docs-site
 docs/.obsidian
 !server/pyproject.toml
 !server/README.md
@@ -10,3 +11,4 @@ desktop/dist
 desktop/.angular
 desktop/release
 desktop/packaging
+desktop/public/docs

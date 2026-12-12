@@ -2,18 +2,19 @@
 set -euo pipefail
 
 readonly QUARTZ_TAG=v5.5.0
-readonly KATEX_VERSION=0.16.47
 readonly HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPOSITORY="$(dirname "$HERE")"
 readonly CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/shamash"
 readonly QUARTZ="$CACHE/quartz-$QUARTZ_TAG"
-readonly KATEX="$CACHE/katex-$KATEX_VERSION"
+readonly PACKAGES="$CACHE/npm"
+readonly CDN_URL='https://cdn\.jsdelivr\.net/npm/[^"'"'"' )]*'
 
-if [[ $# -ne 1 ]]; then
-  echo "usage: $0 OUTPUT_DIRECTORY" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: $0 OUTPUT_DIRECTORY [BASE_PATH]" >&2
   exit 2
 fi
 output="$(realpath -m "$1")"
+base_path="${2:-}"
 
 if [[ ! -f "$QUARTZ/package-lock.json" ]]; then
   rm -rf "$QUARTZ"
@@ -22,12 +23,7 @@ fi
 if [[ ! -d "$QUARTZ/node_modules" ]]; then
   (cd "$QUARTZ" && npm ci --no-audit --no-fund --loglevel=error)
 fi
-if [[ ! -f "$KATEX/dist/katex.min.css" ]]; then
-  rm -rf "$KATEX" && mkdir -p "$KATEX"
-  (cd "$KATEX" && npm pack --silent "katex@$KATEX_VERSION" >/dev/null && tar xzf "katex-$KATEX_VERSION.tgz" --strip-components=1 && rm "katex-$KATEX_VERSION.tgz")
-fi
-
-cp "$HERE/quartz.config.yaml" "$QUARTZ/quartz.config.yaml"
+sed "s|^  baseUrl: \(.*\)$|  baseUrl: \1$base_path|" "$HERE/quartz.config.yaml" > "$QUARTZ/quartz.config.yaml"
 node "$REPOSITORY/desktop/scripts/tokens.mjs" --docs "$QUARTZ/quartz/styles/tokens.scss"
 cp "$HERE/custom.scss" "$QUARTZ/quartz/styles/custom.scss"
 rm -rf "$QUARTZ/quartz/static/fonts" && cp -r "$REPOSITORY/desktop/public/fonts" "$QUARTZ/quartz/static/fonts"
@@ -35,16 +31,34 @@ cp "$REPOSITORY/desktop/public/favicon.png" "$QUARTZ/quartz/static/icon.png"
 
 (cd "$QUARTZ" && npx quartz build --directory "$REPOSITORY/docs" --output "$output")
 
-mkdir -p "$output/static/katex/contrib"
-cp -r "$KATEX/dist/katex.min.css" "$KATEX/dist/fonts" "$output/static/katex/"
-cp "$KATEX/dist/contrib/copy-tex.min.js" "$output/static/katex/contrib/"
-find "$output" -name '*.html' -print0 | while IFS= read -r -d '' page; do
-  depth="$(realpath --relative-to="$(dirname "$page")" "$output")"
-  sed -i "s|https://cdn.jsdelivr.net/npm/katex@[0-9.]*/dist/|$depth/static/katex/|g" "$page"
+vendor() {
+  local url="$1" spec file package directory
+  spec="${url#https://cdn.jsdelivr.net/npm/}"
+  file="${spec#*/}"
+  package="$PACKAGES/${spec%%/*}"
+  if [[ ! -d "$package" ]]; then
+    mkdir -p "$package"
+    (cd "$package" && npm pack --silent "${spec%%/*}" >/dev/null && tar xzf ./*.tgz --strip-components=1 && rm ./*.tgz)
+  fi
+  [[ -f "$package/$file" ]] || { echo "$url: no $file in the npm package" >&2; exit 1; }
+  directory="$output/static/cdn/${spec%%/*}/$(dirname "$file")"
+  mkdir -p "$directory"
+  if [[ "$file" == *.css ]] || grep -q 'from *"\./\|import("\./' "$package/$file"; then
+    cp -r "$package/$(dirname "$file")/." "$directory/"
+  else
+    cp "$package/$file" "$directory/"
+  fi
+}
+
+grep -rhoE "$CDN_URL" "$output" --exclude-dir=cdn --include='*.html' --include='*.js' | sort -u | while read -r url; do
+  vendor "$url"
 done
-if grep -rlq 'cdn.jsdelivr.net\|fonts.googleapis.com' "$output" --include='*.html'; then
+grep -rlE "$CDN_URL" "$output" --exclude-dir=cdn --include='*.html' --include='*.js' | while read -r file; do
+  sed -i -E "s#https://cdn\.jsdelivr\.net/npm/#$base_path/static/cdn/#g" "$file"
+done
+if grep -rlq 'cdn.jsdelivr.net\|fonts.googleapis.com\|unpkg.com' "$output" --exclude-dir=cdn --include='*.html' --include='*.js' --include='*.css'; then
   echo "pages still load from a CDN:" >&2
-  grep -rl 'cdn.jsdelivr.net\|fonts.googleapis.com' "$output" --include='*.html' | head >&2
+  grep -rl 'cdn.jsdelivr.net\|fonts.googleapis.com\|unpkg.com' "$output" --exclude-dir=cdn --include='*.html' --include='*.js' --include='*.css' | head >&2
   exit 1
 fi
 echo "docs built into $output"

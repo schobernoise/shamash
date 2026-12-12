@@ -35,6 +35,7 @@ jobs:
       - name: Upload
         env:
           TARGET: ${{ secrets.SITE_USER }}@${{ secrets.SITE_HOST }}:${{ secrets.SITE_PATH }}
+          RSYNC_RSH: ssh -p ${{ secrets.SITE_PORT }}
         run: |
           rsync -a --delete --exclude=/docs/ build/site/ "$TARGET/"
           rsync -a --delete build/docs/ "$TARGET/docs/"

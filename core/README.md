@@ -157,6 +157,22 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.13.0
+
+- [x] Drawings read in longitude/latitude only and checked; Map Import of
+  land, plates and continents from GeoPackage or GeoJSON, and of a texture
+  image
+- [x] Plates fitted to drawn continents; the reverse run, a drawing at the
+  end of its snapshot; merged continents per frame
+- [x] The greenhouse effect levels off (CO2 and methane optical depths from
+  naturedynamics 1.9); oceans boil off above water's boiling or critical
+  point
+- [x] Planet presets (`map init --preset`) and the Earth template
+  (`map init --template earth`); an imported DEM is kept
+- [x] The property pages read from the monorepo's `docs/` vault
+- [x] Licensed AGPL-3.0-or-later; 2026.12.0 and earlier stay MIT
+- [x] Needs naturedynamics 1.10 and shamash-orogen 0.9.0
+
 ### 2026.12.0
 
 - [x] Snapshots replace variants: a body's tectonics in snapshots named by

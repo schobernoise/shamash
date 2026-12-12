@@ -7,6 +7,7 @@ RUN npm ci --ignore-scripts
 COPY desktop ./
 COPY docs /docs
 COPY docs-site /docs-site
+COPY site/robots.txt /site/robots.txt
 RUN npm run build
 
 FROM python:3.12-slim AS build

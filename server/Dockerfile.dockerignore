@@ -2,6 +2,7 @@
 !desktop
 !docs
 !docs-site
+!site/robots.txt
 docs/.obsidian
 !server/pyproject.toml
 !server/README.md

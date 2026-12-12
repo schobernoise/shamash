@@ -30,6 +30,7 @@ rm -rf "$QUARTZ/quartz/static/fonts" && cp -r "$REPOSITORY/desktop/public/fonts"
 cp "$REPOSITORY/desktop/public/favicon.png" "$QUARTZ/quartz/static/icon.png"
 
 (cd "$QUARTZ" && npx quartz build --directory "$REPOSITORY/docs" --output "$output")
+cp "$REPOSITORY/site/robots.txt" "$output/robots.txt"
 
 vendor() {
   local url="$1" spec file package directory

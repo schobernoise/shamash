@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly PUBLIC="$(dirname "$HERE")/desktop/public"
+
+if [[ $# -ne 1 ]]; then
+  echo "usage: $0 OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+output="$(realpath -m "$1")"
+
+mkdir -p "$output/fonts"
+cp -r "$HERE/index.html" "$HERE/style.css" "$HERE/robots.txt" "$HERE/screenshots" "$output/"
+cp "$PUBLIC/logo.png" "$PUBLIC/favicon-16.png" "$PUBLIC/favicon-32.png" "$PUBLIC/apple-touch-icon.png" "$output/"
+cp "$PUBLIC"/fonts/{SpaceGrotesk-Light,SpaceGrotesk-Regular,SpaceGrotesk-Medium,plex-mono-400}.woff2 "$PUBLIC"/fonts/LICENSE-{SpaceGrotesk,IBMPlex}.txt "$output/fonts/"
+echo "site built into $output"

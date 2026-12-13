@@ -12,6 +12,9 @@ output="$(realpath -m "$1")"
 
 mkdir -p "$output/fonts"
 cp -r "$HERE/index.html" "$HERE/style.css" "$HERE/logo-night.png" "$HERE/robots.txt" "$HERE/screenshots" "$output/"
+style_hash="$(sha256sum "$HERE/style.css" | cut -c1-8)"
+sed -i "s|href=\"style.css\"|href=\"style.css?v=$style_hash\"|" "$output/index.html"
+grep -q "style.css?v=$style_hash" "$output/index.html" || { echo "index.html does not link style.css" >&2; exit 1; }
 cp "$PUBLIC/logo.png" "$PUBLIC/favicon-16.png" "$PUBLIC/favicon-32.png" "$PUBLIC/apple-touch-icon.png" "$output/"
 cp "$PUBLIC"/fonts/{SpaceGrotesk-Light,SpaceGrotesk-Regular,SpaceGrotesk-Medium,plex-mono-400}.woff2 "$PUBLIC"/fonts/LICENSE-{SpaceGrotesk,IBMPlex}.txt "$output/fonts/"
 echo "site built into $output"

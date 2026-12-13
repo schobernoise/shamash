@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>shamash · physically accurate worldbuilding</title>
-<meta name="description" content="Describe a star, its planets and their moons with real quantities. shamash computes what follows from them and grows each planet's plates, mountains, climate and rivers into maps.">
-<meta property="og:title" content="shamash · physically accurate worldbuilding">
-<meta property="og:description" content="Describe a star, its planets and their moons with real quantities, and grow each planet into maps.">
-<meta property="og:image" content="https://shamash-worldbuilding.net/screenshots/phi-texture-dark.webp">
+<title>shamash · physically accurate stellar modelling</title>
+<meta name="description" content="Shamash is an open source stellar modelling engine and interface. It can be used for research, worldbuilding and education in the planetary sciences.">
+<meta property="og:title" content="shamash · physically accurate stellar modelling">
+<meta property="og:description" content="An open source stellar modelling engine and interface for research, worldbuilding and education in the planetary sciences.">
+<meta property="og:image" content="https://shamash-worldbuilding.net/screenshots/sigma-sol-day.webp">
 <meta property="og:url" content="https://shamash-worldbuilding.net/">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -17,9 +18,8 @@
 <body>
 
 <header class="wrap top">
-<a href="#top" aria-label="shamash, top of the page"><img src="logo.png" alt="shamash" width="1705" height="870"></a>
+<a href="#top" aria-label="shamash, top of the page"><img class="day" src="logo.png" alt="shamash" width="1705" height="870"><img class="night" src="logo-night.png" alt="shamash" width="1705" height="870"></a>
 <nav aria-label="Main">
-<a href="#how">How it works</a>
 <a href="https://docs.shamash-worldbuilding.net">Documentation</a>
 <a href="https://codeberg.org/schobernoise/shamash/releases">Download</a>
 </nav>
@@ -27,116 +27,136 @@
 
 <main>
 <section id="top" class="wrap centred hero">
-<img class="logo" src="logo.png" alt="shamash logo" width="1705" height="870">
-<h1>Physically accurate worldbuilding.</h1>
-<p class="lead">Describe a star, its planets and their moons with real quantities. shamash computes what follows from them and grows each planet's plates, mountains, climate and rivers into maps you can open in QGIS, Blender or Inkscape.</p>
-<div class="buttons">
-<a class="button primary" href="https://codeberg.org/schobernoise/shamash/releases">
-<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
-Download
-</a>
-<a class="button" href="https://docs.shamash-worldbuilding.net">
-<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>
-Documentation
-</a>
-</div>
-<p class="mono">Free and open source · Linux · macOS · Windows</p>
+<img class="logo day" src="logo.png" alt="shamash logo" width="1705" height="870">
+<img class="logo night" src="logo-night.png" alt="shamash logo" width="1705" height="870">
+<h1>Physically accurate stellar modelling.</h1>
+<p class="lead">Shamash is an open source stellar modelling engine and interface. It can be used for research, worldbuilding and education in the planetary sciences.</p>
 <figure>
-<img src="screenshots/phi-texture-dark.webp" alt="Earth's texture map in shamash, with the layer stack on the left and the texture settings on the right" width="1600" height="1000">
-<figcaption class="mono">Earth's surface, built from the Earth template: plates, terrain, climate and texture.</figcaption>
+<a class="day" href="screenshots/sigma-sol-day.webp"><img src="screenshots/sigma-sol-day.webp" alt="Σ showing Sol: the star drawing with its handles for mass and age, and its values on the right" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sigma-sol-night.webp"><img src="screenshots/sigma-sol-night.webp" alt="Σ showing Sol: the star drawing with its handles for mass and age, and its values on the right" width="1600" height="1000" loading="lazy"></a>
 </figure>
 </section>
 
-<section class="wrap block" aria-labelledby="about-title">
-<div class="centred about-head">
-<h2 id="about-title">About</h2>
-<p class="lead">For worldbuilders who want their worlds to hold up when someone checks the numbers: writers, game masters, game designers and the scientifically curious.</p>
-</div>
-<ul class="cards">
-<li><h3>Worlds from physics</h3><p>Set a star's mass and age, a planet's mass, density and orbit. shamash computes the rest, from gravity and temperature to seasons, tides and the magnetosphere, and names the source of every formula.</p></li>
-<li><h3>Plate tectonics through time</h3><p>Generate plates or draw your own, then move them through the planet's history in snapshots. Place convection wells, scrub the timeline, merge continents.</p></li>
-<li><h3>Terrain, climate, water</h3><p>Mountain ranges grow from uplift and erode. Climate gives Köppen classes, hydrology traces rivers and lakes, and deserts, roads and cities follow.</p></li>
-<li><h3>Lenses</h3><p>See the solar system, the galaxy and the Local Group, or one body's seasons, tides and plant colour.</p></li>
-<li><h3>Into your tools</h3><p>Export a snapshot to QGIS, Blender, Inkscape, Photoshop or PNG, or record the plates as a video.</p></li>
-<li><h3>Start from Earth</h3><p>Begin with the Earth template, a planet preset, or your own land as GeoPackage or GeoJSON.</p></li>
+<section class="wrap feature" aria-labelledby="physical">
+<h2 id="physical">Physical model (<span class="symbol">Σ</span>, parametric view)</h2>
+<ul class="points">
+<li>Stars, planets and moons are described by physical quantities.</li>
+<li>Star mass and age, planet mass, density and orbit, and axial tilt serve as inputs.</li>
+<li>Gravity, temperature, seasons, tides and magnetosphere are derived from these inputs and are recalculated when an input is changed.</li>
+<li>The model is divided in descriptive and dependent (computed) variables.</li>
+</ul>
+<aside class="note">The model was originally adapted from <a href="https://www.artifexian.com/">Artifexian</a>.</aside>
+<ul class="shots">
+<li>
+<a class="day" href="screenshots/sigma-earth-day.webp"><img src="screenshots/sigma-earth-day.webp" alt="Σ showing Earth: the planet drawing with handles for mass, density and axial tilt" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sigma-earth-night.webp"><img src="screenshots/sigma-earth-night.webp" alt="Σ showing Earth: the planet drawing with handles for mass, density and axial tilt" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/sigma-atmosphere-day.webp"><img src="screenshots/sigma-atmosphere-day.webp" alt="Σ showing Earth's atmosphere: its composition and pressure" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sigma-atmosphere-night.webp"><img src="screenshots/sigma-atmosphere-night.webp" alt="Σ showing Earth's atmosphere: its composition and pressure" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/sigma-magnetosphere-day.webp"><img src="screenshots/sigma-magnetosphere-day.webp" alt="Σ showing Earth's magnetosphere: the dipole, its field lines and the magnetopause" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sigma-magnetosphere-night.webp"><img src="screenshots/sigma-magnetosphere-night.webp" alt="Σ showing Earth's magnetosphere: the dipole, its field lines and the magnetopause" width="1600" height="1000" loading="lazy"></a>
+</li>
 </ul>
 </section>
 
-<section id="how" class="wrap centred block" aria-labelledby="how-title">
-<h2 id="how-title">How it works</h2>
-<p class="lead">Three steps, two views. The app has a view for the numbers, Σ, and one for the maps, φ. You switch between them in the top right corner.</p>
-</section>
-
-<section class="wrap step" aria-labelledby="sigma-title">
-<div class="centred heading">
-<span class="eyebrow">01 · Describe the system</span>
-<h3 id="sigma-title" class="step">Parametric view - <span class="symbol">Σ</span></h3>
-</div>
-<div class="row">
-<div class="text">
-<p>Every star, planet and moon is a drawing with handles. Drag Earth's mass or axial tilt and its gravity, temperature, seasons and tides follow at once.</p>
-<p>Each value has a small ⓘ that opens its page in the documentation: what it means, the formula and the paper it comes from.</p>
-<p>Lenses show the same world at other scales: the orbits of the solar system, the star's place in its galaxy, the seasons of one planet, the tides one moon raises.</p>
-</div>
-<figure>
-<img class="shot" src="screenshots/sigma-earth-light.webp" alt="Σ showing Earth: the planet drawing with handles for mass, density and axial tilt, and its values on the right" width="1600" height="1000" loading="lazy">
-<figcaption class="mono">Earth in Σ.</figcaption>
-</figure>
-</div>
-<ul class="lenses">
-<li><img src="screenshots/lens-system-light.webp" alt="The Solar system lens: Sol, its planets, the habitable zone and the frost line" width="1600" height="1000" loading="lazy"><span class="mono">Solar system lens</span></li>
-<li><img src="screenshots/sigma-seasons-light.webp" alt="The Seasons lens: sunlight by latitude over Earth's year" width="1600" height="1000" loading="lazy"><span class="mono">Seasons lens</span></li>
-<li><img src="screenshots/sigma-tides-light.webp" alt="The Tides lens of the Moon" width="1600" height="1000" loading="lazy"><span class="mono">Tides lens</span></li>
+<section class="wrap feature" aria-labelledby="views">
+<h2 id="views">Views</h2>
+<ul class="points">
+<li>The solar system is displayed together with its habitable zone and frost line.</li>
+<li>The star's position within its galaxy and the Local Group is shown.</li>
+<li>The seasonal cycle of a single planet is visualised.</li>
+<li>The tides of a single moon are visualised.</li>
+<li>The probable plant colour of a single body is estimated.</li>
+</ul>
+<ul class="shots">
+<li>
+<a class="day" href="screenshots/lens-system-day.webp"><img src="screenshots/lens-system-day.webp" alt="The Solar system lens: Sol, its planets, the habitable zone and the frost line" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/lens-system-night.webp"><img src="screenshots/lens-system-night.webp" alt="The Solar system lens: Sol, its planets, the habitable zone and the frost line" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/lens-galaxy-day.webp"><img src="screenshots/lens-galaxy-day.webp" alt="The Galaxy lens: Sol in the Milky Way" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/lens-galaxy-night.webp"><img src="screenshots/lens-galaxy-night.webp" alt="The Galaxy lens: Sol in the Milky Way" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/sigma-plants-day.webp"><img src="screenshots/sigma-plants-day.webp" alt="Σ showing Earth's biosphere: the probable plant colour under Sol's light" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sigma-plants-night.webp"><img src="screenshots/sigma-plants-night.webp" alt="Σ showing Earth's biosphere: the probable plant colour under Sol's light" width="1600" height="1000" loading="lazy"></a>
+</li>
 </ul>
 </section>
 
-<section class="wrap step" aria-labelledby="phi-title">
-<div class="centred heading">
-<span class="eyebrow">02 · Grow the planet</span>
-<h3 id="phi-title" class="step">Mapping view - <span class="symbol">φ</span></h3>
-</div>
-<div class="row reverse">
-<figure>
-<img class="shot" src="screenshots/phi-tectonics-light.webp" alt="φ showing Earth's plates and continents, with the timeline of snapshots under the map" width="1600" height="1000" loading="lazy">
-<figcaption class="mono">Tectonics: plates and continents on the timeline.</figcaption>
-<img class="shot" src="screenshots/phi-climate-light.webp" alt="φ showing Earth's climate as Köppen classes" width="1600" height="1000" loading="lazy">
-<figcaption class="mono">Climate: Köppen classes from the terrain and the star.</figcaption>
-</figure>
-<div class="text">
-<p>The surface is built in layers, bottom to top: tectonics, terrain, climate, hydrology, deserts, networks, texture. Each layer reads the ones below it and the planet from Σ.</p>
-<p>Plates move through hundreds of millions of years in snapshots. Mountains rise where they collide, the climate follows the mountains, the rivers follow the rain.</p>
-<p>Every layer has its settings beside the map, each with its source.</p>
-</div>
-</div>
-</section>
-
-<section class="wrap centred export" aria-labelledby="export-title">
-<span class="eyebrow">03 · Take it with you</span>
-<h3 id="export-title" class="step">Export</h3>
-<p>Export a snapshot for the program you draw, model or plan in. Everything also stays in your project folder as plain files: one world.yml, GeoPackages and PNGs.</p>
-<ul class="targets" aria-label="Export targets">
-<li>QGIS project</li>
-<li>Blender scene</li>
-<li>Inkscape SVG</li>
-<li>Photoshop PSD</li>
-<li>PNG</li>
-<li>Video of the plates</li>
+<section class="wrap feature" aria-labelledby="mapping">
+<h2 id="mapping">Surface mapping (<span class="symbol">φ</span>, mapping view)</h2>
+<ul class="points">
+<li>Each planet's surface is built from stacked layers, in order: tectonics, terrain, climate, hydrology, deserts, networks and texture.</li>
+<li>Each layer is computed from the layers below it and from the planet's Σ values.</li>
+<li>Tectonic plates can be generated or imported. Their movement is modelled across snapshots spanning hundreds of millions of years.</li>
+<li>Convection wells can be placed, the timeline can be scrubbed, and continents can be merged.</li>
+<li>Mountain ranges are formed by uplift at plate collisions and are eroded over time.</li>
+<li>Köppen climate classes are derived from terrain and stellar properties.</li>
+<li>Rivers and lakes are generated, with river courses following rainfall.</li>
+<li>Deserts, roads and cities are placed according to terrain and climate.</li>
+<li>Each layer has adjustable settings, and the source of every setting is given.</li>
+</ul>
+<ul class="shots">
+<li>
+<a class="day" href="screenshots/phi-tectonics-day.webp"><img src="screenshots/phi-tectonics-day.webp" alt="φ showing Earth's plates and continents, with the timeline of snapshots under the map" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/phi-tectonics-night.webp"><img src="screenshots/phi-tectonics-night.webp" alt="φ showing Earth's plates and continents, with the timeline of snapshots under the map" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/phi-climate-day.webp"><img src="screenshots/phi-climate-day.webp" alt="φ showing Earth's climate as Köppen classes" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/phi-climate-night.webp"><img src="screenshots/phi-climate-night.webp" alt="φ showing Earth's climate as Köppen classes" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/phi-hydrology-day.webp"><img src="screenshots/phi-hydrology-day.webp" alt="φ showing Earth's hydrology: rivers and lakes on the terrain" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/phi-hydrology-night.webp"><img src="screenshots/phi-hydrology-night.webp" alt="φ showing Earth's hydrology: rivers and lakes on the terrain" width="1600" height="1000" loading="lazy"></a>
+</li>
 </ul>
 </section>
 
-<section class="get" aria-labelledby="get-title">
-<div class="wrap centred">
-<h2 id="get-title">Get shamash</h2>
-<ul class="facts">
-<li><strong>Free and open source</strong><span>The code is AGPL-3.0-or-later, the documentation CC BY-SA 4.0.</span></li>
-<li><strong>On your computer</strong><span>No account. Your world is a folder you own; only the Earth template is downloaded once.</span></li>
-<li><strong>Linux, macOS, Windows</strong><span>One download per system from the release page, with its release notes.</span></li>
+<section class="wrap feature" aria-labelledby="io">
+<h2 id="io">Input and output</h2>
+<ul class="points">
+<li>A project can be started from the Earth template, a planet preset, or existing land data in GeoPackage or GeoJSON format.</li>
+<li>Results can be exported as a QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, PNG, or a video of plate movement.</li>
+<li>Projects are stored as plain files in a project folder, consisting of a <code>world.yml</code>, GeoPackages and PNGs.</li>
 </ul>
-<a class="button primary" href="https://codeberg.org/schobernoise/shamash/releases">
-<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
-Download
-</a>
-</div>
+<ul class="shots">
+<li>
+<a class="day" href="screenshots/welcome-day.webp"><img src="screenshots/welcome-day.webp" alt="The start screen: a new project from the Earth template or a planet preset" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/welcome-night.webp"><img src="screenshots/welcome-night.webp" alt="The start screen: a new project from the Earth template or a planet preset" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/sheet-import-day.webp"><img src="screenshots/sheet-import-day.webp" alt="The Map Import sheet, for land data in GeoPackage or GeoJSON" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sheet-import-night.webp"><img src="screenshots/sheet-import-night.webp" alt="The Map Import sheet, for land data in GeoPackage or GeoJSON" width="1600" height="1000" loading="lazy"></a>
+</li>
+<li>
+<a class="day" href="screenshots/sheet-export-day.webp"><img src="screenshots/sheet-export-day.webp" alt="The Export sheet: QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, PNG images and video" width="1600" height="1000" loading="lazy"></a>
+<a class="night" href="screenshots/sheet-export-night.webp"><img src="screenshots/sheet-export-night.webp" alt="The Export sheet: QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, PNG images and video" width="1600" height="1000" loading="lazy"></a>
+</li>
+</ul>
+</section>
+
+<section class="wrap feature" aria-labelledby="architecture">
+<h2 id="architecture">Interfaces and architecture</h2>
+<ul class="points">
+<li>The computation engine and the command-line tool are provided by shamash-core.</li>
+<li>Heuristic algorithms for terrain, climate, hydrology and networks are contained in shamash-orogen.</li>
+<li>An HTTP API based on FastAPI is provided by shamash-server.</li>
+<li>A graphical desktop application is built with Angular.</li>
+<li>Physical formulas are kept in naturedynamics, a separate library forked from fphysics.</li>
+</ul>
+</section>
+
+<section class="wrap feature" aria-labelledby="platforms">
+<h2 id="platforms">Platforms and licence</h2>
+<ul class="points">
+<li>Linux, macOS and Windows are supported.</li>
+<li>The code is licensed under AGPL-3.0-or-later and the documentation under CC BY-SA 4.0.</li>
+<li>No account is required. The Earth template is the only download and is fetched once.</li>
+</ul>
 </section>
 </main>
 

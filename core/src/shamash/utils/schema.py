@@ -109,6 +109,7 @@ def describe_entities() -> Dict[str, Any]:
                     "name": f.name,
                     "required": f.name in required,
                     "description": sh.utils.field_description(f),
+                    "docs": sh.utils.docs.field_page(type_name, f),
                     **_unit_names(sh.utils.field_units(f)),
                     "units": offered_units(sh.utils.field_units(f)),
                     **field_form(f),
@@ -128,6 +129,7 @@ def describe_entities() -> Dict[str, Any]:
                         {
                             "name": name,
                             "description": sh.utils.property_description(cls, name),
+                            "docs": sh.utils.docs.property_page(cls, type_name, name),
                             "sources": list(
                                 sh.utils.decorators.property_sources(cls, name)
                             ),
@@ -180,6 +182,7 @@ def describe_config() -> Dict[str, Any]:
                 "type": "int" if f.type is int else "float",
                 "default": f.default,
                 "description": sh.utils.field_description(f),
+                "docs": sh.utils.docs.setting_page(f.name),
             }
         )
     return {"fields": fields}

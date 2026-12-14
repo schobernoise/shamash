@@ -45,7 +45,7 @@ updated: 2026-12-11T20:00:00
 - Units are declared at the field (`field(metadata={"si_unit": ..., "export_unit": ...})`) or property (`@PropertyMeta(...)`); there is no central unit table.
 - `services/world/`: `Worldloader` (`load`/`loads`/`load_data` in, `export`/`dumps`/`to_dict` out), `formats.py` (yaml, json, csv; csv is one-way), `file.py` (`WorldFile`).
 - `services/` also holds: `base`, `create`, `edit`, `solve`, `interaction`, `celestial`, `cartography` (CRS, map projects, `svg.py`), `scene` (Blender), `tectonics`, `snapshots`, `terrain`, `climate`, `erosion`, `hydrology`, `deserts`, `networks`, `texture`, `areas`, `biosphere`, `lenses`, `neighbourhood`, `previews`, `pipeline`, `build`, `export`, `imports`, `presets`.
-- The geology and climate services run shamash-orogen's modules in-process; see [[development/shamash-orogen|shamash-orogen]].
+- The geology and climate services run shamash-orogen's modules in-process; see [[shamash-orogen|shamash-orogen]].
 - `core/`: `config.py` (settings) and `exceptions/` (the `AppError` hierarchy: `apperror.py`, `calculationerror.py`, `spacetimeerror.py`).
 - `utils/`: `decorators.py` (`PropertyMeta`), `schema.py` (`describe_entities()`, the per-type schema), `units.py` (re-export shim of naturedynamics' units), `docs.py` (`properties_directory()`, layer pages), `sources.py`, `references.py`, `logger.py`, `helpers.py` (`print_highlighted`), `autorepr.py`.
 - `apps/blender/build_scene.py` and `apps/qgis/build_project.py`: scripts run inside Blender and QGIS (they build `scene.blend` and `<id>.qgz`), shipped as package data.

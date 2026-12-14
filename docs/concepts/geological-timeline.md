@@ -12,7 +12,7 @@ The geological timeline is the lifetime of a solar system that begins with the c
 ### What it is
 - The app has no element named "geological timeline"; its timeline is φ's, under the map.
 - φ's timeline belongs to one body: it runs from that body's starting plates to the present (0 Ma), in Myr.
-- The time a solar system's bodies share is the moment and the star's age ([[concepts/epoch|Epoch]]); one moment per star, kept in `time.yml`.
+- The time a solar system's bodies share is the moment and the star's age ([[epoch|Epoch]]); one moment per star, kept in `time.yml`.
 - Every solar system has its own times; there is no time linking solar systems.
 
 ### Where it appears in the app
@@ -26,7 +26,7 @@ The geological timeline is the lifetime of a solar system that begins with the c
 - × under the latest snapshot removes it; the first cannot be removed.
 
 ### How it relates
-- [[concepts/snapshots|Snapshots]] are the fixed points on it; [[concepts/phases|phases]] the motion between them.
+- [[snapshots|Snapshots]] are the fixed points on it; [[phases|phases]] the motion between them.
 - A body without Tectonics gets the star's age as its snapshot when it is first built.
 - Applied snapshots other than the latest are fixed.
 

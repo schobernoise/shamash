@@ -11,7 +11,7 @@ updated: 2026-12-11T20:00:00
 ## Facts
 
 ### What it is
-- shamash's one frontend: Electron around an Angular UI, with [[development/shamash-server|shamash-server]] as its backend process.
+- shamash's one frontend: Electron around an Angular UI, with [[shamash-server|shamash-server]] as its backend process.
 - The same build (`dist/browser`) is the web frontend the server's Docker image serves.
 - Lives in `desktop/`; started 2026-11-07 as an experiment, replaced `server/web` (React) on 2026-11-19.
 - Version `0.4.4-rc.6` (`package.json`, `"private": true`).

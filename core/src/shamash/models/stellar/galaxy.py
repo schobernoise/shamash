@@ -16,6 +16,7 @@ def coordinate(axis: str):
             "plausible": sh.utils.span(-1500, 1500, KPC),
             "si_unit": sh.utils.units.LengthUnit.M,
             "export_unit": KPC,
+            "docs": "Galaxy/galaxy-position",
             "description": "The galaxy's {} coordinate in the stellar "
             "neighbourhood, in kpc. The Local Group's Milky Way sits at the "
             "origin.".format(axis),

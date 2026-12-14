@@ -221,6 +221,7 @@ export interface ConfigFieldSpec {
   type: "int" | "float";
   default: number;
   description: string | null;
+  docs: string;
 }
 
 export async function fetchConfigSchema(): Promise<ConfigFieldSpec[]> {

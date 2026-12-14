@@ -203,12 +203,10 @@ class Schema(unittest.TestCase):
         entities = self.client.get("/v1/schema/entities").json()["entities"]
         unserved = [
             path
-            for type_name, schema in entities.items()
+            for schema in entities.values()
             for entry in schema["fields"] + schema["computed"]
             if entry.get("description")
-            for path in [
-                "/v1/docs/properties/{}/{}.md".format(type_name, entry["name"])
-            ]
+            for path in ["/v1/docs/properties/{}.md".format(entry["docs"])]
             if self.client.get(path).status_code != 200
         ]
         self.assertEqual(unserved, [])

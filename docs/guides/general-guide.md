@@ -15,8 +15,8 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 - The logo menu holds projects, save, settings, build, docs and About.
 - The solar system, its bodies and the system lenses follow.
 - **History** lists this session's parameter changes.
-- The **Epoch** is the moment being looked at; see [[concepts/snapshots|Snapshots]].
-- **Export** holds the table, the map products and a video of the plates; see [[user-interface/export|Export]].
+- The **Epoch** is the moment being looked at; see [[snapshots|Snapshots]].
+- **Export** holds the table, the map products and a video of the plates; see [[export|Export]].
 - The Log and docs buttons come next, then the switch between **Σ** (parameters) and **φ** (maps).
 - Hovering a field, a value or an ⓘ shows what it is, its unit and its range.
 
@@ -50,7 +50,7 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 
 - In φ, **Tectonics** comes first. The first switch to φ shows the planet's Tectonics; later switches return to the layer last open.
 - The hammer at the left of the bar under the map generates the starting plates, their motion and continents from the planet's Tectonics, following the convection wells placed on the map.
-- Plates can also be drawn by hand in `tectonics/temp/plates.gpkg`; see [[guides/drawings|Drawings]].
+- Plates can also be drawn by hand in `tectonics/temp/plates.gpkg`; see [[drawings|Drawings]].
 - The timeline plays the reconstruction from snapshot to snapshot. **+** beside play plans the next snapshot after the latest, and **Apply** beside the hammer computes it.
 - Terrain, climate, erosion, rivers, sand seas, cities and the texture are all derived from the plates.
 

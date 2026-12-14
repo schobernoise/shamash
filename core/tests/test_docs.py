@@ -1,5 +1,6 @@
 import re
 import unittest
+from pathlib import Path
 
 import shamash as sh
 
@@ -11,15 +12,17 @@ def described_pages() -> set[str]:
     for type_name, schema in sh.utils.describe_entities()["entities"].items():
         for entry in schema["fields"] + schema["computed"]:
             if entry["description"]:
-                pages.add(f"{type_name}/{entry['name']}.md")
+                pages.add(f"{entry['docs']}.md")
     for entry in sh.utils.describe_config()["fields"]:
         if entry["description"]:
-            pages.add(f"Settings/{entry['name']}.md")
+            pages.add(f"{entry['docs']}.md")
     return pages
 
 
 def written_pages() -> set[str]:
-    return {p.relative_to(DOCS).as_posix() for p in DOCS.glob("*/*.md")}
+    return {
+        p.relative_to(DOCS).as_posix() for p in DOCS.rglob("*.md") if p.name != "index.md"
+    }
 
 
 class PropertyDocs(unittest.TestCase):
@@ -31,8 +34,8 @@ class PropertyDocs(unittest.TestCase):
 
     def test_the_index_links_exactly_the_pages(self):
         index = (DOCS / "index.md").read_text(encoding="utf-8")
-        linked = set(re.findall(r"\[\[development/definitions/properties/(\w+/\w+)\|", index))
-        self.assertEqual({f"{page}.md" for page in linked}, written_pages())
+        linked = set(re.findall(r"\[\[([\w-]+)\|", index))
+        self.assertEqual(linked, {Path(page).stem for page in written_pages()})
 
 
 def map_settings():

@@ -24,12 +24,12 @@ updated: 2026-12-07T01:40:48
 - A build locks φ: a dimmed overlay with the step (`n/N · <step>`), a bar and Cancel; layers, map, timeline and panel cannot be used meanwhile.
 
 ### How it relates
-- Layers: [[concepts/layers|layers]]; their calculations under [[calculations/index|Calculations]], settings under [[development/definitions/layers/tectonics|Tectonics]], [[development/definitions/layers/terrain|Terrain]] etc.
-- Time: [[concepts/snapshots|snapshots]], [[concepts/phases|phases]], [[concepts/geological-timeline|geological timeline]], [[concepts/epoch|Epoch]].
-- Unbuilt layers: [[concepts/previews|previews]].
-- Wells: [[user-interface/wells|convection wells]].
-- Products leave through [[user-interface/export|Export]].
-- Drawn inputs (plates, continents, areas, cities): [[guides/drawings|Drawings]].
+- Layers: [[layers|layers]]; their calculations under [[calculations/index|Calculations]], settings under [[settings-tectonics|Tectonics]], [[settings-terrain|Terrain]] etc.
+- Time: [[snapshots|snapshots]], [[phases|phases]], [[geological-timeline|geological timeline]], [[epoch|Epoch]].
+- Unbuilt layers: [[previews|previews]].
+- Wells: [[wells|convection wells]].
+- Products leave through [[export|Export]].
+- Drawn inputs (plates, continents, areas, cities): [[drawings|Drawings]].
 
 ### Details
 - Layer dots: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.

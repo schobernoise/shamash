@@ -22,9 +22,9 @@ Phases are the timespans between [[snapshots]], containing the movement of tecto
 
 ### How it relates
 - The motion runs from the snapshot before for the time between them; the first runs from the starting plates, `tectonics.duration` Myr before (200 by default).
-- With Tectonics' `drawn` setting at "at the end", the drawing is the present and the run goes in reverse ([[guides/drawings|Drawings]]).
-- The video in [[user-interface/export|Export]] plays every frame of every snapshot.
-- [[concepts/snapshots|Snapshots]], [[concepts/geological-timeline|Geological Timeline]], [[calculations/tectonics|Tectonics]].
+- With Tectonics' `drawn` setting at "at the end", the drawing is the present and the run goes in reverse ([[drawings|Drawings]]).
+- The video in [[export|Export]] plays every frame of every snapshot.
+- [[snapshots|Snapshots]], [[geological-timeline|Geological Timeline]], [[calculation-tectonics|Tectonics]].
 
 ### Where the facts come from
 - `orogen/CLAUDE.md`, *Phases and snapshots*.

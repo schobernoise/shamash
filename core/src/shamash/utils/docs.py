@@ -1,4 +1,5 @@
 import dataclasses
+import re
 import sys
 from pathlib import Path
 
@@ -13,6 +14,22 @@ def properties_directory() -> Path:
         if pages.is_dir():
             return pages
     return package / "docs" / "properties"
+
+
+def class_prefix(type_name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "-", type_name).lower()
+
+
+def field_page(type_name: str, field: dataclasses.Field) -> str:
+    return sh.utils.decorators.field_docs(field) or f"{type_name}/{class_prefix(type_name)}-{field.name}"
+
+
+def property_page(cls, type_name: str, name: str) -> str:
+    return sh.utils.decorators.property_docs(cls, name) or f"{type_name}/{class_prefix(type_name)}-{name}"
+
+
+def setting_page(name: str) -> str:
+    return f"Settings/setting-{name}"
 
 
 def cite(source: dict) -> str:

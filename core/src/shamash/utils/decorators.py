@@ -20,15 +20,16 @@ STORED_UNIT_KEY = "stored_unit"
 CHOICES_KEY = "choices"
 PRESETS_KEY = "presets"
 SOURCES_KEY = "sources"
+DOCS_KEY = "docs"
 LOWERCASE_KEYS_KEY = "lowercase_keys"
 LINEAR, LOG = "linear", "log"
 
 
-def PropertyMeta(si_unit, export_unit, description=None, plausible=None, domain=None, band=None, sources=None):
+def PropertyMeta(si_unit, export_unit, description=None, plausible=None, domain=None, band=None, sources=None, docs=None):
     def decorator(func):
         setattr(func, SI_UNIT_KEY, si_unit)
         setattr(func, EXPORT_UNIT_KEY, export_unit)
-        for key, value in ((DESCRIPTION_KEY, description), (PLAUSIBLE_KEY, plausible), (DOMAIN_KEY, domain), (BAND_KEY, band), (SOURCES_KEY, sources)):
+        for key, value in ((DESCRIPTION_KEY, description), (PLAUSIBLE_KEY, plausible), (DOMAIN_KEY, domain), (BAND_KEY, band), (SOURCES_KEY, sources), (DOCS_KEY, docs)):
             if value is not None:
                 setattr(func, key, value)
         return func
@@ -72,6 +73,14 @@ def property_description(cls, name):
 
 def field_description(field):
     return field.metadata.get(DESCRIPTION_KEY)
+
+
+def property_docs(cls, name):
+    return getattr(_underlying_function(getattr(cls, name, None)), DOCS_KEY, None)
+
+
+def field_docs(field):
+    return field.metadata.get(DOCS_KEY)
 
 
 def field_stored_unit(field) -> str | None:

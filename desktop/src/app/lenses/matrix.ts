@@ -35,7 +35,7 @@ function compare(a: Row, b: Row, column: Column): number {
               <td>{{ row.entity }}</td>
               <td>{{ row.type }}</td>
               <td>
-                @if (described(row)) { <a [href]="'/docs/development/definitions/properties/' + row.type + '/' + row.key" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/' + row.type + '/' + row.key)" [shTip]="described(row)">{{ label(row.key) }}</a> }
+                @if (described(row); as description) { <a [href]="'/docs/development/definitions/properties/' + page(row)" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/' + page(row))" [shTip]="description">{{ label(row.key) }}</a> }
                 @else { {{ label(row.key) }} }
               </td>
               <td class="dim">{{ row.source }}</td>
@@ -85,6 +85,10 @@ export class MatrixLens {
 
   protected described(row: Row): string | null {
     return unitSpec(row.type, row.key)?.description ?? null;
+  }
+
+  protected page(row: Row): string | undefined {
+    return unitSpec(row.type, row.key)?.docs;
   }
 
   protected sortBy(column: Column): void {

@@ -22,9 +22,9 @@ Stellar Objects are all objects that
 - Asteroids are added on the belt's page; comets on the belt's page or in the Solar system lens (**Add comet**, on Halley's orbit).
 
 ### How it relates
-- Attached traits: [[concepts/morphological-objects|morphological objects]].
-- Time: all bodies of a star share one moment and the star's age ([[concepts/epoch|Epoch]], [[concepts/geological-timeline|geological timeline]]).
-- Seen together: [[concepts/system-lenses|system lenses]]; one by one: [[concepts/sigma-parameters-view|Σ]].
+- Attached traits: [[morphological-objects|morphological objects]].
+- Time: all bodies of a star share one moment and the star's age ([[epoch|Epoch]], [[geological-timeline|geological timeline]]).
+- Seen together: [[system-lenses|system lenses]]; one by one: [[sigma-parameters-view|Σ]].
 - Fields and computed properties: [[development/definitions/properties/index|Properties]].
 
 ### Details

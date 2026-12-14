@@ -34,9 +34,9 @@ Morphological Objects are like traits that get added to other entities. For exam
 - An Atmosphere on a Moon fails (a Moon has no surface temperature); nothing in the app attaches one.
 
 ### How it relates
-- Hosts: [[concepts/stellar-objects|stellar objects]].
-- Tectonics drives the maps: [[concepts/layers|layers]], [[calculations/tectonics|tectonics]].
-- Their fields: [[development/definitions/properties/Atmosphere/atm_composition|Atmosphere]], [[development/definitions/properties/Magnetosphere/magnetopause_standoff|Magnetosphere]], [[development/definitions/properties/Tectonics/tectonic_regime|Tectonics]], [[development/definitions/properties/Biosphere/plant_color|Biosphere]] (see [[development/definitions/properties/index|Properties]]).
+- Hosts: [[stellar-objects|stellar objects]].
+- Tectonics drives the maps: [[layers|layers]], [[calculation-tectonics|tectonics]].
+- Their fields: [[atmosphere-atm_composition|Atmosphere]], [[magnetosphere-magnetopause_standoff|Magnetosphere]], [[tectonics-tectonic_regime|Tectonics]], [[biosphere-plant_color|Biosphere]] (see [[development/definitions/properties/index|Properties]]).
 
 ### Where the facts come from
 - `desktop/src/app/sigma/model.ts` (`MORPH_TYPES`, `morphsOf`, `addableTypes`), `sigma/sigma-page.ts`, `sigma/groups.ts`.

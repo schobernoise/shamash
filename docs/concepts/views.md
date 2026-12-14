@@ -22,9 +22,9 @@ updated: 2026-12-11T20:00:00
 - Addresses: `/sigma/<body>/<object>` and `/sigma/lens/<lens>` for Σ, `/phi/<body>/<layer>` for φ.
 
 ### How it relates
-- Σ: [[concepts/sigma-parameters-view|the parameters view]], with [[concepts/morphological-objects|morphological objects]], object lenses and [[concepts/system-lenses|system lenses]].
-- φ: [[concepts/phi-mapping-view|the mapping view]], with [[concepts/layers|layers]], [[concepts/snapshots|snapshots]] and [[concepts/previews|previews]].
-- Both share one moment per solar system: moving φ's playhead moves the moment in Σ too ([[concepts/epoch|Epoch]]).
+- Σ: [[sigma-parameters-view|the parameters view]], with [[morphological-objects|morphological objects]], object lenses and [[system-lenses|system lenses]].
+- φ: [[phi-mapping-view|the mapping view]], with [[layers|layers]], [[snapshots|snapshots]] and [[previews|previews]].
+- Both share one moment per solar system: moving φ's playhead moves the moment in Σ too ([[epoch|Epoch]]).
 - In φ, the star is hidden from the top bar's bodies.
 
 ### Where the facts come from

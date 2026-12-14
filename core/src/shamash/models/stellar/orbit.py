@@ -117,6 +117,7 @@ class Orbit(sh.models.Metaphysical):
         export_unit=sh.utils.units.VelocityUnit.M_S,
         description="Orbital speed at periapsis (closest approach) -- "
         "the fastest point of the orbit, via the vis-viva equation.",
+        docs="Orbit/orbit-speed",
     )
     def v_periapsis(self) -> float:
         return self._speed_at(self.perihelion_distance)
@@ -127,6 +128,7 @@ class Orbit(sh.models.Metaphysical):
         export_unit=sh.utils.units.VelocityUnit.M_S,
         description="Orbital speed at apoapsis (farthest point) -- the "
         "slowest point of the orbit.",
+        docs="Orbit/orbit-speed",
     )
     def v_apoapsis(self) -> float:
         return self._speed_at(self.aphelion_distance)

@@ -96,6 +96,7 @@ export interface UnitSpec {
   export_unit: string | null;
   export_unit_is_context_dependent?: boolean;
   description: string | null;
+  docs: string;
 }
 /** A plausible range (\`plausible\`) or the whole meaningful domain, in the export unit. */
 export interface SpanSpec {

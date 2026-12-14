@@ -42,14 +42,14 @@ updated: 2026-12-07T01:14:41
 - ctrl+s saves the world; ctrl+z and ctrl+shift+z undo and redo parameter changes; the arrow keys step φ's playhead.
 
 ### Pages in this section
-- [[user-interface/export|Export]]: one page for everything that leaves shamash: the value table (CSV, YAML, PDF), map products per body and snapshot, graphics and the video.
-- [[user-interface/galaxy|Galaxy]]: the Galaxy lens, placing solar systems in their galaxy.
-- [[user-interface/solar-system|Solar system]]: the Solar system lens, orbits, zones, belts and comets.
-- [[user-interface/settings|Settings]]: the server's default values and the app's own settings (drop shadows, verbose log, system notifications).
-- [[user-interface/wells|Convection wells]]: the upwellings and downwellings that shape the starting plates.
+- [[export|Export]]: one page for everything that leaves shamash: the value table (CSV, YAML, PDF), map products per body and snapshot, graphics and the video.
+- [[galaxy|Galaxy]]: the Galaxy lens, placing solar systems in their galaxy.
+- [[solar-system|Solar system]]: the Solar system lens, orbits, zones, belts and comets.
+- [[settings|Settings]]: the server's default values and the app's own settings (drop shadows, verbose log, system notifications).
+- [[wells|Convection wells]]: the upwellings and downwellings that shape the starting plates.
 
 ### How it relates
-- [[concepts/views|Views]], [[concepts/sigma-parameters-view|Parameters View]], [[concepts/phi-mapping-view|Mapping View]], [[concepts/lenses|Lenses]], [[concepts/epoch|Epoch]].
+- [[views|Views]], [[sigma-parameters-view|Parameters View]], [[phi-mapping-view|Mapping View]], [[lenses|Lenses]], [[epoch|Epoch]].
 
 ### Where the facts come from
 - `desktop/src/app/shell/top-edge.ts`; `docs/guides/general-guide.md`, *Guide*, *Indicators*; `docs/concepts/snapshots.md`.

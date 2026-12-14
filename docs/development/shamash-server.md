@@ -19,7 +19,7 @@ The routes [shamash-server](https://codeberg.org/schobernoise/shamash/src/branch
 | `GET /v1/schema/entities` | every field and computed property per entity type, with units and descriptions |
 | `GET /v1/schema/config` | the same for the simulation settings |
 | `GET`/`PUT /v1/settings` | read and persist the simulation settings |
-| `GET /v1/docs/properties/<Type>/<name>.md` | the long-form doc page for a property |
+| `GET /v1/docs/properties/<page>.md` | the long-form doc page for a property, `<page>` being its `docs` in the schema |
 | `POST /v1/worlds` | store a new world as revision 1 |
 | `GET /v1/worlds` | every stored world, most recently saved first |
 | `GET /v1/worlds/{id}` | a stored world's latest revision, computed |

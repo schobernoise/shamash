@@ -13,18 +13,17 @@ updated: 2026-12-11T20:00:00
 - Each package directory keeps its own `pyproject.toml` (or `package.json`), `Makefile`, `README.md` and `CLAUDE.md`.
 
 ### Layout
-- `core/`: shamash-core, the engine and the `shamash` CLI (Python). See [[development/shamash-core|shamash-core]].
-- `orogen/`: shamash-orogen, tectonics, terrain, climate, erosion, hydrology, deserts and networks on a lon/lat grid (Python). See [[development/shamash-orogen|shamash-orogen]].
-- `server/`: shamash-server, the FastAPI HTTP layer around core. See [[development/shamash-server|shamash-server]].
-- `desktop/`: shamash-desktop, the one frontend: Electron around an Angular UI; the same build is what the server's image serves in a browser. See [[development/shamash-desktop|shamash-desktop]].
+- `core/`: shamash-core, the engine and the `shamash` CLI (Python). See [[shamash-core|shamash-core]].
+- `orogen/`: shamash-orogen, tectonics, terrain, climate, erosion, hydrology, deserts and networks on a lon/lat grid (Python). See [[shamash-orogen|shamash-orogen]].
+- `server/`: shamash-server, the FastAPI HTTP layer around core. See [[shamash-server|shamash-server]].
+- `desktop/`: shamash-desktop, the one frontend: Electron around an Angular UI; the same build is what the server's image serves in a browser. See [[shamash-desktop|shamash-desktop]].
 - `docs/`: every markdown page (property pages, layer and sources pages, the app's pages, guides, calculations); `docs/index.md` is the home page.
-- `paper/`: the LaTeX paper (`shamash-methoden.tex`, `references.bib`, `figures.py`, `figures/`, a `Makefile`); the root `CLAUDE.md` still names it `docs/paper/` (it sits at the repository root in the current working tree).
 - `gui/` (PySide6 executables) was discontinued and removed on 2026-11-20; its code is in `git log -- gui`, its last executables (v0.3.0) stay on Codeberg.
 - `server/web` (React) is deleted; desktop/ replaced it on 2026-11-19.
 - The pre-merge repos (with core's other branches and a stash) are kept untouched in `~/Dev/projects/shamash-split/`.
 
 ### naturedynamics
-- A separate repository at `~/Dev/projects/naturedynamics`, not part of the monorepo. See [[development/naturedynamics|naturedynamics]].
+- A separate repository at `~/Dev/projects/naturedynamics`, not part of the monorepo. See [[naturedynamics|naturedynamics]].
 - In development it is installed editable from the sibling checkout: `uv pip install --python venv/bin/python -e ../../naturedynamics` (from `core/`).
 
 ### How the packages depend on each other
@@ -56,12 +55,12 @@ updated: 2026-12-11T20:00:00
 - Feedback rounds are named after the desktop minor version they release as (round 0.3 → `desktop-v0.3.0`); their steps are pre-releases `-rc.N`.
 
 ### Development pages
-- [[development/shamash-core|shamash-core]]: the engine, the world file and the `shamash` CLI.
-- [[development/shamash-orogen|shamash-orogen]]: the geology and climate verbs core runs in-process.
-- [[development/shamash-server|shamash-server]]: the HTTP routes, error shape and stored worlds.
-- [[development/shamash-desktop|shamash-desktop]]: the Electron + Angular frontend.
-- [[development/naturedynamics|naturedynamics]]: the physics formula library.
-- [[development/definitions/sources|Sources]]: the papers behind the layers.
+- [[shamash-core|shamash-core]]: the engine, the world file and the `shamash` CLI.
+- [[shamash-orogen|shamash-orogen]]: the geology and climate verbs core runs in-process.
+- [[shamash-server|shamash-server]]: the HTTP routes, error shape and stored worlds.
+- [[shamash-desktop|shamash-desktop]]: the Electron + Angular frontend.
+- [[naturedynamics|naturedynamics]]: the physics formula library.
+- [[sources|Sources]]: the papers behind the layers.
 
 ### Where the facts come from
-- `CLAUDE.md` (root); `core/CLAUDE.md`, *Project overview*, *Setup and commands*; `core/pyproject.toml`; `orogen/pyproject.toml`; `server/pyproject.toml`; `server/CLAUDE.md`, *Project overview*, *Setup and commands*; `desktop/CLAUDE.md`, *Architecture*, *Rounds and versions*; `core/scripts/copy_docs.sh`; `desktop/scripts/docs.mjs`; `git tag`, `git ls-files paper`.
+- `CLAUDE.md` (root); `core/CLAUDE.md`, *Project overview*, *Setup and commands*; `core/pyproject.toml`; `orogen/pyproject.toml`; `server/pyproject.toml`; `server/CLAUDE.md`, *Project overview*, *Setup and commands*; `desktop/CLAUDE.md`, *Architecture*, *Rounds and versions*; `core/scripts/copy_docs.sh`; `desktop/scripts/docs.mjs`; `git tag`.

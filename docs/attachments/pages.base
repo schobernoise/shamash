@@ -1,0 +1,10 @@
+filters:
+  and:
+    - '!file.path.contains("attachments")'
+views:
+  - type: table
+    name: View
+    order:
+      - file.name
+      - draft
+      - title

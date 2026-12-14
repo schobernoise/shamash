@@ -14,14 +14,14 @@ A project is started from the Earth template, a planet preset or an empty seed w
 - shamash-server is packed inside the app. No account is required.
 - The app keeps its configuration, log and cache in `~/.config/shamash-desktop/` on Linux.
 - The same interface runs in a browser, served by shamash-server's Docker image.
-- The command line is installed with `pip install shamash-core`; see the [[guides/cli-guide|command-line guide]].
+- The command line is installed with `pip install shamash-core`; see the [[cli-guide|command-line guide]].
 - Inkscape, QGIS and Blender (5.0 or newer) are optional. They are found in their install folders, on `PATH`, or where `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point.
 
 ## The welcome screen
 
 - With no project open, the window shows **New project…**, **Open project…**, **Get started…**, six template cards and **Recent**.
 - **Open project…** opens a folder that holds a `world.yml`.
-- **Get started…** opens the [[guides/general-guide|Guide]].
+- **Get started…** opens the [[general-guide|Guide]].
 - **Recent** lists the last project folders.
 
 ## The Earth template
@@ -56,4 +56,4 @@ A project is started from the Earth template, a planet preset or an empty seed w
 
 ## See also
 
-- [[guides/general-guide|Guide]], [[concepts/snapshots|Snapshots]], [[concepts/previews|Previews]], [[user-interface/export|Export]], [[user-interface/settings|Settings]].
+- [[general-guide|Guide]], [[snapshots|Snapshots]], [[previews|Previews]], [[export|Export]], [[settings|Settings]].

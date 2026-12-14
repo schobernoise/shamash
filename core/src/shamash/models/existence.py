@@ -15,6 +15,7 @@ class Metaphysical(sh.utils.AutoReprMixin):
     name: str = field(
         default_factory=str,
         metadata={
+            "docs": "property-name",
             "description": "A human-readable label, shown alongside the "
             "id in the app. Optional -- the id is what other entities "
             "actually reference."
@@ -23,6 +24,7 @@ class Metaphysical(sh.utils.AutoReprMixin):
     description: str = field(
         default_factory=str,
         metadata={
+            "docs": "property-description",
             "description": "Free-text notes about this entity. Not read "
             "by any calculation."
         },
@@ -39,6 +41,7 @@ class Object(Metaphysical, Physical):
     position: tuple = field(
         default_factory=tuple,
         metadata={
+            "docs": "property-position",
             "description": "An (x, y, z) position in metres, for "
             "straight-line distance between two entities. Not populated "
             "by anything today -- always empty in practice. Every "

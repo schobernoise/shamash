@@ -27,9 +27,9 @@ updated: 2026-12-11T20:00:00
 - **History** lists this session's parameter changes; ctrl+z and ctrl+shift+z undo and redo them. Maps are not part of it.
 
 ### How it relates
-- Objects: [[concepts/stellar-objects|stellar objects]] and their [[concepts/morphological-objects|morphological objects]].
-- Lenses: [[concepts/lenses|object lenses]] per body, [[concepts/system-lenses|system lenses]] for the whole system.
-- The other view: [[concepts/phi-mapping-view|φ, the mapping view]]; see [[concepts/views|views]].
+- Objects: [[stellar-objects|stellar objects]] and their [[morphological-objects|morphological objects]].
+- Lenses: [[lenses|object lenses]] per body, [[system-lenses|system lenses]] for the whole system.
+- The other view: [[phi-mapping-view|φ, the mapping view]]; see [[views|views]].
 - Every field and property has a page under [[development/definitions/properties/index|Properties]].
 
 ### Details

@@ -24,7 +24,7 @@ Lenses are ways of looking at reality in different contexts.
 - The object lenses are not only planetary: the star has Main sequence and a moon has Tides.
 
 ### System lenses
-- Stellar neighborhood, Galaxy, Solar system, Matrix; see [[concepts/system-lenses|System Lenses]].
+- Stellar neighborhood, Galaxy, Solar system, Matrix; see [[system-lenses|System Lenses]].
 
 ### Object lenses (Σ)
 - The rail switches between a body's **Objects** and its **Lenses**; a body without lenses reads "No lens for this object".
@@ -45,7 +45,7 @@ Lenses are ways of looking at reality in different contexts.
 - Several layer lenses can be on at once; hovering a lens button names what it shows.
 
 ### How it relates
-- Σ: [[concepts/sigma-parameters-view|Parameters View]]; φ: [[concepts/phi-mapping-view|Mapping View]]; [[concepts/layers|Layers]].
+- Σ: [[sigma-parameters-view|Parameters View]]; φ: [[phi-mapping-view|Mapping View]]; [[layers|Layers]].
 
 ### Where the facts come from
 - `desktop/src/app/shell/top-edge.ts` (`SYSTEM_LENSES`), `desktop/src/app/sigma/lenses/lenses.ts`, `desktop/src/app/sigma/sigma-page.ts`, `desktop/src/app/phi/layers.ts` (`STACK`), `desktop/src/app/phi/lens-icons.ts` (`LENS_HELP`).

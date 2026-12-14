@@ -20,7 +20,7 @@ import { Info } from "./info";
         <label class="row" [shTip]="field.description">
           <span class="sh-micro">
             {{ label(field.name) }}
-            @if (field.description) { · <a [href]="'/docs/development/definitions/properties/Settings/' + field.name" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/Settings/' + field.name)">docs</a> }
+            @if (field.description) { · <a [href]="'/docs/development/definitions/properties/' + field.docs" (click)="$event.preventDefault(); sheets.docs('development/definitions/properties/' + field.docs)">docs</a> }
           </span>
           <input type="text" inputmode="decimal" [id]="'setting-' + field.name" [value]="values()[field.name] ?? ''" (input)="edit(field.name, $any($event.target).value)" />
         </label>

@@ -7,10 +7,10 @@ updated: 2026-12-11T19:36:42
 ---
 **Default values** are the simulation defaults the server uses when it creates orbits and moons, saved in its `config.yml` (in the app, `~/.config/shamash-desktop/`):
 
-- [[development/definitions/properties/Settings/default_moon_orbit_slots|default moon orbit slots]]
-- [[development/definitions/properties/Settings/default_laplace_resonance_ratio|default Laplace resonance ratio]]
-- [[development/definitions/properties/Settings/default_first_moon_orbit_radius|default first moon orbit radius]]
-- [[development/definitions/properties/Settings/keep_removed_snapshots|keep removed snapshots]]
+- [[setting-default_moon_orbit_slots|default moon orbit slots]]
+- [[setting-default_laplace_resonance_ratio|default Laplace resonance ratio]]
+- [[setting-default_first_moon_orbit_radius|default first moon orbit radius]]
+- [[setting-keep_removed_snapshots|keep removed snapshots]]
 
 **Save** writes them; **Revert** goes back to what is saved. A value the server refuses is named with its reason.
 

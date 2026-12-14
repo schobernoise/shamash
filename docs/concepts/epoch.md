@@ -29,7 +29,7 @@ At a later version, a globally linked timeline might be introduced.
 - φ's playhead is the moment: moving it on a planet moves it on its moons and in Σ.
 - In Σ, the belt figure and the Solar system lens place asteroids where they are at the moment.
 - Moving the moment builds and changes nothing.
-- [[concepts/snapshots|Snapshots]], [[concepts/geological-timeline|Geological Timeline]], [[concepts/phases|Phases]].
+- [[snapshots|Snapshots]], [[geological-timeline|Geological Timeline]], [[phases|Phases]].
 
 ### Details
 - The epoch and the moment are kept per star in the project's `time.yml`, not in `world.yml`; a star without a stored moment is at its current age.

@@ -60,6 +60,13 @@ import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const PREVIEW_DEBOUNCE_MS = 800;
+const CHOSEN_LENSES = "shamash-desktop.lenses";
+const UNDERLAY = "dem";
+
+interface Chosen {
+  shown: string[];
+  basemap: string | null;
+}
 
 const COLOUR_TOKEN: Record<string, string> = {
   tectonics: "--m-tectonics",
@@ -625,12 +632,18 @@ export class PhiPage {
   protected readonly VIEW_ICONS = Object.fromEntries(
     Object.entries({ ...VIEW_ICONS, ocean: OCEAN_ICON }).map(([view, svg]) => [view, inject(DomSanitizer).bypassSecurityTrustHtml(svg)]),
   ) as Record<ViewName | "ocean", SafeHtml>;
-  protected readonly basemap = signal<string | null>(null);
-  private underlayHidden: boolean | null = null;
-  protected readonly underlay = computed(() => (this.layer() === "tectonics" ? null : this.basemap()));
+  private readonly chosen = signal<Record<string, Chosen>>(JSON.parse(sessionStorage.getItem(CHOSEN_LENSES) ?? "{}"));
+  protected readonly basemap = computed(() => this.chosen()[this.layer()]?.basemap ?? null);
+  protected readonly underlay = computed(() => {
+    if (this.layer() === "tectonics") return null;
+    const own = this.basemap();
+    if (own && this.lenses().some((l) => l.name === own)) return own;
+    return this.body()?.layers.some((l) => l.name === UNDERLAY) ? UNDERLAY : null;
+  });
+  private shownUnderlay: string | null | undefined;
   protected readonly hoveredStep = signal<string | null>(null);
   protected readonly id = formatSnapshotId;
-  protected readonly shown = signal<ReadonlySet<string>>(new Set());
+  protected readonly shown = computed<ReadonlySet<string>>(() => new Set(this.chosen()[this.layer()]?.shown ?? []));
   protected readonly cursor = signal<[number, number] | null>(null);
   protected readonly frames = signal<Frames>({ snapshot: "", times: [], preview: false, snapshots: [], start: 0 });
   protected readonly slots = computed(() =>
@@ -643,7 +656,6 @@ export class PhiPage {
   protected readonly latestDraft = signal<number | null>(null);
   private applying: number[] = [];
   private markersOf = "";
-  private lensesChecked = "";
   private viewedBefore: string | null = null;
   private grabbed: { index: number; x: number; pointer: number; start: number; track: DOMRect; moved: boolean } | null = null;
   private zoomingOut = 0;
@@ -1046,10 +1058,12 @@ export class PhiPage {
       });
     });
     effect(() => {
-      const [lenses, key] = [this.lenses(), `${this.body()?.id}/${this.layer()}`];
-      if (!lenses.length || this.lensesChecked === key) return;
-      this.lensesChecked = key;
-      untracked(() => lenses.some((lens) => this.isShown(lens)) || this.toggle(lenses[0]));
+      const [lenses, layer, chosen] = [this.lenses(), this.layer(), this.chosen()];
+      if (lenses.length && !(layer in chosen)) untracked(() => this.toggle(lenses[0]));
+    });
+    effect(() => {
+      const [ready, body, shown, underlay] = [this.ready(), this.body(), this.shown(), this.underlay()];
+      if (ready && body) untracked(() => this.applyLenses(body, shown, underlay));
     });
     effect(() => {
       const viewed = String(this.viewedSnapshot());
@@ -1070,11 +1084,6 @@ export class PhiPage {
     effect(() => {
       const [ready, shown] = [this.ready(), Boolean(this.body()?.ocean) && this.ocean()];
       if (ready) untracked(() => this.editor?.setOcean(shown));
-    });
-    effect(() => {
-      const [ready, tectonic] = [this.ready(), this.layer() === "tectonics"];
-      if (ready && tectonic !== this.underlayHidden) untracked(() => this.editor?.setBasemap(this.underlay()));
-      this.underlayHidden = tectonic;
     });
     destroyRef.onDestroy(() => {
       clearInterval(this.player);
@@ -1112,20 +1121,28 @@ export class PhiPage {
   }
 
   protected toggle(lens: LayerInfo): void {
-    if (lens.kind === "raster") {
-      this.basemap.set(this.basemap() === lens.name ? null : lens.name);
-      this.editor?.setBasemap(this.underlay());
-      return;
-    }
-    const visible = !this.shown().has(lens.name);
-    this.shown.update((names) => {
-      const next = new Set(names);
-      if (visible) next.add(lens.name);
-      else next.delete(lens.name);
-      return next;
+    const layer = this.layer();
+    this.chosen.update((all) => {
+      const { shown, basemap } = all[layer] ?? { shown: [], basemap: null };
+      const next =
+        lens.kind === "raster" ? { shown, basemap: basemap === lens.name ? null : lens.name }
+        : { shown: shown.includes(lens.name) ? shown.filter((n) => n !== lens.name) : [...shown, lens.name], basemap };
+      const chosen = { ...all, [layer]: next };
+      sessionStorage.setItem(CHOSEN_LENSES, JSON.stringify(chosen));
+      return chosen;
     });
-    if (lens.editable) this.editor?.setDrawingVisible(lens.name, visible);
-    else this.editor?.setGenerated(lens.name, visible);
+  }
+
+  private applyLenses(body: BodyInfo, shown: ReadonlySet<string>, underlay: string | null): void {
+    const editor = this.editor;
+    if (!editor) return;
+    for (const layer of body.layers) {
+      if (layer.editable) editor.setDrawingVisible(layer.name, shown.has(layer.name));
+      else if (layer.kind === "vector") editor.setGenerated(layer.name, shown.has(layer.name));
+    }
+    if (underlay === this.shownUnderlay) return;
+    editor.setBasemap(underlay);
+    this.shownUnderlay = underlay;
   }
 
   private stepsOf(snapshot: string | null): string[] {
@@ -1580,29 +1597,16 @@ export class PhiPage {
     if (!editor) return;
     editor.refresh(this.project()!, body);
     this.loadPlaneImages(this.project()!, body);
-    const names = new Set(body.layers.map((l) => l.name));
-    if (!this.basemap() || !names.has(this.basemap()!)) {
-      this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
-      editor.setBasemap(this.underlay());
-    }
-    for (const layer of body.layers) {
-      if (!layer.editable && layer.kind === "vector" && this.shown().has(layer.name)) editor.setGenerated(layer.name, true);
-    }
+    this.applyLenses(body, this.shown(), this.underlay());
   }
 
   private show(project: ProjectInfo, body: BodyInfo, view: ViewName): void {
     const editor = this.editor!;
     this.shownKey = untracked(this.showKey);
     this.loadPlaneImages(project, body);
-    const names = new Set(body.layers.map((l) => l.name));
-    if (!this.basemap() || !names.has(this.basemap()!)) this.basemap.set(BASEMAP_PREFERENCE.find((n) => names.has(n)) ?? null);
     editor.show(project, body, view, this.globeCentre());
-    editor.setBasemap(this.underlay());
-    for (const layer of body.layers) {
-      const visible = this.shown().has(layer.name);
-      if (layer.editable) editor.setDrawingVisible(layer.name, visible);
-      else if (layer.kind === "vector" && visible) editor.setGenerated(layer.name, true);
-    }
+    this.shownUnderlay = undefined;
+    this.applyLenses(body, this.shown(), this.underlay());
     if (this.layer() === "tectonics") {
       this.drawWells();
       const slot = this.slot();

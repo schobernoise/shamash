@@ -489,13 +489,19 @@ class TectonicsService:
         self._build_part(
             directory, body_id, first, duration - at, drawn, -at if reverse else None
         )
-        (latest / "seed").mkdir(exist_ok=True)
-        shutil.copy2(first / "next" / "crust.npz", latest / "seed" / "crust.npz")
-        self._build_part(
-            directory, body_id, latest, at, drawn, None if reverse else duration
-        )
+        if reverse:
+            (latest / "seed").mkdir(exist_ok=True)
+            shutil.copy2(first / "next" / "crust.npz", latest / "seed" / "crust.npz")
+        else:
+            if (latest / "plates.gpkg").is_file():
+                shutil.move(latest / "plates.gpkg", latest / "plates.gpkg.bak")
+            if (latest / "seed").is_dir():
+                shutil.rmtree(latest / "seed")
+            shutil.copytree(first / "next", latest / "seed")
+            carry_motion(first, latest / "seed" / "plates.geojson")
+        self._build_part(directory, body_id, latest, at, drawn)
         sh.services.cartography.set_body_settings(
-            directory, body_id, "tectonics", {"duration": at}
+            directory, body_id, "tectonics", {"duration": at, "drawn": drawn}
         )
         sh.logger.info(
             "%s: %s split at %d Ma into %s and %s; tectonics.duration is %d",

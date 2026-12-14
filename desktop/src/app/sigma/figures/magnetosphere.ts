@@ -59,7 +59,7 @@ function rangeOf(entity: Entity, name: string): number[] {
           <text class="note" [attr.x]="f.shockLabel[0]" [attr.y]="f.shockLabel[1]"><tspan class="name">bow shock distance</tspan><tspan [attr.x]="f.shockLabel[0]" dy="24">{{ fmt(f.bow) }} R⊕</tspan></text>
         }
         @if (f.tail !== null) { <text class="note" x="620" [attr.y]="CY + 5" text-anchor="end"><tspan class="name">magnetotail length</tspan><tspan x="620" dy="24">{{ fmt(f.tail) }} R⊕ →</tspan></text> }
-        <rect class="mask" x="432" y="588" [attr.width]="f.scaleEnd - 432 + 52" height="24" rx="3" />
+        <foreignObject x="416" y="572" [attr.width]="f.scaleEnd - 432 + 84" height="56"><div class="scale-card"></div></foreignObject>
         <path class="ln" [attr.d]="f.scaleBar" />
         <text [attr.x]="f.scaleEnd + 8" y="604">{{ f.scaleLength }} R⊕</text>
       } @else {

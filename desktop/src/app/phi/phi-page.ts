@@ -231,7 +231,7 @@ const WELL_ICONS = {
         <div class="mapframe">
           <div class="mapbox">
             <div #map class="olmap" [inert]="jobs.locked()"></div>
-            <span class="mapbadge sh-micro">{{ badge() }}</span>
+            <span class="mapbadge sh-micro" [class]="'mapbadge sh-micro ' + badgeTone()">{{ badge() }}</span>
             <sh-save-graphic [name]="(body()?.id ?? 'map') + '-' + layer() + (viewedSnapshot() ? '-' + viewedSnapshot() : '')" [canvas]="mapCanvas" />
             <span class="cursor sh-micro">{{ cursorText() }}</span>
             @if (jobs.locked()) {
@@ -478,7 +478,10 @@ const WELL_ICONS = {
     .no-project h2 { margin: 0 0 12px; font-size: 20px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase; }
     .olmap { position: absolute; inset: 0; touch-action: none; }
     .mapbadge { left: auto; right: 56px; }
-    :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; }
+    .mapbadge.ok { background: var(--ok); color: var(--on-ink); }
+    .mapbadge.warn { background: var(--warn); color: var(--on-ink); }
+    .mapbadge.bad { background: var(--bad); color: var(--on-ink); }
+    :host ::ng-deep .sh-scale { position: absolute; left: 16px; bottom: 62px; padding: 5px 12px 6px; border-radius: var(--radius-capsule); background: var(--ground); box-shadow: var(--shadow-card); }
     :host ::ng-deep .sh-scale-inner { border: var(--hairline) solid var(--ink-dim); border-top: none; color: var(--ink-dim); font-family: var(--font-micro); font-weight: 300; font-size: 10px; letter-spacing: 0.14em; text-align: center; }
     .mapbox { width: 100%; height: 100%; aspect-ratio: auto; }
     [inert] { opacity: 0.45; }
@@ -495,10 +498,10 @@ const WELL_ICONS = {
     .state-pill { position: absolute; right: 0; top: 0; padding: 2px 9px; border-radius: var(--radius-pill); font-family: var(--font-micro); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid transparent; }
     .state-pill.ready { background: var(--star); color: var(--ink); }
     .state-pill.stale { background: var(--warn); color: #fff; }
-    .state-pill.built { background: var(--accent); color: #fff; }
-    .state-pill.blocked { background: var(--bad); color: #fff; }
+    .state-pill.built { background: var(--ok); color: var(--on-ink); }
+    .state-pill.blocked { background: var(--bad); color: var(--on-ink); }
     .state-pill.off { border-color: var(--ink-faint); color: var(--ink-faint); }
-    .state-pill.preview { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 50%); color: var(--ink); }
+    .state-pill.preview { background: var(--warn); color: var(--on-ink); }
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -948,6 +951,14 @@ export class PhiPage {
     if (!this.current().perSnapshot) return state === "stale" ? `${this.current().name} · stale` : this.current().name;
     if (this.viewedSnapshot() === null) return "between snapshots";
     return this.builtHere() ? `${formatSnapshotId(this.viewedSnapshot()!)} · ${state === "stale" ? "stale" : "built"}` : this.previewable() ? "no preview yet" : "not built";
+  });
+  protected readonly badgeTone = computed(() => {
+    const preview = this.previewing();
+    if ((preview?.running && preview.step === this.layer()) || this.showsPreview()) return "warn";
+    const state = this.layerState()?.state;
+    if (state === "blocked") return "bad";
+    if (state !== "built") return "";
+    return !this.current().perSnapshot || (this.viewedSnapshot() !== null && this.builtHere()) ? "ok" : "";
   });
   protected readonly legend = computed(() =>
     this.lenses()

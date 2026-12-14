@@ -11,7 +11,7 @@ const ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5V11M5.5
   selector: "sh-save-graphic",
   imports: [Tip],
   template: `
-    <button class="sh-cell save" aria-label="Save the graphic" shTip="Save the graphic" [attr.aria-expanded]="open()" [innerHTML]="icon" (click)="open.set(!open())"></button>
+    <button class="save" aria-label="Save the graphic" shTip="Save the graphic" [attr.aria-expanded]="open()" [innerHTML]="icon" (click)="open.set(!open())"></button>
     @if (open()) {
       <div class="sh-menu formats" role="menu" aria-label="Save as">
         @for (format of formats(); track format) {
@@ -22,8 +22,9 @@ const ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5V11M5.5
   `,
   styles: `
     :host { position: absolute; top: 8px; right: 8px; z-index: 6; }
-    .save { width: 34px; height: 30px; display: grid; place-items: center; box-shadow: var(--shadow-raise); }
-    .save ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+    .save { all: unset; display: grid; place-items: center; width: 34px; height: 22px; border-radius: var(--radius-pill); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-raise); cursor: pointer; }
+    .save:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+    .save ::ng-deep svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .formats { position: absolute; top: calc(100% + 6px); right: 0; min-width: 90px; }
   `,
   host: { "(document:pointerdown)": "outside($event)" },

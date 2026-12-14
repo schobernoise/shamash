@@ -301,7 +301,7 @@ const COPIED_MS = 1500;
     .sh-mode button.import { width: auto; padding: 0 12px; white-space: nowrap; }
     .log-anchor, .history-anchor, .epoch-anchor { position: relative; }
     .epoch-anchor { display: flex; }
-    .snap { cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .snap { border: none; background: transparent; color: var(--ink); box-shadow: var(--shadow-raise); cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .snap + .epoch { border-top-left-radius: 0; border-bottom-left-radius: 0; }
     .snapshot-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 8px; padding: 14px; }
     .snapshot-pop .id { font-size: 15px; }
@@ -309,7 +309,7 @@ const COPIED_MS = 1500;
     .snapshot-pop .actions { display: flex; align-items: center; gap: 8px; }
     .snapshot-pop .copy { width: 32px; height: 28px; display: grid; place-items: center; }
     .snapshot-pop .copy ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-    .epoch { cursor: pointer; white-space: nowrap; }
+    .epoch { border: none; background: transparent; color: var(--ink); box-shadow: var(--shadow-raise); cursor: pointer; white-space: nowrap; }
     .epoch:disabled { cursor: default; opacity: 0.4; }
     .epoch .offset { margin-left: 4px; font-variant-numeric: tabular-nums; }
     .epoch-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 12px; padding: 14px; }

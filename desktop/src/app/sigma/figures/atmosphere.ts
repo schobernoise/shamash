@@ -73,7 +73,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
       @if (f.scale; as bar) {
-        <rect class="mask" x="432" y="588" [attr.width]="bar.end - 432 + 52" height="24" rx="3" />
+        <foreignObject x="416" y="572" [attr.width]="bar.end - 432 + 84" height="56"><div class="scale-card"></div></foreignObject>
         <path class="ln" [attr.d]="bar.d" />
         <text [attr.x]="bar.end + 8" y="604">{{ bar.km }} km</text>
       }

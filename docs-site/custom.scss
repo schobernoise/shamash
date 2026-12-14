@@ -45,3 +45,4 @@ article h4 {
 article em { font-family: var(--font-note); font-size: 1.1em; }
 article strong { font-weight: 500; }
 code { background: var(--field); color: var(--on-field); }
+.content-meta time::before { content: "Last updated: "; }

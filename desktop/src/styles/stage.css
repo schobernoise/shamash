@@ -69,6 +69,7 @@ sh-root {
   gap: 8px;
 }
 .rail-wrap { display: grid; align-content: start; gap: 12px; padding-top: 30px; padding-left: 8px; }
+.params > .figure > sh-save-graphic { top: calc(30px + 7px + 12px); }
 .rail-pick, .rail-drop { display: contents; }
 .rail-switch { position: relative; display: flex; justify-content: center; gap: 6px; width: 52px; }
 .rail-switch button { all: unset; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); cursor: pointer; }
@@ -98,7 +99,7 @@ sh-root {
 .figure svg text { paint-order: stroke; stroke: var(--label-mask); stroke-width: calc(6px * var(--k, 1)); stroke-linejoin: round; }
 .figure svg text:has(textPath) { stroke: none; }
 .figure svg text.halo { fill: none; stroke: var(--label-mask); }
-.fig .mask { fill: var(--label-mask); }
+.fig .scale-card { margin: 16px; height: 24px; border-radius: var(--radius-capsule); background: var(--ground); box-shadow: var(--shadow-card); }
 .fig .svg-info circle { fill: none; stroke: var(--ink-faint); }
 .fig .svg-info text { font: 600 9px var(--font-ui); fill: var(--ink-dim); }
 .fig .svg-info { cursor: help; }
@@ -264,6 +265,7 @@ sh-root {
   .mapping > .mpanel { overflow: visible; padding: 8px 12px 40px; }
 }
 @media (max-width: 599px) {
+  .params > .figure > sh-save-graphic { top: 8px; }
   .params { grid-template-columns: minmax(0, 1fr); }
   .params > .rail-wrap { grid-row: auto; z-index: 3; justify-self: start; max-width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 0; transition: transform var(--dur-slow) var(--ease); }
   .params > .rail-wrap.away { transform: translateY(calc(-100% - 12px)); }

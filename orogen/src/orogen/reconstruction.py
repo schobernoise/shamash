@@ -52,7 +52,9 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
         for plate in settings["plates"]
     }
-    drawn_at = 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
+    drawn_at = settings.get(
+        "drawn_at", 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
+    )
 
     for t in times(duration, step):
         for kind, features in (("plates", plates), ("continents", continents)):

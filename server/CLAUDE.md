@@ -211,6 +211,10 @@ Three routes on the open project, wrapping core's `services/imports`: `POST /v1/
 
 `:place` takes `duration` (Myr, above 0): core's `imports.place(duration=)`, the drawing as the end of a new snapshot (core's CLAUDE.md). The client builds Tectonics after it and places a texture with `snapshot` set to the new latest. Checked from the desktop; no tests.
 
+## Motion and splits (desktop 0.4.7-rc.6)
+
+`:place` takes `give_motion`: core's `imports.place(give_motion=)`, plates standing still get a motion from the body's Tectonics. `JobRequest.split` (Ma, with `body`) runs `shamash map split <dir> --at N --body <body>`. Checked from the desktop on `~/Dev/shamashtest/rc6b`; no tests. **The server's venv needs orogen editable** (`uv pip install --python venv/bin/python -e ../orogen --no-deps`): it held a copy of 0.9.0 again, without `given_motion`.
+
 ## Texture import (desktop 0.4.3-rc.6)
 
 The import routes take images too (`.png`, `.tif`, `.tiff`, `.jpg`, `.jpeg`, from core's `imports` constants), with `intent=texture` and an optional `snapshot`. `states` gives each step's `imported` (the file a texture was imported from). `JobRequest.repaint_texture` runs `shamash map texture <dir> --overwrite` (with `--snapshot`), the desktop's "Paint over it".

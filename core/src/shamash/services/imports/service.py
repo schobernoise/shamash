@@ -79,6 +79,7 @@ def place(
     fields: dict | None = None,
     build: bool = False,
     duration: float | None = None,
+    give_motion: bool = False,
 ) -> dict:
     found, features, continents = _prepared(
         directory, body_id, intent, path, layer, continents_layer, fields
@@ -128,6 +129,8 @@ def place(
                 sh.services.TectonicsService().start_next(directory, body_id)
             folder.mkdir(parents=True, exist_ok=True)
         target = folder / "plates.gpkg"
+        if give_motion:
+            features = _moved(directory, body_id, path, features, found)
         _write(
             target,
             sh.services.cartography.PLATE_LAYERS,
@@ -137,6 +140,33 @@ def place(
     found["placed"] = target.relative_to(directory).as_posix()
     sh.logger.info("%s: placed %s's %s as %s", body_id, path.name, layer, target)
     return found
+
+
+def _moved(directory: Path, body_id: str, path: Path, features: list, found: dict) -> list:
+    plates = sh.services.tectonics.plate_ids(path, features)
+    still = sh.services.tectonics.motion_report(plates)[1]
+    given = sh.services.tectonics.given_motions(
+        directory, body_id, {plate_id: plates[plate_id] for plate_id in still}
+    )
+    by_fid = {fid: given[p] for p in given for fid in plates[p]["fids"]}
+    found["moved"] = sorted(given)
+    sh.logger.info(
+        "%s: plates %s given motion from %s's Tectonics%s",
+        body_id,
+        ", ".join(map(str, found["moved"])) or "none",
+        body_id,
+        (
+            "; still standing: {}".format(
+                ", ".join(map(str, sorted(set(still) - set(given))))
+            )
+            if set(still) - set(given)
+            else ""
+        ),
+    )
+    return [
+        dict(f, properties={**f["properties"], **by_fid.get(f["fid"], {})})
+        for f in features
+    ]
 
 
 def _new_snapshot(directory: Path, body_id: str, duration: float, following: bool) -> None:

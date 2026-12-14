@@ -297,7 +297,7 @@ const WELL_ICONS = {
         @if (frames().snapshot) {
           <div class="timeline snapshots" [inert]="jobs.locked()">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="'Plan ' + id(nextSnapshot())" [attr.aria-label]="'Plan ' + nextSnapshot()" [disabled]="busy() || !canStartSnapshot()" (click)="addMarker()">+</button>
+            <button class="sh-button marker" [shTip]="splitTip()" [attr.aria-label]="splitTip()" [disabled]="busy() || !canStartSnapshot()" (click)="splitAt() === null ? addMarker() : splitLatest()">+</button>
             <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
               <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
             </div>
@@ -719,6 +719,18 @@ export class PhiPage {
   protected readonly nextSnapshot = computed(() => {
     const last = this.segments().at(-1);
     return last ? this.snapshotId(Number(last.label.slice(last.label.lastIndexOf("-") + 1)) + this.duration() * 1e6) : "";
+  });
+  protected readonly splitAt = computed(() => {
+    const slot = this.slot();
+    const latest = this.frames().snapshots.find((p) => p.snapshot === this.frames().snapshot);
+    if (!slot || !latest?.duration || slot.snapshot !== latest.snapshot || this.planned().length) return null;
+    return slot.time > 0 && slot.time < latest.duration ? slot.time : null;
+  });
+  protected readonly splitTip = computed(() => {
+    const at = this.splitAt();
+    const latest = this.frames().snapshot;
+    if (at === null) return "Plan " + this.id(this.nextSnapshot());
+    return "Split at " + this.id(this.snapshotId(Number(latest.slice(latest.lastIndexOf("-") + 1)) - at * 1e6));
   });
   protected readonly canStartSnapshot = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
   protected readonly removingSnapshot = signal<"timeline" | "card" | null>(null);
@@ -1242,6 +1254,10 @@ export class PhiPage {
   protected removeMarker(segment: number): void {
     const planned = segment - this.frames().snapshots.length;
     this.planned.update((markers) => markers.filter((_, j) => j !== planned));
+  }
+
+  protected splitLatest(): void {
+    this.jobs.start(null, null, false, false, null, this.body()!.id, false, null, null, this.splitAt());
   }
 
   protected addMarker(): void {

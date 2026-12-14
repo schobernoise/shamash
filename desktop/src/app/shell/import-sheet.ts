@@ -118,7 +118,16 @@ interface Timeline {
         </div>
         <p class="line">{{ newId() }} · {{ duration() }} Myr</p>
       }
-      <button class="sh-button go" [disabled]="!placeable() || busy()" (click)="place()">Place</button>
+      @if (askingStill()) {
+        <p class="line">{{ stillCount() }} {{ stillCount() === 1 ? "plate stands" : "plates stand" }} still, so the snapshot shows no movement</p>
+        <div class="row">
+          <button class="sh-button go" [disabled]="busy()" (click)="place(true)">Give them motion</button>
+          <button class="sh-button" [disabled]="busy()" (click)="place(false)">Place anyway</button>
+          <button class="sh-button" [disabled]="busy()" (click)="askingStill.set(false)">Cancel</button>
+        </div>
+      } @else {
+        <button class="sh-button go" [disabled]="!placeable() || busy()" (click)="stillCount() ? askingStill.set(true) : place(false)">Place</button>
+      }
       @for (line of placed(); track $index) { <p class="line">{{ line }}</p> }
     </div>
     </div>
@@ -309,14 +318,19 @@ export class ImportSheet {
     this.setDuration(this.duration() + by);
   }
 
-  protected async place(): Promise<void> {
+  protected readonly askingStill = signal(false);
+  protected readonly stillCount = computed(() =>
+    this.entries().filter((e) => e.intent === "plates").reduce((sum, e) => sum + ((e.found?.report?.["still"] as unknown[] | undefined)?.length ?? 0), 0));
+
+  protected async place(giveMotion: boolean): Promise<void> {
+    this.askingStill.set(false);
     const body = this.body()!;
     const drawings = this.entries().filter((e) => e.intent !== "texture");
     const textures = this.entries().filter((e) => e.intent === "texture");
     this.busy.set(true);
     this.placed.set([]);
     try {
-      for (const entry of drawings) await this.placeOne(body, entry, this.duration(), null);
+      for (const entry of drawings) await this.placeOne(body, entry, this.duration(), null, giveMotion && entry.intent === "plates");
       if (!drawings.length) {
         for (const entry of textures) await this.placeOne(body, entry, null, null);
         this.openLayer(body, "texture");
@@ -338,8 +352,8 @@ export class ImportSheet {
     }
   }
 
-  private async placeOne(body: string, entry: Entry, duration: number | null, snapshot: string | null): Promise<void> {
-    const found = await placeImport(body, entry.file, { ...given(entry), snapshot }, false, duration).catch((error: Error) => {
+  private async placeOne(body: string, entry: Entry, duration: number | null, snapshot: string | null, giveMotion = false): Promise<void> {
+    const found = await placeImport(body, entry.file, { ...given(entry), snapshot }, false, duration, giveMotion).catch((error: Error) => {
       this.update(entry.file, { error: error.message });
       throw error;
     });

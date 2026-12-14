@@ -107,6 +107,7 @@ def start(
     verbose: bool = False,
     repaint_texture: bool = False,
     template: str | None = None,
+    split: int | None = None,
 ) -> Job:
     directory = srv.projects.open_project()
     if template:
@@ -128,6 +129,11 @@ def start(
         chosen = ["texture"]
         if snapshot is not None:
             command += ["--snapshot", snapshot]
+    elif split is not None:
+        if not body:
+            raise srv.errors.UnknownBuildStepError(["split"], ["split with a body"])
+        command = [cli(), "map", "split", str(directory), "--at", str(split), "--body", body]
+        chosen = ["split"]
     elif next_snapshot:
         command, chosen = [cli(), "map", "next-snapshot", str(directory)], ["next-snapshot"]
     elif plates:

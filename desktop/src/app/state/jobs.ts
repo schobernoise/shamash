@@ -50,11 +50,11 @@ export class JobState {
     );
   }
 
-  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false, then: (() => void) | null = null, template: string | null = null): void {
+  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false, then: (() => void) | null = null, template: string | null = null, split: number | null = null): void {
     const asked = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body, verbose: verboseLog(), repaint_texture: repaintTexture, template }),
+      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body, verbose: verboseLog(), repaint_texture: repaintTexture, template, split }),
     };
     const saved = this.project.dirty() ? this.project.save() : Promise.resolve();
     this.report(

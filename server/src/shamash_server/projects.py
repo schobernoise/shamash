@@ -117,6 +117,7 @@ def place_import(
     given: Dict[str, Any],
     build: bool,
     duration: float | None = None,
+    give_motion: bool = False,
 ) -> Dict[str, Any]:
     directory = _open_body(body_id)
     active = srv.jobs.running()
@@ -129,6 +130,7 @@ def place_import(
             *_import_arguments(directory, body_id, path, given),
             build=build,
             duration=duration,
+            give_motion=give_motion,
         )
         return _described(report)
 

@@ -245,7 +245,7 @@ export interface ImportFound {
 
 const IMPORTS = "/v1/project/imports";
 
-function importUrl(body: string, action: "check" | "place", file: File, given: ImportGiven, build = false, duration: number | null = null): string {
+function importUrl(body: string, action: "check" | "place", file: File, given: ImportGiven, build = false, duration: number | null = null, giveMotion = false): string {
   const query = new URLSearchParams({ name: file.name });
   if (given.intent) query.set("intent", given.intent);
   if (given.layer) query.set("layer", given.layer);
@@ -254,6 +254,7 @@ function importUrl(body: string, action: "check" | "place", file: File, given: I
   if (given.snapshot) query.set("snapshot", given.snapshot);
   if (build) query.set("build", "true");
   if (duration !== null) query.set("duration", String(duration));
+  if (giveMotion) query.set("give_motion", "true");
   return `${IMPORTS}/${encodeURIComponent(body)}:${action}?${query}`;
 }
 
@@ -261,8 +262,8 @@ export async function checkImport(body: string, file: File, given: ImportGiven):
   return (await request<ImportFound>(importUrl(body, "check", file, given), { method: "POST", body: file })).body;
 }
 
-export async function placeImport(body: string, file: File, given: ImportGiven, build: boolean, duration: number | null = null): Promise<ImportFound> {
-  return (await request<ImportFound>(importUrl(body, "place", file, given, build, duration), { method: "POST", body: file })).body;
+export async function placeImport(body: string, file: File, given: ImportGiven, build: boolean, duration: number | null = null, giveMotion = false): Promise<ImportFound> {
+  return (await request<ImportFound>(importUrl(body, "place", file, given, build, duration, giveMotion), { method: "POST", body: file })).body;
 }
 
 export function skeletonUrl(body: string): string {

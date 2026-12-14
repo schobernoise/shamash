@@ -38,14 +38,7 @@ WELL_WIDTH = 90.0
 
 def generate(planet: dict, grid: Grid, seed: int, wells=()) -> dict:
     rng = numpy.random.default_rng(seed)
-    frequency = DEGREE_TO_FREQUENCY * planet["degree"]
-    potential = noise.on_sphere(grid, seed, frequency=frequency, octaves=FLOW_OCTAVES)
-    if wells:
-        potential = with_wells(potential, grid, wells, planet["degree"])
-    stream = noise.on_sphere(
-        grid, seed + 101, frequency=frequency, octaves=FLOW_OCTAVES
-    )
-    flow = velocity(potential, stream, grid)
+    potential, flow = flow_field(planet, grid, seed, wells)
     weights = numpy.cos(numpy.radians(grid.centres()[1]))
     if planet["regime"] == "mobile lid":
         labels = merged(morse_smale(potential), weights, MIN_PLATE_SHARE)
@@ -71,14 +64,7 @@ def moving(labels, big, hosts, flow, grid: Grid, weights, planet, rng, turn) -> 
             spins[micro] = spins[host] + MICROPLATE_SPIN * numpy.linalg.norm(
                 spins[host]
             ) * unit_random(rng)
-    fastest = (
-        math.radians(min(FASTEST_TURN, turn / planet["duration"])) / SECONDS_PER_MYR
-    )
-    capped = sum(numpy.linalg.norm(w) > fastest for w in spins.values())
-    spins = {
-        k: w * min(1.0, fastest / max(numpy.linalg.norm(w), 1e-30))
-        for k, w in spins.items()
-    }
+    spins, capped = held(spins, planet, turn)
     if planet["regime"] != "mobile lid":
         spins = {}
     polygons = plate_polygons(labels, grid)
@@ -89,6 +75,61 @@ def moving(labels, big, hosts, flow, grid: Grid, weights, planet, rng, turn) -> 
         "spins": spins,
         "motion": plate_motion(spins, polygons, planet["radius"]),
         "flow": flow * scale * planet["radius"],
+    }
+
+
+def flow_field(planet: dict, grid: Grid, seed: int, wells=()) -> tuple:
+    frequency = DEGREE_TO_FREQUENCY * planet["degree"]
+    potential = noise.on_sphere(grid, seed, frequency=frequency, octaves=FLOW_OCTAVES)
+    if wells:
+        potential = with_wells(potential, grid, wells, planet["degree"])
+    stream = noise.on_sphere(
+        grid, seed + 101, frequency=frequency, octaves=FLOW_OCTAVES
+    )
+    return potential, velocity(potential, stream, grid)
+
+
+def held(spins: dict, planet: dict, turn: float) -> tuple:
+    fastest = (
+        math.radians(min(FASTEST_TURN, turn / planet["duration"])) / SECONDS_PER_MYR
+    )
+    capped = sum(numpy.linalg.norm(w) > fastest for w in spins.values())
+    return {
+        k: w * min(1.0, fastest / max(numpy.linalg.norm(w), 1e-30))
+        for k, w in spins.items()
+    }, capped
+
+
+def given_motion(planet: dict, grid: Grid, seed: int, plates: dict, wells=()) -> dict:
+    if planet["regime"] != "mobile lid":
+        return {}
+    _, flow = flow_field(planet, grid, seed, wells)
+    ids = sorted(plates)
+    labels = numpy.full(grid.centres()[0].shape, -1)
+    for k, plate_id in enumerate(ids):
+        drawn = MultiPolygon(
+            [shapely.Polygon(rings[0], rings[1:]) for rings in plates[plate_id]]
+        )
+        labels[grid.rasterise(rotation.folded(drawn.buffer(0))) & (labels < 0)] = k
+    latitude_weights = numpy.cos(numpy.radians(grid.centres()[1]))
+    weights = latitude_weights * (labels >= 0)
+    r, v, cells = cell_vectors(grid), tangent(flow, grid), labels.ravel()
+    spins = {
+        int(k): rigid_fit(cells == k, r, v, weights.ravel())
+        for k in numpy.unique(cells[cells >= 0])
+    }
+    for k in set(range(len(ids))) - set(spins):
+        lon, lat = rotation.lonlat(motion.centre(plates[ids[k]])[None])
+        cells_flat = numpy.arange(labels.size).reshape(labels.shape)
+        under = cells_flat.ravel() == grid.at(cells_flat, lon[0], lat[0])
+        spins[k] = rigid_fit(under, r, v, latitude_weights.ravel())
+    scale = speed_scale(spins, labels, grid, weights, planet)
+    spins, _ = held({k: w * scale for k, w in spins.items()}, planet, 160.0)
+    return {
+        ids[k]: motion.attributes(
+            w * SECONDS_PER_MYR, motion.centre(plates[ids[k]]), planet["radius"]
+        )
+        for k, w in spins.items()
     }
 
 

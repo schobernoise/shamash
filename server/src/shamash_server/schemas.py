@@ -199,7 +199,15 @@ class JobRequest(BaseModel):
         "photoshop or png) for body into <project>/exports/<body>-<kind>/ instead of "
         "a build; steps is ignored.",
     )
-    body: str | None = Field(default=None, description="The body to export.")
+    body: str | None = Field(default=None, description="The body to export or split.")
+    split: int | None = Field(
+        default=None,
+        gt=0,
+        description="Run `shamash map split <dir> --at N --body body` instead of a "
+        "build: body's latest snapshot split at N Ma, one of its frames, into a new "
+        "snapshot ending there and the latest running on to its present; steps is "
+        "ignored.",
+    )
     template: str | None = Field(
         default=None,
         description="Run `shamash map init <template> <dir> --template <template>` "

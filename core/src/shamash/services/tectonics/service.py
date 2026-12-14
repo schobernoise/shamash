@@ -192,8 +192,46 @@ def generation_needs(body_id: str) -> str | None:
             try:
                 getattr(body, need)
             except sh.core.exceptions.MissingModelDataError as error:
-                missing += [name for name in error.details["missing"] if name not in missing]
+                missing += [
+                    name for name in error.details["missing"] if name not in missing
+                ]
     return "{}'s {}".format(body_id, ", ".join(missing)) if missing else None
+
+
+def planet_of(body_id: str, tectonics, settings: dict) -> dict:
+    return {
+        "radius": sh.god.summons(body_id).radius,
+        "degree": tectonics.convection_degree,
+        "plate_speed": sh.utils.units.convert(
+            tectonics.plate_speed,
+            sh.utils.units.VelocityUnit.M_S,
+            sh.utils.units.VelocityUnit.MM_YR,
+        ),
+        "continental_fraction": tectonics.continental_fraction,
+        "duration": float(settings["duration"]),
+        "regime": tectonics.tectonic_regime,
+    }
+
+
+def given_motions(directory: Path, body_id: str, plates: dict) -> dict:
+    needs = generation_needs(body_id)
+    if needs:
+        raise sh.core.exceptions.MapProjectError(
+            str(directory),
+            "plates are given motion from {}, which is missing".format(needs),
+        )
+    entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+    settings = sh.services.cartography.placement(
+        entry, "tectonics", sh.services.cartography.TECTONICS
+    )
+    tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
+    return orogen.plates.given_motion(
+        planet_of(body_id, tectonics, settings),
+        orogen.grid.Grid(float(settings["resolution"])),
+        int(settings["seed"]),
+        {plate_id: plate["polygons"] for plate_id, plate in plates.items()},
+        wells_of(entry),
+    )
 
 
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
@@ -202,8 +240,12 @@ def missing(directory: Path, body_id: str, entry: dict) -> str | None:
         folder = working_folder(directory, body_id).relative_to(directory).as_posix()
         needs = generation_needs(body_id)
         if needs:
-            return "no plates drawn in {}: draw them in QGIS, or add {} to generate them".format(folder, needs)
-        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(folder)
+            return "no plates drawn in {}: draw them in QGIS, or add {} to generate them".format(
+                folder, needs
+            )
+        return "no plates drawn in {}: generate them with `shamash map plates` or draw them in QGIS".format(
+            folder
+        )
     return None
 
 
@@ -289,18 +331,7 @@ class TectonicsService:
         settings = sh.services.cartography.placement(
             entry, "tectonics", sh.services.cartography.TECTONICS
         )
-        planet = {
-            "radius": sh.god.summons(body_id).radius,
-            "degree": tectonics.convection_degree,
-            "plate_speed": sh.utils.units.convert(
-                tectonics.plate_speed,
-                sh.utils.units.VelocityUnit.M_S,
-                sh.utils.units.VelocityUnit.MM_YR,
-            ),
-            "continental_fraction": tectonics.continental_fraction,
-            "duration": float(settings["duration"]),
-            "regime": tectonics.tectonic_regime,
-        }
+        planet = planet_of(body_id, tectonics, settings)
         if planet["regime"] != "mobile lid":
             sh.logger.warning(
                 "%s has a %s: its lithosphere is one plate that does not move",
@@ -431,13 +462,79 @@ class TectonicsService:
             )
         return following
 
+    def split_latest(self, directory: Path, body_id: str, at: int) -> str:
+        latest = working_folder(directory, body_id)
+        if latest.name == TEMP or not reconstructed(latest):
+            raise sh.core.exceptions.MapProjectError(
+                str(latest), "only a reconstructed latest snapshot can be split"
+            )
+        built = json.loads((latest / "gplates" / "tectonics.json").read_text(encoding="utf-8"))
+        duration, drawn = built["duration"], built.get("drawn", 0)
+        if at not in frame_times(latest) or not 0 < at < duration:
+            raise sh.core.exceptions.MapProjectError(
+                str(latest),
+                "is split at one of its frames between 0 and {:g} Ma, not at {} Ma".format(
+                    duration, at
+                ),
+            )
+        reverse = drawn == orogen.reconstruction.DRAWN_AT_END
+        end = sh.services.snapshots.years_of(latest.name)
+        first = latest.with_name(sh.services.snapshots.snapshot_id(body_id, end - at * 10**6))
+        first.mkdir()
+        for name in ("seed", "plates.gpkg"):
+            if (latest / name).is_dir():
+                shutil.copytree(latest / name, first / name)
+            elif (latest / name).is_file():
+                shutil.copy2(latest / name, first / name)
+        self._build_part(
+            directory, body_id, first, duration - at, drawn, -at if reverse else None
+        )
+        (latest / "seed").mkdir(exist_ok=True)
+        shutil.copy2(first / "next" / "crust.npz", latest / "seed" / "crust.npz")
+        self._build_part(
+            directory, body_id, latest, at, drawn, None if reverse else duration
+        )
+        sh.services.cartography.set_body_settings(
+            directory, body_id, "tectonics", {"duration": at}
+        )
+        sh.logger.info(
+            "%s: %s split at %d Ma into %s and %s; tectonics.duration is %d",
+            body_id,
+            latest.name,
+            at,
+            first.name,
+            latest.name,
+            at,
+        )
+        return first.name
+
+    def _build_part(self, directory, body_id, folder, duration, drawn, drawn_at=None) -> None:
+        entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+        timeline = dict(
+            sh.services.cartography.placement(
+                entry, "tectonics", sh.services.cartography.TECTONICS
+            ),
+            duration=duration,
+            drawn=drawn,
+        )
+        if drawn_at is not None:
+            timeline["drawn_at"] = drawn_at
+        source, read = plate_source(directory, body_id, folder)
+        self._prepare_body(directory, body_id, source, read, timeline)
+        orogen.reconstruction.build(folder, overwrite=True, progress=moved)
+
     def generate_body(
-        self, directory: Path, body_id: str, overwrite: bool = False, following: bool = False
+        self,
+        directory: Path,
+        body_id: str,
+        overwrite: bool = False,
+        following: bool = False,
     ) -> None:
         needs = generation_needs(body_id)
         if needs:
             raise sh.core.exceptions.MapProjectError(
-                str(directory), "plates are generated from {}, which is missing".format(needs)
+                str(directory),
+                "plates are generated from {}, which is missing".format(needs),
             )
         entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
         tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
@@ -541,6 +638,7 @@ class TectonicsService:
                     "resolution": float(timeline["resolution"]),
                     "polar_limit": POLAR_LIMIT,
                     "drawn": int(timeline["drawn"]),
+                    **({"drawn_at": timeline["drawn_at"]} if "drawn_at" in timeline else {}),
                     "reconstructed": "../reconstructed",
                     "next": "../next",
                     "plates": summary,

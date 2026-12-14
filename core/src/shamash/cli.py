@@ -446,6 +446,25 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     add_common_args(next_snapshot, suppress=True)
 
+    split = actions.add_parser(
+        "split",
+        help="Split the latest snapshot at one of its moments.",
+        description="Split a body's latest snapshot at AT Ma (one of its frames): "
+        "a new snapshot ends there, and the latest runs from there to the present "
+        "it had, keeping its ID and builds. Both are reconstructed again.",
+    )
+    split.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    split.add_argument("--at", type=int, required=True, metavar="MA", help="the moment, in Ma before the present")
+    split.add_argument("--body", metavar="ID", help="the body (default: the mapped planet)")
+    add_common_args(split, suppress=True)
+
     terrain = actions.add_parser(
         "terrain",
         help="Build each body's elevation map from its plate tectonics.",
@@ -743,6 +762,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="MYR",
         help="with land or plates: the drawing is the end of a new snapshot this long "
         "(tectonics.drawn 1; land gets plates fitted to it), and Tectonics builds it",
+    )
+    imported.add_argument(
+        "--give-motion",
+        action="store_true",
+        help="with plates: plates standing still get a motion from the body's "
+        "Tectonics, fitted to its convection as Generate plates does",
     )
     imported.add_argument("--check", action="store_true", help="report only, place nothing")
     imported.add_argument(
@@ -1090,7 +1115,11 @@ def map_import(args: argparse.Namespace) -> None:
         if build and args.duration is None and not args.yes:
             confirm_build(body_id, found["seconds"])
         found = sh.services.imports.place(
-            *given, fields, build=build, duration=args.duration
+            *given,
+            fields,
+            build=build,
+            duration=args.duration,
+            give_motion=args.give_motion,
         )
         if found["generated"] or args.duration is not None:
             sh.services.TectonicsService().prepare(directory, [body_id])
@@ -1154,6 +1183,16 @@ MAP_ACTIONS = {
     "next-snapshot": in_project_world(
         lambda directory: sh.services.TectonicsService().next_snapshot(directory)
     ),
+    "split": lambda args: in_project_world(
+        lambda directory: sh.services.TectonicsService().split_latest(
+            directory,
+            args.body
+            or sh.services.cartography.mapped_planet(
+                sh.services.cartography.read_manifest(directory)
+            ),
+            args.at,
+        )
+    )(args),
     "build": lambda args: in_project_world(
         lambda directory: sh.services.BuildService().build(
             directory, sh.services.build.LAYERS if args.layers else args.steps

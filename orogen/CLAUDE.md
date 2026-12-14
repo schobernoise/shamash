@@ -1148,6 +1148,10 @@ work.
 - **Not built**: upwelling is folded into the sea temperature and written
   nowhere.
 
+## Motion for given plates (2026-12-14, core round 0.4.7 rc.6)
+
+`plates.given_motion(planet, grid, seed, plates, wells=())` gives drawn plates (`{id: [rings, ...]}`, lon/lat, unwrapped) a motion like `generate`'s: the same flow (`flow_field`, factored out of `generate`: the noise potential, the wells, the stream function), each plate's cells fitted by `rigid_fit`, the spins scaled by `speed_scale` and capped by `held` (factored out of `moving`, with the fastest turn over 160°), answered as `motion.attributes` per plate. A plate smaller than a cell is fitted on the cell under its centre. A stagnant lid gives `{}`. `generate`'s output is byte-identical to before (seed 7, 1°, 2° and 4°, with and without wells). `reconstruction.build` reads an optional `drawn_at` from tectonics.json (the time the drawing stands at, inside or outside the run), which core's split uses so both parts keep the original frames; without it, `drawn` decides as before.
+
 ## Details by module
 
 Recovered from the comments and docstrings stripped on 2026-10-16, verbatim: what each module does, what each constant means (with its unit), what each function returns. Sources are cited as comments where they are used. Add a new note under the module it is about.

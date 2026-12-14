@@ -1603,11 +1603,15 @@ async def place_import(
         gt=0,
         description="Land or plates: the drawing is the end of a new snapshot this many Myr long (tectonics.drawn 1; land gets plates fitted to it). Build Tectonics next.",
     ),
+    give_motion: bool = Query(
+        default=False,
+        description="Plates: those standing still get a motion from the body's Tectonics, fitted to its convection as Generate plates does (report.moved).",
+    ),
 ) -> dict:
     """The request body is the file. Writes it, repaired, to <body>/continents.gpkg (land, terrain.continents 1) or <body>/tectonics/temp/plates.gpkg (plates), or an image resampled to <body>/texture/<snapshot>/texture.png (texture), the old file kept as .bak. report.generated says plates were generated: build Tectonics next."""
     data = await request.body()
     return await run_in_threadpool(
-        srv.projects.place_import, body, name, data, given, build, duration
+        srv.projects.place_import, body, name, data, given, build, duration, give_motion
     )
 
 
@@ -1703,7 +1707,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture, asked.template
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture, asked.template, asked.split
     )
     return job.describe()
 

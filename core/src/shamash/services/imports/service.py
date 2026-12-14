@@ -78,6 +78,7 @@ def place(
     continents_layer: str | None = None,
     fields: dict | None = None,
     build: bool = False,
+    duration: float | None = None,
 ) -> dict:
     found, features, continents = _prepared(
         directory, body_id, intent, path, layer, continents_layer, fields
@@ -85,8 +86,11 @@ def place(
     if intent == "texture":
         return _placed_texture(directory, body_id, path, found)
     crs = sh.services.CartographyService().crs(body_id, "geographic")
+    following = bool(sh.services.tectonics.snapshot_folders(directory, body_id))
+    if duration is not None:
+        _new_snapshot(directory, body_id, duration, following)
     if intent == "land":
-        if found["needs_tectonics"] and not build:
+        if found["needs_tectonics"] and not build and duration is None:
             raise sh.core.exceptions.MapProjectError(
                 str(directory), build_question(body_id, found["seconds"])
             )
@@ -100,7 +104,12 @@ def place(
         sh.services.cartography.set_body_settings(
             directory, body_id, "terrain", {"continents": 1}
         )
-        if (
+        if duration is not None:
+            sh.services.TectonicsService().generate_body(
+                directory, body_id, overwrite=True, following=following
+            )
+            found["generated"] = True
+        elif (
             found["needs_tectonics"]
             and sh.services.tectonics.plate_source(directory, body_id) is None
         ):
@@ -128,6 +137,29 @@ def place(
     found["placed"] = target.relative_to(directory).as_posix()
     sh.logger.info("%s: placed %s's %s as %s", body_id, path.name, layer, target)
     return found
+
+
+def _new_snapshot(directory: Path, body_id: str, duration: float, following: bool) -> None:
+    if following and not _plates_folder(directory, body_id).is_dir():
+        if sh.services.TectonicsService().start_next(directory, body_id) is None:
+            raise sh.core.exceptions.MapProjectError(
+                str(directory),
+                "{}'s latest snapshot is not reconstructed; build Tectonics first".format(
+                    body_id
+                ),
+            )
+    sh.services.cartography.set_body_settings(
+        directory,
+        body_id,
+        "tectonics",
+        {"duration": duration, "drawn": orogen.reconstruction.DRAWN_AT_END},
+    )
+    sh.logger.info(
+        "%s: the drawing is the land at the end of a new snapshot %g Myr long "
+        "(tectonics.drawn 1)",
+        body_id,
+        duration,
+    )
 
 
 def _placed_texture(directory: Path, body_id: str, path: Path, found: dict) -> dict:

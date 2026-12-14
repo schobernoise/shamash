@@ -737,6 +737,13 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "COLUMN; a field left out is read from the column of its own name. Repeatable.",
     )
     imported.add_argument("--body", metavar="ID", help="the body (default: the mapped planet)")
+    imported.add_argument(
+        "--duration",
+        type=float,
+        metavar="MYR",
+        help="with land or plates: the drawing is the end of a new snapshot this long "
+        "(tectonics.drawn 1; land gets plates fitted to it), and Tectonics builds it",
+    )
     imported.add_argument("--check", action="store_true", help="report only, place nothing")
     imported.add_argument(
         "-y", "--yes", action="store_true", help="build Tectonics without asking"
@@ -1077,11 +1084,15 @@ def map_import(args: argparse.Namespace) -> None:
             sh.logger.info("%s", line)
         if args.check:
             return
+        if args.duration is not None and args.intent == "texture":
+            raise ValueError("--duration is for land and plates, not a texture")
         build = args.intent == "land" and found["needs_tectonics"]
-        if build and not args.yes:
+        if build and args.duration is None and not args.yes:
             confirm_build(body_id, found["seconds"])
-        found = sh.services.imports.place(*given, fields, build=build)
-        if found["generated"]:
+        found = sh.services.imports.place(
+            *given, fields, build=build, duration=args.duration
+        )
+        if found["generated"] or args.duration is not None:
             sh.services.TectonicsService().prepare(directory, [body_id])
 
 

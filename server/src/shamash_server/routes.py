@@ -1598,11 +1598,16 @@ async def place_import(
         default=False,
         description="Land on a body without a snapshot: also generate its plates. Without it such land is refused.",
     ),
+    duration: float | None = Query(
+        default=None,
+        gt=0,
+        description="Land or plates: the drawing is the end of a new snapshot this many Myr long (tectonics.drawn 1; land gets plates fitted to it). Build Tectonics next.",
+    ),
 ) -> dict:
     """The request body is the file. Writes it, repaired, to <body>/continents.gpkg (land, terrain.continents 1) or <body>/tectonics/temp/plates.gpkg (plates), or an image resampled to <body>/texture/<snapshot>/texture.png (texture), the old file kept as .bak. report.generated says plates were generated: build Tectonics next."""
     data = await request.body()
     return await run_in_threadpool(
-        srv.projects.place_import, body, name, data, given, build
+        srv.projects.place_import, body, name, data, given, build, duration
     )
 
 

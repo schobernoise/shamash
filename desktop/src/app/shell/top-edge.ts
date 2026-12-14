@@ -238,7 +238,7 @@ const COPIED_MS = 1500;
         }
       </div>
 
-      @if (mode() === "sigma" && project.info()) {
+      @if (project.info()) {
         <div class="sh-mode sh-grid" role="group" aria-label="Map Import">
           <button class="import" [attr.aria-pressed]="sheets.open() === 'import'" aria-label="Map Import" (click)="sheet('import')"><span class="sh-micro">Map Import</span></button>
         </div>

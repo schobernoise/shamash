@@ -263,15 +263,19 @@ class TectonicsService:
             )
         return generated
 
-    def _generate_body(self, directory, body_id, entry, tectonics, overwrite) -> None:
+    def _generate_body(
+        self, directory, body_id, entry, tectonics, overwrite, following=False
+    ) -> None:
         found = snapshot_folders(directory, body_id)
-        if found:
+        if found and not following:
             raise sh.core.exceptions.MapProjectError(
                 str(found[-1]),
                 "plates are generated for the first snapshot only, and snapshots exist",
             )
         first = tectonics_directory(directory, body_id) / TEMP
         drawn, seed = first / "plates.gpkg", first / "seed"
+        carried = seed / "crust.npz"
+        crust = carried.read_bytes() if carried.is_file() else None
         is_drawn = drawn.is_file() and any(
             f["geometry"]
             for f in sh.services.tectonics.gpkg.read_layer(drawn, "plates")
@@ -336,6 +340,8 @@ class TectonicsService:
         if seed.exists():
             shutil.rmtree(seed)
         seed.mkdir(parents=True)
+        if crust is not None:
+            carried.write_bytes(crust)
         (seed / "plates.json").write_text(json.dumps(planet) + "\n", encoding="utf-8")
         orogen.plates.write(
             result,
@@ -365,8 +371,8 @@ class TectonicsService:
         if fitted and settings["drawn"] == orogen.reconstruction.DRAWN_AT_END:
             sh.logger.info(
                 "%s: the plates are fitted to the drawn continents%s; the drawing is "
-                "the land at the end of the first snapshot (tectonics.drawn 1), and "
-                "the plates are turned back from it",
+                "the land at the end of the snapshot (tectonics.drawn 1), and the "
+                "plates are turned back from it",
                 body_id,
                 ", which break up" if result["breakup"] else "",
             )
@@ -425,7 +431,9 @@ class TectonicsService:
             )
         return following
 
-    def generate_body(self, directory: Path, body_id: str, overwrite: bool = False) -> None:
+    def generate_body(
+        self, directory: Path, body_id: str, overwrite: bool = False, following: bool = False
+    ) -> None:
         needs = generation_needs(body_id)
         if needs:
             raise sh.core.exceptions.MapProjectError(
@@ -433,7 +441,7 @@ class TectonicsService:
             )
         entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
         tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
-        self._generate_body(directory, body_id, entry, tectonics, overwrite)
+        self._generate_body(directory, body_id, entry, tectonics, overwrite, following)
 
     def _prepare_body(self, directory, body_id, gpkg, read, timeline) -> None:
         body = sh.god.summons(body_id)

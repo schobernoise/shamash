@@ -111,7 +111,12 @@ def check_import(
 
 
 def place_import(
-    body_id: str, name: str, data: bytes, given: Dict[str, Any], build: bool
+    body_id: str,
+    name: str,
+    data: bytes,
+    given: Dict[str, Any],
+    build: bool,
+    duration: float | None = None,
 ) -> Dict[str, Any]:
     directory = _open_body(body_id)
     active = srv.jobs.running()
@@ -121,7 +126,9 @@ def place_import(
         directory
     ), _import_refusals(name, path), sh.services.snapshots.chosen(given["snapshot"]):
         report = sh.services.imports.place(
-            *_import_arguments(directory, body_id, path, given), build=build
+            *_import_arguments(directory, body_id, path, given),
+            build=build,
+            duration=duration,
         )
         return _described(report)
 

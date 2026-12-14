@@ -20,6 +20,7 @@ export class LogState {
   readonly entries = signal<LogEntry[]>([]);
   readonly shown = signal<LogEntry[]>([]);
   readonly outcome = signal<Outcome | null>(null);
+  readonly alert = signal(false);
   private next = 0;
 
   fail(text: string): void {
@@ -42,15 +43,20 @@ export class LogState {
 
   build(level: string, text: string): void {
     this.add("build", level, text);
+    if (level === "WARNING" || level === "ERROR" || level === "CRITICAL") this.alert.set(true);
   }
 
   seen(): void {
+    this.alert.set(false);
+  }
+
+  outcomeSeen(): void {
     this.outcome.set(null);
   }
 
   private notify(text: string, weight: "major" | "minor", level: string): void {
     const entry = this.add(weight, level, text);
-    if (weight === "major") this.outcome.set("failed");
+    if (weight === "major") this.alert.set(true);
     this.shown.update((shown) => [...shown, entry]);
     setTimeout(() => this.shown.update((shown) => shown.filter((e) => e !== entry)), SHOWN_MS[weight]);
   }

@@ -32,3 +32,19 @@ export function lensesOf(stack: StackLayer, layers: LayerInfo[]): LayerInfo[] {
 export const MERGED_INTO: Record<string, string> = { erosion: "terrain" };
 
 export const stackIdOf = (step: string): string => MERGED_INTO[step] ?? step;
+
+const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
+const COMMANDS: Record<string, string> = {
+  "map plates": "Regenerate plates on Tectonics",
+  "map tectonics": "Reconstruct on Tectonics",
+  "map terrain": "Generate on Terrain",
+  "map climate": "Generate on Climate",
+  "map erosion": "Generate on Erosion",
+  "map hydrology": "Generate on Hydrology",
+  "map deserts": "Generate on Deserts",
+  "map networks": "Generate on Networks",
+  "map build": "Build… in the logo menu",
+  create: "Σ's + on the body",
+};
+
+export const worded = (reason: string): string => reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found);

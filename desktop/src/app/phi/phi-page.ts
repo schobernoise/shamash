@@ -41,6 +41,7 @@ import {
 import { MapEditor, VIEWS, type ViewName } from "../map/editor";
 import { GENERATED_COLOUR } from "../map/styles";
 import { Grid } from "../shell/grid";
+import { MODE_GLYPH } from "../shell/glyphs";
 import { MapWidth } from "../shell/new-world-sheet";
 import { ProjectState } from "../state/project";
 import { TimeState, fromYears, toYears } from "../state/time";
@@ -52,25 +53,12 @@ import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
-import { BASEMAP_PREFERENCE, MERGED_INTO, STACK, lensesOf, stackIdOf, type StackLayer } from "./layers";
+import { BASEMAP_PREFERENCE, MERGED_INTO, STACK, lensesOf, stackIdOf, worded, type StackLayer } from "./layers";
 import { clamp } from "../sigma/drawing";
 import { SettingControl, type Control } from "./setting-control";
 import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
-const COMMAND = /`shamash (map [a-z-]+|create)[^`]*`/g;
-const COMMANDS: Record<string, string> = {
-  "map plates": "Regenerate plates on Tectonics",
-  "map tectonics": "Reconstruct on Tectonics",
-  "map terrain": "Generate on Terrain",
-  "map climate": "Generate on Climate",
-  "map erosion": "Generate on Erosion",
-  "map hydrology": "Generate on Hydrology",
-  "map deserts": "Generate on Deserts",
-  "map networks": "Generate on Networks",
-  "map build": "Build… in the logo menu",
-  create: "Σ's + on the body",
-};
 const PREVIEW_DEBOUNCE_MS = 800;
 
 const COLOUR_TOKEN: Record<string, string> = {
@@ -750,7 +738,7 @@ export class PhiPage {
   private player?: ReturnType<typeof setInterval>;
   private lastJob: "plates" | "next-snapshot" | "other" = "other";
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
-  protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml('<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15.5l7-7M8.5 3.5l6 6M7 5l2.5-2.5 3 1 2 2 1 3L13 11z" /></svg>');
+  protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml(MODE_GLYPH.build);
   protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
     `Removes ${formatSnapshotId(snapshot)}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
   protected readonly TEMP = TEMP;
@@ -877,7 +865,7 @@ export class PhiPage {
     return this.readable(this.states().find((s) => s.step === layer));
   }
   private readable(state: StepState | undefined): StepState | undefined {
-    return state && { ...state, reason: state.reason && state.reason.replace(COMMAND, (found, name: string) => COMMANDS[name] ?? found) };
+    return state && { ...state, reason: state.reason && worded(state.reason) };
   }
   private readonly settingSpecs = resource({ loader: readSettingSpecs });
   private readonly mapSources = resource({ loader: readMapSources });

@@ -80,7 +80,7 @@ const COPIED_MS = 1500;
             <button role="menuitem" [disabled]="!world.undone().length" (click)="redo()">Redo <span class="sub">ctrl+shift+z</span></button>
             <hr />
             <button role="menuitem" (click)="sheet('project')">Project…</button>
-            @if (project.info()) { <button role="menuitem" (click)="sheet('log')">Build…</button> }
+            @if (project.info()) { <button role="menuitem" (click)="sheet('build')">Build…</button> }
             <button role="menuitem" (click)="sheet('settings')">Settings…</button>
             <hr />
             <button role="menuitem" (click)="go(['/about'])">About</button>
@@ -248,9 +248,16 @@ const COPIED_MS = 1500;
         <button [attr.aria-pressed]="sheets.open() === 'export'" aria-label="Export" [innerHTML]="glyph.export" (click)="sheet('export')"></button>
       </div>
 
+      @if (project.info()) {
+        <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Build">
+          <button [attr.aria-pressed]="sheets.open() === 'build'" aria-label="Build" [innerHTML]="glyph.build" (click)="sheet('build')"></button>
+          @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
+        </div>
+      }
+
       <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
         <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
-        @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
+        @if (log.alert()) { <i class="log-dot" aria-hidden="true"></i> }
         @if (menu() === "log") {
           <div class="log-pop" role="menu" aria-label="Latest log entries">
             @for (entry of latestNotes(); track entry.id) {
@@ -425,6 +432,7 @@ export class TopEdge {
       phi: trust.bypassSecurityTrustHtml(MODE_GLYPH.phi),
       docs: trust.bypassSecurityTrustHtml(MODE_GLYPH.docs),
       log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
+      build: trust.bypassSecurityTrustHtml(MODE_GLYPH.build),
       export: trust.bypassSecurityTrustHtml(MODE_GLYPH.export),
       history: trust.bypassSecurityTrustHtml(MODE_GLYPH.history),
       copy: trust.bypassSecurityTrustHtml(COPY_GLYPH),
@@ -641,7 +649,7 @@ export class TopEdge {
   private closePages(event: MouseEvent): void {
     const button = (event.target as Element).closest(".top button");
     if (!button || button.matches(".sh-logo, .sh-chooser, .epoch, .snap, .snapshot-pop button, .more, [aria-label=Log], [aria-label=History], .history-pop button")) return;
-    if (!button.matches("[aria-label=Docs], [aria-label=Export], [aria-label='Map Import']")) this.sheets.open.set(null);
+    if (!button.matches("[aria-label=Docs], [aria-label=Export], [aria-label='Map Import'], [aria-label=Build]")) this.sheets.open.set(null);
     this.placing.set(null);
   }
 
@@ -674,8 +682,9 @@ export class TopEdge {
     this.router.navigate(commands);
   }
 
-  protected sheet(kind: "project" | "log" | "settings" | "export" | "import"): void {
+  protected sheet(kind: "project" | "log" | "settings" | "export" | "import" | "build"): void {
     this.menu.set(null);
+    if (kind === "build") this.log.outcomeSeen();
     this.sheets.open.set(kind);
   }
 

@@ -22,11 +22,6 @@ const FILTERS: [LogFilter, string][] = [["all", "All"], ["warnings", "Warnings"]
         </div>
         <div class="bar"><i [style.width.%]="progress()"></i></div>
       }
-      <div class="buttons">
-        <button class="sh-button go" [disabled]="!!jobs.refusal()" (click)="jobs.start(null)">Build everything</button>
-        <button class="sh-button" [disabled]="!jobs.running()" (click)="jobs.cancel()">Cancel</button>
-      </div>
-      @if (jobs.refusal(); as reason) { <p class="hint">{{ reason }}</p> }
       <div class="sh-grid filter" role="group" aria-label="Show">
         @for (f of filters; track f[0]) {
           <button class="sh-cell" [attr.data-filter]="f[0]" [attr.aria-pressed]="filter() === f[0]" (click)="choose(f[0])">{{ f[1] }}</button>
@@ -46,7 +41,6 @@ const FILTERS: [LogFilter, string][] = [["all", "All"], ["warnings", "Warnings"]
     .DEBUG { color: var(--ink-dim); }
     .WARNING { color: var(--warn); }
     .ERROR, .CRITICAL, .bad { color: var(--bad); }
-    .buttons { display: flex; gap: 8px; }
     .filter { display: flex; align-self: flex-start; width: max-content; }
     .filter button { padding: 3px 10px; font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.06em; }
     .filter button[data-filter="warnings"][aria-pressed="true"] { box-shadow: var(--shadow-press), inset 0 0 0 1.5px var(--warn); }

@@ -5,6 +5,7 @@ import { DocsSheet } from "./shell/docs-sheet";
 import { ExportPage } from "./shell/export-page";
 import { ImportSheet } from "./shell/import-sheet";
 import { Foot } from "./shell/foot";
+import { BuildPage } from "./shell/build-page";
 import { LogSheet } from "./shell/log-sheet";
 import { NewWorldSheet } from "./shell/new-world-sheet";
 import { Notices } from "./shell/notices";
@@ -20,7 +21,7 @@ import { WorldState } from "./state/world";
 
 @Component({
   selector: "sh-root",
-  imports: [DocsSheet, ExportPage, Foot, ImportSheet, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
+  imports: [BuildPage, DocsSheet, ExportPage, Foot, ImportSheet, LogSheet, NewWorldSheet, Notices, ProjectSheet, RouterOutlet, SettingsSheet, TopEdge, Welcome],
   template: `
     @if (project.welcome()) {
       <sh-welcome />
@@ -36,6 +37,7 @@ import { WorldState } from "./state/world";
       @if (sheets.open() === "docs") { <sh-docs-sheet /> }
       @if (sheets.open() === "export") { <sh-export-page /> }
       @if (sheets.open() === "import") { <sh-import-sheet /> }
+      @if (sheets.open() === "build") { <sh-build-page /> }
     </main>
     @if (viewport.compact()) { <sh-foot /> }
     }

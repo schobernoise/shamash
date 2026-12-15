@@ -128,12 +128,32 @@ def remove_latest_folder(directory: Path, body_id: str) -> Path:
             str(found[-1]),
             "the first snapshot cannot be removed; regenerate or redraw its plates instead",
         )
+    timeline = built_timeline(found[-2])
     removed = found[-1].with_name(found[-1].name + ".removed")
     if removed.exists():
         shutil.rmtree(removed)
     found[-1].rename(removed)
     sh.logger.info("%s: removed %s, kept as %s", body_id, found[-1].name, removed.name)
+    sh.services.cartography.set_body_settings(directory, body_id, "tectonics", timeline)
+    sh.logger.info(
+        "%s: tectonics.duration is %g and drawn %d again, as %s was built",
+        body_id,
+        timeline["duration"],
+        timeline["drawn"],
+        found[-2].name,
+    )
     return removed
+
+
+def built_timeline(folder: Path) -> dict:
+    built = json.loads(
+        (folder / "gplates" / "tectonics.json").read_text(encoding="utf-8")
+    )
+    duration = float(built["duration"])
+    return {
+        "duration": int(duration) if duration.is_integer() else duration,
+        "drawn": int(built.get("drawn", 0)),
+    }
 
 
 def wells_of(entry: dict) -> list:
@@ -468,8 +488,8 @@ class TectonicsService:
             raise sh.core.exceptions.MapProjectError(
                 str(latest), "only a reconstructed latest snapshot can be split"
             )
-        built = json.loads((latest / "gplates" / "tectonics.json").read_text(encoding="utf-8"))
-        duration, drawn = built["duration"], built.get("drawn", 0)
+        timeline = built_timeline(latest)
+        duration, drawn = timeline["duration"], timeline["drawn"]
         if at not in frame_times(latest) or not 0 < at < duration:
             raise sh.core.exceptions.MapProjectError(
                 str(latest),
@@ -481,14 +501,15 @@ class TectonicsService:
         end = sh.services.snapshots.years_of(latest.name)
         first = latest.with_name(sh.services.snapshots.snapshot_id(body_id, end - at * 10**6))
         first.mkdir()
-        for name in ("seed", "plates.gpkg"):
-            if (latest / name).is_dir():
-                shutil.copytree(latest / name, first / name)
-            elif (latest / name).is_file():
-                shutil.copy2(latest / name, first / name)
-        self._build_part(
-            directory, body_id, first, duration - at, drawn, -at if reverse else None
-        )
+        if reverse:
+            self._seed_from_frame(latest, at, first / "seed")
+        else:
+            for name in ("seed", "plates.gpkg"):
+                if (latest / name).is_dir():
+                    shutil.copytree(latest / name, first / name)
+                elif (latest / name).is_file():
+                    shutil.copy2(latest / name, first / name)
+        self._build_part(directory, body_id, first, duration - at, drawn)
         if reverse:
             (latest / "seed").mkdir(exist_ok=True)
             shutil.copy2(first / "next" / "crust.npz", latest / "seed" / "crust.npz")
@@ -514,7 +535,17 @@ class TectonicsService:
         )
         return first.name
 
-    def _build_part(self, directory, body_id, folder, duration, drawn, drawn_at=None) -> None:
+    def _seed_from_frame(self, latest: Path, at: int, seed: Path) -> None:
+        seed.mkdir()
+        for kind in ("plates", "continents"):
+            shutil.copy2(
+                orogen.phase.snapshot(latest, kind, at), seed / (kind + ".geojson")
+            )
+        carry_motion(latest, seed / "plates.geojson")
+        if (latest / "seed" / "crust.npz").is_file():
+            shutil.copy2(latest / "seed" / "crust.npz", seed / "crust.npz")
+
+    def _build_part(self, directory, body_id, folder, duration, drawn) -> None:
         entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
         timeline = dict(
             sh.services.cartography.placement(
@@ -523,8 +554,6 @@ class TectonicsService:
             duration=duration,
             drawn=drawn,
         )
-        if drawn_at is not None:
-            timeline["drawn_at"] = drawn_at
         source, read = plate_source(directory, body_id, folder)
         self._prepare_body(directory, body_id, source, read, timeline)
         orogen.reconstruction.build(folder, overwrite=True, progress=moved)
@@ -625,7 +654,10 @@ class TectonicsService:
             out / "continents.geojson",
             _collection(
                 (
-                    {"NAME": f["properties"].get("name")},
+                    {
+                        "NAME": f["properties"].get("name"),
+                        "PLATEID1": f["properties"].get("plate_id"),
+                    },
                     _on_sphere(f["geometry"]),
                 )
                 for f in continents
@@ -644,7 +676,6 @@ class TectonicsService:
                     "resolution": float(timeline["resolution"]),
                     "polar_limit": POLAR_LIMIT,
                     "drawn": int(timeline["drawn"]),
-                    **({"drawn_at": timeline["drawn_at"]} if "drawn_at" in timeline else {}),
                     "reconstructed": "../reconstructed",
                     "next": "../next",
                     "plates": summary,

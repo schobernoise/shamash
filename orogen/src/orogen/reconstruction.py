@@ -52,9 +52,7 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
         plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
         for plate in settings["plates"]
     }
-    drawn_at = settings.get(
-        "drawn_at", 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
-    )
+    drawn_at = 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
 
     for t in times(duration, step):
         for kind, features in (("plates", plates), ("continents", continents)):
@@ -214,6 +212,10 @@ def split_continents(plates: list, continents: list) -> list:
     for item in continents:
         land = drawn_shape(item["geometry"])
         name = item["properties"].get("NAME")
+        riding = item["properties"].get("PLATEID1")
+        if riding in dict(plates):
+            out.append(((riding, name), tiling.parts(land)))
+            continue
         for plate_id, plate in plates:
             pieces = tiling.parts(land.intersection(plate))
             if pieces:

@@ -199,14 +199,29 @@ class JobRequest(BaseModel):
         "photoshop or png) for body into <project>/exports/<body>-<kind>/ instead of "
         "a build; steps is ignored.",
     )
-    body: str | None = Field(default=None, description="The body to export or split.")
-    split: int | None = Field(
+    body: str | None = Field(default=None, description="The body to export, snapshot or extend.")
+    snapshot_at: int | None = Field(
         default=None,
         gt=0,
-        description="Run `shamash map split <dir> --at N --body body` instead of a "
-        "build: body's latest snapshot split at N Ma, one of its frames, into a new "
-        "snapshot ending there and the latest running on to its present; steps is "
-        "ignored.",
+        description="Run `shamash map snapshot <dir> --at N --body body` instead of a "
+        "build: a snapshot of body N whole Myr before the present, its crust simulated "
+        "up to it; steps is ignored.",
+    )
+    remove_snapshot: str | None = Field(
+        default=None,
+        description="Run `shamash map snapshot <dir> --remove ID --body body` instead of "
+        "a build: the snapshot and its builds removed (not the present); steps is ignored.",
+    )
+    extend: int | None = Field(
+        default=None,
+        description="Run `shamash map extend <dir> --duration N --body body` instead of a "
+        "build: positive, a new phase of N Myr from the present; negative, the latest "
+        "phase shortened by N Myr; steps is ignored.",
+    )
+    remove_snapshots: bool = Field(
+        default=False,
+        description="With a negative extend: remove the snapshots after the new present "
+        "(`--remove-snapshots`); without it such a shortening is refused.",
     )
     template: str | None = Field(
         default=None,

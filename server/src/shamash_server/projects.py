@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import io
+import json
 import os
 import re
 import tempfile
@@ -320,9 +321,12 @@ def fingerprint() -> Dict[str, Any]:
             bodies = {
                 body_id: {
                     "map": etag(cartography.manifest_path(directory, body_id)),
-                    "snapshots": [
+                    "phases": [
                         folder.name
                         for folder in sh.services.tectonics.snapshot_folders(directory, body_id)
+                    ],
+                    "snapshots": [
+                        folder.name for folder in sh.services.snapshots.marks(directory, body_id)
                     ],
                     "layers": {
                         layer.name: etag(layer.path)
@@ -512,18 +516,29 @@ def states(name: str, body_id: str, snapshot: str | None = None) -> Dict[str, An
 def snapshots(name: str, body_id: str) -> Dict[str, Any]:
     directory, _ = _body(name, body_id)
     with _project_world(directory):
+        latest = sh.services.snapshots.latest(directory, body_id)
         return {
-            "latest": sh.services.snapshots.latest(directory, body_id),
+            "latest": latest,
             "snapshots": [
-                {**entry, "folder": str(_snapshot_folder(directory, body_id, entry))}
+                {
+                    **entry,
+                    "phase": _phase_of(directory, body_id, entry["snapshot"]),
+                    "present": entry["snapshot"] == latest,
+                    "folder": str(_snapshot_folder(directory, body_id, entry)),
+                }
                 for entry in sh.services.snapshots.built(directory, body_id)
             ],
         }
 
 
+def _phase_of(directory: Path, body_id: str, snapshot: str) -> str | None:
+    record = sh.services.snapshots.marks_directory(directory, body_id) / snapshot / "gplates" / "tectonics.json"
+    return json.loads(record.read_text(encoding="utf-8")).get("phase") if record.is_file() else None
+
+
 def _snapshot_folder(directory: Path, body_id: str, entry: dict) -> Path:
     body = Path(body_id)
-    candidates = [body / "tectonics" / entry["snapshot"]] + [
+    candidates = [body / sh.services.snapshots.MARKS / entry["snapshot"]] + [
         body / step / entry["snapshot"] for step in entry["steps"]
     ]
     return next((c for c in candidates if (directory / c).is_dir()), body)
@@ -599,54 +614,35 @@ def frames(name: str, body_id: str) -> Dict[str, Any]:
 
 
 def frame(
-    name: str, body_id: str, time: int, layer: str, snapshot: str | None = None
+    name: str, body_id: str, time: int, layer: str, phase: str | None = None
 ) -> Path:
     directory, _ = _body(name, body_id)
     latest = sh.services.tectonics.frames_folder(directory, body_id)
     known = {p.name: p for p in sh.services.tectonics.tectonic_folders(directory, body_id)}
     known[latest.name] = latest
-    folder = known.get(snapshot or latest.name)
-    path = folder and folder / "reconstructed" / "{}_{}Ma.geojson".format(layer, time)
-    if layer not in ("plates", "continents") or not path or not path.is_file():
-        raise srv.errors.LayerNotFoundError(
-            name,
-            body_id,
-            "{} at {} Ma of {}".format(layer, time, snapshot or latest.name),
-            "frame",
-        )
-    return path
+    folder = known.get(phase or latest.name)
+    missing = srv.errors.LayerNotFoundError(
+        name, body_id, "{} at {} Ma of {}".format(layer, time, phase or latest.name), "frame"
+    )
+    if layer not in ("plates", "continents") or folder is None:
+        raise missing
+    times = sh.services.tectonics.frame_times(folder)
+    if not times or not 0 <= time <= max(times):
+        raise missing
+    with _writes:
+        return sh.services.tectonics.frame_at(folder, time, layer)
 
 
 def merged_frame(
-    name: str, body_id: str, time: int, layer: str, snapshot: str | None = None
+    name: str, body_id: str, time: int, layer: str, phase: str | None = None
 ) -> str:
-    path = frame(name, body_id, time, layer, snapshot)
+    path = frame(name, body_id, time, layer, phase)
     if layer != "continents":
         raise srv.errors.LayerNotFoundError(name, body_id, "merged " + layer, "frame")
     directory, _ = _body(name, body_id)
     with _project_world(directory):
         radius = sh.god.summons(body_id).radius
     return sh.services.tectonics.merged_continents(path, radius)
-
-
-def remove_snapshot(name: str, body_id: str, snapshot: str) -> Dict[str, Any]:
-    directory, _ = _body(name, body_id)
-    latest = sh.services.tectonics.working_folder(directory, body_id).name
-    if snapshot != latest:
-        raise srv.errors.SnapshotRejectedError(
-            snapshot, "only the latest snapshot, {}, can be removed".format(latest)
-        )
-    active = srv.jobs.running()
-    if active:
-        raise srv.errors.JobRunningError(active.id)
-    with _writes, _project_world(directory):
-        try:
-            sh.services.snapshots.remove_latest(directory, body_id)
-        except sh.core.exceptions.MapProjectError as error:
-            raise srv.errors.SnapshotRejectedError(
-                snapshot, _relative(error.message)
-            ) from error
-    return frames(name, body_id)
 
 
 def _body(name: str, body_id: str) -> tuple:

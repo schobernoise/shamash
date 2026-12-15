@@ -6,6 +6,13 @@ import { verboseLog } from "./preferences";
 import { ProjectState } from "./project";
 import { WorldState } from "./world";
 
+export interface Moment {
+  snapshot_at?: number;
+  remove_snapshot?: string;
+  extend?: number;
+  remove_snapshots?: boolean;
+}
+
 const BASE = "/v1/project/jobs";
 const LOG_LIMIT = 1000;
 const WORLD_CHANGED = "world.yml changed on disk since it was opened.";
@@ -50,11 +57,11 @@ export class JobState {
     );
   }
 
-  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false, then: (() => void) | null = null, template: string | null = null, split: number | null = null): void {
+  start(steps: string[] | null, snapshot: string | null = null, plates = false, nextSnapshot = false, exportKind: string | null = null, body: string | null = null, repaintTexture = false, then: (() => void) | null = null, template: string | null = null, moment: Moment | null = null): void {
     const asked = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body, verbose: verboseLog(), repaint_texture: repaintTexture, template, split }),
+      body: JSON.stringify({ steps, snapshot, plates, next_snapshot: nextSnapshot, export: exportKind, body, verbose: verboseLog(), repaint_texture: repaintTexture, template, ...moment }),
     };
     const saved = this.project.dirty() ? this.project.save() : Promise.resolve();
     this.report(

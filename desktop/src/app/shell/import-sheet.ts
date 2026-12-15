@@ -32,7 +32,7 @@ const SNAPSHOT_ID = /-(\d+)$/;
 
 interface Timeline {
   start: number;
-  snapshots: { snapshot: string; duration: number }[];
+  phases: { phase: string; duration: number }[];
   duration: number;
   step: number;
 }
@@ -110,13 +110,13 @@ interface Timeline {
       @if (conflict(); as reason) { <p class="bad">{{ reason }}</p> }
       @if (newSnapshot() && timeline()) {
         <div class="track" #track>
-          @for (band of bands(); track band.snapshot) {
+          @for (band of bands(); track band.phase) {
             <div class="band" [class.new]="band.added" [style.left.%]="band.start" [style.width.%]="band.end - band.start"></div>
           }
           <div class="mark" [style.left.%]="endAt()" role="slider" tabindex="0" [attr.aria-label]="newId()" [attr.aria-valuenow]="duration()"
             (pointerdown)="grab($event, track)" (pointermove)="drag($event, track)" (pointerup)="release($event)" (keydown)="nudge($event)"></div>
         </div>
-        <p class="line">{{ newId() }} · {{ duration() }} Myr</p>
+        <p class="line">Extends to {{ newId() }} · {{ duration() }} Myr</p>
       }
       @if (askingStill()) {
         <p class="line">{{ stillCount() }} {{ stillCount() === 1 ? "plate stands" : "plates stand" }} still, so the snapshot shows no movement</p>
@@ -199,13 +199,13 @@ export class ImportSheet {
   });
   protected readonly placeable = computed(() => this.entries().length > 0 && this.entries().every((e) => this.ready(e)) && !this.conflict());
   protected readonly newSnapshot = computed(() => this.entries().some((e) => e.intent === "land" || e.intent === "plates"));
-  private readonly existing = computed(() => (this.timeline()?.snapshots ?? []).reduce((sum, s) => sum + s.duration, 0));
+  private readonly existing = computed(() => (this.timeline()?.phases ?? []).reduce((sum, s) => sum + s.duration, 0));
   private readonly span = computed(() => this.heldSpan() ?? this.existing() + Math.max(2 * (this.timeline()?.duration ?? 1), 1.25 * this.duration()));
   protected readonly endAt = computed(() => (100 * (this.existing() + this.duration())) / this.span());
   protected readonly bands = computed(() => {
     let at = 0;
-    const band = (snapshot: string, duration: number, added: boolean) => ({ snapshot, added, start: (100 * at) / this.span(), end: (100 * (at += duration)) / this.span() });
-    return [...(this.timeline()?.snapshots ?? []).map((s) => band(s.snapshot, s.duration, false)), band("new", this.duration(), true)];
+    const band = (phase: string, duration: number, added: boolean) => ({ phase, added, start: (100 * at) / this.span(), end: (100 * (at += duration)) / this.span() });
+    return [...(this.timeline()?.phases ?? []).map((s) => band(s.phase, s.duration, false)), band("new", this.duration(), true)];
   });
   protected readonly newId = computed(() => formatSnapshotId(`${this.body()}-${Math.round((this.timeline()?.start ?? 0) + this.duration() * 1e6)}`));
 
@@ -382,10 +382,10 @@ export class ImportSheet {
     if (!project || !body) return;
     Promise.all([readFrames(project, body), readSettings(project, body)])
       .then(([frames, settings]) => {
-        const snapshots = frames.snapshots.filter((s) => SNAPSHOT_ID.test(s.snapshot) && s.duration !== null).map((s) => ({ snapshot: s.snapshot, duration: s.duration! }));
-        const last = snapshots.at(-1);
+        const phases = frames.phases.filter((s) => SNAPSHOT_ID.test(s.phase) && s.duration !== null).map((s) => ({ phase: s.phase, duration: s.duration! }));
+        const last = phases.at(-1);
         const tectonics = settings["tectonics"] ?? {};
-        this.timeline.set({ start: last ? Number(SNAPSHOT_ID.exec(last.snapshot)![1]) : frames.start, snapshots, duration: tectonics["duration"], step: tectonics["step"] });
+        this.timeline.set({ start: last ? Number(SNAPSHOT_ID.exec(last.phase)![1]) : frames.start, phases, duration: tectonics["duration"], step: tectonics["step"] });
         this.duration.set(tectonics["duration"]);
       })
       .catch((error: Error) => this.world.failure.set(error));

@@ -78,6 +78,8 @@ export interface SnapshotBuilds {
   years: number;
   steps: string[];
   folder: string;
+  phase: string | null;
+  present: boolean;
 }
 
 export interface Snapshots {
@@ -102,10 +104,6 @@ export async function readKoppen(project: string, body: string, snapshot: string
   return (await request<KoppenClass[]>(`${bodyUrl(project, body)}/koppen${query}`)).body;
 }
 
-export async function removeSnapshot(project: string, body: string, snapshot: string): Promise<Frames> {
-  return (await request<Frames>(`${bodyUrl(project, body)}/snapshots/${encodeURIComponent(snapshot)}`, { method: "DELETE" })).body;
-}
-
 export type Settings = Record<string, Record<string, number>>;
 
 export interface Well {
@@ -114,18 +112,18 @@ export interface Well {
   kind: "up" | "down";
 }
 
-export interface SnapshotFrames {
-  snapshot: string;
+export interface PhaseFrames {
+  phase: string;
   duration: number | null;
   offset: number;
   times: number[];
 }
 
 export interface Frames {
-  snapshot: string;
+  phase: string;
   times: number[];
   preview: boolean;
-  snapshots: SnapshotFrames[];
+  phases: PhaseFrames[];
   start: number;
 }
 
@@ -185,8 +183,8 @@ export async function readFrames(project: string, body: string): Promise<Frames>
   return (await request<Frames>(`${bodyUrl(project, body)}/tectonics/frames`)).body;
 }
 
-export function frameUrl(project: string, body: string, snapshot: string, time: number, layer: "plates" | "continents", version: number, merged = false): string {
-  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?snapshot=${encodeURIComponent(snapshot)}&v=${version}${merged ? "&merged=true" : ""}`;
+export function frameUrl(project: string, body: string, phase: string, time: number, layer: "plates" | "continents", version: number, merged = false): string {
+  return `${bodyUrl(project, body)}/tectonics/frames/${time}/${layer}?phase=${encodeURIComponent(phase)}&v=${version}${merged ? "&merged=true" : ""}`;
 }
 
 

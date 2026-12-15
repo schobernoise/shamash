@@ -1115,7 +1115,7 @@ async def body_states(
     responses=_PROJECT_ERRORS,
 )
 async def body_snapshots(project: str, body: str) -> dict:
-    """Each snapshot (<body>-<years>, the star's age at its end) with the steps built for it and its folder (relative to the project: its tectonics folder, else its first build's, else the body's), oldest first, and the latest one's id."""
+    """Each snapshot (<body>-<years>, the star's age at that moment) with the phase it lies in, whether it is the present, the steps built for it and its folder relative to the project, oldest first, and the present's id as latest."""
     return await run_in_threadpool(srv.projects.snapshots, project, body)
 
 
@@ -1185,7 +1185,7 @@ async def replace_wells(project: str, body: str, given: srv.schemas.Wells) -> di
     responses=_PROJECT_ERRORS,
 )
 async def tectonic_frames(project: str, body: str) -> dict:
-    """The latest snapshot and the times (Ma, ascending) its reconstruction wrote, each snapshot's duration and offset, and start: the star's age in years where the latest snapshot's motion begins."""
+    """The latest phase and the times (Ma, ascending) its reconstruction wrote, each phase's duration, offset and times, and start: the star's age in years where the latest phase's motion begins."""
     return await run_in_threadpool(srv.projects.frames, project, body)
 
 
@@ -1201,46 +1201,25 @@ async def tectonic_frame(
     body: str,
     time: int,
     layer: str,
-    snapshot: str | None = Query(
-        None, description="A snapshot as frames lists it, earth-4800000000; left out: the latest."
+    phase: str | None = Query(
+        None, description="A phase as frames lists it, earth-4800000000; left out: the latest."
     ),
     merged: bool = Query(
         False, description="The continents as one mass, closed by 50 km; continents only."
     ),
 ) -> Response:
-    """The plates or continents of that moment as GeoJSON."""
+    """The plates or continents of that moment as GeoJSON; a whole Myr between the written frames is turned once and kept in the phase's reconstructed folder."""
     if merged:
         return Response(
             await run_in_threadpool(
-                srv.projects.merged_frame, project, body, time, layer, snapshot
+                srv.projects.merged_frame, project, body, time, layer, phase
             ),
             media_type=_GEOJSON,
         )
     return FileResponse(
-        await run_in_threadpool(srv.projects.frame, project, body, time, layer, snapshot),
+        await run_in_threadpool(srv.projects.frame, project, body, time, layer, phase),
         media_type=_GEOJSON,
     )
-
-
-@v1.delete(
-    "/projects/{project}/bodies/{body}/snapshots/{snapshot}",
-    tags=["projects"],
-    summary="Remove the latest snapshot, with its plates and its builds",
-    responses={
-        **_PROJECT_ERRORS,
-        409: {
-            "model": srv.schemas.ErrorResponse,
-            "description": "A job is running (JOB_RUNNING).",
-        },
-        422: {
-            "model": srv.schemas.ErrorResponse,
-            "description": "Not the latest snapshot, or the first one (SNAPSHOT_REJECTED).",
-        },
-    },
-)
-async def remove_snapshot(project: str, body: str, snapshot: str) -> dict:
-    """Delete it, or keep it as .removed by the keep_removed_snapshots setting; the snapshot before becomes the latest and the star's age goes back to the newest one left. Answers the frames as they are now."""
-    return await run_in_threadpool(srv.projects.remove_snapshot, project, body, snapshot)
 
 
 @v1.get(
@@ -1707,7 +1686,7 @@ _JOB_ERRORS: Dict[int | str, Dict[str, Any]] = {
 async def start_job(asked: srv.schemas.JobRequest) -> dict:
     """Run `shamash map build` on the open project as its own process; follow it through its events."""
     job = await run_in_threadpool(
-        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture, asked.template, asked.split
+        srv.jobs.start, asked.steps, asked.snapshot, asked.plates, asked.next_snapshot, asked.export, asked.body, asked.verbose, asked.repaint_texture, asked.template, asked.snapshot_at, asked.remove_snapshot, asked.extend, asked.remove_snapshots
     )
     return job.describe()
 

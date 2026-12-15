@@ -20,7 +20,6 @@ import {
   bodyUrl,
   type SettingSpec,
   readSnapshots,
-  removeSnapshot,
   type Snapshots,
   readStates,
   readKoppen,
@@ -295,16 +294,15 @@ const WELL_ICONS = {
             }
           </div>
         </div>
-        @if (frames().snapshot) {
+        @if (frames().phase) {
           <div class="timeline snapshots" [inert]="jobs.locked()">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="splitTip()" [attr.aria-label]="splitTip()" [attr.aria-disabled]="markerRefusal() !== null" (click)="markerRefusal() !== null || (splitAt() === null ? addMarker() : splitLatest())">+</button>
             <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
               <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
             </div>
             <div class="track">
-              @for (seg of segments(); track seg.snapshot) {
-                <span class="band" [class.applied]="seg.applied" [style.left.%]="seg.start" [style.width.%]="seg.end - seg.start"></span>
+              @for (band of phaseBands(); track band.phase) {
+                <span class="band" [class.alt]="band.alt" [class.added]="band.added" [style.left.%]="band.start" [style.width.%]="band.end - band.start"></span>
               }
               <div class="ruler" (pointerdown)="scrubAt($event)">
                 @for (tick of rulerTicks(); track tick.at) {
@@ -312,16 +310,10 @@ const WELL_ICONS = {
                 }
               </div>
               @if (slots().length) {
-                <span class="playhead" role="slider" tabindex="0" aria-label="Moment" [attr.aria-valuenow]="moment()" [style.left.%]="playheadAt()"
-                      (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="playheadGrabbed = false" (keydown)="stepPlayhead($event)"><i></i></span>
-              }
-              @for (seg of segments(); track seg.snapshot; let k = $index) {
-                <span class="mark" [class.applied]="seg.applied" [shTip]="k > 0 && segments()[k - 1].planned ? 'Plan ' + id(segments()[k - 1].label) : null" [class.draggable]="k > 0 && segments()[k - 1].editable" [style.left.%]="seg.start"
-                      (pointerdown)="grabMark($event, k)" (pointermove)="moveMark($event)" (pointerup)="dropMark(seg.snapshot)" (pointercancel)="dropMark(null)">
-                  @if (seg.planned) {
-                    <button class="remove-mark" [shTip]="'Remove ' + seg.label" [attr.aria-label]="'Remove ' + seg.label" [disabled]="busy()"
-                            (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="removeMarker(k)">×</button>
-                  }
+                <span class="playhead" role="slider" tabindex="0" aria-label="Moment" [attr.aria-valuenow]="age()" [style.left.%]="playheadAt()"
+                      (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="releasePlayhead()" (pointercancel)="releasePlayhead()" (keydown)="stepPlayhead($event)"><i></i>
+                  <button class="sh-button marker" [shTip]="snapshotTip()" [attr.aria-label]="snapshotTip()" [attr.aria-disabled]="snapshotRefusal() !== null"
+                          (pointerdown)="$event.stopPropagation()" (click)="snapshotRefusal() !== null || addSnapshot()">+</button>
                 </span>
               }
               @for (point of snapshotPoints(); track point.snapshot) {
@@ -334,12 +326,14 @@ const WELL_ICONS = {
                       }
                       @if (point.steps.length) { <span class="count">{{ point.steps.length }}</span> }
                     </span>
-                    @if (point.snapshot !== TEMP) { <button class="snap-s" [attr.aria-label]="point.snapshot" (click)="showSnapshot(point.snapshot)">S</button> }
+                    <span class="s-row">
+                      <button class="snap-s" [attr.aria-label]="point.snapshot" (click)="showSnapshot(point.snapshot)">S</button>
+                      @if (!point.present) {
+                        <button class="remove-snapshot" [shTip]="'Remove ' + id(point.snapshot)" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
+                                (click)="removing.set({ snapshot: point.snapshot, where: 'timeline' })">×</button>
+                      }
+                    </span>
                   </span>
-                  @if (point.latest && !point.first) {
-                    <button class="remove-snapshot" [shTip]="'Remove ' + id(point.snapshot)" [attr.aria-label]="'Remove ' + point.snapshot" [disabled]="busy()"
-                            (click)="removingSnapshot.set('timeline')">×</button>
-                  }
                 </span>
               }
               @if (erosionBand(); as band) {
@@ -348,8 +342,8 @@ const WELL_ICONS = {
                   <span class="sh-micro">erosion {{ band.duration }} Myr</span>
                 </span>
               }
-              @if (segments().length) {
-                <span class="end-mark" [class.draggable]="true" [shTip]="segments().at(-1)!.planned ? 'Plan ' + id(segments().at(-1)!.label) : null" [style.left.%]="segments().at(-1)!.end" (pointerdown)="grabMark($event, segments().length)" (pointermove)="moveMark($event)" (pointerup)="dropMark(null)" (pointercancel)="dropMark(null)">
+              @if (appliedSpan()) {
+                <span class="end-mark" [class.draggable]="canMovePresent()" [style.left.%]="endAt()" (pointerdown)="grabEnd($event)" (pointermove)="moveEnd($event)" (pointerup)="dropEnd()" (pointercancel)="cancelEnd()">
                   <i class="bracket"></i><span class="sh-micro">0 Ma</span>
                 </span>
               }
@@ -358,11 +352,20 @@ const WELL_ICONS = {
               <span class="sh-micro faint">not reconstructed yet</span>
             }
           </div>
-          @if (removingSnapshot() === "timeline" && frames().snapshots.length > 1) {
+          @if (removing(); as gone) {
+            @if (gone.where === "timeline") {
+              <div class="timeline-actions" [inert]="jobs.locked()">
+                <span class="hint">{{ REMOVE_SNAPSHOT_HINT(gone.snapshot) }}</span>
+                <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(gone.snapshot) }}</button>
+                <button class="sh-button" (click)="removing.set(null)">Keep</button>
+              </div>
+            }
+          }
+          @if (shortening(); as cut) {
             <div class="timeline-actions" [inert]="jobs.locked()">
-              <span class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</span>
-              <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(frames().snapshot) }}</button>
-              <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
+              <span class="hint">Shortening by {{ -cut.by }} Myr removes {{ cut.ids }} and every layer built for them.</span>
+              <button class="sh-button danger" (click)="shorten()">Shorten</button>
+              <button class="sh-button" (click)="keepLength()">Keep</button>
             </div>
           }
         }
@@ -394,18 +397,20 @@ const WELL_ICONS = {
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
-            <span class="title sh-micro">Snapshots · {{ frames().snapshots.length }}<sh-info [text]="snapshotsHelp()" docs="concepts/snapshots" /></span>
+            <span class="title sh-micro">Snapshots · {{ listedSnapshots().length }}<sh-info [text]="snapshotsHelp()" docs="concepts/snapshots" /></span>
             <ul class="list">
-              @for (p of frames().snapshots; track p.snapshot) {
-                <li><span>{{ id(p.snapshot) }}{{ p.snapshot === frames().snapshot ? " · latest" : "" }}</span><span>{{ p.duration === null ? "not reconstructed" : p.duration + " Myr" }}@if (p.snapshot === frames().snapshot && frames().snapshots.length > 1) {<button class="remove-listed" [shTip]="'Remove ' + p.snapshot" [attr.aria-label]="'Remove ' + p.snapshot" [disabled]="busy()" (click)="removingSnapshot.set('card')">×</button>}</span></li>
+              @for (s of listedSnapshots(); track s.snapshot) {
+                <li><span>{{ id(s.snapshot) }} · {{ s.present ? "present" : s.ma + " Ma" }}</span><span>@if (!s.present) {<button class="remove-listed" [shTip]="'Remove ' + id(s.snapshot)" [attr.aria-label]="'Remove ' + s.snapshot" [disabled]="busy()" (click)="removing.set({ snapshot: s.snapshot, where: 'card' })">×</button>}</span></li>
               }
             </ul>
-            @if (removingSnapshot() === "card" && frames().snapshots.length > 1) {
-              <p class="hint">{{ REMOVE_SNAPSHOT_HINT(frames().snapshot) }}</p>
-              <div class="row-buttons">
-                <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(frames().snapshot) }}</button>
-                <button class="sh-button" (click)="removingSnapshot.set(null)">Keep</button>
-              </div>
+            @if (removing(); as gone) {
+              @if (gone.where === "card") {
+                <p class="hint">{{ REMOVE_SNAPSHOT_HINT(gone.snapshot) }}</p>
+                <div class="row-buttons">
+                  <button class="sh-button danger" (click)="dropSnapshot()">Remove {{ id(gone.snapshot) }}</button>
+                  <button class="sh-button" (click)="removing.set(null)">Keep</button>
+                </div>
+              }
             }
           </section>
           <section class="sh-card">
@@ -521,7 +526,9 @@ const WELL_ICONS = {
     .sh-layer .label { align-items: baseline; }
     .track { position: relative; flex: 1; height: 44px; margin-right: 56px; }
     .track .band { position: absolute; top: 20px; height: 4px; border-radius: 2px; background: var(--hair); }
-    .track .band.applied { background: var(--hair-strong); }
+    .track .band { background: var(--hair-strong); border-radius: 0; }
+    .track .band.alt { background: var(--ink-faint); }
+    .track .band.added { background: var(--accent); }
     .track .erosion { position: absolute; top: 30px; height: 4px; border-radius: 2px; background: var(--m-hydrosphere); }
     .track .erosion .edge { position: absolute; left: -5px; top: -6px; width: 10px; height: 16px; cursor: ew-resize; touch-action: none; }
     .track .erosion .edge::after { content: ""; position: absolute; left: 4px; top: 0; width: 2px; height: 16px; background: var(--m-hydrosphere); }
@@ -534,15 +541,9 @@ const WELL_ICONS = {
     .playhead::before { content: ""; position: absolute; left: -6px; top: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--accent); }
     .playhead i { position: absolute; left: -0.75px; top: 6px; bottom: 0; width: 1.5px; background: var(--accent); }
     .playhead:focus-visible::before { border-top-color: var(--accent-ink); }
-    .mark { position: absolute; top: 0; height: 36px; transform: translateX(-1px); border-left: 1.5px solid var(--ink); padding-left: 4px; white-space: nowrap; touch-action: none; }
-    .mark.applied { border-left-color: var(--accent); }
-    .mark.draggable { cursor: ew-resize; }
-    .remove-mark { all: unset; position: absolute; left: -5px; top: -14px; font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
-    .mark:hover .remove-mark { opacity: 1; }
-    .remove-mark:hover { color: var(--bad); }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
-    .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
+    .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
     .snap-group { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
     .snap-group:hover { --leave-delay: 0ms; }
@@ -557,7 +558,9 @@ const WELL_ICONS = {
     .snapshot.viewed .snap-group .dots i { background: var(--accent); }
     .snap-s { all: unset; box-sizing: border-box; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
     .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
-    .remove-snapshot { all: unset; position: absolute; top: calc(100% + 2px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
+    .s-row { position: relative; display: flex; }
+    .playhead .marker { position: absolute; bottom: calc(100% + 30px); left: 0; transform: translateX(-50%); }
+    .remove-snapshot { all: unset; position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
     .build .sh-cell { min-width: 34px; }
     .build .sh-cell .hammer { display: inline-grid; }
@@ -601,7 +604,7 @@ const WELL_ICONS = {
       .bottombar > * { flex: none; }
       :host ::ng-deep .sh-scale { bottom: 12px; }
       .cursor { bottom: 12px; }
-      .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
+      .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
       .timeline.snapshots .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
     }
     .build ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -647,46 +650,57 @@ export class PhiPage {
   protected readonly id = formatSnapshotId;
   protected readonly shown = computed<ReadonlySet<string>>(() => new Set(this.chosen()[this.layer()]?.shown ?? []));
   protected readonly cursor = signal<[number, number] | null>(null);
-  protected readonly frames = signal<Frames>({ snapshot: "", times: [], preview: false, snapshots: [], start: 0 });
+  protected readonly frames = signal<Frames>({ phase: "", times: [], preview: false, phases: [], start: 0 });
   protected readonly slots = computed(() =>
     this.frames()
-      .snapshots.flatMap((p) => p.times.map((time) => ({ snapshot: p.snapshot, time, age: time + p.offset })))
+      .phases.flatMap((p) => p.times.map((time) => ({ phase: p.phase, time, age: time + p.offset })))
       .sort((a, b) => b.age - a.age),
   );
-  protected readonly slot = computed((): { snapshot: string; time: number; age: number } | undefined => this.slots()[this.frameSlot()]);
-  protected readonly planned = signal<number[]>([]);
-  protected readonly latestDraft = signal<number | null>(null);
-  private applying: number[] = [];
-  private markersOf = "";
+  protected readonly age = signal(0);
+  private readonly exact = signal(true);
+  protected readonly shownFrame = computed((): { phase: string; time: number } | undefined => {
+    const [age, slots] = [this.age(), this.slots()];
+    const holding = this.frames().phases.find((p) => p.times.length && p.offset <= age && age - p.offset <= Math.max(...p.times));
+    if (this.exact() && holding) return { phase: holding.phase, time: age - holding.offset };
+    if (!slots.length) return undefined;
+    const nearest = slots.reduce((best, slot) => (Math.abs(slot.age - age) < Math.abs(best.age - age) ? slot : best));
+    return { phase: nearest.phase, time: nearest.time };
+  });
   private viewedBefore: string | null = null;
-  private grabbed: { index: number; x: number; pointer: number; start: number; track: DOMRect; moved: boolean } | null = null;
+  private grabbed: { pointer: number; track: DOMRect } | null = null;
   private zoomingOut = 0;
   private readonly heldSpan = signal<number | null>(null);
-  protected readonly segments = computed(() => {
-    const listed = this.frames().snapshots;
-    let end = this.frames().start;
-    const applied = listed.map((p, i) => {
-      const latest = i === listed.length - 1;
-      const draft = latest ? this.latestDraft() : null;
-      const duration = draft ?? p.duration ?? this.duration();
-      const label = latest ? this.snapshotId((end += duration * 1e6)) : p.snapshot;
-      return { snapshot: p.snapshot, label, duration, applied: p.duration !== null && draft === null, editable: latest, planned: false };
-    });
-    const planned = this.planned().map((duration, j) => ({ snapshot: `planned-${j}`, label: this.snapshotId((end += duration * 1e6)), duration, applied: false, editable: true, planned: true }));
-    const all = [...applied, ...planned];
-    const total = Math.max(this.heldSpan() ?? 0, all.reduce((sum, s) => sum + s.duration, 0)) || 1;
+  protected readonly extendDraft = signal<number | null>(null);
+  protected readonly shortening = signal<{ by: number; ids: string } | null>(null);
+  protected readonly removing = signal<{ snapshot: string; where: "timeline" | "card" } | null>(null);
+  protected readonly presentYears = computed(() => this.frames().start + (this.frames().phases.at(-1)?.duration ?? 0) * 1e6);
+  protected readonly momentId = computed(() => this.snapshotId(this.yearsAt(this.age())));
+  protected readonly phaseBands = computed(() => {
+    const span = this.timelineSpan();
     let at = 0;
-    return all.map((s) => {
-      const start = (100 * at) / total;
-      at += s.duration;
-      return { ...s, start, end: (100 * at) / total };
-    });
+    const bands = this.frames()
+      .phases.filter((p) => p.duration !== null)
+      .map((p, k) => ({ phase: p.phase, alt: k % 2 === 1, added: false, start: (100 * at) / span, end: (100 * (at += p.duration!)) / span }));
+    const added = this.extendDraft() ?? 0;
+    return added > 0 ? [...bands, { phase: "added", alt: false, added: true, start: (100 * at) / span, end: (100 * (at + added)) / span }] : bands;
   });
+  protected readonly snapshotPoints = computed(() =>
+    (this.snapshots()?.snapshots ?? [])
+      .map((s) => ({ snapshot: s.snapshot, age: (this.presentYears() - s.years) / 1e6, steps: s.steps, present: s.present }))
+      .filter((s) => s.age >= 0 && s.age <= this.appliedSpan())
+      .map((s) => ({ ...s, at: (100 * (this.appliedSpan() - s.age)) / this.timelineSpan() })),
+  );
+  protected readonly listedSnapshots = computed(() =>
+    [...(this.snapshots()?.snapshots ?? [])]
+      .sort((a, b) => b.years - a.years)
+      .map((s) => ({ ...s, ma: Math.round((this.presentYears() - s.years) / 1e6) })),
+  );
   protected readonly applyBlocked = computed(() => this.busy() || !this.pending());
   protected readonly regenerateBlocked = computed(() => this.busy() || this.wellsDirty() || this.laterSnapshots() || this.confirming());
-  protected readonly timelineSpan = computed(() => Math.max(this.heldSpan() ?? 0, this.segments().reduce((sum, s) => sum + s.duration, 0)) || 1);
-  protected readonly appliedSpan = computed(() => this.frames().snapshots.reduce((sum, p) => sum + (p.duration ?? 0), 0));
-  protected readonly playheadAt = computed(() => (100 * (this.appliedSpan() - (this.slot()?.age ?? 0))) / this.timelineSpan());
+  protected readonly appliedSpan = computed(() => this.frames().phases.reduce((sum, p) => sum + (p.duration ?? 0), 0));
+  protected readonly timelineSpan = computed(() => Math.max(this.heldSpan() ?? 0, this.appliedSpan() + Math.max(0, this.extendDraft() ?? 0)) || 1);
+  protected readonly endAt = computed(() => (100 * (this.appliedSpan() + (this.extendDraft() ?? 0))) / this.timelineSpan());
+  protected readonly playheadAt = computed(() => (100 * (this.appliedSpan() - this.age())) / this.timelineSpan());
   protected readonly rulerTicks = computed(() => {
     const step = this.settings()?.["tectonics"]?.["step"] || RULER_FALLBACK_STEP;
     const [applied, total] = [this.appliedSpan(), this.timelineSpan()];
@@ -707,43 +721,27 @@ export class PhiPage {
       : `${surface}, water boils at ${Math.round(boiled.boiling_c)} °C under ${Number(boiled.pressure_bar.toPrecision(3))} bar.`;
   });
   protected readonly drawingUnused = computed(() => this.platesExist() && !!this.body()?.drawn_land && this.settings()?.["terrain"]?.["continents"] === 0);
-  protected readonly pending = computed(
-    () =>
-      this.latestDraft() !== null ||
-      this.planned().length > 0 ||
-      (this.frames().snapshots.at(-1)?.duration ?? null) === null ||
-      this.stateOf("tectonics")?.state === "stale",
-  );
-  protected readonly laterSnapshots = computed(() => this.frames().snapshots.length > 1);
+  protected readonly pending = computed(() => (this.frames().phases.at(-1)?.duration ?? null) === null || this.stateOf("tectonics")?.state === "stale");
+  protected readonly laterSnapshots = computed(() => this.frames().phases.length > 1);
   protected snapshotId(years: number): string {
     return `${this.body()?.id}-${Math.round(years)}`;
   }
-  protected readonly nextSnapshot = computed(() => {
-    const last = this.segments().at(-1);
-    return last ? this.snapshotId(Number(last.label.slice(last.label.lastIndexOf("-") + 1)) + this.duration() * 1e6) : "";
-  });
-  protected readonly splitAt = computed(() => {
-    const slot = this.slot();
-    const latest = this.frames().snapshots.find((p) => p.snapshot === this.frames().snapshot);
-    if (!slot || !latest?.duration || slot.snapshot !== latest.snapshot || this.planned().length) return null;
-    return slot.time > 0 && slot.time < latest.duration ? slot.time : null;
-  });
-  protected readonly markerRefusal = computed(() => (this.busy() ? "A build is running" : this.canStartSnapshot() ? null : "Reconstruct Tectonics first"));
-  protected readonly splitTip = computed(() => {
-    const refusal = this.markerRefusal();
-    if (refusal) return refusal;
-    const at = this.splitAt();
-    const latest = this.frames().snapshot;
-    if (at === null) return "Plan " + this.id(this.nextSnapshot());
-    return "Split at " + this.id(this.snapshotId(Number(latest.slice(latest.lastIndexOf("-") + 1)) - at * 1e6));
-  });
+  private yearsAt(age: number): number {
+    return Math.round(this.presentYears() - age * 1e6);
+  }
   protected readonly canStartSnapshot = computed(() => !this.frames().preview && this.frames().times.length > 0);
-  protected readonly removingSnapshot = signal<"timeline" | "card" | null>(null);
+  protected readonly canMovePresent = computed(() => this.canStartSnapshot() && this.frames().phase !== TEMP && !this.busy());
+  protected readonly snapshotRefusal = computed(() => {
+    if (this.busy()) return "A build is running";
+    if (!this.canStartSnapshot()) return "Reconstruct Tectonics first";
+    const id = this.momentId();
+    return this.snapshots()?.snapshots.some((s) => s.snapshot === id) ? `${this.id(id)} is a snapshot already` : null;
+  });
+  protected readonly snapshotTip = computed(() => this.snapshotRefusal() ?? `Snapshot ${this.id(this.momentId())}`);
   private readonly framesVersion = signal(0);
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
   private previewTimer = 0;
   private previewedKey = "";
-  protected readonly frameSlot = signal(0);
   private readonly time = inject(TimeState);
   private readonly world = inject(WorldState);
   private framesOf = "";
@@ -751,32 +749,24 @@ export class PhiPage {
     const body = this.body();
     return (body && starOf(this.world.entities(), this.world.byId().get(body.id))?.id) || null;
   });
-  protected readonly slotYears = computed(() => {
-    const frames = this.frames();
-    const end = frames.start + (frames.snapshots.at(-1)?.duration ?? 0) * 1e6;
-    return this.slots().map((slot) => Math.round(end - slot.age * 1e6));
-  });
   protected readonly playing = signal(false);
   protected readonly wells = signal<Well[]>([]);
   protected readonly wellsDirty = signal(false);
   protected readonly showWells = signal(true);
   protected readonly confirming = signal(false);
   protected readonly repainting = signal<string | null>(null);
-  protected readonly duration = computed(() => this.settings()?.["tectonics"]?.["duration"] ?? 0);
-  protected readonly moment = computed(() => this.slot()?.age ?? 0);
   private player?: ReturnType<typeof setInterval>;
-  private lastJob: "plates" | "next-snapshot" | "other" = "other";
+  private lastJob: "plates" | "moment" | "other" = "other";
   protected readonly PLACEHOLDER_PATTERNS = PLACEHOLDER_PATTERNS;
   protected readonly HAMMER = inject(DomSanitizer).bypassSecurityTrustHtml(MODE_GLYPH.build);
   protected readonly REMOVE_SNAPSHOT_HINT = (snapshot: string) =>
-    `Removes ${formatSnapshotId(snapshot)}, the plate motion leading to it and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
-  protected readonly TEMP = TEMP;
+    `Removes ${formatSnapshotId(snapshot)} and every layer built for it; Settings decides whether they are deleted or kept as .removed.`;
   protected readonly LENS_HELP = LENS_HELP;
   protected readonly LENS_ICONS = Object.fromEntries(Object.entries(LENS_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<string, SafeHtml>;
   protected readonly TIMELINE_ICONS = Object.fromEntries(Object.entries(TIMELINE_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof TIMELINE_ICONS, SafeHtml>;
   protected readonly WELL_ICONS = Object.fromEntries(Object.entries(WELL_ICONS).map(([name, svg]) => [name, inject(DomSanitizer).bypassSecurityTrustHtml(svg)])) as Record<keyof typeof WELL_ICONS, SafeHtml>;
   protected readonly APPLY_HELP =
-    "Computes how the plates move up to each snapshot that is not applied yet: the motion starts at the snapshot before and runs for the time between them. Applied snapshots stay as they are, except the latest when its time changed.";
+    "Computes the plate motion up to the present again, after the plates or Tectonics' settings changed.";
   protected readonly DRAWING_UNUSED = "The land drawn in continents.gpkg is left out: terrain.continents is 0 since the plates were fitted to it. Set it to 1 to fit the plates to it again.";
   protected readonly REGENERATE_CAUTION = "New plates replace the starting plates, the ones before the first snapshot. A drawn plates.gpkg is kept as plates.gpkg.bak; then the snapshots are applied again.";
 
@@ -806,12 +796,9 @@ export class PhiPage {
   protected readonly current = computed<StackLayer>(() => STACK.find((s) => s.id === this.layer())!);
   protected readonly lenses = computed(() => lensesOf(this.current(), this.body()?.layers ?? []));
   protected readonly viewedSnapshot = computed(() => {
-    const slot = this.slot();
-    if (!slot) return this.snapshots()?.latest ?? null;
-    const listed = this.frames().snapshots;
-    const index = listed.findIndex((p) => p.snapshot === slot.snapshot);
-    if (slot.time === 0) return slot.snapshot === TEMP ? null : slot.snapshot;
-    return index > 0 && slot.time === listed[index].duration ? listed[index - 1].snapshot : null;
+    if (!this.slots().length) return this.snapshots()?.latest ?? null;
+    const years = this.yearsAt(this.age());
+    return this.snapshots()?.snapshots.find((s) => s.years === years)?.snapshot ?? null;
   });
   protected readonly builtHere = computed(() => this.builtAt(this.layer(), this.viewedSnapshot()));
   protected readonly buildCells = computed(() => {
@@ -830,10 +817,6 @@ export class PhiPage {
       const dot = step === this.layer() ? null : this.dotOf(step, state, built.includes(step));
       return { step, label, blocked, due, mark: BUILD_MARKS[step] ?? null, dot };
     });
-  });
-  protected readonly snapshotPoints = computed(() => {
-    const applied = this.segments().filter((s) => !s.planned);
-    return applied.map((seg, i) => ({ snapshot: seg.snapshot, at: seg.end, steps: this.stepsOf(seg.snapshot), latest: i === applied.length - 1, first: i === 0 }));
   });
   protected readonly states = signal<StepState[]>([]);
   protected readonly layerState = computed(() => this.stateOf(this.layer()));
@@ -881,13 +864,8 @@ export class PhiPage {
   }
 
   protected showSnapshot(snapshot: string): void {
-    const slot = this.slots().findIndex((s) => s.snapshot === snapshot && s.time === 0);
-    if (slot >= 0) this.goSlot(slot);
-  }
-
-  protected jumpTo(snapshot: string): void {
-    const slot = this.slots().findIndex((s) => s.snapshot === snapshot);
-    if (slot >= 0) this.goSlot(slot);
+    const found = this.snapshots()?.snapshots.find((s) => s.snapshot === snapshot);
+    if (found) this.goAge(Math.round((this.presentYears() - found.years) / 1e6), true);
   }
 
   private stateOf(layer: string): StepState | undefined {
@@ -937,7 +915,7 @@ export class PhiPage {
   );
   protected readonly snapshotsHelp = computed(
     () =>
-      `A snapshot is the planet at one moment, named by its star's age in years: the plates have moved from the snapshot before it. + beside play plans ${formatSnapshotId(this.nextSnapshot())} after ${formatSnapshotId(this.segments().at(-1)?.label ?? this.frames().snapshot)}. Drag a mark or the 0 Ma end to set how long the plates move before that snapshot; Apply, beside the hammer, runs what is not applied yet. × above the latest mark, or in this card, removes the latest snapshot.`,
+      `A snapshot is the planet at one moment, named by its star's age in years; the layers are built for snapshots. + above the playhead makes one at its moment, × beside an S or in this card removes one; the present is always a snapshot. Drag the 0 Ma end right to extend the timeline, left to shorten it.`,
   );
   protected readonly wellsHelp = computed(() =>
     this.laterSnapshots()
@@ -999,15 +977,10 @@ export class PhiPage {
 
   constructor() {
     effect(() => {
-      const [years, star] = [this.slotYears(), this.starId()];
-      if (!star || !years.length) return;
-      const moment = toYears(this.time.momentOf(star));
-      let best = -1;
-      years.forEach((y, i) => {
-        if (y <= moment + 1e-6 && (best < 0 || y >= years[best])) best = i;
-      });
-      if (best < 0) best = years.indexOf(Math.min(...years));
-      untracked(() => this.frameSlot.set(best));
+      const [star, span, present, slots] = [this.starId(), this.appliedSpan(), this.presentYears(), this.slots().length];
+      if (!star || !slots) return;
+      const age = clamp(Math.round((present - toYears(this.time.momentOf(star))) / 1e6), 0, span);
+      if (age !== untracked(this.age)) untracked(() => (this.age.set(age), this.exact.set(true)));
     });
     this.load();
     const destroyRef = inject(DestroyRef);
@@ -1040,7 +1013,7 @@ export class PhiPage {
     });
     effect(() => {
       const [project, body, layer, built, running] = [this.project(), this.body(), this.layer(), this.built(), this.jobs.running()];
-      const known = layer === "tectonics" ? this.frames().snapshot !== "" : this.snapshots() !== null;
+      const known = layer === "tectonics" ? this.frames().phase !== "" : this.snapshots() !== null;
       const onLatest = layer === "tectonics" || this.viewedSnapshot() === this.snapshots()?.latest;
       if (!project || !body || running || built || !known || !onLatest || !PREVIEWED.includes(layer)) return;
       const key = `${project.name}/${body.id}/${layer}`;
@@ -1088,10 +1061,10 @@ export class PhiPage {
       this.viewedBefore = viewed;
     });
     effect(() => {
-      const [project, body, slot, tectonic, ready] = [this.project(), this.body(), this.slot(), this.layer() === "tectonics", this.ready()];
+      const [project, body, frame, tectonic, ready] = [this.project(), this.body(), this.shownFrame(), this.layer() === "tectonics", this.ready()];
       this.merged();
       if (!ready || !project || !body) return;
-      untracked(() => this.editor?.setFrame(tectonic && slot ? this.frameOf(project.name, body.id, slot) : null));
+      untracked(() => this.editor?.setFrame(tectonic && frame ? this.frameOf(project.name, body.id, frame) : null));
     });
     effect(() => {
       const [body, id] = [this.body(), this.viewedSnapshot()];
@@ -1116,7 +1089,7 @@ export class PhiPage {
   protected cancellable(): boolean {
     const steps = this.jobs.job()?.steps;
     if (steps?.length === 1 && steps[0] === this.layer()) return true;
-    return this.layer() === "tectonics" && (this.lastJob === "plates" || this.lastJob === "next-snapshot");
+    return this.layer() === "tectonics" && (this.lastJob === "plates" || this.lastJob === "moment");
   }
 
   protected isShown(lens: LayerInfo): boolean {
@@ -1193,87 +1166,71 @@ export class PhiPage {
     if (this.playing()) {
       clearInterval(this.player);
       this.playing.set(false);
+      this.exact.set(true);
       return;
     }
     this.playing.set(true);
-    this.player = setInterval(() => this.goSlot(this.nextSlot(1, true)), 400);
+    this.player = setInterval(() => {
+      const slots = this.slots();
+      const next = slots.find((slot) => slot.age < this.age()) ?? slots[0];
+      if (next) this.goAge(next.age, false);
+    }, 400);
   }
 
   protected playheadGrabbed = false;
 
   protected scrubAt(event: PointerEvent): void {
     const track = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
-    this.goSlot(this.slotAt((event.clientX - track.left) / track.width));
+    this.goAge(this.ageAt((event.clientX - track.left) / track.width), true);
   }
 
   protected grabPlayhead(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.playheadGrabbed = true;
+    clearInterval(this.player);
     this.playing.set(false);
   }
 
   protected movePlayhead(event: PointerEvent): void {
     if (!this.playheadGrabbed) return;
     const track = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
-    this.goSlot(this.slotAt((event.clientX - track.left) / track.width));
+    this.goAge(this.ageAt((event.clientX - track.left) / track.width), false);
+  }
+
+  protected releasePlayhead(): void {
+    this.playheadGrabbed = false;
+    this.exact.set(true);
   }
 
   protected stepPlayhead(event: KeyboardEvent): void {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const step = event.key === "ArrowRight" ? -1 : event.key === "ArrowLeft" ? 1 : 0;
     if (!step) return;
     event.preventDefault();
-    this.goSlot(this.nextSlot(step, false));
+    this.goAge(clamp(this.age() + step, 0, this.appliedSpan()), true);
   }
 
-  private nextSlot(step: number, wrap: boolean): number {
-    const [years, count] = [this.slotYears(), this.slots().length];
-    let at = this.frameSlot();
-    for (let i = 0; i < count; i++) {
-      const next = at + step;
-      if (next < 0 || next >= count) {
-        if (!wrap) return at;
-        return next < 0 ? count - 1 : 0;
-      }
-      at = next;
-      if (years[at] !== years[this.frameSlot()]) return at;
-    }
-    return at;
+  private goAge(age: number, exact: boolean): void {
+    const star = this.starId();
+    this.age.set(age);
+    this.exact.set(exact);
+    if (star) this.time.setMoment(star, fromYears(this.yearsAt(age)));
   }
 
-  private goSlot(index: number): void {
-    const [star, years] = [this.starId(), this.slotYears()[index]];
-    this.frameSlot.set(index);
-    if (star && years !== undefined) this.time.setMoment(star, fromYears(years));
+  private ageAt(fraction: number): number {
+    return clamp(Math.round(this.appliedSpan() - fraction * this.timelineSpan()), 0, this.appliedSpan());
   }
 
-  private slotAt(fraction: number): number {
-    const age = this.appliedSpan() - fraction * this.timelineSpan();
-    const slots = this.slots();
-    let best = 0;
-    slots.forEach((slot, i) => {
-      if (Math.abs(slot.age - age) < Math.abs(slots[best].age - age)) best = i;
-    });
-    return best;
+  protected addSnapshot(): void {
+    this.lastJob = "moment";
+    this.jobs.start(null, null, false, false, null, this.body()!.id, false, null, null, { snapshot_at: Math.round(this.age()) });
   }
 
-  protected removeMarker(segment: number): void {
-    const planned = segment - this.frames().snapshots.length;
-    this.planned.update((markers) => markers.filter((_, j) => j !== planned));
-  }
-
-  protected splitLatest(): void {
-    this.jobs.start(null, null, false, false, null, this.body()!.id, false, null, null, this.splitAt());
-  }
-
-  protected addMarker(): void {
-    this.planned.update((planned) => [...planned, this.duration()]);
-  }
 
   protected readonly erosionDraft = signal<number | null>(null);
   protected readonly erosionBand = computed(() => {
-    if (this.layer() !== "terrain" || !this.segments().length) return null;
+    if (this.layer() !== "terrain" || !this.appliedSpan()) return null;
     const duration = this.erosionDraft() ?? this.settings()?.["erosion"]?.["duration"] ?? 0;
-    const end = this.segments().at(-1)!.end;
+    const end = (100 * this.appliedSpan()) / this.timelineSpan();
     return { duration, end, start: Math.max(0, end - (100 * duration) / this.timelineSpan()) };
   });
   private erosionGrab: { x: number; duration: number; myrPerPx: number } | null = null;
@@ -1299,32 +1256,29 @@ export class PhiPage {
     if (duration !== null && duration !== this.settings()?.["erosion"]?.["duration"]) this.setSetting("duration", duration, "erosion");
   }
 
-  protected grabMark(event: PointerEvent, mark: number): void {
-    const segments = this.segments();
-    const index = mark - 1;
-    if (index < 0 || !segments[index]?.editable) return;
+  protected grabEnd(event: PointerEvent): void {
+    if (!this.canMovePresent()) return;
     const track = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
-    const total = segments.reduce((sum, s) => sum + s.duration, 0);
-    const start = segments.slice(0, index).reduce((sum, s) => sum + s.duration, 0);
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    this.grabbed = { index, x: event.clientX, pointer: event.clientX, start, track, moved: false };
-    this.heldSpan.set(total);
+    this.grabbed = { pointer: event.clientX, track };
+    this.removing.set(null);
+    this.shortening.set(null);
+    this.heldSpan.set(this.timelineSpan());
   }
 
-  protected moveMark(event: PointerEvent): void {
+  protected moveEnd(event: PointerEvent): void {
     const grabbed = this.grabbed;
     if (!grabbed) return;
     grabbed.pointer = event.clientX;
-    if (Math.abs(event.clientX - grabbed.x) > 2) grabbed.moved = true;
     const past = event.clientX > grabbed.track.right;
     if (past && !this.zoomingOut) this.zoomingOut = window.setInterval(() => this.zoomOut(), ZOOM_OUT_MS);
     if (!past) this.stopZoomingOut();
-    this.dragMark();
+    this.dragEnd();
   }
 
   private zoomOut(): void {
     this.heldSpan.update((span) => (span ?? 0) * ZOOM_OUT_FACTOR);
-    this.dragMark();
+    this.dragEnd();
   }
 
   private stopZoomingOut(): void {
@@ -1332,74 +1286,64 @@ export class PhiPage {
     this.zoomingOut = 0;
   }
 
-  private dragMark(): void {
+  private dragEnd(): void {
     const grabbed = this.grabbed;
     if (!grabbed) return;
-    const step = this.settings()?.["tectonics"]?.["step"] ?? 1;
+    const step = this.settings()?.["tectonics"]?.["step"] || 1;
     const share = clamp((grabbed.pointer - grabbed.track.left) / grabbed.track.width, 0, 1);
-    this.setDuration(grabbed.index, Math.max(step, Math.round((share * (this.heldSpan() ?? 0) - grabbed.start) / step) * step));
+    const latest = this.frames().phases.at(-1)?.duration ?? 0;
+    const by = Math.max(step - latest, Math.round((share * (this.heldSpan() ?? 0) - this.appliedSpan()) / step) * step);
+    this.extendDraft.set(by || null);
   }
 
-  protected dropMark(snapshot: string | null): void {
-    const moved = this.grabbed?.moved ?? false;
+  protected cancelEnd(): void {
     this.stopZoomingOut();
     this.grabbed = null;
     this.heldSpan.set(null);
-    if (!moved && snapshot) this.jumpTo(snapshot);
+    this.extendDraft.set(null);
   }
 
-  private setDuration(index: number, duration: number): void {
-    const listed = this.frames().snapshots;
-    if (index < listed.length) {
-      this.latestDraft.set(duration === listed[index].duration ? null : duration);
-      return;
-    }
-    this.planned.update((planned) => planned.map((d, j) => (j === index - listed.length ? duration : d)));
+  protected dropEnd(): void {
+    const by = this.extendDraft();
+    this.stopZoomingOut();
+    this.grabbed = null;
+    this.heldSpan.set(null);
+    if (by === null) return;
+    if (by > 0) return this.moveThePresent(by);
+    const years = this.presentYears() + by * 1e6;
+    const beyond = (this.snapshots()?.snapshots ?? []).filter((s) => s.years > years && !(s.present && !s.steps.length));
+    if (!beyond.length) return this.moveThePresent(by);
+    this.shortening.set({ by, ids: beyond.map((s) => this.id(s.snapshot)).join(", ") });
+  }
+
+  protected shorten(): void {
+    const cut = this.shortening();
+    this.shortening.set(null);
+    if (cut) this.moveThePresent(cut.by);
+  }
+
+  protected keepLength(): void {
+    this.shortening.set(null);
+    this.extendDraft.set(null);
+  }
+
+  private moveThePresent(by: number): void {
+    this.extendDraft.set(null);
+    this.playing.set(false);
+    clearInterval(this.player);
+    this.lastJob = "moment";
+    this.jobs.start(null, null, false, false, null, this.body()!.id, false, null, null, by > 0 ? { extend: by } : { extend: by, remove_snapshots: true });
   }
 
   protected applySnapshots(): void {
-    const [project, body] = [this.project(), this.body()];
-    if (!project || !body) return;
-    const draft = this.latestDraft();
+    const body = this.body();
+    if (!body) return;
     this.playing.set(false);
-    if (!this.built()) {
-      if (draft === null) return this.requestPreview(body.id, "tectonics");
-      this.run(
-        changeSettings(project.name, body.id, "tectonics", { duration: draft }).then((settings) => {
-          this.settings.set(settings);
-          this.latestDraft.set(null);
-          this.requestPreview(body.id, "tectonics");
-        }),
-      );
-      return;
-    }
+    if (!this.built()) return this.requestPreview(body.id, "tectonics");
     const refusal = this.jobs.refusal();
     if (refusal) return this.notes.fail(refusal);
-    this.applying = [...this.planned()];
-    const latest = this.frames().snapshots.at(-1);
-    if (draft === null && latest?.duration != null && this.stateOf("tectonics")?.state !== "stale") return this.nextPlanned();
-    this.run(
-      changeSettings(project.name, body.id, "tectonics", { duration: draft ?? this.duration() }).then((settings) => {
-        this.settings.set(settings);
-        this.latestDraft.set(null);
-        this.lastJob = "other";
-        this.jobs.start(["tectonics"]);
-      }),
-    );
-  }
-
-  private nextPlanned(): void {
-    const [project, body] = [this.project(), this.body()];
-    const duration = this.applying.shift();
-    if (!project || !body || duration === undefined) return;
-    this.run(
-      changeSettings(project.name, body.id, "tectonics", { duration }).then((settings) => {
-        this.settings.set(settings);
-        this.planned.update((planned) => planned.slice(1));
-        this.lastJob = "next-snapshot";
-        this.jobs.start(null, null, false, true);
-      }),
-    );
+    this.lastJob = "other";
+    this.jobs.start(["tectonics"]);
   }
 
   protected toggleWells(): void {
@@ -1442,57 +1386,47 @@ export class PhiPage {
 
 
   protected dropSnapshot(): void {
-    const [project, body] = [this.project(), this.body()];
-    this.removingSnapshot.set(null);
-    if (!project || !body) return;
-    this.playing.set(false);
-    clearInterval(this.player);
-    this.run(
-      removeSnapshot(project.name, body.id, this.frames().snapshot).then((frames) => {
-        this.showFrames(frames);
-        this.load();
-      }),
-    );
+    const gone = this.removing();
+    this.removing.set(null);
+    if (!gone) return;
+    this.lastJob = "moment";
+    this.jobs.start(null, null, false, false, null, this.body()!.id, false, null, null, { remove_snapshot: gone.snapshot });
   }
 
-  private frameOf(project: string, body: string, slot: { snapshot: string; time: number }) {
+  private frameOf(project: string, body: string, frame: { phase: string; time: number }) {
     return {
-      plates: frameUrl(project, body, slot.snapshot, slot.time, "plates", this.framesVersion()),
-      continents: frameUrl(project, body, slot.snapshot, slot.time, "continents", this.framesVersion(), this.merged()),
+      plates: frameUrl(project, body, frame.phase, frame.time, "plates", this.framesVersion()),
+      continents: frameUrl(project, body, frame.phase, frame.time, "continents", this.framesVersion(), this.merged()),
       merged: this.merged(),
     };
   }
 
   private showFrames(frames: Frames): void {
-    const [count, body] = [this.slots().length, this.body()?.id ?? ""];
+    const [span, body] = [this.appliedSpan(), this.body()?.id ?? ""];
     const same = this.framesOf === body;
     this.framesOf = body;
     this.frames.set(frames);
     this.framesVersion.set(Date.now());
-    const slots = this.slots().length;
-    if (same && count && slots !== count) this.goSlot(slots - 1);
-    else this.frameSlot.set(Math.min(this.frameSlot(), Math.max(0, slots - 1)));
+    if (same && span && this.appliedSpan() !== span) this.goAge(0, true);
+    else this.age.set(Math.min(this.age(), this.appliedSpan()));
   }
 
   private afterJob(): void {
     const succeeded = this.jobs.job()?.state === "succeeded";
-    if ((this.lastJob === "plates" || this.lastJob === "next-snapshot") && succeeded) {
+    if (this.lastJob === "plates" && succeeded) {
       this.lastJob = "other";
       this.jobs.start(["tectonics"]);
       return;
     }
     this.lastJob = "other";
-    if (!succeeded) this.applying = [];
-    if (succeeded && this.applying.length) this.nextPlanned();
     this.load();
   }
 
   private loadTectonics(project: string, body: string): void {
-    if (this.markersOf !== `${project}/${body}`) {
-      this.markersOf = `${project}/${body}`;
-      this.planned.set([]);
-      this.latestDraft.set(null);
-      this.applying = [];
+    if (this.framesOf !== body) {
+      this.removing.set(null);
+      this.shortening.set(null);
+      this.extendDraft.set(null);
     }
     this.run(
       Promise.all([readFrames(project, body), readWells(project, body)]).then(([frames, wells]) => {
@@ -1595,7 +1529,7 @@ export class PhiPage {
   }
 
   private betweenSnapshots(project: ProjectInfo): ProjectInfo {
-    if (!this.frames().snapshot || this.viewedSnapshot() !== null) return project;
+    if (!this.frames().phase || this.viewedSnapshot() !== null) return project;
     const kept = (layer: LayerInfo) => layer.editable || layer.step === "tectonics" || layer.preview;
     return { ...project, bodies: project.bodies.map((b) => ({ ...b, layers: b.layers.filter(kept) })) };
   }
@@ -1635,8 +1569,8 @@ export class PhiPage {
     this.applyLenses(body, this.shown(), this.underlay());
     if (this.layer() === "tectonics") {
       this.drawWells();
-      const slot = this.slot();
-      if (slot) editor.setFrame(this.frameOf(project.name, body.id, slot));
+      const frame = this.shownFrame();
+      if (frame) editor.setFrame(this.frameOf(project.name, body.id, frame));
     }
   }
 }

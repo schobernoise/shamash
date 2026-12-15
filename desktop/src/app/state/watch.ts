@@ -5,7 +5,7 @@ import { starOf } from "../sigma/model";
 
 export interface Fingerprint {
   world: string;
-  bodies: Record<string, { map: string; snapshots: string[]; layers: Record<string, string> }>;
+  bodies: Record<string, { map: string; phases: string[]; snapshots: string[]; layers: Record<string, string> }>;
 }
 
 export const ageLocked = (newest: string) => `Read-only while snapshots exist: the age is the newest one's, ${formatSnapshotId(newest)}.`;

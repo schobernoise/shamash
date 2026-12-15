@@ -198,17 +198,6 @@ class SettingRejectedError(sh.core.exceptions.AppError):
         )
 
 
-class SnapshotRejectedError(sh.core.exceptions.AppError):
-    def __init__(self, snapshot: str, reason: str) -> None:
-        super().__init__(
-            message=reason,
-            error_code="SNAPSHOT_REJECTED",
-            status_code=PROJECTS + 12,
-            details={"snapshot": snapshot},
-            log_level=logging.DEBUG,
-        )
-
-
 class InvalidLensError(sh.core.exceptions.AppError):
     def __init__(self, lens: str, entity_id: str, reason: str) -> None:
         super().__init__(
@@ -377,7 +366,6 @@ _STATUS_BY_TYPE: Dict[type, int] = {
     LayerChangedError: 412,
     FeatureRejectedError: 422,
     SettingRejectedError: 422,
-    SnapshotRejectedError: 422,
     NamesRejectedError: 422,
     ImportRejectedError: 422,
     UnknownTemplateError: 404,

@@ -94,15 +94,22 @@ def frames(directory: Path, body_id: str) -> dict:
         times = frame_times(folder)
         duration = reconstructed_duration(folder) if times else None
         listed.append(
-            {"snapshot": folder.name, "duration": duration, "offset": offset, "times": times}
+            {"phase": folder.name, "duration": duration, "offset": offset, "times": times}
         )
         offset += duration or 0.0
     return {
-        "snapshot": latest.name,
+        "phase": latest.name,
         "times": frame_times(latest),
         "preview": preview,
-        "snapshots": listed[::-1],
+        "phases": listed[::-1],
     }
+
+
+def frame_at(folder: Path, time: int, layer: str) -> Path:
+    path = orogen.phase.snapshot(folder, layer, time)
+    if not path.is_file():
+        orogen.reconstruction.frame(folder, float(time))
+    return path
 
 
 def merged_continents(path: Path, radius_m: float) -> str:

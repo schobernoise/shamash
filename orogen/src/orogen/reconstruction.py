@@ -33,11 +33,7 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     sliver_overlap, sliver_gap = slivers
 
     for t in times(duration, step):
-        for kind, features in (("plates", plates), ("continents", continents)):
-            write_geojson(
-                phase.snapshot(directory, kind, t),
-                snapshot(features, poles, duration, t, drawn_at).items(),
-            )
+        write_frame(directory, plates, continents, poles, duration, t, drawn_at)
     print("wrote", out)
 
     print(
@@ -85,6 +81,27 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
             phase.snapshot(directory, "continents", 0.0).resolve(),
         )
     )
+
+
+def frame(directory: Path, t: float) -> None:
+    settings = phase.settings(directory)
+    duration = float(settings["duration"])
+    if not 0.0 <= t <= duration:
+        raise ValueError(
+            "{}: a frame lies between 0 and {:g} Ma, not at {:g} Ma".format(
+                directory, duration, t
+            )
+        )
+    _, plates, continents, poles, drawn_at, _ = drawn_phase(directory, settings)
+    write_frame(directory, plates, continents, poles, duration, t, drawn_at)
+
+
+def write_frame(directory, plates, continents, poles, duration, t, drawn_at) -> None:
+    for kind, features in (("plates", plates), ("continents", continents)):
+        write_geojson(
+            phase.snapshot(directory, kind, t),
+            snapshot(features, poles, duration, t, drawn_at).items(),
+        )
 
 
 def version() -> str:

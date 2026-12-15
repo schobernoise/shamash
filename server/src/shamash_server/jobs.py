@@ -107,7 +107,10 @@ def start(
     verbose: bool = False,
     repaint_texture: bool = False,
     template: str | None = None,
-    split: int | None = None,
+    snapshot_at: int | None = None,
+    remove_snapshot: str | None = None,
+    extend: int | None = None,
+    remove_snapshots: bool = False,
 ) -> Job:
     directory = srv.projects.open_project()
     if template:
@@ -129,11 +132,18 @@ def start(
         chosen = ["texture"]
         if snapshot is not None:
             command += ["--snapshot", snapshot]
-    elif split is not None:
-        if not body:
-            raise srv.errors.UnknownBuildStepError(["split"], ["split with a body"])
-        command = [cli(), "map", "split", str(directory), "--at", str(split), "--body", body]
-        chosen = ["split"]
+    elif snapshot_at is not None or remove_snapshot is not None:
+        if not body or (snapshot_at is not None and remove_snapshot is not None):
+            raise srv.errors.UnknownBuildStepError(["snapshot"], ["snapshot_at or remove_snapshot, with a body"])
+        given = ["--at", str(snapshot_at)] if snapshot_at is not None else ["--remove", remove_snapshot]
+        command = [cli(), "map", "snapshot", str(directory), *given, "--body", body]
+        chosen = ["snapshot"]
+    elif extend is not None:
+        if not body or extend == 0:
+            raise srv.errors.UnknownBuildStepError(["extend"], ["extend by whole Myr other than 0, with a body"])
+        command = [cli(), "map", "extend", str(directory), "--duration", str(extend), "--body", body]
+        command += ["--remove-snapshots"] if remove_snapshots else []
+        chosen = ["extend"]
     elif next_snapshot:
         command, chosen = [cli(), "map", "next-snapshot", str(directory)], ["next-snapshot"]
     elif plates:

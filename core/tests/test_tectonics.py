@@ -701,11 +701,11 @@ class Generate(SeedProject, unittest.TestCase):
         self.assertEqual(
             sh.services.tectonics.frames(self.project, "earth"),
             {
-                "snapshot": "earth-4700000000",
+                "phase": "earth-4700000000",
                 "times": [0, 10, 100],
                 "preview": False,
-                "snapshots": [
-                    {"snapshot": "earth-4700000000", "duration": 100.0, "offset": 0.0, "times": [0, 10, 100]}
+                "phases": [
+                    {"phase": "earth-4700000000", "duration": 100.0, "offset": 0.0, "times": [0, 10, 100]}
                 ],
             },
         )
@@ -715,9 +715,9 @@ class Generate(SeedProject, unittest.TestCase):
         self.reconstructed(4_850_000_000, 50, (0, 50))
         self.reconstructed(4_880_000_000, 30, (0, 30))
         (self.temp() / "seed").mkdir(parents=True)
-        listed = sh.services.tectonics.frames(self.project, "earth")["snapshots"]
+        listed = sh.services.tectonics.frames(self.project, "earth")["phases"]
         self.assertEqual(
-            [(p["snapshot"], p["duration"], p["offset"]) for p in listed],
+            [(p["phase"], p["duration"], p["offset"]) for p in listed],
             [
                 ("earth-4800000000", 200.0, 80.0),
                 ("earth-4850000000", 50.0, 30.0),
@@ -733,8 +733,8 @@ class Generate(SeedProject, unittest.TestCase):
         self.assertEqual(removed, self.snapshot_folder().with_name("earth-4850000000.removed"))
         self.assertTrue((removed / "gplates" / "tectonics.json").is_file())
         frames = sh.services.tectonics.frames(self.project, "earth")
-        self.assertEqual((frames["snapshot"], frames["times"]), ("earth-4800000000", [0, 200]))
-        self.assertEqual([p["snapshot"] for p in frames["snapshots"]], ["earth-4800000000"])
+        self.assertEqual((frames["phase"], frames["times"]), ("earth-4800000000", [0, 200]))
+        self.assertEqual([p["phase"] for p in frames["phases"]], ["earth-4800000000"])
         with self.assertRaisesRegex(sh.core.exceptions.MapProjectError, "first snapshot cannot be removed"):
             sh.services.tectonics.remove_latest_folder(self.project, "earth")
         self.assertTrue(self.snapshot_folder().is_dir())

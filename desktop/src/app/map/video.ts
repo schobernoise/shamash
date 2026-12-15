@@ -16,15 +16,15 @@ interface Collection {
 }
 
 export interface VideoFrame {
-  snapshot: string;
+  phase: string;
   time: number;
   years: number;
 }
 
 export async function videoFrames(project: string, body: string): Promise<VideoFrame[]> {
   const frames = await readFrames(project, body);
-  const end = frames.start + (frames.snapshots.at(-1)?.duration ?? 0) * 1e6;
-  const all = frames.snapshots.flatMap((p) => p.times.map((time) => ({ snapshot: p.snapshot, time, years: Math.round(end - (time + p.offset) * 1e6) })));
+  const end = frames.start + (frames.phases.at(-1)?.duration ?? 0) * 1e6;
+  const all = frames.phases.flatMap((p) => p.times.map((time) => ({ phase: p.phase, time, years: Math.round(end - (time + p.offset) * 1e6) })));
   const seen = new Set<number>();
   return all.sort((a, b) => a.years - b.years).filter((frame) => !seen.has(frame.years) && !!seen.add(frame.years));
 }
@@ -124,7 +124,7 @@ export async function recordWebm(project: string, body: string, frames: VideoFra
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
-  const load = (frame: VideoFrame, layer: "plates" | "continents") => request<Collection>(frameUrl(project, body, frame.snapshot, frame.time, layer, 0, merged && layer === "continents")).then(
+  const load = (frame: VideoFrame, layer: "plates" | "continents") => request<Collection>(frameUrl(project, body, frame.phase, frame.time, layer, 0, merged && layer === "continents")).then(
       ({ body }) => body,
       (): Collection => ({ features: [] }),
     );

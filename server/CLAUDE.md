@@ -213,7 +213,7 @@ Three routes on the open project, wrapping core's `services/imports`: `POST /v1/
 
 ## Motion and splits (desktop 0.4.7-rc.6)
 
-`:place` takes `give_motion`: core's `imports.place(give_motion=)`, plates standing still get a motion from the body's Tectonics. `JobRequest.split` (Ma, with `body`) runs `shamash map split <dir> --at N --body <body>`. Checked from the desktop on `~/Dev/shamashtest/rc6b`; no tests. **The server's venv needs orogen editable** (`uv pip install --python venv/bin/python -e ../orogen --no-deps`): it held a copy of 0.9.0 again, without `given_motion`.
+`:place` takes `give_motion`: core's `imports.place(give_motion=)`, plates standing still get a motion from the body's Tectonics. `JobRequest.split` ran `shamash map split` until rc.9 replaced it (*Snapshots as moments*). Checked from the desktop on `~/Dev/shamashtest/rc6b`; no tests. **The server's venv needs orogen editable** (`uv pip install --python venv/bin/python -e ../orogen --no-deps`): it held a copy of 0.9.0 again, without `given_motion`.
 
 ## Texture import (desktop 0.4.3-rc.6)
 
@@ -234,3 +234,13 @@ The import routes take images too (`.png`, `.tif`, `.tiff`, `.jpg`, `.jpeg`, fro
 ## Presets (desktop 0.4.4-rc.3)
 
 `NewProject.preset` (one of core's `presets.PRESETS`, or null) goes to `create_world(width, names, preset)`: core's `presets.write_world` writes the preset's world into a temporary directory, it is loaded and exported into the project, and `init_project` gets `settings=presets.map_settings(preset)`. Without a preset a new project is a generated planet with the seed world's settings (answer 107): `samples_of` is no longer passed, so no sample data is copied, and `SAMPLED_ROLES` is gone. The desktop then runs Generate plates and a full build.
+
+## Snapshots as moments (desktop 0.4.7-rc.9)
+
+Core's rc.8 model (core's CLAUDE.md, *Snapshots as moments*): phases are spans of motion, snapshots marks in `<body>/snapshots/`. Answers 310–324 in Obsidian "2026-12-14 shamash 0.4.7".
+
+- **Jobs** replace the split: `snapshot_at` (whole Myr before the present, above 0) runs `shamash map snapshot <dir> --at N --body <body>`, `remove_snapshot` (an ID) `--remove ID`, `extend` (whole Myr, not 0; negative shortens) `shamash map extend <dir> --duration N --body <body>`, with `remove_snapshots` adding `--remove-snapshots`. Each needs `body`; core's refusals (the present, a snapshot that exists, a moment before the first phase, snapshots after a shortened present) end the job failed with core's ERROR line. `DELETE …/snapshots/{snapshot}` and `SNAPSHOT_REJECTED` are gone.
+- **`GET …/snapshots`** lists core's `snapshots.built` (the marks), each with `phase` (from its `gplates/tectonics.json`), `present` and `folder` (`<body>/snapshots/<id>`, else its first build's); `latest` is the present.
+- **`GET …/tectonics/frames`** says `phase` and `phases` (each `{phase, duration, offset, times}`; core's `tectonics.frames` renamed its keys), and a frame takes `?phase=` instead of `?snapshot=`. A whole Myr between the written frames (0 to the phase's last frame) is turned once by core's `tectonics.frame_at` (orogen's `reconstruction.frame`) under `_writes` and kept in the phase's `reconstructed/`, so it is listed among the times afterwards; a rebuild clears it with the other frames. Outside the phase it is the frame's 404.
+- **The fingerprint** lists each body's `phases` and `snapshots` (the marks).
+- Checked with curl on the fresh `~/Dev/shamashtest/rc9` (4° tectonics, 100 Myr): a snapshot at 40 Myr, the same again refused; the 37 Ma frame turned in 0.33 s, 15 ms after; 101 a 404; removing the present refused, a snapshot at 15 made and removed; extended by 50 (present 4.75 Gyr, the old present kept), a snapshot at 10, shortening by 20 refused naming 4.74 and 4.75, then with `remove_snapshots` the present 4.73 Gyr. An on-demand 40 Ma frame is byte-identical to the built one. Server tests 67 OK (the snapshot test rewritten for marks).

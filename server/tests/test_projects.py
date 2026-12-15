@@ -228,10 +228,10 @@ class Projects(unittest.TestCase):
         self.assertEqual(
             self.client.get(frames).json(),
             {
-                "snapshot": "temp",
+                "phase": "temp",
                 "times": [],
                 "preview": False,
-                "snapshots": [{"snapshot": "temp", "duration": None, "offset": 0.0, "times": []}],
+                "phases": [{"phase": "temp", "duration": None, "offset": 0.0, "times": []}],
                 "start": 4_600_000_000,
             },
         )
@@ -239,7 +239,7 @@ class Projects(unittest.TestCase):
         self.assertEqual(self.client.get(frames).json()["times"], [0, 10])
         served = self.client.get(frames + "/10/plates")
         self.assertEqual((served.status_code, served.json()["type"]), (200, "FeatureCollection"))
-        for missing in ("/20/plates", "/10/continents", "/10/secrets"):
+        for missing in ("/20/plates", "/-10/plates", "/10/secrets"):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
 
@@ -254,51 +254,49 @@ class Projects(unittest.TestCase):
         (snapshot / "next" / "plates.geojson").write_text("{}")
         (snapshot / "gplates" / "tectonics.json").write_text('{"duration": %d}' % duration)
 
-    def test_an_earlier_snapshot_is_served_by_name_and_the_latest_can_be_removed(self):
+    def mark(self, years, phase):
+        folder = self.root / "earth" / "earth" / "snapshots" / "earth-{}".format(years) / "gplates"
+        folder.mkdir(parents=True)
+        (folder / "tectonics.json").write_text('{"phase": "%s"}' % phase)
+
+    def test_frames_are_listed_per_phase_and_snapshots_are_the_marks(self):
         frames = "/v1/projects/earth/bodies/earth/tectonics/frames"
         snapshots = "/v1/projects/earth/bodies/earth/snapshots"
         self.reconstruct(4_800_000_000, 200)
         self.reconstruct(4_850_000_000, 50)
+        self.mark(4_820_000_000, "earth-4850000000")
+        self.mark(4_850_000_000, "earth-4850000000")
         built = self.root / "earth" / "earth" / "terrain" / "earth-4850000000"
         built.mkdir(parents=True)
         (built / "dem.png").write_bytes(b"png")
-        listed = self.client.get(frames).json()["snapshots"]
+        listed = self.client.get(frames).json()["phases"]
         self.assertEqual(
-            [(p["snapshot"], p["offset"]) for p in listed],
+            [(p["phase"], p["offset"]) for p in listed],
             [("earth-4800000000", 50.0), ("earth-4850000000", 0.0)],
         )
         self.assertEqual(
-            self.client.get(frames + "/200/plates?snapshot=earth-4800000000").json()["years"], 4_800_000_000
+            self.client.get(frames + "/200/plates?phase=earth-4800000000").json()["years"], 4_800_000_000
         )
         self.assertEqual(self.client.get(frames + "/50/plates").json()["years"], 4_850_000_000)
         for missing in (
             "/200/plates",
-            "/200/plates?snapshot=earth-4900000000",
-            "/200/plates?snapshot=..%2Fearth-4800000000",
+            "/200/plates?phase=earth-4900000000",
+            "/200/plates?phase=..%2Fearth-4800000000",
         ):
             with self.subTest(url=missing):
                 self.assertEqual(self.client.get(frames + missing).status_code, 404)
         summary = self.client.get(snapshots).json()
         self.assertEqual(summary["latest"], "earth-4850000000")
         self.assertEqual(
-            [(s["snapshot"], s["steps"]) for s in summary["snapshots"]],
-            [("earth-4800000000", []), ("earth-4850000000", ["terrain"])],
+            [(s["snapshot"], s["phase"], s["present"], s["steps"]) for s in summary["snapshots"]],
+            [
+                ("earth-4820000000", "earth-4850000000", False, []),
+                ("earth-4850000000", "earth-4850000000", True, ["terrain"]),
+            ],
         )
         self.assertEqual(
-            summary["snapshots"][0]["folder"], str(Path("earth") / "tectonics" / "earth-4800000000")
+            summary["snapshots"][0]["folder"], str(Path("earth") / "snapshots" / "earth-4820000000")
         )
-        refused = self.client.delete(snapshots + "/earth-4800000000")
-        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (422, "SNAPSHOT_REJECTED"))
-        removed = self.client.delete(snapshots + "/earth-4850000000")
-        self.assertEqual(removed.status_code, 200, removed.text)
-        self.assertEqual([p["snapshot"] for p in removed.json()["snapshots"]], ["earth-4800000000"])
-        self.assertFalse((self.root / "earth" / "earth" / "tectonics" / "earth-4850000000.removed").exists())
-        self.assertFalse(built.exists())
-        self.assertIn("value: 4.8\n", (self.root / "earth" / "world.yml").read_text())
-        first = self.client.delete(snapshots + "/earth-4800000000")
-        self.assertEqual((first.status_code, first.json()["error"]["code"]), (422, "SNAPSHOT_REJECTED"))
-        self.assertIn("first snapshot cannot be removed", first.json()["error"]["message"])
-        self.assertNotIn(str(self.root), first.json()["error"]["message"])
 
     def test_a_project_outside_the_root_is_never_opened(self):
         (self.root.parent / "earth").mkdir()

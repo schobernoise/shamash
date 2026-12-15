@@ -83,7 +83,7 @@ def _steps() -> tuple:
             "terrain",
             terrain.missing,
             terrain.output,
-            (tectonics.output,),
+            (tectonics.moment_output,),
             imported=terrain.imported_from,
         ),
         Step("climate", climate.missing, climate.output, (terrain.output,)),

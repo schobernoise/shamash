@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import json
 import shutil
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
+import orogen.reconstruction
+
 import shamash as sh
+
+MARKS = "snapshots"
 
 STEPS = ("terrain", "climate", "erosion", "hydrology", "deserts", "networks", "texture")
 
@@ -112,19 +117,9 @@ def settle(directory: Path, body_id: str, folder: Path, end: int) -> str:
                 str(target), "exists already: a snapshot of no duration cannot be built"
             )
         folder.rename(target)
-        if folder.name != sh.services.tectonics.TEMP:
-            _rename_builds(directory, body_id, folder.name, snapshot)
         sh.logger.info("%s: %s is %s", body_id, folder.name, snapshot)
     set_age(directory, body_id, end)
     return snapshot
-
-
-def _rename_builds(directory: Path, body_id: str, old: str, new: str) -> None:
-    for step in STEPS:
-        built = directory / body_id / step / old
-        if built.is_dir():
-            built.rename(built.with_name(new))
-    relink(directory, body_id)
 
 
 def set_age(directory: Path, body_id: str, years: int) -> None:
@@ -151,9 +146,9 @@ def ids(directory: Path, body_id: str, step: str) -> list:
 
 
 def latest(directory: Path, body_id: str) -> str:
-    reconstructed = sh.services.tectonics.latest_reconstruction(directory, body_id)
-    if reconstructed is not None:
-        return reconstructed.name
+    present = present_mark(directory, body_id)
+    if present is not None:
+        return present.name
     found = sorted({name for step in STEPS for name in ids(directory, body_id, step)}, key=years_of)
     return found[-1] if found else snapshot_id(body_id, age_years(star_of(body_id)))
 
@@ -170,9 +165,9 @@ def folder(directory: Path, body_id: str, step: str) -> Path:
 
 
 def built(directory: Path, body_id: str) -> list:
-    names = [
-        path.name for path in sh.services.tectonics.snapshot_folders(directory, body_id)
-    ] or [latest(directory, body_id)]
+    names = [path.name for path in marks(directory, body_id)] or [
+        latest(directory, body_id)
+    ]
     return [
         {
             "snapshot": name,
@@ -191,11 +186,162 @@ def built(directory: Path, body_id: str) -> list:
 def remove_latest(directory: Path, body_id: str) -> str:
     removed = sh.services.tectonics.remove_latest_folder(directory, body_id)
     name = removed.name[: -len(".removed")]
-    keep = bool(sh.settings.config.keep_removed_snapshots)
-    if not keep:
+    if not sh.settings.config.keep_removed_snapshots:
         shutil.rmtree(removed)
-    for step in STEPS:
-        target = directory / body_id / step / name
+    if name != sh.services.tectonics.TEMP:
+        phases = sh.services.tectonics.snapshot_folders(directory, body_id)
+        for beyond in marks_after(directory, body_id, years_of(phases[-1].name)):
+            discard(directory, body_id, beyond.name)
+        if present_mark(directory, body_id) is None:
+            mark_present(directory, body_id, phases[-1])
+        star = star_of(body_id)
+        set_age(directory, body_id, newest_of_star(directory, star._id))
+    return name
+
+
+def marks_directory(directory: Path, body_id: str) -> Path:
+    return directory / body_id / MARKS
+
+
+def marks(directory: Path, body_id: str) -> list:
+    root = marks_directory(directory, body_id)
+    if not root.is_dir():
+        return []
+    found = [
+        path
+        for path in root.iterdir()
+        if path.is_dir() and is_snapshot_id(path.name, body_id)
+    ]
+    return sorted(found, key=lambda path: years_of(path.name))
+
+
+def marks_after(directory: Path, body_id: str, years: int) -> list:
+    return [mark for mark in marks(directory, body_id) if years_of(mark.name) > years]
+
+
+def present_mark(directory: Path, body_id: str) -> Path | None:
+    phases = sh.services.tectonics.snapshot_folders(directory, body_id)
+    if not phases:
+        return None
+    folder = marks_directory(directory, body_id) / phases[-1].name
+    return folder if folder.is_dir() else None
+
+
+def make(directory: Path, body_id: str, at: int) -> str:
+    phases = sh.services.tectonics.snapshot_folders(directory, body_id)
+    if not phases:
+        raise sh.core.exceptions.MapProjectError(
+            str(sh.services.tectonics.tectonics_directory(directory, body_id)),
+            "holds no snapshot; build Tectonics first",
+        )
+    years = years_of(phases[-1].name) - at * 10**6
+    snapshot = snapshot_id(body_id, years)
+    target = marks_directory(directory, body_id) / snapshot
+    if target.exists():
+        raise sh.core.exceptions.MapProjectError(str(target), "exists already")
+    moment_into(phase_at(directory, body_id, years), years, target)
+    sh.logger.info(
+        "%s: made the snapshot %s, %d Myr before the present", body_id, snapshot, at
+    )
+    return snapshot
+
+
+def phase_at(directory: Path, body_id: str, years: int) -> Path:
+    phases = sh.services.tectonics.snapshot_folders(directory, body_id)
+    for phase in phases:
+        if start_years(phase) <= years <= years_of(phase.name):
+            return phase
+    raise sh.core.exceptions.MapProjectError(
+        str(sh.services.tectonics.tectonics_directory(directory, body_id)),
+        "has no motion at {} years: a snapshot lies between {} years and the "
+        "present".format(years, start_years(phases[0])),
+    )
+
+
+def start_years(phase: Path) -> int:
+    return years_of(phase.name) - round(
+        sh.services.tectonics.reconstructed_duration(phase) * 1e6
+    )
+
+
+def moment_into(phase: Path, years: int, target: Path) -> None:
+    staging = target.with_name(target.name + ".part")
+    if staging.exists():
+        shutil.rmtree(staging)
+    orogen.reconstruction.moment(
+        phase,
+        (years_of(phase.name) - years) / 1e6,
+        staging,
+        progress=sh.services.tectonics.moved,
+    )
+    if target.exists():
+        shutil.rmtree(target)
+    staging.rename(target)
+
+
+def mark_present(directory: Path, body_id: str, phase: Path) -> Path:
+    target = marks_directory(directory, body_id) / phase.name
+    staging = target.with_name(target.name + ".part")
+    if staging.exists():
+        shutil.rmtree(staging)
+    (staging / "gplates").mkdir(parents=True)
+    settings = json.loads(
+        (phase / "gplates" / "tectonics.json").read_text(encoding="utf-8")
+    )
+    (staging / "gplates" / "tectonics.json").write_text(
+        json.dumps({**settings, "moment": 0.0, "phase": phase.name}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (staging / "reconstructed").mkdir()
+    for name in (
+        "plates_0Ma.geojson",
+        "continents_0Ma.geojson",
+        orogen.reconstruction.BUILT_BY,
+    ):
+        shutil.copy2(phase / "reconstructed" / name, staging / "reconstructed" / name)
+    shutil.copytree(phase / "next", staging / "next")
+    if (phase / "crust").is_dir():
+        shutil.copytree(phase / "crust", staging / "crust")
+    if target.exists():
+        shutil.rmtree(target)
+    staging.rename(target)
+    return target
+
+
+def refresh_marks(directory: Path, body_id: str, phase: Path) -> None:
+    end = years_of(phase.name)
+    for beyond in marks_after(directory, body_id, end):
+        discard(directory, body_id, beyond.name)
+    for mark in marks(directory, body_id):
+        if start_years(phase) < years_of(mark.name) < end:
+            sh.logger.info(
+                "%s: %s lies in the rebuilt motion, made again", body_id, mark.name
+            )
+            moment_into(phase, years_of(mark.name), mark)
+    mark_present(directory, body_id, phase)
+    relink(directory, body_id)
+
+
+def remove(directory: Path, body_id: str, snapshot: str) -> str:
+    target = marks_directory(directory, body_id) / snapshot
+    if not target.is_dir():
+        raise sh.core.exceptions.MapProjectError(str(target), "is no snapshot")
+    present = present_mark(directory, body_id)
+    if present is not None and present.name == snapshot:
+        raise sh.core.exceptions.MapProjectError(
+            str(target),
+            "is the present and cannot be removed; move the present instead",
+        )
+    discard(directory, body_id, snapshot)
+    return snapshot
+
+
+def discard(directory: Path, body_id: str, name: str) -> None:
+    keep = bool(sh.settings.config.keep_removed_snapshots)
+    targets = [marks_directory(directory, body_id) / name] + [
+        directory / body_id / step / name for step in STEPS
+    ]
+    for target in targets:
         if not target.exists():
             continue
         if keep:
@@ -206,15 +352,11 @@ def remove_latest(directory: Path, body_id: str) -> str:
         else:
             shutil.rmtree(target)
     sh.logger.info(
-        "%s: removed %s and its builds%s",
+        "%s: removed the snapshot %s and its builds%s",
         body_id,
         name,
         ", kept as .removed" if keep else "",
     )
-    if name != sh.services.tectonics.TEMP:
-        star = star_of(body_id)
-        set_age(directory, body_id, newest_of_star(directory, star._id))
-    return name
 
 
 def href(directory: Path, body_id: str, path: Path) -> str:

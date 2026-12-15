@@ -47,6 +47,13 @@ class States(unittest.TestCase):
         touch(pipeline.drawing(self.project, "earth"), 1000)
         touch(reconstructed, 2000)
         touch(reconstructed.parent.parent / "next" / "plates.geojson", 2000)
+        present = self.project / "earth" / "snapshots" / "earth-4800000000"
+        for name in (
+            "reconstructed/plates_0Ma.geojson",
+            "next/plates.geojson",
+            "next/crust.npz",
+        ):
+            touch(present / name, 2000)
         touch(sh.services.terrain.output(self.project, "earth"), 3000)
         touch(sh.services.climate.output(self.project, "earth"), 4000)
         touch(sh.services.hydrology.output(self.project, "earth"), 5000)

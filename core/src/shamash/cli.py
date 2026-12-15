@@ -446,14 +446,16 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     add_common_args(next_snapshot, suppress=True)
 
-    split = actions.add_parser(
-        "split",
-        help="Split the latest snapshot at one of its moments.",
-        description="Split a body's latest snapshot at AT Ma (one of its frames): "
-        "a new snapshot ends there, and the latest runs from there to the present "
-        "it had, keeping its ID and builds. Both are reconstructed again.",
+    snapshot = actions.add_parser(
+        "snapshot",
+        help="Make or remove a snapshot at a moment of the timeline.",
+        description="With --at, make a snapshot of a body AT whole Myr before the "
+        "present: the plates turned to that moment, overlaps and gaps resolved and "
+        "the crust moved there, in <id>/snapshots/<id>-<years>, where the steps "
+        "after Tectonics build for it with --snapshot. With --remove, remove a "
+        "snapshot and its builds; the present cannot be removed.",
     )
-    split.add_argument(
+    snapshot.add_argument(
         "directory",
         metavar="DIRECTORY",
         type=Path,
@@ -461,9 +463,48 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=Path("."),
         help="the map project (default: the current directory)",
     )
-    split.add_argument("--at", type=int, required=True, metavar="MA", help="the moment, in Ma before the present")
-    split.add_argument("--body", metavar="ID", help="the body (default: the mapped planet)")
-    add_common_args(split, suppress=True)
+    made = snapshot.add_mutually_exclusive_group(required=True)
+    made.add_argument("--at", type=int, metavar="MYR", help="Myr before the present")
+    made.add_argument("--remove", metavar="ID", help="the snapshot to remove")
+    snapshot.add_argument(
+        "--body", metavar="ID", help="the body (default: the mapped planet)"
+    )
+    add_common_args(snapshot, suppress=True)
+
+    extend = actions.add_parser(
+        "extend",
+        help="Move the present: extend the timeline or shorten its latest motion.",
+        description="With a positive DURATION, continue a body's timeline from its "
+        "present for DURATION Myr, the plates moving on as they did; the new end is "
+        "the present and the old one stays a snapshot. With a negative one, shorten "
+        "the latest motion by that much, at most to its start; snapshots after the "
+        "new present are refused unless --remove-snapshots removes them with their "
+        "builds. The star's current_age follows the present.",
+    )
+    extend.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    extend.add_argument(
+        "--duration",
+        type=int,
+        required=True,
+        metavar="MYR",
+        help="whole Myr to move the present by, negative to move it back",
+    )
+    extend.add_argument(
+        "--body", metavar="ID", help="the body (default: the mapped planet)"
+    )
+    extend.add_argument(
+        "--remove-snapshots",
+        action="store_true",
+        help="remove the snapshots after the new present",
+    )
+    add_common_args(extend, suppress=True)
 
     terrain = actions.add_parser(
         "terrain",
@@ -1064,6 +1105,19 @@ def number(text: str):
         return float(text)
 
 
+def mapped_body(directory: Path) -> str:
+    return sh.services.cartography.mapped_planet(
+        sh.services.cartography.read_manifest(directory)
+    )
+
+
+def snapshot_action(directory: Path, args) -> str:
+    body_id = args.body or mapped_body(directory)
+    if args.remove:
+        return sh.services.snapshots.remove(directory, body_id, args.remove)
+    return sh.services.snapshots.make(directory, body_id, args.at)
+
+
 def project_planet(directory: Path) -> str:
     world = sh.services.cartography.project_world(directory)
     with sh.god.scope():
@@ -1183,14 +1237,15 @@ MAP_ACTIONS = {
     "next-snapshot": in_project_world(
         lambda directory: sh.services.TectonicsService().next_snapshot(directory)
     ),
-    "split": lambda args: in_project_world(
-        lambda directory: sh.services.TectonicsService().split_latest(
+    "snapshot": lambda args: in_project_world(
+        lambda directory: snapshot_action(directory, args)
+    )(args),
+    "extend": lambda args: in_project_world(
+        lambda directory: sh.services.TectonicsService().extend(
             directory,
-            args.body
-            or sh.services.cartography.mapped_planet(
-                sh.services.cartography.read_manifest(directory)
-            ),
-            args.at,
+            args.body or mapped_body(directory),
+            args.duration,
+            args.remove_snapshots,
         )
     )(args),
     "build": lambda args: in_project_world(

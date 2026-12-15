@@ -820,7 +820,15 @@ class Terrain(SeedProject, unittest.TestCase):
         self.assertIsNone(reconstruction(self.project, "earth"), "temp is not a snapshot yet")
         self.temp().rename(self.snapshot_folder())
         (self.temp() / "seed").mkdir(parents=True)
-        self.assertEqual(reconstruction(self.project, "earth"), self.snapshot_folder())
+        self.assertIsNone(
+            reconstruction(self.project, "earth"), "no present snapshot yet"
+        )
+        present = (
+            sh.services.snapshots.marks_directory(self.project, "earth")
+            / self.snapshot_folder().name
+        )
+        self.reconstruct(present)
+        self.assertEqual(reconstruction(self.project, "earth"), present)
 
     def test_nothing_to_build_is_a_warning(self):
         logging.disable(logging.NOTSET)

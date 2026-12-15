@@ -31,7 +31,8 @@ fixed point in time, the planet at the end of a phase. orogen works in phases an
 keeps the word in its code (`phase.py`, the `phase` argument); shamash-core names
 the directories after snapshots since 2026-12-05: `<body>/tectonics/temp` while a
 phase is drawn, then `<body>/tectonics/<body>-<years>`, the star's age at the
-snapshot. Never call reconstruction frames snapshots here.
+snapshot. Never call reconstruction frames snapshots here. Since core's rc.8 (2026-12-15) a snapshot is any moment of a
+phase, `<body>/snapshots/<body>-<years>`, written by `reconstruction.moment`.
 
 ## Structure
 
@@ -1150,7 +1151,11 @@ work.
 
 ## Motion for given plates (2026-12-14, core round 0.4.7 rc.6)
 
-`plates.given_motion(planet, grid, seed, plates, wells=())` gives drawn plates (`{id: [rings, ...]}`, lon/lat, unwrapped) a motion like `generate`'s: the same flow (`flow_field`, factored out of `generate`: the noise potential, the wells, the stream function), each plate's cells fitted by `rigid_fit`, the spins scaled by `speed_scale` and capped by `held` (factored out of `moving`, with the fastest turn over 160°), answered as `motion.attributes` per plate. A plate smaller than a cell is fitted on the cell under its centre. A stagnant lid gives `{}`. `generate`'s output is byte-identical to before (seed 7, 1°, 2° and 4°, with and without wells). **A continent keeps its plate** (core round 0.4.7, answer 298a): `split_continents` puts a drawn continent whose `PLATEID1` names a plate of the drawing on that plate alone, instead of on every plate it overlaps. Only core's split writes such continents (a reverse run's frame as the first part's drawing, question 308); seeds, Next snapshot and imported land carry none and build as before. Without it the split's land drifted 5.8 % 20 Myr and 8.7 % 40 Myr before the split, with it 0.0005 %. The `drawn_at` of rc.6 is gone.
+`plates.given_motion(planet, grid, seed, plates, wells=())` gives drawn plates (`{id: [rings, ...]}`, lon/lat, unwrapped) a motion like `generate`'s: the same flow (`flow_field`, factored out of `generate`: the noise potential, the wells, the stream function), each plate's cells fitted by `rigid_fit`, the spins scaled by `speed_scale` and capped by `held` (factored out of `moving`, with the fastest turn over 160°), answered as `motion.attributes` per plate. A plate smaller than a cell is fitted on the cell under its centre. A stagnant lid gives `{}`. `generate`'s output is byte-identical to before (seed 7, 1°, 2° and 4°, with and without wells). **A continent keeps its plate** (core round 0.4.7, answer 298a): `split_continents` puts a drawn continent whose `PLATEID1` names a plate of the drawing on that plate alone, instead of on every plate it overlaps. Only core's split writes such continents (a reverse run's frame as the first part's drawing, question 308); seeds, Next snapshot and imported land carry none and build as before. Without it the split's land drifted 5.8 % 20 Myr and 8.7 % 40 Myr before the split, with it 0.0005 %. The `drawn_at` of rc.6 is gone. The split it served is gone since rc.8 (*A moment of a phase*); continents carrying `PLATEID1` are still honoured.
+
+## A moment of a phase (2026-12-15, core round 0.4.7 rc.8)
+
+Answers 314–324 in Obsidian "2026-12-14 shamash 0.4.7": core's snapshots are moments anywhere on the timeline. `reconstruction.moment(phase, t, out, progress=None)` writes into `out` what `build` writes for the phase's end, at `t` Ma before it (0 ≤ t ≤ duration, else `ValueError`): `gplates/tectonics.json` (the phase's settings with `moment` and `phase`), `reconstructed/{plates,continents}_0Ma.geojson` (`snapshot()` at `t`), `next/` (the layout resolved by `ridges.next_state`, the crust) and `crust/`, and `orogen.json`. Terrain reads such a folder like a phase. `build` and `moment` share `drawn_phase` (the drawing, plates, continents, poles, `drawn_at`, slivers) and `crust_at`; `crust.simulate(..., until=t)` stops `t` Myr before the phase's end, keeping `then` `growth.GROWTH` before that moment (`span` = duration − until), and `crust.write` writes `crust/` beside the `next/` it is given. Checked: `build` on a reverse (rc478b) and a forward (rc475) phase is byte-identical in every file of `reconstructed/`, `next/` and `crust/`; `moment` at 0 equals the phase's `next/` and crust byte for byte in both, at 50 Ma (forward) its plates and continents equal the 50 Ma frames; four moments took 19 s at 4°.
 
 ## Details by module
 

@@ -186,9 +186,19 @@ def reconstruction(directory: Path, body_id: str) -> Path | None:
         return preview if reconstructed(preview) else None
     chosen = sh.services.snapshots.chosen_snapshot()
     if chosen is None or not sh.services.snapshots.is_snapshot_id(chosen, body_id):
-        return latest_reconstruction(directory, body_id)
-    folder = tectonics_directory(directory, body_id) / chosen
+        present = sh.services.snapshots.present_mark(directory, body_id)
+        return present if present is not None and reconstructed(present) else None
+    folder = sh.services.snapshots.marks_directory(directory, body_id) / chosen
     return folder if reconstructed(folder) else None
+
+
+def moment_output(directory: Path, body_id: str) -> Path:
+    return (
+        sh.services.snapshots.marks_directory(directory, body_id)
+        / sh.services.snapshots.current(directory, body_id)
+        / "next"
+        / "crust.npz"
+    )
 
 
 def plate_source(
@@ -275,7 +285,9 @@ def output(directory: Path, body_id: str) -> Path:
 
 class TectonicsService:
 
-    def prepare(self, directory: Path, bodies: list | None = None) -> list:
+    def prepare(
+        self, directory: Path, bodies: list | None = None, remove_beyond: bool = False
+    ) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
         prepared = []
         for body_id, entry in manifest["bodies"].items():
@@ -292,6 +304,15 @@ class TectonicsService:
             end = sh.services.snapshots.end_of(
                 directory, body_id, float(timeline["duration"])
             )
+            beyond = sh.services.snapshots.marks_after(directory, body_id, end)
+            if beyond and not remove_beyond:
+                raise sh.core.exceptions.MapProjectError(
+                    str(sh.services.snapshots.marks_directory(directory, body_id)),
+                    "holds {}, after the new present at {} years; remove them with "
+                    "--remove-snapshots".format(
+                        ", ".join(mark.name for mark in beyond), end
+                    ),
+                )
             self._prepare_body(directory, body_id, source, read, timeline)
             prepared.append((body_id, end))
         if not prepared:
@@ -305,8 +326,40 @@ class TectonicsService:
         for body_id, end in prepared:
             folder = working_folder(directory, body_id)
             orogen.reconstruction.build(folder, overwrite=True, progress=moved)
-            sh.services.snapshots.settle(directory, body_id, folder, end)
+            snapshot = sh.services.snapshots.settle(directory, body_id, folder, end)
+            sh.services.snapshots.refresh_marks(
+                directory, body_id, tectonics_directory(directory, body_id) / snapshot
+            )
         return [body_id for body_id, _ in prepared]
+
+    def extend(
+        self, directory: Path, body_id: str, by: float, remove_beyond: bool = False
+    ) -> list:
+        latest = working_folder(directory, body_id)
+        if latest.name == TEMP or not reconstructed(latest):
+            raise sh.core.exceptions.MapProjectError(
+                str(latest), "only a reconstructed latest snapshot moves the present"
+            )
+        if by > 0:
+            if self.start_next(directory, body_id) is None:
+                raise sh.core.exceptions.MapProjectError(
+                    str(latest), "has no next/ to continue from; build Tectonics again"
+                )
+            timeline = {"duration": by, "drawn": 0}
+        else:
+            timeline = built_timeline(latest)
+            timeline["duration"] += by
+            if timeline["duration"] <= 0:
+                raise sh.core.exceptions.MapProjectError(
+                    str(latest),
+                    "lasts {:g} Myr; the present moves back at most to its start".format(
+                        timeline["duration"] - by
+                    ),
+                )
+        sh.services.cartography.set_body_settings(
+            directory, body_id, "tectonics", timeline
+        )
+        return self.prepare(directory, [body_id], remove_beyond)
 
     def generate(self, directory: Path, overwrite: bool = False) -> list:
         manifest = sh.services.cartography.read_manifest(directory)
@@ -481,82 +534,6 @@ class TectonicsService:
                 directory, body_id, "tectonics", {"drawn": 0}
             )
         return following
-
-    def split_latest(self, directory: Path, body_id: str, at: int) -> str:
-        latest = working_folder(directory, body_id)
-        if latest.name == TEMP or not reconstructed(latest):
-            raise sh.core.exceptions.MapProjectError(
-                str(latest), "only a reconstructed latest snapshot can be split"
-            )
-        timeline = built_timeline(latest)
-        duration, drawn = timeline["duration"], timeline["drawn"]
-        if at not in frame_times(latest) or not 0 < at < duration:
-            raise sh.core.exceptions.MapProjectError(
-                str(latest),
-                "is split at one of its frames between 0 and {:g} Ma, not at {} Ma".format(
-                    duration, at
-                ),
-            )
-        reverse = drawn == orogen.reconstruction.DRAWN_AT_END
-        end = sh.services.snapshots.years_of(latest.name)
-        first = latest.with_name(sh.services.snapshots.snapshot_id(body_id, end - at * 10**6))
-        first.mkdir()
-        if reverse:
-            self._seed_from_frame(latest, at, first / "seed")
-        else:
-            for name in ("seed", "plates.gpkg"):
-                if (latest / name).is_dir():
-                    shutil.copytree(latest / name, first / name)
-                elif (latest / name).is_file():
-                    shutil.copy2(latest / name, first / name)
-        self._build_part(directory, body_id, first, duration - at, drawn)
-        if reverse:
-            (latest / "seed").mkdir(exist_ok=True)
-            shutil.copy2(first / "next" / "crust.npz", latest / "seed" / "crust.npz")
-        else:
-            if (latest / "plates.gpkg").is_file():
-                shutil.move(latest / "plates.gpkg", latest / "plates.gpkg.bak")
-            if (latest / "seed").is_dir():
-                shutil.rmtree(latest / "seed")
-            shutil.copytree(first / "next", latest / "seed")
-            carry_motion(first, latest / "seed" / "plates.geojson")
-        self._build_part(directory, body_id, latest, at, drawn)
-        sh.services.cartography.set_body_settings(
-            directory, body_id, "tectonics", {"duration": at, "drawn": drawn}
-        )
-        sh.logger.info(
-            "%s: %s split at %d Ma into %s and %s; tectonics.duration is %d",
-            body_id,
-            latest.name,
-            at,
-            first.name,
-            latest.name,
-            at,
-        )
-        return first.name
-
-    def _seed_from_frame(self, latest: Path, at: int, seed: Path) -> None:
-        seed.mkdir()
-        for kind in ("plates", "continents"):
-            shutil.copy2(
-                orogen.phase.snapshot(latest, kind, at), seed / (kind + ".geojson")
-            )
-        carry_motion(latest, seed / "plates.geojson")
-        if (latest / "seed" / "crust.npz").is_file():
-            shutil.copy2(latest / "seed" / "crust.npz", seed / "crust.npz")
-
-    def _build_part(self, directory, body_id, folder, duration, drawn) -> None:
-        entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
-        timeline = dict(
-            sh.services.cartography.placement(
-                entry, "tectonics", sh.services.cartography.TECTONICS
-            ),
-            duration=duration,
-            drawn=drawn,
-        )
-        source, read = plate_source(directory, body_id, folder)
-        self._prepare_body(directory, body_id, source, read, timeline)
-        orogen.reconstruction.build(folder, overwrite=True, progress=moved)
 
     def generate_body(
         self,

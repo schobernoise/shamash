@@ -27,32 +27,10 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     for old in out.glob("*_*Ma.geojson"):
         old.unlink()
 
-    drawn = [
-        (
-            item["properties"]["PLATEID1"],
-            item["properties"].get("NAME"),
-            drawn_shape(item["geometry"]),
-            item["properties"].get("FIDS", []),
-        )
-        for item in read(inputs / "plates.geojson")
-    ]
-    drawn, sliver_overlap, sliver_gap = tiling.without_slivers(drawn, polar_limit)
-    plates = [
-        ((plate_id, name), rotation.pieces(geometry))
-        for plate_id, name, geometry, _ in drawn
-    ]
-    continents = [
-        (key, rotation.pieces(MultiPolygon(polygons)))
-        for key, polygons in split_continents(
-            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
-            read(inputs / "continents.geojson"),
-        )
-    ]
-    poles = {
-        plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
-        for plate in settings["plates"]
-    }
-    drawn_at = 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
+    drawn, plates, continents, poles, drawn_at, slivers = drawn_phase(
+        directory, settings
+    )
+    sliver_overlap, sliver_gap = slivers
 
     for t in times(duration, step):
         for kind, features in (("plates", plates), ("continents", continents)):
@@ -78,39 +56,9 @@ def build(directory: Path, overwrite: bool = False, progress=None) -> None:
     tiling.report(stage(0.0, drawn_at), present_plates)
     following = (inputs / settings["next"]).resolve()
     following.mkdir(parents=True, exist_ok=True)
-    if drawn_at == duration:
-        land = unary_union(
-            [
-                drawn_shape(item["geometry"])
-                for item in read(inputs / "continents.geojson")
-            ]
-        )
-        present_crust = crust.simulate(
-            directory,
-            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
-            land,
-            poles,
-            progress,
-        )
-    else:
-        held = [
-            (plate_id, unary_union(polygons))
-            for (plate_id, _), polygons in snapshot(
-                continents, poles, duration, duration, drawn_at
-            ).items()
-            if plate_id
-        ]
-        present_crust = crust.simulate(
-            directory,
-            [
-                (plate_id, unary_union(polygons))
-                for (plate_id, _), polygons in start_plates.items()
-            ],
-            unary_union([geometry for _, geometry in held]),
-            poles,
-            progress,
-            held,
-        )
+    present_crust = crust_at(
+        directory, drawn, plates, continents, poles, drawn_at, 0.0, progress
+    )
     crust.write(directory, present_crust, following)
     print(
         "crust moved in {:g} Myr steps; continental crust lost beyond {:g} km: "
@@ -161,6 +109,117 @@ def snapshot(features, poles, duration, t, drawn_at) -> dict:
             )
         )
     return {key: polygons for key, polygons in found.items() if polygons}
+
+
+def moment(directory: Path, t: float, out: Path, progress=None) -> None:
+    settings = phase.settings(directory)
+    duration = float(settings["duration"])
+    if not 0.0 <= t <= duration:
+        raise ValueError(
+            "{}: a moment lies between 0 and {:g} Ma, not at {:g} Ma".format(
+                directory, duration, t
+            )
+        )
+    drawn, plates, continents, poles, drawn_at, _ = drawn_phase(directory, settings)
+    (out / "gplates").mkdir(parents=True, exist_ok=True)
+    (out / "gplates" / "tectonics.json").write_text(
+        json.dumps({**settings, "moment": t, "phase": directory.name}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    present_plates = snapshot(plates, poles, duration, t, drawn_at)
+    present_continents = snapshot(continents, poles, duration, t, drawn_at)
+    (out / "reconstructed").mkdir(exist_ok=True)
+    write_geojson(phase.snapshot(out, "plates", 0.0), present_plates.items())
+    write_geojson(phase.snapshot(out, "continents", 0.0), present_continents.items())
+    following = out / "next"
+    following.mkdir(exist_ok=True)
+    crust.write(
+        directory,
+        crust_at(directory, drawn, plates, continents, poles, drawn_at, t, progress),
+        following,
+    )
+    grown, merged, _ = ridges.next_state(
+        present_plates, present_continents, settings["polar_limit"]
+    )
+    write_geojson(following / "plates.geojson", grown.items())
+    write_geojson(following / "continents.geojson", merged)
+    (out / "reconstructed" / BUILT_BY).write_text(
+        json.dumps({"orogen": version()}) + "\n", encoding="utf-8"
+    )
+
+
+def drawn_phase(directory: Path, settings: dict) -> tuple:
+    inputs = directory / "gplates"
+    drawn = [
+        (
+            item["properties"]["PLATEID1"],
+            item["properties"].get("NAME"),
+            drawn_shape(item["geometry"]),
+            item["properties"].get("FIDS", []),
+        )
+        for item in read(inputs / "plates.geojson")
+    ]
+    drawn, sliver_overlap, sliver_gap = tiling.without_slivers(
+        drawn, settings["polar_limit"]
+    )
+    plates = [
+        ((plate_id, name), rotation.pieces(geometry))
+        for plate_id, name, geometry, _ in drawn
+    ]
+    continents = [
+        (key, rotation.pieces(MultiPolygon(polygons)))
+        for key, polygons in split_continents(
+            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
+            read(inputs / "continents.geojson"),
+        )
+    ]
+    poles = {
+        plate["plate_id"]: (plate["pole"]["lat"], plate["pole"]["lon"], plate["angle"])
+        for plate in settings["plates"]
+    }
+    duration = settings["duration"]
+    drawn_at = 0.0 if settings.get("drawn") == DRAWN_AT_END else duration
+    return drawn, plates, continents, poles, drawn_at, (sliver_overlap, sliver_gap)
+
+
+def crust_at(directory, drawn, plates, continents, poles, drawn_at, t, progress):
+    duration = phase.settings(directory)["duration"]
+    if drawn_at == duration:
+        land = unary_union(
+            [
+                drawn_shape(item["geometry"])
+                for item in read(directory / "gplates" / "continents.geojson")
+            ]
+        )
+        return crust.simulate(
+            directory,
+            [(plate_id, geometry) for plate_id, _, geometry, _ in drawn],
+            land,
+            poles,
+            progress,
+            until=t,
+        )
+    held = [
+        (plate_id, unary_union(polygons))
+        for (plate_id, _), polygons in snapshot(
+            continents, poles, duration, duration, drawn_at
+        ).items()
+        if plate_id
+    ]
+    return crust.simulate(
+        directory,
+        [
+            (plate_id, unary_union(polygons))
+            for (plate_id, _), polygons in snapshot(
+                plates, poles, duration, duration, drawn_at
+            ).items()
+        ],
+        unary_union([geometry for _, geometry in held]),
+        poles,
+        progress,
+        held,
+        until=t,
+    )
 
 
 def stage(t, drawn_at) -> str:

@@ -59,6 +59,10 @@ class Missing(unittest.TestCase):
         snapshot = self.temp.with_name("earth-4800000000")
         self.touch(snapshot / "reconstructed" / "plates_0Ma.geojson")
         self.touch(snapshot / "next" / "plates.geojson")
+        self.assertIn("map tectonics", self.missing(sh.services.terrain))
+        present = self.directory / "earth" / "snapshots" / "earth-4800000000"
+        self.touch(present / "reconstructed" / "plates_0Ma.geojson")
+        self.touch(present / "next" / "plates.geojson")
         self.assertIsNone(self.missing(sh.services.terrain))
 
     def test_climate_needs_a_dem_and_an_atmosphere(self):

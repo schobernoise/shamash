@@ -29,7 +29,9 @@ FIELDS = ("lon", "lat", "continental", "age", "thickness", "then", "orogeny_age"
 # (their 2 Myr step, subduction of ocean under continent and of older ocean,
 # continental collision, new ocean joining the plate beside it); thickening
 # conserves crust instead of their surge.
-def simulate(directory, drawn_plates, land, poles, progress=None, held=None) -> dict:
+def simulate(
+    directory, drawn_plates, land, poles, progress=None, held=None, until=0.0
+) -> dict:
     settings = phase.settings(directory)
     duration, spacing = float(settings["duration"]), float(settings["resolution"])
     cell_km = spacing * math.radians(float(settings["radius"])) / 1000
@@ -38,9 +40,11 @@ def simulate(directory, drawn_plates, land, poles, progress=None, held=None) -> 
     owner = owners(crust, len(home))
     neighbours = lattice_neighbours(spacing)
     ranks = collision_ranks(crust)
-    steps = round(duration / STEP)
-    dt = duration / steps
+    span = duration - until
+    steps = max(round(span / STEP), 1 if span > 0 else 0)
+    dt = span / steps if steps else 0.0
     lost = 0.0
+    turns = {plate_id: turn(poles, plate_id, 0.0) for plate_id in owner}
     for done in range(1, steps + 1):
         elapsed = done * dt
         turns = {
@@ -54,10 +58,10 @@ def simulate(directory, drawn_plates, land, poles, progress=None, held=None) -> 
         crust["orogeny_age"][alive] += dt
         thinned(crust, dt)
         flowed(crust, owner, neighbours, cell_km, dt)
-        if duration - elapsed >= growth.GROWTH - 1e-9:
+        if span - elapsed >= growth.GROWTH - 1e-9:
             crust["then"] = crust["thickness"].copy()
         if progress:
-            progress(round(elapsed), round(duration))
+            progress(round(elapsed), round(span))
     world = moved(home, crust["plate"], turns)
     crust["lon"], crust["lat"] = rotation.lonlat(world)
     alive = crust["alive"]
@@ -383,7 +387,7 @@ def write(directory, crust, following) -> None:
     )
     spacing = float(phase.settings(directory)["resolution"])
     grid = Grid(spacing)
-    out = directory / "crust"
+    out = following.parent / "crust"
     out.mkdir(exist_ok=True)
     lon, lat = (axis.ravel() for axis in grid.centres())
     index = nearest_index(crust["lon"], crust["lat"], lon, lat).reshape(

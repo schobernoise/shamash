@@ -21,9 +21,11 @@ const GUIDE = "guides/general-guide";
         <button class="sh-button" (click)="run(project.open())">Open project…</button>
         <button class="sh-button" (click)="sheets.docs(GUIDE)">Get started…</button>
       </div>
-      <div class="presets" role="group" aria-label="Templates">
+      <section class="sh-card">
+        <span class="title">Templates</span>
+        <div class="presets" role="group" aria-label="Templates">
         @for (preset of PRESETS; track preset.key) {
-          <button class="sh-card preset" [disabled]="downloading()" (click)="run(choose(preset))">
+          <button class="preset" [disabled]="downloading()" (click)="run(choose(preset))">
             <img [src]="'presets/' + preset.key + '.webp'" alt="" />
             <span class="name">{{ preset.name }}</span>
             <span class="line">{{ preset.line }}</span>
@@ -37,7 +39,8 @@ const GUIDE = "guides/general-guide";
             }
           </button>
         }
-      </div>
+        </div>
+      </section>
       @if (project.recent().length) {
         <section class="sh-card">
           <span class="title">Recent</span>
@@ -52,13 +55,13 @@ const GUIDE = "guides/general-guide";
   `,
   styles: `
     :host { display: grid; place-items: center; height: 100vh; }
-    .welcome { display: grid; gap: 28px; justify-items: center; width: min(820px, calc(100vw - 32px)); }
+    .welcome { display: grid; gap: 28px; justify-items: center; width: min(520px, calc(100vw - 32px)); }
     header { display: flex; align-items: center; gap: 18px; }
     .logo { margin: 0; color: var(--ink); line-height: 0; }
     .logo ::ng-deep svg { width: min(360px, calc(100vw - 32px)); height: auto; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; width: min(820px, calc(100vw - 32px)); }
-    .preset { all: unset; box-sizing: border-box; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px; cursor: pointer; text-align: center; }
+    .presets { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: var(--preset-row); gap: 0 10px; max-height: var(--preset-row); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --preset-row: 176px; }
+    .preset { all: unset; box-sizing: border-box; scroll-snap-align: start; overflow: hidden; border-radius: var(--radius-cell); display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px; cursor: pointer; text-align: center; }
     .preset:hover { background: var(--hover-wash); }
     .preset:focus-visible { outline: 2px solid var(--accent-ink); }
     .preset img { width: 96px; height: 96px; }

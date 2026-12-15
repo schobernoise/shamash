@@ -146,6 +146,7 @@ export interface Preview {
   step: string;
   state: "running" | "done" | "failed" | "replaced";
   error: string | null;
+  started: number;
 }
 
 export async function startPreview(body: string, step: string): Promise<Preview> {

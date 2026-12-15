@@ -26,6 +26,7 @@ import {
   readKoppen,
   type KoppenClass,
   startPreview,
+  type Preview,
   readWells,
   writeWells,
   layerUrl,
@@ -233,7 +234,7 @@ const WELL_ICONS = {
               <div class="locked" role="status">
                 <div class="locked-bar"><i [style.width.%]="progress()"></i></div>
                 @if (jobs.status(); as status) { <span class="sh-micro">{{ status }}</span> }
-                <button class="sh-button" (click)="jobs.cancel()">Cancel</button>
+                <button class="sh-button go" (click)="jobs.cancel()">Cancel</button>
               </div>
             } @else if (jobs.running()) {
               <div class="building"><i [style.width.%]="progress()"></i></div>
@@ -297,7 +298,7 @@ const WELL_ICONS = {
         @if (frames().snapshot) {
           <div class="timeline snapshots" [inert]="jobs.locked()">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
-            <button class="sh-button marker" [shTip]="splitTip()" [attr.aria-label]="splitTip()" [disabled]="busy() || !canStartSnapshot()" (click)="splitAt() === null ? addMarker() : splitLatest()">+</button>
+            <button class="sh-button marker" [shTip]="splitTip()" [attr.aria-label]="splitTip()" [attr.aria-disabled]="markerRefusal() !== null" (click)="markerRefusal() !== null || (splitAt() === null ? addMarker() : splitLatest())">+</button>
             <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
               <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
             </div>
@@ -583,6 +584,7 @@ const WELL_ICONS = {
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
     .build .sh-cell.go { color: var(--accent); }
     .build .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .marker[aria-disabled="true"] { opacity: 0.4; cursor: default; }
     .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
     .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
@@ -726,13 +728,16 @@ export class PhiPage {
     if (!slot || !latest?.duration || slot.snapshot !== latest.snapshot || this.planned().length) return null;
     return slot.time > 0 && slot.time < latest.duration ? slot.time : null;
   });
+  protected readonly markerRefusal = computed(() => (this.busy() ? "A build is running" : this.canStartSnapshot() ? null : "Reconstruct Tectonics first"));
   protected readonly splitTip = computed(() => {
+    const refusal = this.markerRefusal();
+    if (refusal) return refusal;
     const at = this.splitAt();
     const latest = this.frames().snapshot;
     if (at === null) return "Plan " + this.id(this.nextSnapshot());
     return "Split at " + this.id(this.snapshotId(Number(latest.slice(latest.lastIndexOf("-") + 1)) - at * 1e6));
   });
-  protected readonly canStartSnapshot = computed(() => this.built() && !this.frames().preview && this.frames().times.length > 0);
+  protected readonly canStartSnapshot = computed(() => !this.frames().preview && this.frames().times.length > 0);
   protected readonly removingSnapshot = signal<"timeline" | "card" | null>(null);
   private readonly framesVersion = signal(0);
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
@@ -1526,13 +1531,10 @@ export class PhiPage {
             this.wellsDirty.set(false);
             return startPreview(body.id, "tectonics");
           })
-          .then(() => this.followPreview(body.id, "tectonics")),
+          .then((started) => this.followPreview(started)),
       );
     }, PREVIEW_DEBOUNCE_MS);
   }
-
-
-
 
   protected setSetting(key: string, value: number, section = this.layer()): void {
     const [project, body] = [this.project(), this.body()];
@@ -1549,18 +1551,26 @@ export class PhiPage {
     clearTimeout(this.previewTimer);
     this.previewTimer = window.setTimeout(() => {
       this.previewing.set({ body, step, error: null, running: true });
-      this.run(startPreview(body, step).then(() => this.followPreview(body, step)));
+      this.run(startPreview(body, step).then((started) => this.followPreview(started)));
     }, PREVIEW_DEBOUNCE_MS);
   }
 
-  private async followPreview(body: string, step: string): Promise<void> {
+  private async followPreview({ body, step, started }: Preview): Promise<void> {
+    const name = `Preview of ${step} for ${body}`;
+    this.notes.build("INFO", name);
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       const latest = (await readPreviews()).find((p) => p.body === body);
-      if (!latest || latest.step !== step || latest.state === "replaced") return;
-      if (latest.state === "running") continue;
+      const own = latest?.started === started;
+      if (own && latest.state === "running") continue;
+      if (!own || latest.state === "replaced") {
+        this.notes.build("INFO", `${name} replaced`);
+        if (!(latest?.state === "running" && latest.step === step)) this.previewing.update((p) => (p?.body === body && p.step === step ? null : p));
+        return;
+      }
       this.previewing.set({ body, step, error: latest.error, running: false });
       if (latest.state === "failed") this.notes.fail(`Preview of ${step} failed: ${latest.error ?? "see the server log"}`);
+      else this.notes.build("INFO", `${name} done`);
       this.load();
       return;
     }

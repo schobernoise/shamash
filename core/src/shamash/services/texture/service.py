@@ -82,7 +82,7 @@ class TextureService:
             json.loads((climate / "planet.json").read_text()),
             settings,
             texture_directory(directory, body_id),
-            sh.utils.reporter("rows painted"),
+            sh.utils.reporter("rows"),
         )
         sh.logger.info(
             "%s: texture %d px wide in %.0f s",

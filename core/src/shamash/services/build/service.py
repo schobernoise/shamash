@@ -102,21 +102,21 @@ class BuildService:
     def steps(self, incremental: bool = False) -> list:
         cartography = sh.services.CartographyService()
         return [
-            ("tectonics", "reconstruct the tectonics", sh.services.TectonicsService().prepare),
+            ("tectonics", "reconstruct tectonics", sh.services.TectonicsService().prepare),
             ("refresh", "redraw shamash's layers", cartography.refresh),
-            ("terrain", "build the terrain", sh.services.TerrainService().build),
-            ("climate", "simulate the climate", sh.services.ClimateService().build),
+            ("terrain", "build terrain", sh.services.TerrainService().build),
+            ("climate", "simulate climate", sh.services.ClimateService().build),
             ("erosion", "erode", sh.services.ErosionService().build),
             ("hydrology", "route rivers and lakes", sh.services.HydrologyService().build),
             ("deserts", "find sand seas", sh.services.DesertService().build),
             ("networks", "place cities and roads", sh.services.NetworkService().build),
-            ("texture", "paint the texture", sh.services.TextureService().build),
-            ("export", "export the PNGs from Inkscape or Photoshop", self.export),
-            ("georeference", "georeference the PNGs", cartography.georeference_exports),
-            ("qgis-inputs", "write the QGIS inputs", cartography.write_qgis),
-            ("qgis", "build the QGIS projects", lambda d: self.qgis(d, incremental)),
-            ("blender-inputs", "write the Blender inputs", sh.services.SceneService().write_blender),
-            ("blender", "build the Blender scene", lambda d: self.blender(d, incremental)),
+            ("texture", "paint texture", sh.services.TextureService().build),
+            ("export", "export PNGs from Inkscape or Photoshop", self.export),
+            ("georeference", "georeference PNGs", cartography.georeference_exports),
+            ("qgis-inputs", "write QGIS inputs", cartography.write_qgis),
+            ("qgis", "build QGIS projects", lambda d: self.qgis(d, incremental)),
+            ("blender-inputs", "write Blender inputs", sh.services.SceneService().write_blender),
+            ("blender", "build Blender scene", lambda d: self.blender(d, incremental)),
         ]
 
     def build(self, directory: Path, names=None) -> None:

@@ -92,7 +92,7 @@ class ClimateService:
             out,
             sh.services.CartographyService().crs(body_id, "geographic"),
             settings,
-            sh.utils.reporter("orbits run until the climate settles"),
+            sh.utils.reporter("orbits"),
         )
         sh.services.climate.write_maps(out)
         modelled = sum(sh.god.summons(body_id).surface_temperature) / 2 - 273.15

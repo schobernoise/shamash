@@ -58,7 +58,8 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
         entry, "erosion", sh.services.cartography.EROSION
     )
     if (
-        erosion["duration"] > 0
+        not sh.services.previews.previewed("terrain")
+        and erosion["duration"] > 0
         and eroded.is_file()
         and (not terrain.is_file() or eroded.stat().st_mtime > terrain.stat().st_mtime)
     ):

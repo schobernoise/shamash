@@ -33,7 +33,12 @@ PROJECTIONS = (
 MANIFEST = "map.yml"
 WORLD_FILE = "world.yml"
 MANIFEST_WIDTH = 4096
-VIEW = {"ocean": True, "merged": False, "live": False}
+VIEW = {
+    "ocean": True,
+    "merged": False,
+    "live": False,
+    "render": {"start": None, "end": None, "frames": None},
+}
 EXPORT_SCRIPT = "export.sh"
 BUILD_SCRIPT = "build.sh"
 OLD_BUILD_SCRIPT = "setup.sh"
@@ -1194,13 +1199,26 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
             ),
         )
     view = body.get("view", {})
+    switches = [key for key in VIEW if key != "render"]
     if (
         not isinstance(view, dict)
         or set(view) - set(VIEW)
-        or not all(isinstance(view.get(key, VIEW[key]), bool) for key in VIEW)
+        or not all(isinstance(view.get(key, VIEW[key]), bool) for key in switches)
     ):
         raise sh.core.exceptions.MapProjectError(
             str(path), "view takes ocean, merged and live, true or false (got {!r})".format(view)
+        )
+    render = view.get("render", VIEW["render"])
+    if (
+        not isinstance(render, dict)
+        or set(render) - set(VIEW["render"])
+        or not all(_whole_or_none(render.get(key), 0) for key in ("start", "end"))
+        or not _whole_or_none(render.get("frames"), 1)
+    ):
+        raise sh.core.exceptions.MapProjectError(
+            str(path),
+            "view.render takes start and end (whole Myr before the present, 0 or "
+            "more) and frames (1 or more), each a number or empty (got {!r})".format(render),
         )
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)
@@ -1588,6 +1606,10 @@ def _check_objects(path: Path, body_id: str, recipes) -> None:
             for w in weights.values()
         ):
             refuse("{}.weights must be numbers".format(kind))
+
+
+def _whole_or_none(value, least: int) -> bool:
+    return value is None or (type(value) is int and value >= least)
 
 
 def view_of(entry: dict) -> dict:

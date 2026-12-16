@@ -4,8 +4,8 @@ import { Tip } from "../shell/tooltip";
 import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, linkedSignal, resource, signal, untracked, viewChild } from "@angular/core";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
-import { ApiError } from "@src/api/client";
-import { formatSnapshotId } from "@src/lib/format";
+import { ApiError, fetchSettings, saveSettings } from "@src/api/client";
+import { formatSnapshotId, parseNumber } from "@src/lib/format";
 import {
   changeSettings,
   describeProject,
@@ -25,6 +25,11 @@ import {
   readKoppen,
   type KoppenClass,
   startPreview,
+  startRender,
+  readRender,
+  stopRender,
+  readRendered,
+  type Render,
   type Preview,
   readWells,
   writeWells,
@@ -60,6 +65,7 @@ import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const PREVIEW_DEBOUNCE_MS = 800;
+const DEFAULT_MYR_PER_FRAME = 5;
 const CHOSEN_LENSES = "shamash-desktop.lenses";
 const UNDERLAY = "dem";
 
@@ -320,6 +326,12 @@ const WELL_ICONS = {
                           (pointerdown)="$event.stopPropagation()" (click)="snapshotRefusal() !== null || addSnapshot()">+</button>
                 </span>
               }
+              @if (renderShown()) {
+                @for (marker of renderMarkers(); track marker.which) {
+                  <span class="render-mark" [class]="'render-mark ' + marker.which" role="slider" tabindex="0" [attr.aria-label]="marker.which + ' marker'" [attr.aria-valuenow]="marker.age" [shTip]="marker.which + ' marker · ' + marker.age + ' Ma'" [style.left.%]="marker.at"
+                        (pointerdown)="grabMarker($event)" (pointermove)="moveMarker($event, marker.which)" (pointerup)="dropMarker()" (pointercancel)="dropMarker()"></span>
+                }
+              }
               @for (point of snapshotPoints(); track point.snapshot) {
                 <span class="snapshot" [class.viewed]="point.snapshot === viewedSnapshot()" [style.left.%]="point.at">
                   <span class="snap-group" [style.--n]="point.steps.length">
@@ -426,6 +438,26 @@ const WELL_ICONS = {
               <button class="sh-cell" aria-label="remove the last" shTip="remove the last" [disabled]="!wells().length || laterSnapshots()" [innerHTML]="WELL_ICONS.bin" (click)="removeWell()"></button>
               <button class="sh-cell" aria-label="Save wells" shTip="Save wells" [disabled]="!wellsDirty()" [innerHTML]="WELL_ICONS.save" (click)="saveWells()"></button>
             </div>
+          </section>
+        }
+
+        @if (renderShown()) {
+          <section class="sh-card render">
+            <span class="title sh-micro">Render preview<sh-info [text]="RENDER_HELP" docs="concepts/previews" /></span>
+            <div class="setting"><span class="sh-micro">Range</span><output class="sh-pill">{{ renderRange().from }} → {{ renderRange().to }} Ma</output></div>
+            <div class="row-buttons">
+              <button class="sh-button" [disabled]="!!rendering()" (click)="setMarker('start')">Set start marker</button>
+              <button class="sh-button" [disabled]="!!rendering()" (click)="setMarker('end')">Set end marker</button>
+              @if (markersSet()) { <button class="sh-button" [disabled]="!!rendering()" (click)="clearMarkers()">Clear markers</button> }
+            </div>
+            <div class="setting"><span class="sh-micro">Frames</span><input class="sh-pill number" type="text" inputmode="numeric" [value]="frameCount()" (change)="setFrames($event.target)" /></div>
+            <div class="setting"><span class="sh-micro">Resolution · °<sh-info text="The preview resolution, the same as in Settings: changing it here changes it there." /></span><input class="sh-pill number" type="text" inputmode="decimal" [value]="previewResolution() ?? ''" (change)="setResolution($event.target)" /></div>
+            @if (rendering(); as r) {
+              <div class="render-progress"><span class="sh-micro">frame {{ r.done }} / {{ r.total ?? frameCount() }}</span><button class="sh-button" (click)="cancelRender()">Cancel</button></div>
+            } @else {
+              <button class="sh-button go" [disabled]="busy() || !appliedSpan()" (click)="render()">Render preview</button>
+            }
+            @if (renderError()) { <p class="hint">{{ renderError() }}</p> }
           </section>
         }
 
@@ -545,6 +577,12 @@ const WELL_ICONS = {
     .playhead::before { content: ""; position: absolute; left: -6px; top: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--accent); }
     .playhead i { position: absolute; left: -0.75px; top: 6px; bottom: 0; width: 1.5px; background: var(--accent); }
     .playhead:focus-visible::before { border-top-color: var(--accent-ink); }
+    .render-mark { position: absolute; top: 12px; width: 7px; height: 20px; border: 2px solid var(--accent); box-sizing: border-box; cursor: ew-resize; touch-action: none; z-index: 2; outline: none; }
+    .render-mark.start { border-right: none; }
+    .render-mark.end { border-left: none; transform: translateX(-100%); }
+    .render-mark:focus-visible { border-color: var(--accent-ink); }
+    .render .number { width: 7ch; }
+    .render-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
     .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
@@ -797,6 +835,37 @@ export class PhiPage {
   protected readonly merged = linkedSignal(() => this.body()?.view.merged ?? false);
   protected readonly live = linkedSignal(() => this.body()?.view.live ?? false);
   protected readonly liveAt = signal<number | null>(null);
+  protected readonly RENDER_HELP =
+    "Renders a preview of the shown layer at whole Myr between the markers, the whole timeline without them, with every step it needs. Rendered frames show at the playhead, and ▶ plays them.";
+  protected readonly renderStart = linkedSignal(() => this.body()?.view.render?.start ?? null);
+  protected readonly renderEnd = linkedSignal(() => this.body()?.view.render?.end ?? null);
+  private readonly renderFrames = linkedSignal(() => this.body()?.view.render?.frames ?? null);
+  protected readonly markersSet = computed(() => this.renderStart() !== null || this.renderEnd() !== null);
+  protected readonly renderRange = computed(() => {
+    const [a, b] = [this.renderStart() ?? this.appliedSpan(), this.renderEnd() ?? 0];
+    return { from: Math.max(a, b), to: Math.min(a, b) };
+  });
+  protected readonly frameCount = computed(() => {
+    const { from, to } = this.renderRange();
+    return clamp(this.renderFrames() ?? Math.round((from - to) / DEFAULT_MYR_PER_FRAME), 1, from - to + 1);
+  });
+  protected readonly renderShown = computed(() => this.previewable() && this.appliedSpan() > 0);
+  protected readonly renderMarkers = computed(() => {
+    const { from, to } = this.renderRange();
+    const at = (age: number) => (100 * (this.appliedSpan() - age)) / this.timelineSpan();
+    return [
+      { which: "start" as const, age: from, at: at(from) },
+      { which: "end" as const, age: to, at: at(to) },
+    ];
+  });
+  protected readonly rendering = signal<Render | null>(null);
+  protected readonly renderError = signal<string | null>(null);
+  protected readonly rendered = signal<number[]>([]);
+  protected readonly renderedBetween = computed(() => {
+    const { from, to } = this.renderRange();
+    return this.rendered().filter((at) => at <= from && at >= to).sort((a, b) => b - a);
+  });
+  protected readonly previewResolution = signal<number | null>(null);
   protected readonly layer = computed(() => {
     const id = stackIdOf(this.layerParam());
     return STACK.some((s) => s.id === id) ? id : "tectonics";
@@ -1031,16 +1100,27 @@ export class PhiPage {
     });
     effect(() => {
       const [live, viewed, exact, playing, age] = [this.live(), this.viewedSnapshot(), this.exact(), this.playing(), this.age()];
-      if (!live || viewed !== null || age < 1) this.liveAt.set(null);
-      else if (exact && !playing) this.liveAt.set(Math.round(age));
+      const rendered = this.rendered().includes(Math.round(age));
+      if (viewed !== null || age < 1 || !(live || rendered)) this.liveAt.set(null);
+      else if (rendered || (exact && !playing)) this.liveAt.set(Math.round(age));
     });
     effect(() => {
       const [project, body, layer, at, running] = [this.project(), this.body(), this.layer(), this.liveAt(), this.jobs.running()];
       if (!project || !body || running || at === null || layer === "tectonics" || !PREVIEWED.includes(layer)) return;
+      if (!untracked(this.live) || untracked(this.rendered).includes(at)) return;
       const key = `${project.name}/${body.id}/${layer}@${at}`;
       if (key === this.livePreviewedKey) return;
       this.livePreviewedKey = key;
       untracked(() => this.requestPreview(body.id, layer, at));
+    });
+    effect(() => {
+      const [project, body, layer] = [this.project()?.name, this.body()?.id, this.layer()];
+      if (!project || !body) return;
+      untracked(() => this.loadRendered());
+    });
+    afterNextRender(() => {
+      this.run(fetchSettings().then((config) => this.previewResolution.set(config["preview_resolution"])));
+      this.run(readRender().then((render) => (render?.state === "running" ? this.followRender(render) : undefined)));
     });
     effect(() => {
       const body = this.body();
@@ -1061,12 +1141,12 @@ export class PhiPage {
       this.wasRunning = running;
     });
     effect(() => {
-      const [ready, project, body, tectonic] = [this.ready(), this.project(), this.body(), this.layer() === "tectonics"];
-      if (!ready || !project || !body) return;
-      untracked(() => {
-        this.loadTectonics(project.name, body.id);
-        if (!tectonic) this.leaveTectonics();
-      });
+      const [ready, project, body] = [this.ready(), this.project(), this.body()];
+      this.layer();
+      if (ready && project && body) untracked(() => this.loadTectonics(project.name, body.id));
+    });
+    effect(() => {
+      if (this.ready() && this.layer() !== "tectonics") untracked(() => this.leaveTectonics());
     });
     effect(() => {
       const [lenses, layer, chosen] = [this.lenses(), this.layer(), this.chosen()];
@@ -1199,6 +1279,11 @@ export class PhiPage {
     }
     this.playing.set(true);
     this.player = setInterval(() => {
+      const frames = this.renderedBetween();
+      if (frames.length) {
+        this.goAge(frames.find((at) => at < this.age()) ?? frames[0], false);
+        return;
+      }
       const slots = this.slots();
       const next = slots.find((slot) => slot.age < this.age()) ?? slots[0];
       if (next) this.goAge(next.age, false);
@@ -1246,6 +1331,96 @@ export class PhiPage {
 
   private ageAt(fraction: number): number {
     return clamp(Math.round(this.appliedSpan() - fraction * this.timelineSpan()), 0, this.appliedSpan());
+  }
+
+  protected setMarker(which: "start" | "end"): void {
+    (which === "start" ? this.renderStart : this.renderEnd).set(Math.round(this.age()));
+    this.saveMarkers();
+  }
+
+  protected clearMarkers(): void {
+    this.renderStart.set(null);
+    this.renderEnd.set(null);
+    this.saveMarkers();
+  }
+
+  protected setFrames(target: EventTarget | null): void {
+    const value = Number((target as HTMLInputElement).value);
+    if (!Number.isInteger(value) || value < 1) return this.notes.fail("Frames takes a whole number, 1 or more");
+    this.renderFrames.set(value);
+    this.saveMarkers();
+  }
+
+  protected setResolution(target: EventTarget | null): void {
+    const value = parseNumber((target as HTMLInputElement).value);
+    this.run(saveSettings({ preview_resolution: value }).then((config) => this.previewResolution.set(config["preview_resolution"])));
+  }
+
+  private markerGrab: DOMRect | null = null;
+
+  protected grabMarker(event: PointerEvent): void {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    event.stopPropagation();
+    this.markerGrab = (event.currentTarget as HTMLElement).closest(".track")!.getBoundingClientRect();
+  }
+
+  protected moveMarker(event: PointerEvent, which: "start" | "end"): void {
+    if (!this.markerGrab) return;
+    const age = this.ageAt((event.clientX - this.markerGrab.left) / this.markerGrab.width);
+    (which === "start" ? this.renderStart : this.renderEnd).set(age);
+  }
+
+  protected dropMarker(): void {
+    if (!this.markerGrab) return;
+    this.markerGrab = null;
+    this.saveMarkers();
+  }
+
+  private saveMarkers(): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.run(writeView(project.name, body.id, { render: { start: this.renderStart(), end: this.renderEnd(), frames: this.renderFrames() } }));
+  }
+
+  protected render(): void {
+    const body = this.body();
+    if (!body) return;
+    const { from, to } = this.renderRange();
+    this.renderError.set(null);
+    this.run(startRender(body.id, this.layer(), from, to, this.frameCount()).then((started) => this.followRender(started)));
+  }
+
+  protected cancelRender(): void {
+    this.run(stopRender());
+  }
+
+  private async followRender(started: Render): Promise<void> {
+    const name = `Render of ${started.step} for ${started.body}, ${started.start} to ${started.end} Ma`;
+    this.notes.build("INFO", name);
+    this.rendering.set(started);
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const latest = await readRender();
+      if (latest?.started !== started.started) break;
+      this.rendering.set(latest);
+      if (latest.done) this.loadRendered();
+      if (latest.state === "running") continue;
+      if (latest.state === "failed") {
+        this.renderError.set(latest.error ?? "see the server log");
+        this.notes.fail(`${name} failed: ${latest.error ?? "see the server log"}`);
+      } else this.notes.build("INFO", `${name} ${latest.state === "replaced" ? "cancelled" : "done"}`);
+      break;
+    }
+    this.rendering.set(null);
+    this.loadRendered();
+  }
+
+  private loadRendered(): void {
+    const body = this.body();
+    if (!body || !PREVIEWED.includes(this.layer())) return this.rendered.set([]);
+    readRendered(body.id, this.layer())
+      .then((ats) => this.rendered.set(ats))
+      .catch((error: Error) => this.notes.fail(error.message));
   }
 
   protected addSnapshot(): void {

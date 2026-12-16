@@ -1784,6 +1784,63 @@ async def list_previews() -> dict:
     return {"previews": srv.previews.describe()}
 
 
+@v1.post(
+    "/project/renders/{body}/{step}",
+    tags=["jobs"],
+    summary="Preview a step at moments along the timeline",
+    status_code=202,
+    responses={
+        409: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "A build job is running (JOB_RUNNING).",
+        },
+        422: {
+            "model": srv.schemas.ErrorResponse,
+            "description": "No preview for this step (UNKNOWN_PREVIEW).",
+        },
+        **_OPEN_PROJECT_ERRORS,
+    },
+)
+async def start_render(
+    body: str = Path(description="The mapped body."),
+    step: str = Path(
+        description="The step to render.",
+        json_schema_extra={"enum": list(sh.services.previews.STEPS)},
+    ),
+    start: int = Query(ge=0, description="The first moment, whole Myr before the present."),
+    end: int = Query(ge=0, description="The last moment, whole Myr before the present."),
+    frames: int = Query(ge=1, description="How many moments at most."),
+) -> dict:
+    """Run `shamash map render` into the preview cache, stopping a render still running; progress in `done` and `total`."""
+    return srv.previews.start_render(body, step, start, end, frames).describe()
+
+
+@v1.get(
+    "/project/renders/{body}/{step}",
+    tags=["jobs"],
+    summary="The moments rendered for a step",
+    responses={422: {"model": srv.schemas.ErrorResponse, "description": "No preview for this step (UNKNOWN_PREVIEW)."}, **_OPEN_PROJECT_ERRORS},
+)
+async def list_rendered(
+    body: str = Path(description="The mapped body."),
+    step: str = Path(description="The step.", json_schema_extra={"enum": list(sh.services.previews.STEPS)}),
+) -> dict:
+    """Whole Myr before the present of every moment whose cached preview holds the step and is not stale."""
+    return {"rendered": await run_in_threadpool(srv.previews.rendered, body, step)}
+
+
+@v1.get("/project/render", tags=["jobs"], summary="The latest render")
+async def get_render() -> dict:
+    """The latest render since this server started, or null."""
+    return {"render": srv.previews.describe_render()}
+
+
+@v1.delete("/project/render", tags=["jobs"], summary="Stop the running render")
+async def stop_render() -> dict:
+    """Kill the running render; the frames it finished stay in the cache."""
+    return {"render": await run_in_threadpool(srv.previews.stop_render)}
+
+
 @v1.get("/project/preview-cache", tags=["jobs"], summary="The size of the preview cache")
 async def preview_cache() -> dict:
     """The bytes the open project's cached moment previews take on disk."""

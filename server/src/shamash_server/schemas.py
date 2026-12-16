@@ -280,6 +280,17 @@ class View(BaseModel):
     live: bool | None = Field(
         None, description="Live preview: preview the shown layer at the playhead between snapshots."
     )
+    render: "RenderMarkers | None" = Field(
+        None, description="The timeline render's markers and frame count."
+    )
+
+
+class RenderMarkers(BaseModel):
+    """The range a timeline render covers, in whole Myr before the present; empty means the whole timeline."""
+
+    start: int | None = Field(None, ge=0, description="The start marker.")
+    end: int | None = Field(None, ge=0, description="The end marker.")
+    frames: int | None = Field(None, ge=1, description="How many frames to render.")
 
 
 class SettingValues(BaseModel):

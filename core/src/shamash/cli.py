@@ -732,6 +732,35 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     add_common_args(preview, suppress=True)
 
+    render = actions.add_parser(
+        "render",
+        help="Preview a map step at moments along the timeline.",
+        description="Preview STEP at up to N moments, whole Myr apart, from MYR to "
+        "MYR before the present, into preview-cache/<id>/<moment>/, each moment in "
+        "its own process. Cached moments are reused; a moment on a snapshot where "
+        "STEP is built is left out.",
+    )
+    render.add_argument(
+        "directory",
+        metavar="DIRECTORY",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        help="the map project (default: the current directory)",
+    )
+    render.add_argument("step", metavar="STEP", choices=sh.services.previews.STEPS)
+    render.add_argument("--body", metavar="ID", help="the body (default: the planet)")
+    render.add_argument(
+        "--from", dest="start", metavar="MYR", type=int, required=True,
+        help="the first moment, whole Myr before the present",
+    )
+    render.add_argument(
+        "--to", dest="end", metavar="MYR", type=int, required=True,
+        help="the last moment, whole Myr before the present",
+    )
+    render.add_argument("--frames", metavar="N", type=int, required=True, help="moments at most")
+    add_common_args(render, suppress=True)
+
     export = actions.add_parser(
         "export",
         help="Export one body's QGIS project, Blender scene, Inkscape SVG, Photoshop PSD or PNGs.",
@@ -1269,6 +1298,19 @@ MAP_ACTIONS = {
             args.kind,
             args.to,
             args.overwrite,
+        )
+    )(args),
+    "render": lambda args: in_project_world(
+        lambda directory: sh.services.previews.render(
+            directory,
+            args.body
+            or sh.services.cartography.mapped_planet(
+                sh.services.cartography.read_manifest(directory)
+            ),
+            args.step,
+            args.start,
+            args.end,
+            args.frames,
         )
     )(args),
     "preview": lambda args: in_project_world(

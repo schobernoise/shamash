@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -133,6 +135,77 @@ def preview(directory: Path, body_id: str, step: str, at: int | None = None) -> 
     finally:
         _previewing.reset(token)
     return ran
+
+
+def render_moments(
+    directory: Path, body_id: str, step: str, start: int, end: int, frames: int
+) -> list:
+    first, last = max(start, end), min(start, end)
+    count = max(1, min(frames, first - last + 1))
+    spacing = (first - last) / max(count - 1, 1)
+    ats = sorted({round(first - spacing * i) for i in range(count)}, reverse=True)
+    built = {
+        snapshot["snapshot"]
+        for snapshot in sh.services.snapshots.built(directory, body_id)
+        if step in snapshot["steps"]
+    }
+    return [at for at in ats if moment_id(directory, body_id, at) not in built]
+
+
+def rendered(directory: Path, body_id: str, step: str) -> list:
+    entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+    present = sh.services.snapshots.years_of(moment_id(directory, body_id, 0))
+    found = []
+    for root in sorted((directory / CACHE / body_id).glob("*")):
+        if not sh.services.snapshots.is_snapshot_id(root.name, body_id):
+            continue
+        at, rest = divmod(present - sh.services.snapshots.years_of(root.name), 10**6)
+        phase = sh.services.snapshots.phase_at(directory, body_id, present - at * 10**6)
+        if rest or at < 1 or _stored_fingerprint(root) != _fingerprint(directory, body_id, phase):
+            continue
+        with moment(directory, at, [body_id]):
+            previewing = _previewing.set(frozenset(chain(step)))
+            try:
+                if _built(directory, body_id, entry, step):
+                    found.append(at)
+            finally:
+                _previewing.reset(previewing)
+    return sorted(found)
+
+
+def render(
+    directory: Path, body_id: str, step: str, start: int, end: int, frames: int
+) -> list:
+    if step not in STEPS:
+        raise ValueError(
+            "no preview for {}; there are {}".format(step, ", ".join(STEPS))
+        )
+    ats = render_moments(directory, body_id, step, start, end, frames)
+    sh.logger.info(
+        "%s: rendering %s at %d moments from %d to %d Myr before the present",
+        body_id,
+        step,
+        len(ats),
+        max(start, end),
+        min(start, end),
+    )
+    report = sh.utils.reporter("frames rendered")
+    workers = max(1, min((os.process_cpu_count() or 2) - 1, len(ats)))
+    with ProcessPoolExecutor(workers) as pool:
+        running = [
+            pool.submit(_render_frame, directory, body_id, step, at) for at in ats
+        ]
+        for done, future in enumerate(as_completed(running), 1):
+            future.result()
+            report(done, len(ats))
+    return ats
+
+
+def _render_frame(directory: Path, body_id: str, step: str, at: int) -> list:
+    world = sh.services.cartography.project_world(directory)
+    with sh.god.scope():
+        sh.services.Worldloader().load(world)
+        return _preview_moment(directory, body_id, step, at)
 
 
 def _preview_moment(directory: Path, body_id: str, step: str, at: int) -> list:

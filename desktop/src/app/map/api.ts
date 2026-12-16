@@ -166,10 +166,42 @@ export async function readWells(project: string, body: string): Promise<Well[]> 
   return (await request<{ wells: Well[] }>(`${bodyUrl(project, body)}/wells`)).body.wells;
 }
 
+export interface RenderMarkers {
+  start: number | null;
+  end: number | null;
+  frames: number | null;
+}
+
 export interface View {
   ocean: boolean;
   merged: boolean;
   live: boolean;
+  render: RenderMarkers;
+}
+
+export interface Render extends Preview {
+  start: number;
+  end: number;
+  frames: number;
+  done: number;
+  total: number | null;
+}
+
+export async function startRender(body: string, step: string, start: number, end: number, frames: number): Promise<Render> {
+  const query = `?start=${start}&end=${end}&frames=${frames}`;
+  return (await request<Render>(`/v1/project/renders/${encodeURIComponent(body)}/${encodeURIComponent(step)}${query}`, { method: "POST" })).body;
+}
+
+export async function readRender(): Promise<Render | null> {
+  return (await request<{ render: Render | null }>("/v1/project/render")).body.render;
+}
+
+export async function stopRender(): Promise<void> {
+  await request<{ render: Render | null }>("/v1/project/render", { method: "DELETE" });
+}
+
+export async function readRendered(body: string, step: string): Promise<number[]> {
+  return (await request<{ rendered: number[] }>(`/v1/project/renders/${encodeURIComponent(body)}/${encodeURIComponent(step)}`)).body.rendered;
 }
 
 export async function writeView(project: string, body: string, view: Partial<View>): Promise<void> {

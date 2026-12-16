@@ -21,6 +21,9 @@ _EXPORTS = {
     "chain": _SERVICE,
     "folder": _SERVICE,
     "preview": _SERVICE,
+    "render": _SERVICE,
+    "rendered": _SERVICE,
+    "render_moments": _SERVICE,
     "previewed": _SERVICE,
 }
 
@@ -55,6 +58,9 @@ if TYPE_CHECKING:
         folder,
         preview,
         previewed,
+        render,
+        render_moments,
+        rendered,
     )
 
 __all__ = sorted(_EXPORTS)

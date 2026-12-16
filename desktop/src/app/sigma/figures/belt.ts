@@ -1,10 +1,11 @@
 import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
+import { fieldsOf } from "@src/api/generated/entities";
 import { formatNumber } from "@src/lib/format";
 import { fraction, seconds } from "../time";
 import { TimeState, toSeconds } from "../../state/time";
 import { WorldState } from "../../state/world";
-import { live, numberOf } from "../drawing";
+import { live, numberOf, valueAt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureFit } from "./frame";
 
 const C = 320;
@@ -13,6 +14,11 @@ const VIEW_RADIUS = 300;
 
 export const asteroidsOf = (entities: Entity[], belt: Entity) => entities.filter((e) => e.type === "Asteroid" && e["parent_asteroid_belt"] === belt.id);
 export const cometsOf = (entities: Entity[], starId: unknown) => entities.filter((e) => e.type === "Comet" && e["parent_star"] === starId);
+
+export function randomCometOrbit(): Record<string, string> {
+  const pick = (name: string) => Number(valueAt(Math.random(), fieldsOf("Comet").find((f) => f.name === name)!.span!).toPrecision(3));
+  return { perihelion: `${pick("perihelion")}:ASol`, eccentricity: String(pick("eccentricity")) };
+}
 
 @Component({
   selector: "sh-belt-figure",

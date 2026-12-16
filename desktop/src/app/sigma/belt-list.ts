@@ -5,7 +5,7 @@ import { WorldState } from "../state/world";
 import { Cards } from "./cards";
 import { Editable } from "./editable";
 import { numberOf } from "./drawing";
-import { asteroidsOf, cometsOf } from "./figures/belt";
+import { asteroidsOf, cometsOf, randomCometOrbit } from "./figures/belt";
 import { HEADER_FIELDS } from "./groups";
 import { inputRows, outputRows } from "./rows";
 
@@ -16,9 +16,10 @@ const nameOf = (e: Entity) => String(e["name"] || e.id);
   imports: [Cards, Editable],
   styles: `
     :host { display: grid; gap: 20px; margin-top: 22px; }
-    .row { all: unset; display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--radius-cell); cursor: pointer; font-size: 13px; color: var(--ink); }
+    .row { all: unset; display: flex; align-items: baseline; gap: 12px; padding: 6px 8px; border-radius: var(--radius-cell); cursor: pointer; font-size: 13px; color: var(--ink); }
     .row:hover { background: var(--surface-raised); }
     .row[aria-pressed="true"] { background: var(--surface-inset); box-shadow: var(--shadow-press), inset 0 0 0 1.5px var(--accent); }
+    .row > :first-child { flex: 1; }
     .row .when { font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.08em; color: var(--ink-dim); }
     .list { display: grid; gap: 2px; }
     .warn { color: var(--warn); }
@@ -41,7 +42,7 @@ const nameOf = (e: Entity) => String(e["name"] || e.id);
         <span class="title sh-micro">Comets</span>
         <div class="list">
           @for (c of comets(); track c.id) {
-            <button class="row" type="button" [attr.aria-pressed]="c.id === world.selectedId()" (click)="world.selectedId.set(c.id)"><span>{{ c.name }}</span><span class="when">{{ c.detail }}</span></button>
+            <button class="row" type="button" [attr.aria-pressed]="c.id === world.selectedId()" (click)="world.selectedId.set(c.id)"><span>{{ c.name }}</span><span class="when">e {{ c.eccentricity }}</span><span class="when">q {{ c.perihelion }} ASol</span><span class="when">{{ c.detail }}</span></button>
           }
         </div>
         <div class="tools"><button class="sh-button" type="button" (click)="addComet()">Add comet</button></div>
@@ -66,7 +67,13 @@ export class BeltList {
     asteroidsOf(this.world.entities(), this.belt()).map((a) => ({ id: a.id, name: nameOf(a), detail: `${formatNumber(numberOf(a, "semi_major_axis") ?? 0, 3)} ASol` })),
   );
   protected readonly comets = computed(() =>
-    cometsOf(this.world.entities(), this.belt()["parent_star"]).map((c) => ({ id: c.id, name: nameOf(c), detail: `${formatNumber(numberOf(c, "orbital_period") ?? 0, 3)} years` })),
+    cometsOf(this.world.entities(), this.belt()["parent_star"]).map((c) => ({
+      id: c.id,
+      name: nameOf(c),
+      eccentricity: formatNumber(numberOf(c, "eccentricity") ?? 0, 3),
+      perihelion: formatNumber(numberOf(c, "perihelion") ?? 0, 3),
+      detail: `${formatNumber(numberOf(c, "orbital_period") ?? 0, 3)} years`,
+    })),
   );
   protected readonly chosen = computed(() => {
     const id = this.world.selectedId();
@@ -92,7 +99,7 @@ export class BeltList {
   }
 
   protected addComet(): void {
-    this.create({ type: "Comet", parent: String(this.belt()["parent_star"]), values: {} });
+    this.create({ type: "Comet", parent: String(this.belt()["parent_star"]), values: randomCometOrbit() });
   }
 
   private create(params: { type: string; parent: string; values: Record<string, string> }): void {

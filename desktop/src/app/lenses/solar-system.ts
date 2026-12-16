@@ -8,6 +8,7 @@ import { isQuantity } from "@src/api/types";
 import { bodyColor, habitableZone } from "@src/lib/colors";
 import { formatNumber, formatValue, labelOf, unitOf } from "@src/lib/format";
 import { starOf } from "../sigma/model";
+import { randomCometOrbit } from "../sigma/figures/belt";
 import { inputRows, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
 import { fraction, seconds } from "../sigma/time";
@@ -229,7 +230,7 @@ export class SolarSystemLens {
 
   protected addComet(): void {
     const star = this.star();
-    if (star) this.world.create({ type: "Comet", parent: star.id, values: {} }).catch((error: Error) => this.world.failure.set(error));
+    if (star) this.world.create({ type: "Comet", parent: star.id, values: randomCometOrbit() }).catch((error: Error) => this.world.failure.set(error));
   }
 
   protected readonly orbit = computed(() => {

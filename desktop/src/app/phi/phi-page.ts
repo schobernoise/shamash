@@ -54,6 +54,7 @@ import { WorldState } from "../state/world";
 import { starOf } from "../sigma/model";
 import { Info } from "../shell/info";
 import { JobState } from "../state/jobs";
+import { WatchState } from "../state/watch";
 import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
@@ -304,7 +305,7 @@ const WELL_ICONS = {
           </div>
         </div>
         @if (frames().phase) {
-          <div class="timeline snapshots" [inert]="jobs.locked()">
+          <div class="timeline snapshots" tabindex="-1" [inert]="jobs.locked()" (keydown)="stepPlayhead($event)">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
             <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
               <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
@@ -323,7 +324,7 @@ const WELL_ICONS = {
               </div>
               @if (slots().length) {
                 <span class="playhead" role="slider" tabindex="0" aria-label="Moment" [attr.aria-valuenow]="age()" [style.left.%]="playheadAt()"
-                      (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="releasePlayhead()" (pointercancel)="releasePlayhead()" (keydown)="stepPlayhead($event)"><i></i>
+                      (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="releasePlayhead()" (pointercancel)="releasePlayhead()"><i></i>
                   <button class="marker" [shTip]="snapshotTip()" [attr.aria-label]="snapshotTip()" [attr.aria-disabled]="snapshotRefusal() !== null"
                           (pointerdown)="$event.stopPropagation()" (click)="snapshotRefusal() !== null || addSnapshot()">+</button>
                 </span>
@@ -445,7 +446,7 @@ const WELL_ICONS = {
 
         @if (renderShown()) {
           <section class="sh-card render">
-            <span class="title sh-micro">Render preview<sh-info [text]="RENDER_HELP" docs="concepts/previews" /></span>
+            <span class="title sh-micro">Render timeline preview span<sh-info [text]="RENDER_HELP" docs="concepts/previews" /></span>
             <div class="setting"><span class="sh-micro">Range</span><output class="sh-pill">{{ renderRange().from }} → {{ renderRange().to }} Ma</output></div>
             <div class="setting"><span class="sh-micro">Markers</span>
               <div class="marker-cells">
@@ -671,6 +672,7 @@ const WELL_ICONS = {
 })
 export class PhiPage {
   protected readonly jobs = inject(JobState);
+  private readonly watch = inject(WatchState);
   private readonly notes = inject(LogState);
   private shownKey = "";
   private readonly router = inject(Router);
@@ -1097,6 +1099,14 @@ export class PhiPage {
       const body = this.body();
       if (body && this.shownKey === untracked(this.showKey)) untracked(() => this.refreshed(body));
     });
+    let mapEtag: string | undefined;
+    effect(() => {
+      const [id, etag] = [this.body()?.id, this.body() && this.watch.fingerprint()?.bodies[this.body()!.id]?.map];
+      if (!id || !etag) return;
+      const known = mapEtag;
+      mapEtag = `${id}:${etag}`;
+      if (known && known.startsWith(`${id}:`) && known !== mapEtag && !untracked(this.jobs.running)) untracked(() => this.load());
+    });
     effect(() => {
       const [project, body, layer, built, running] = [this.project(), this.body(), this.layer(), this.built(), this.jobs.running()];
       const known = layer === "tectonics" ? this.frames().phase !== "" : this.snapshots() !== null;
@@ -1326,7 +1336,7 @@ export class PhiPage {
 
   protected stepPlayhead(event: KeyboardEvent): void {
     const step = event.key === "ArrowRight" ? -1 : event.key === "ArrowLeft" ? 1 : 0;
-    if (!step) return;
+    if (!step || !this.slots().length || event.target instanceof HTMLInputElement) return;
     event.preventDefault();
     this.goAge(clamp(this.age() + step, 0, this.appliedSpan()), true);
   }

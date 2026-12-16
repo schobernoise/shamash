@@ -711,10 +711,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     preview = actions.add_parser(
         "preview",
         help="Preview a map step at a coarse resolution.",
-        description="Run tectonics, terrain or climate at a fixed coarse "
-        "resolution into <id>/<step>/preview/, running the steps before it as "
-        "previews too where they are not built. Variants, map.yml and the "
-        "Inkscape template are left alone.",
+        description="Run a step at a fixed coarse resolution into "
+        "<id>/<step>/preview/, running the steps before it as previews too "
+        "where they are not built. With --at, preview the moment that many Myr "
+        "before the present into preview-cache/<id>/<moment>/, kept until a "
+        "setting changes. map.yml and the Inkscape template are left alone.",
     )
     preview.add_argument(
         "directory",
@@ -726,6 +727,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     preview.add_argument("step", metavar="STEP", choices=sh.services.previews.STEPS)
     preview.add_argument("--body", metavar="ID", help="the body (default: the planet)")
+    preview.add_argument(
+        "--at", metavar="MYR", type=int, help="a moment, whole Myr before the present"
+    )
     add_common_args(preview, suppress=True)
 
     export = actions.add_parser(
@@ -1275,6 +1279,7 @@ MAP_ACTIONS = {
                 sh.services.cartography.read_manifest(directory)
             ),
             args.step,
+            args.at,
         )
     )(args),
 }

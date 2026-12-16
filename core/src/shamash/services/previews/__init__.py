@@ -7,6 +7,12 @@ _SERVICE = "shamash.services.previews.service"
 
 _EXPORTS = {
     "FOLDER": _SERVICE,
+    "moment_of": _SERVICE,
+    "moment_id": _SERVICE,
+    "clear_cache": _SERVICE,
+    "cache_size": _SERVICE,
+    "moment": _SERVICE,
+    "CACHE": _SERVICE,
     "PREVIEW_RESOLUTION": _SERVICE,
     "STEPS": _SERVICE,
     "NEEDS": _SERVICE,
@@ -33,6 +39,12 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:
     from shamash.services.previews.service import (
         FOLDER,
+        moment_of,
+        moment_id,
+        clear_cache,
+        cache_size,
+        moment,
+        CACHE,
         PREVIEW_RESOLUTION,
         STEPS,
         NEEDS,

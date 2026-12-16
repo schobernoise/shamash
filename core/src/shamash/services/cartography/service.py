@@ -33,7 +33,7 @@ PROJECTIONS = (
 MANIFEST = "map.yml"
 WORLD_FILE = "world.yml"
 MANIFEST_WIDTH = 4096
-VIEW = {"ocean": True, "merged": False}
+VIEW = {"ocean": True, "merged": False, "live": False}
 EXPORT_SCRIPT = "export.sh"
 BUILD_SCRIPT = "build.sh"
 OLD_BUILD_SCRIPT = "setup.sh"
@@ -1200,7 +1200,7 @@ def checked_body(path: Path, body_id: str, body: dict) -> dict:
         or not all(isinstance(view.get(key, VIEW[key]), bool) for key in VIEW)
     ):
         raise sh.core.exceptions.MapProjectError(
-            str(path), "view takes ocean and merged, true or false (got {!r})".format(view)
+            str(path), "view takes ocean, merged and live, true or false (got {!r})".format(view)
         )
     _check_placement(path, body_id, body, "camera", CAMERA)
     _check_placement(path, body_id, body, "observer", OBSERVER)

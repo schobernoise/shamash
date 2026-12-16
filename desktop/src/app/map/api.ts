@@ -32,6 +32,7 @@ export interface ProjectInfo {
   planet: string;
   bodies: BodyInfo[];
   snapshot?: string | null;
+  at?: number | null;
 }
 
 export interface GeoFeature {
@@ -61,16 +62,20 @@ export function layerUrl(project: ProjectInfo, body: BodyInfo, kind: "raster" | 
   const layer = body.layers.find((l) => l.name === name);
   const version = `file=${encodeURIComponent(layer?.file ?? "")}&v=${encodeURIComponent(layer?.etag ?? "")}`;
   const snapshot = project.snapshot ? `&snapshot=${encodeURIComponent(project.snapshot)}` : "";
-  return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}${snapshot}`;
+  const at = project.at ? `&at=${project.at}` : "";
+  return `${bodyUrl(project.name, body.id)}/${kind}/${encodeURIComponent(name)}?${version}${snapshot}${at}`;
 }
 
 export async function listProjects(): Promise<{ name: string; bodies: string[] }[]> {
   return (await request<{ projects: { name: string; bodies: string[] }[] }>(BASE)).body.projects;
 }
 
-export async function describeProject(project: string, snapshot: string | null = null): Promise<ProjectInfo> {
-  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
-  return { ...(await request<ProjectInfo>(`${BASE}/${encodeURIComponent(project)}${query}`)).body, snapshot };
+export async function describeProject(project: string, snapshot: string | null = null, at: number | null = null): Promise<ProjectInfo> {
+  const query = new URLSearchParams();
+  if (snapshot) query.set("snapshot", snapshot);
+  if (at) query.set("at", String(at));
+  const given = query.size ? `?${query}` : "";
+  return { ...(await request<ProjectInfo>(`${BASE}/${encodeURIComponent(project)}${given}`)).body, snapshot, at };
 }
 
 export interface SnapshotBuilds {
@@ -99,8 +104,8 @@ export interface KoppenClass {
   present: boolean;
 }
 
-export async function readKoppen(project: string, body: string, snapshot: string | null): Promise<KoppenClass[]> {
-  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
+export async function readKoppen(project: string, body: string, snapshot: string | null, at: number | null = null): Promise<KoppenClass[]> {
+  const query = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : at ? `?at=${at}` : "";
   return (await request<KoppenClass[]>(`${bodyUrl(project, body)}/koppen${query}`)).body;
 }
 
@@ -142,13 +147,15 @@ export async function readStates(project: string, body: string, snapshot: string
 export interface Preview {
   body: string;
   step: string;
+  at: number | null;
   state: "running" | "done" | "failed" | "replaced";
   error: string | null;
   started: number;
 }
 
-export async function startPreview(body: string, step: string): Promise<Preview> {
-  return (await request<Preview>(`/v1/project/previews/${encodeURIComponent(body)}/${encodeURIComponent(step)}`, { method: "POST" })).body;
+export async function startPreview(body: string, step: string, at: number | null = null): Promise<Preview> {
+  const query = at ? `?at=${at}` : "";
+  return (await request<Preview>(`/v1/project/previews/${encodeURIComponent(body)}/${encodeURIComponent(step)}${query}`, { method: "POST" })).body;
 }
 
 export async function readPreviews(): Promise<Preview[]> {
@@ -162,6 +169,7 @@ export async function readWells(project: string, body: string): Promise<Well[]> 
 export interface View {
   ocean: boolean;
   merged: boolean;
+  live: boolean;
 }
 
 export async function writeView(project: string, body: string, view: Partial<View>): Promise<void> {
@@ -267,4 +275,12 @@ export async function placeImport(body: string, file: File, given: ImportGiven, 
 
 export function skeletonUrl(body: string): string {
   return `${IMPORTS}/${encodeURIComponent(body)}/skeleton`;
+}
+
+export async function readPreviewCache(): Promise<number> {
+  return (await request<{ bytes: number }>("/v1/project/preview-cache")).body.bytes;
+}
+
+export async function clearPreviewCache(): Promise<number> {
+  return (await request<{ bytes: number }>("/v1/project/preview-cache", { method: "DELETE" })).body.bytes;
 }

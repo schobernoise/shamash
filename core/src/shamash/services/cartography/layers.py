@@ -136,7 +136,10 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
 
 
 def _or_preview(directory: Path, body_id: str, layer: Layer) -> Layer:
-    if layer.path.is_file() or layer.step not in sh.services.previews.STEPS:
+    if layer.step not in sh.services.previews.STEPS:
+        return layer
+    moment = sh.services.previews.moment_of(body_id)
+    if (layer.path.is_file() and not moment) or (moment and layer.step == "tectonics"):
         return layer
     base = (
         sh.services.tectonics.tectonics_directory(directory, body_id)

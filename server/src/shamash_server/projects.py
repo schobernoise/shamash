@@ -342,9 +342,11 @@ def _world_file(directory: Path) -> Path:
     return directory / sh.services.cartography.WORLD_FILE
 
 
-def describe(name: str, snapshot: str | None = None) -> Dict[str, Any]:
+def describe(name: str, snapshot: str | None = None, at: int | None = None) -> Dict[str, Any]:
     directory, manifest = _project(name)
-    with _project_world(directory), sh.services.snapshots.chosen(snapshot):
+    with _project_world(directory), sh.services.snapshots.chosen(
+        snapshot
+    ), sh.services.previews.moment(directory, at, manifest["bodies"]):
         bodies = [
             {
                 "id": body_id,
@@ -380,21 +382,25 @@ def _shown_planet(manifest: dict) -> str:
         return next(iter(manifest["bodies"]))
 
 
-def raster(name: str, body_id: str, layer_name: str, snapshot: str | None = None) -> Path:
+def raster(
+    name: str, body_id: str, layer_name: str, snapshot: str | None = None, at: int | None = None
+) -> Path:
     with sh.services.snapshots.chosen(snapshot):
-        layer = _layer(name, body_id, layer_name)
+        layer = _layer(name, body_id, layer_name, at)
     if layer.kind != "raster":
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "raster")
     return layer.path
 
 
-def koppen(name: str, body_id: str, snapshot: str | None = None) -> list:
-    return sh.services.climate.koppen_legend(raster(name, body_id, "koppen", snapshot).parent)
+def koppen(name: str, body_id: str, snapshot: str | None = None, at: int | None = None) -> list:
+    return sh.services.climate.koppen_legend(raster(name, body_id, "koppen", snapshot, at).parent)
 
 
-def vector(name: str, body_id: str, layer_name: str, snapshot: str | None = None) -> tuple:
+def vector(
+    name: str, body_id: str, layer_name: str, snapshot: str | None = None, at: int | None = None
+) -> tuple:
     with sh.services.snapshots.chosen(snapshot):
-        layer = _layer(name, body_id, layer_name)
+        layer = _layer(name, body_id, layer_name, at)
     if layer.kind != "vector":
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "vector")
     if not layer.editable:
@@ -664,11 +670,11 @@ def _project(name: str) -> tuple:
     return directory, sh.services.cartography.read_manifest(directory)
 
 
-def _layer(name: str, body_id: str, layer_name: str):
+def _layer(name: str, body_id: str, layer_name: str, at: int | None = None):
     directory, manifest = _project(name)
     if body_id not in manifest["bodies"]:
         raise srv.errors.LayerNotFoundError(name, body_id, layer_name, "body")
-    with _project_world(directory):
+    with _project_world(directory), sh.services.previews.moment(directory, at, [body_id]):
         layers = sh.services.cartography.map_layers(
             directory, body_id, manifest["bodies"][body_id]
         )

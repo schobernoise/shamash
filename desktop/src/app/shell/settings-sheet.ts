@@ -6,6 +6,7 @@ import { LogState } from "../state/log";
 import { applyShadows, setSystemNotifications, setVerboseLog, shadowsOn, systemNotifications, verboseLog } from "../state/preferences";
 import { SheetState } from "../state/sheets";
 import { Info } from "./info";
+import { clearPreviewCache, readPreviewCache } from "../map/api";
 
 @Component({
   selector: "sh-settings-sheet",
@@ -43,6 +44,12 @@ import { Info } from "./info";
         <input type="checkbox" class="switch" [checked]="notify()" (change)="setNotify($any($event.target).checked)" />
       </label>
       @if (notify() && permission() === "denied") { <p class="hint">Notifications are blocked for shamash in the system or browser settings.</p> }
+      @if (cacheBytes() !== null) {
+        <div class="row">
+          <span class="sh-micro">Preview cache · {{ megabytes(cacheBytes()!) }}</span>
+          <button class="sh-button" [disabled]="!cacheBytes()" (click)="clearCache()">Clear preview cache</button>
+        </div>
+      }
     </div>
     </div>
   `,
@@ -65,10 +72,30 @@ export class SettingsSheet {
   protected readonly shadows = signal(shadowsOn());
   protected readonly verbose = signal(verboseLog());
   protected readonly notify = signal(systemNotifications());
+  protected readonly cacheBytes = signal<number | null>(null);
   protected readonly permission = signal(typeof Notification === "undefined" ? "denied" : Notification.permission);
 
   constructor() {
     this.load();
+    readPreviewCache()
+      .then((bytes) => this.cacheBytes.set(bytes))
+      .catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.code === "PROJECT_NOT_OPEN")) this.notes.fail((error as Error).message);
+      });
+  }
+
+  protected megabytes(bytes: number): string {
+    const mb = bytes / 1e6;
+    return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+  }
+
+  protected async clearCache(): Promise<void> {
+    try {
+      await clearPreviewCache();
+      this.cacheBytes.set(0);
+    } catch (error) {
+      this.notes.fail((error as Error).message);
+    }
   }
 
   protected async load(): Promise<void> {

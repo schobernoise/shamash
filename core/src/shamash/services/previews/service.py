@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import shutil
+from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -19,8 +23,11 @@ NEEDS = {
 }
 STEPS = tuple(NEEDS)
 FOLDER = "preview"
+CACHE = "preview-cache"
+FINGERPRINT = "fingerprint.json"
 
 _previewing: ContextVar[frozenset] = ContextVar("previewing", default=frozenset())
+_moments: ContextVar[dict] = ContextVar("moments", default={})
 
 
 def previewed(step: str) -> bool:
@@ -28,7 +35,56 @@ def previewed(step: str) -> bool:
 
 
 def folder(directory: Path, body_id: str, step: str) -> Path:
+    moment = moment_of(body_id)
+    if moment:
+        return directory / CACHE / body_id / moment / step
     return directory / body_id / step / FOLDER
+
+
+def moment_of(body_id: str) -> str | None:
+    return _moments.get().get(body_id)
+
+
+def moment_id(directory: Path, body_id: str, at: int) -> str:
+    phases = sh.services.tectonics.snapshot_folders(directory, body_id)
+    if not phases:
+        raise sh.core.exceptions.MapProjectError(
+            str(sh.services.tectonics.tectonics_directory(directory, body_id)),
+            "holds no snapshot; build Tectonics first",
+        )
+    present = sh.services.snapshots.years_of(phases[-1].name)
+    return sh.services.snapshots.snapshot_id(body_id, present - at * 10**6)
+
+
+@contextmanager
+def moment(directory: Path, at: int | None, bodies):
+    moments = (
+        {}
+        if at is None
+        else {
+            body_id: moment_id(directory, body_id, at)
+            for body_id in bodies
+            if sh.services.tectonics.snapshot_folders(directory, body_id)
+        }
+    )
+    token = _moments.set(moments)
+    try:
+        yield
+    finally:
+        _moments.reset(token)
+
+
+def cache_size(directory: Path) -> int:
+    cache = directory / CACHE
+    return sum(path.stat().st_size for path in cache.rglob("*") if path.is_file())
+
+
+def clear_cache(directory: Path) -> int:
+    size = cache_size(directory)
+    if (directory / CACHE).exists():
+        shutil.rmtree(directory / CACHE)
+    sh.logger.info("cleared the preview cache (%d bytes)", size)
+    return size
 
 
 def chain(step: str) -> list:
@@ -41,11 +97,13 @@ def chain(step: str) -> list:
     return [name for name in STEPS if name in needed]
 
 
-def preview(directory: Path, body_id: str, step: str) -> list:
+def preview(directory: Path, body_id: str, step: str, at: int | None = None) -> list:
     if step not in STEPS:
         raise ValueError(
             "no preview for {}; there are {}".format(step, ", ".join(STEPS))
         )
+    if at is not None:
+        return _preview_moment(directory, body_id, step, at)
     entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
     ran = []
     token = _previewing.set(frozenset())
@@ -71,6 +129,64 @@ def preview(directory: Path, body_id: str, step: str) -> list:
     finally:
         _previewing.reset(token)
     return ran
+
+
+def _preview_moment(directory: Path, body_id: str, step: str, at: int) -> list:
+    entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
+    moment = moment_id(directory, body_id, at)
+    years = sh.services.snapshots.years_of(moment)
+    phase = sh.services.snapshots.phase_at(directory, body_id, years)
+    root = directory / CACHE / body_id / moment
+    fingerprint = _fingerprint(directory, body_id, phase)
+    if root.exists() and _stored_fingerprint(root) != fingerprint:
+        shutil.rmtree(root)
+        sh.logger.info("%s: the cached preview at %s is stale", body_id, moment)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / FINGERPRINT).write_text(json.dumps({"fingerprint": fingerprint}), encoding="utf-8")
+    ran = []
+    moments = _moments.set({**_moments.get(), body_id: moment})
+    previewing = _previewing.set(frozenset(chain(step)))
+    try:
+        for current in chain(step):
+            if _built(directory, body_id, entry, current):
+                continue
+            sh.logger.info("%s: previewing %s at %s, %d Myr before the present", body_id, current, moment, at)
+            if current == "tectonics":
+                target = folder(directory, body_id, "tectonics") / sh.services.tectonics.TEMP
+                target.parent.mkdir(parents=True, exist_ok=True)
+                sh.services.snapshots.moment_into(phase, years, target)
+            else:
+                RUNS[current](directory, body_id, entry)
+            ran.append(current)
+    finally:
+        _previewing.reset(previewing)
+        _moments.reset(moments)
+    if not ran:
+        sh.logger.info("%s: %s at %s is cached", body_id, step, moment)
+    return ran
+
+
+def _fingerprint(directory: Path, body_id: str, phase: Path) -> str:
+    settings = {
+        key: value
+        for key, value in sh.services.cartography.read_manifest(directory)["bodies"][body_id].items()
+        if key not in ("view", "refreshed")
+    }
+    parts = [
+        sh.__version__,
+        phase.name,
+        str((phase / "next" / "plates.geojson").stat().st_mtime_ns),
+        json.dumps(settings, sort_keys=True, default=str),
+        (directory / sh.services.cartography.WORLD_FILE).read_text(encoding="utf-8"),
+    ]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def _stored_fingerprint(root: Path) -> str | None:
+    try:
+        return json.loads((root / FINGERPRINT).read_text(encoding="utf-8"))["fingerprint"]
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _built(directory: Path, body_id: str, entry: dict, step: str) -> bool:

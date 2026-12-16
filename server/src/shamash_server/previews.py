@@ -17,6 +17,7 @@ class Preview:
     body: str
     step: str
     process: subprocess.Popen
+    at: int | None = None
     started: float = field(default_factory=time.time)
     state: str = RUNNING
     error: str | None = None
@@ -26,6 +27,7 @@ class Preview:
         return {
             "body": self.body,
             "step": self.step,
+            "at": self.at,
             "state": self.state,
             "error": self.error,
             "started": self.started,
@@ -36,7 +38,7 @@ _previews: Dict[str, Preview] = {}
 _starting = threading.Lock()
 
 
-def start(body_id: str, step: str) -> Preview:
+def start(body_id: str, step: str, at: int | None = None) -> Preview:
     if step not in sh.services.previews.STEPS:
         raise srv.errors.UnknownPreviewError(step, sh.services.previews.STEPS)
     directory = srv.projects.open_project()
@@ -48,7 +50,7 @@ def start(body_id: str, step: str) -> Preview:
         step,
         "--body",
         body_id,
-    ]
+    ] + ([] if at is None else ["--at", str(at)])
     with _starting:
         active = srv.jobs.running()
         if active:
@@ -72,7 +74,7 @@ def start(body_id: str, step: str) -> Preview:
             },
             **srv.jobs.OWN_PROCESS_GROUP,
         )
-        preview = Preview(body_id, step, process)
+        preview = Preview(body_id, step, process, at)
         _previews[body_id] = preview
     threading.Thread(target=_read, args=(preview,), daemon=True).start()
     return preview
@@ -98,3 +100,17 @@ def stop_all() -> None:
             preview.replaced = True
             srv.jobs.kill_group(preview.process)
             preview.process.wait()
+
+
+def cache_size() -> int:
+    return sh.services.previews.cache_size(srv.projects.open_project())
+
+
+def clear_cache() -> int:
+    directory = srv.projects.open_project()
+    with _starting:
+        active = srv.jobs.running()
+        if active:
+            raise srv.errors.JobRunningError(active.id)
+        stop_all()
+        return sh.services.previews.clear_cache(directory)

@@ -277,6 +277,9 @@ class View(BaseModel):
     merged: bool | None = Field(
         None, description="Draw the continents of each moment as one mass, closed by 50 km."
     )
+    live: bool | None = Field(
+        None, description="Live preview: preview the shown layer at the playhead between snapshots."
+    )
 
 
 class SettingValues(BaseModel):

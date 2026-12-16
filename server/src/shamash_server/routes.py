@@ -1022,9 +1022,12 @@ async def describe_project(
     snapshot: str | None = Query(
         None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
+    at: int | None = Query(
+        None, ge=1, description="A moment between snapshots, whole Myr before the present: its cached preview."
+    ),
 ) -> dict:
     """Its planet, and its bodies with their radius, grid and layers, each layer's ETag if it is editable. A body's boiled says why its oceans boiled off (surface_c, boiling_c, pressure_bar, critical, critical_c), or is null."""
-    return await run_in_threadpool(srv.projects.describe, project, snapshot)
+    return await run_in_threadpool(srv.projects.describe, project, snapshot, at)
 
 
 @v1.get(
@@ -1041,10 +1044,13 @@ async def project_raster(
     snapshot: str | None = Query(
         None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
+    at: int | None = Query(
+        None, ge=1, description="A moment between snapshots, whole Myr before the present: its cached preview."
+    ),
 ) -> FileResponse:
     """The PNG as exported: a 2:1 equirectangular image covering ±180°/±90°."""
     return FileResponse(
-        await run_in_threadpool(srv.projects.raster, project, body, layer, snapshot),
+        await run_in_threadpool(srv.projects.raster, project, body, layer, snapshot, at),
         headers={"Cache-Control": "no-cache"},
     )
 
@@ -1062,9 +1068,12 @@ async def project_koppen(
     snapshot: str | None = Query(
         None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
+    at: int | None = Query(
+        None, ge=1, description="A moment between snapshots, whole Myr before the present: its cached preview."
+    ),
 ) -> list:
     """Each class with its code, name, description and colour, and whether it occurs on the snapshot's map."""
-    return await run_in_threadpool(srv.projects.koppen, project, body, snapshot)
+    return await run_in_threadpool(srv.projects.koppen, project, body, snapshot, at)
 
 
 @v1.get(
@@ -1081,10 +1090,13 @@ async def project_vector(
     snapshot: str | None = Query(
         None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
     ),
+    at: int | None = Query(
+        None, ge=1, description="A moment between snapshots, whole Myr before the present: its cached preview."
+    ),
 ) -> Response:
     """A FeatureCollection in lon/lat; an editable layer's fids are the feature ids."""
     path, collection, etag = await run_in_threadpool(
-        srv.projects.vector, project, body, layer, snapshot
+        srv.projects.vector, project, body, layer, snapshot, at
     )
     if path is not None:
         return FileResponse(path, media_type=_GEOJSON)
@@ -1750,15 +1762,35 @@ async def start_preview(
         description="tectonics, terrain or climate.",
         json_schema_extra={"enum": list(sh.services.previews.STEPS)},
     ),
+    at: int | None = Query(
+        None, ge=1, description="A moment, whole Myr before the present, previewed into the preview cache."
+    ),
 ) -> dict:
     """Run `shamash map preview` for the body, replacing a preview of it still running; the files arrive through the change stream."""
-    return srv.previews.start(body, step).describe()
+    return srv.previews.start(body, step, at).describe()
 
 
 @v1.get("/project/previews", tags=["jobs"], summary="The previews since this server started")
 async def list_previews() -> dict:
     """Per body the latest preview: its step, state and the last error it logged."""
     return {"previews": srv.previews.describe()}
+
+
+@v1.get("/project/preview-cache", tags=["jobs"], summary="The size of the preview cache")
+async def preview_cache() -> dict:
+    """The bytes the open project's cached moment previews take on disk."""
+    return {"bytes": await run_in_threadpool(srv.previews.cache_size)}
+
+
+@v1.delete(
+    "/project/preview-cache",
+    tags=["jobs"],
+    summary="Clear the preview cache",
+    responses={409: {"model": srv.schemas.ErrorResponse, "description": "A build job is running (JOB_RUNNING)."}},
+)
+async def clear_preview_cache() -> dict:
+    """Stop running previews and delete every cached moment preview of the open project; answers the bytes freed."""
+    return {"bytes": await run_in_threadpool(srv.previews.clear_cache)}
 
 
 _JOB_ID = Path(description="The job's id, from starting it or from the list.")

@@ -144,6 +144,7 @@ const OCEAN_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 7c
 
 const TIMELINE_ICONS = {
   merge: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5c-1.5-3 1-6.5 4.5-6 1.8.3 2.6 1.6 3.4 2.4 1 .9 3.4.6 4 2.6.8 2.6-1.4 5.7-4.4 5.9-2.4.2-3.3-1.2-4.6-1.7-1.5-.5-2.2-1-2.9-3.2z" /></svg>',
+  live: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9c2-3.6 4.6-5.2 7.5-5.2S14.5 5.4 16.5 9c-2 3.6-4.6 5.2-7.5 5.2S3.5 12.6 1.5 9z" /><path d="M7.8 7v4l3.2-2z" /></svg>',
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
 };
 
@@ -300,6 +301,9 @@ const WELL_ICONS = {
             <div class="sh-grid multi merge" role="group" aria-label="Merge continents">
               <button class="sh-cell" [attr.aria-pressed]="merged()" aria-label="Merge continents" [shTip]="'Merge continents'" [innerHTML]="TIMELINE_ICONS.merge" (click)="toggleMerged()"></button>
             </div>
+            <div class="sh-grid multi merge" role="group" aria-label="Live preview">
+              <button class="sh-cell" [attr.aria-pressed]="live()" aria-label="Live preview" [shTip]="'Live preview'" [innerHTML]="TIMELINE_ICONS.live" (click)="toggleLive()"></button>
+            </div>
             <div class="track">
               @for (band of phaseBands(); track band.phase) {
                 <span class="band" [class.alt]="band.alt" [class.added]="band.added" [style.left.%]="band.start" [style.width.%]="band.end - band.start"></span>
@@ -312,7 +316,7 @@ const WELL_ICONS = {
               @if (slots().length) {
                 <span class="playhead" role="slider" tabindex="0" aria-label="Moment" [attr.aria-valuenow]="age()" [style.left.%]="playheadAt()"
                       (pointerdown)="grabPlayhead($event)" (pointermove)="movePlayhead($event)" (pointerup)="releasePlayhead()" (pointercancel)="releasePlayhead()" (keydown)="stepPlayhead($event)"><i></i>
-                  <button class="sh-button marker" [shTip]="snapshotTip()" [attr.aria-label]="snapshotTip()" [attr.aria-disabled]="snapshotRefusal() !== null"
+                  <button class="marker" [shTip]="snapshotTip()" [attr.aria-label]="snapshotTip()" [attr.aria-disabled]="snapshotRefusal() !== null"
                           (pointerdown)="$event.stopPropagation()" (click)="snapshotRefusal() !== null || addSnapshot()">+</button>
                 </span>
               }
@@ -511,7 +515,7 @@ const WELL_ICONS = {
     .bottombar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
     .bottombar > * { pointer-events: auto; }
     .bottombar > .sh-grid { background: var(--surface-raised); }
-    .marker, .play, .merge { box-shadow: var(--shadow-raise); }
+    .play, .merge { box-shadow: var(--shadow-raise); }
     .merge { align-self: center; background: var(--surface-raised); }
     .merge .sh-cell { min-width: 34px; }
     .merge ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
@@ -559,7 +563,8 @@ const WELL_ICONS = {
     .snap-s { all: unset; box-sizing: border-box; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--font-micro); font-size: 10px; line-height: 1; color: var(--ink); cursor: pointer; }
     .snapshot.viewed .snap-s { border-color: var(--accent); color: var(--accent-ink); }
     .s-row { position: relative; display: flex; }
-    .playhead .marker { position: absolute; bottom: calc(100% + 30px); left: 0; transform: translateX(-50%); }
+    .playhead .marker { all: unset; position: absolute; bottom: calc(100% + 30px); left: 0; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; opacity: 0.35; }
+    .playhead .marker:hover { opacity: 1; }
     .remove-snapshot { all: unset; position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 1; color: var(--ink-dim); cursor: pointer; pointer-events: auto; opacity: 0.35; }
     .remove-snapshot:hover { opacity: 1; color: var(--bad); }
     .build .sh-cell { min-width: 34px; }
@@ -587,7 +592,7 @@ const WELL_ICONS = {
     .timeline-actions { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; }
     .build .sh-cell.go { color: var(--accent); }
     .build .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-    .marker[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+    .playhead .marker[aria-disabled="true"] { opacity: 0.15; cursor: default; }
     .layer-strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .layer-strip .sh-cell { flex: none; display: flex; gap: 6px; padding: 0 10px; }
     .layer-strip .sh-cell[aria-pressed="true"] .sh-micro { color: var(--accent-ink); }
@@ -742,6 +747,7 @@ export class PhiPage {
   protected readonly previewing = signal<{ body: string; step: string; error: string | null; running: boolean } | null>(null);
   private previewTimer = 0;
   private previewedKey = "";
+  private livePreviewedKey = "";
   private readonly time = inject(TimeState);
   private readonly world = inject(WorldState);
   private framesOf = "";
@@ -789,6 +795,8 @@ export class PhiPage {
   });
   protected readonly ocean = linkedSignal(() => this.body()?.view.ocean ?? true);
   protected readonly merged = linkedSignal(() => this.body()?.view.merged ?? false);
+  protected readonly live = linkedSignal(() => this.body()?.view.live ?? false);
+  protected readonly liveAt = signal<number | null>(null);
   protected readonly layer = computed(() => {
     const id = stackIdOf(this.layerParam());
     return STACK.some((s) => s.id === id) ? id : "tectonics";
@@ -940,7 +948,7 @@ export class PhiPage {
   protected readonly badge = computed(() => {
     const preview = this.previewing();
     if (preview?.running && preview.step === this.layer()) return "previewing…";
-    if (this.showsPreview()) return "preview · coarse";
+    if (this.showsPreview()) return this.viewedSnapshot() === null && this.liveAt() !== null ? "between snapshots · preview" : "preview · coarse";
     const state = this.layerState()?.state;
     if (state === "blocked" || state === "off") return state;
     if (!this.current().perSnapshot) return state === "stale" ? `${this.current().name} · stale` : this.current().name;
@@ -1022,15 +1030,28 @@ export class PhiPage {
       untracked(() => this.requestPreview(body.id, layer));
     });
     effect(() => {
+      const [live, viewed, exact, playing, age] = [this.live(), this.viewedSnapshot(), this.exact(), this.playing(), this.age()];
+      if (!live || viewed !== null || age < 1) this.liveAt.set(null);
+      else if (exact && !playing) this.liveAt.set(Math.round(age));
+    });
+    effect(() => {
+      const [project, body, layer, at, running] = [this.project(), this.body(), this.layer(), this.liveAt(), this.jobs.running()];
+      if (!project || !body || running || at === null || layer === "tectonics" || !PREVIEWED.includes(layer)) return;
+      const key = `${project.name}/${body.id}/${layer}@${at}`;
+      if (key === this.livePreviewedKey) return;
+      this.livePreviewedKey = key;
+      untracked(() => this.requestPreview(body.id, layer, at));
+    });
+    effect(() => {
       const body = this.body();
       const project = this.project();
       if (body && project && body.id !== this.bodyParam()) this.router.navigate(["/phi", body.id, this.layer()], { replaceUrl: true });
       if (body && project) untracked(() => this.loadBody(project.name, body.id));
     });
     effect(() => {
-      const [project, body, snapshot, shown, running] = [this.project(), this.body(), this.viewedSnapshot(), this.zonesShown(), this.jobs.running()];
+      const [project, body, snapshot, shown, running, at] = [this.project(), this.body(), this.viewedSnapshot(), this.zonesShown(), this.jobs.running(), this.liveAt()];
       if (!project || !body || !shown || running) return;
-      readKoppen(project.name, body.id, snapshot)
+      readKoppen(project.name, body.id, snapshot, at)
         .then((classes) => this.koppen.set(classes))
         .catch((error: Error) => this.notes.fail(error.message));
     });
@@ -1056,7 +1077,7 @@ export class PhiPage {
       if (ready && body) untracked(() => this.applyLenses(body, shown, underlay));
     });
     effect(() => {
-      const viewed = String(this.viewedSnapshot());
+      const viewed = `${this.viewedSnapshot()}@${this.liveAt()}`;
       if (this.viewedBefore !== null && viewed !== this.viewedBefore) untracked(() => this.load());
       this.viewedBefore = viewed;
     });
@@ -1101,6 +1122,13 @@ export class PhiPage {
     if (!project || !body) return;
     this.ocean.set(!this.ocean());
     this.run(writeView(project.name, body.id, { ocean: this.ocean() }));
+  }
+
+  protected toggleLive(): void {
+    const [project, body] = [this.project(), this.body()];
+    if (!project || !body) return;
+    this.live.set(!this.live());
+    this.run(writeView(project.name, body.id, { live: this.live() }));
   }
 
   protected toggleMerged(): void {
@@ -1476,21 +1504,23 @@ export class PhiPage {
     this.run(
       changeSettings(project.name, body.id, section, { [key]: value }).then((settings) => {
         this.settings.set(settings);
-        if (this.previewable() && !this.built()) this.requestPreview(body.id, this.layer());
+        const at = this.liveAt();
+        if (at !== null && this.layer() !== "tectonics" && this.previewable()) this.requestPreview(body.id, this.layer(), at);
+        else if (this.previewable() && !this.built()) this.requestPreview(body.id, this.layer());
       }),
     );
   }
 
-  private requestPreview(body: string, step: string): void {
+  private requestPreview(body: string, step: string, at: number | null = null): void {
     clearTimeout(this.previewTimer);
     this.previewTimer = window.setTimeout(() => {
       this.previewing.set({ body, step, error: null, running: true });
-      this.run(startPreview(body, step).then((started) => this.followPreview(started)));
+      this.run(startPreview(body, step, at).then((started) => this.followPreview(started)));
     }, PREVIEW_DEBOUNCE_MS);
   }
 
-  private async followPreview({ body, step, started }: Preview): Promise<void> {
-    const name = `Preview of ${step} for ${body}`;
+  private async followPreview({ body, step, at, started }: Preview): Promise<void> {
+    const name = `Preview of ${step} for ${body}${at ? ` at ${at} Ma` : ""}`;
     this.notes.build("INFO", name);
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -1523,7 +1553,7 @@ export class PhiPage {
         })
         .then(async (projects) => {
           this.missing.set(!projects.length);
-          if (projects.length) this.project.set(this.betweenSnapshots(await describeProject(projects[0].name, this.viewedSnapshot())));
+          if (projects.length) this.project.set(this.betweenSnapshots(await describeProject(projects[0].name, this.viewedSnapshot(), this.liveAt())));
         }),
     );
   }

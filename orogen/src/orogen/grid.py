@@ -1,5 +1,7 @@
 import json
 import math
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +12,16 @@ from PIL import Image, PngImagePlugin
 
 NODATA = -9999.0
 AREA_TAPER = 50.0
+QUERY_BAND = 100_000
+WORKERS = os.process_cpu_count() or 1
+
+
+def threaded(function, items, size: int) -> list:
+    parts = [
+        items[start : start + size] for start in range(0, max(len(items), 1), size)
+    ]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(function, parts))
 
 
 @dataclass(frozen=True)
@@ -60,12 +72,19 @@ class Grid:
         c_lon, c_lat = (axis.ravel() for axis in self.centres())
         if among is not None:
             c_lon, c_lat = c_lon[among], c_lat[among]
-        (cell, hit), _ = tree.query_nearest(
-            shapely.points(c_lon, c_lat),
-            max_distance=reach_km / (radius_km * math.pi / 180),
-            return_distance=True,
-            all_matches=False,
-        )
+        reach = reach_km / (radius_km * math.pi / 180)
+
+        def nearest_in(band):
+            (cell, hit), _ = tree.query_nearest(
+                shapely.points(c_lon[band], c_lat[band]),
+                max_distance=reach,
+                return_distance=True,
+                all_matches=False,
+            )
+            return band[cell], hit
+
+        found = threaded(nearest_in, numpy.arange(c_lon.size), QUERY_BAND)
+        cell, hit = (numpy.concatenate(part) for part in zip(*found))
         point = hit % len(lon)
         km = great_circle(c_lon[cell], c_lat[cell], lon[point], lat[point], radius_km)
         return (cell if among is None else among[cell]), point, km

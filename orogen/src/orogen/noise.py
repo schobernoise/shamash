@@ -2,6 +2,8 @@ import itertools
 
 import numpy
 
+from orogen.grid import threaded
+
 GRADIENTS = numpy.array(
     [
         [1, 1, 0],
@@ -20,7 +22,7 @@ GRADIENTS = numpy.array(
     dtype=float,
 )
 
-CHUNK = 500_000
+CHUNK = 25_000
 
 
 def lattice_hash(corner: numpy.ndarray, seed: int) -> numpy.ndarray:
@@ -72,9 +74,6 @@ def on_sphere(grid, seed, **options) -> numpy.ndarray:
         ]
     )
     values = numpy.concatenate(
-        [
-            fbm(points[start : start + CHUNK], seed, **options)
-            for start in range(0, len(points), CHUNK)
-        ]
+        threaded(lambda band: fbm(band, seed, **options), points, CHUNK)
     )
     return ((values - values.mean()) / values.std()).reshape(grid.height, grid.width)

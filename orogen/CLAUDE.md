@@ -23,6 +23,16 @@ Answer 136a in Obsidian "2026-12-10 shamash 0.4.4": `grid.write_png` and `read_p
 - **Checked**: nine files of rc443p and earth2022 (dem, dem_8bit, volcanoes, relief, water, texture, night, suitability) read to identical arrays by the old reader and the new, round trips exact, files 10–45 % smaller; core's suite passes (464 tests).
 - **`dem.imported(heights, grid, out, elevation, radius, source)`** writes a DEM made elsewhere (dem.png, dem_8bit.png, relief.png, dem.json with `imported`: the source), and **`imported_from(out)`** gives the source or None; core keeps such a DEM (its CLAUDE.md, *An imported DEM*). The Earth template writes ETOPO with it.
 
+## Threads for noise and nearest lookups (2026-12-16, shamash 0.4.8 rc.1)
+
+Answers 357, 360 and 369 in Obsidian "2026-12-16 shamash 0.4.8": a full build of the seed Earth at 0.1° was profiled step by step (cProfile, on Windows; the table is in that note). Terrain took 939 of 1367 s, of it Perlin noise 367 s, shapely's `STRtree.query_nearest` 228 s and `depressions.flood` 144 s. No compiled kernels and no GPU for now (358); the stdlib's threads instead, since numpy and shapely release the GIL in their array work.
+
+- **`grid.threaded(function, items, size)`** maps a function over consecutive slices of `size` in a `ThreadPoolExecutor` of `WORKERS` (`os.process_cpu_count()`) and returns the results in slice order, so the concatenated output is the serial one byte for byte. It always gives at least one slice, so an empty input comes back as one empty result.
+- **`noise.on_sphere`** runs `fbm` per `CHUNK` of 25 000 points (was 500 000) in threads. Most of the gain is the chunk size itself: at 0.1°, fbm over the globe took 43 s in 500 000-point chunks, 19 s in 25 000 serially (the temporaries stay in cache) and 11 s in threads.
+- **`Grid.nearest`** and **`crust.nearest_index`** query the STRtree per `QUERY_BAND` of 100 000 cells in threads (12.1 → 3.7 s on 6.5 M cells against 200 000 points).
+- **Checked**: two fresh projects (`D:\Dev\shamashtest\rc481a` old code, `rc481b` new; seed Earth, Terrain 0.1°, the rest default) built through every step from Plates to Networks: all 143 files hash the same except the JSON's `seconds` and step timings and the project's own path. Terrain 907 → 428 s, the other steps unchanged (Erosion 204 / 205, Climate 63 / 64, Networks 18 / 14). 20 cores.
+- `flood` stays a single-threaded Python loop: a priority queue is sequential.
+
 ## Phases and snapshots
 
 A *phase* is a motion over time: one directory that `reconstruct` turns from its
@@ -1326,6 +1336,7 @@ Row 0 is the northernmost, column 0 starts at -180 deg, as in an equirectangular
 Functions:
 
 - `centres()`: (lon, lat) of every cell centre, each an array of shape (height, width).
+- `threaded()`: a function over slices of an array in threads, results in order (see *Threads for noise and nearest lookups*); `WORKERS`, `QUERY_BAND`.
 - `rasterise()`: Whether each cell centre lies inside the geometry.
 - `at()`: The value of the cell holding (lon, lat).
 - `nearest()`: For every cell, the nearest of a set of points: (cell indices into the flattened grid, point indices, km on the sphere), cells beyond reach_km left out. Points are repeated 360 deg east and west so a cell finds one across the antimeridian; the nearest is picked in the lon/lat plane, its distance then measured on the sphere.
@@ -1603,7 +1614,7 @@ The base is Perlin's improved gradient noise (Perlin 2002, "Improving Noise", ht
 
 Constants:
 
-- `CHUNK`: Cells evaluated at once, to keep the eight lattice corners in memory.
+- `CHUNK`: Cells evaluated at once, to keep the eight lattice corners in memory; 25 000 since 0.4.8 rc.1, each chunk in its own thread.
 
 Functions:
 

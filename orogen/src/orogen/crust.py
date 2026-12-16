@@ -4,7 +4,7 @@ import numpy
 import shapely
 
 from orogen import growth, phase, rotation, seafloor
-from orogen.grid import Grid
+from orogen.grid import QUERY_BAND, Grid, threaded
 
 STEP = 2.0
 NORMAL_THICKNESS = 35.0
@@ -377,8 +377,14 @@ def resolved(plate, lon, lat, held) -> numpy.ndarray:
 def nearest_index(from_lon, from_lat, lon, lat) -> numpy.ndarray:
     copies = numpy.concatenate([from_lon - 360, from_lon, from_lon + 360])
     tree = shapely.STRtree(shapely.points(copies, numpy.tile(from_lat, 3)))
-    _, hit = tree.query_nearest(shapely.points(lon, lat), all_matches=False)
-    return hit % len(from_lon)
+    found = threaded(
+        lambda band: tree.query_nearest(
+            shapely.points(lon[band], lat[band]), all_matches=False
+        )[1],
+        numpy.arange(len(lon)),
+        QUERY_BAND,
+    )
+    return numpy.concatenate(found) % len(from_lon)
 
 
 def write(directory, crust, following) -> None:

@@ -3,7 +3,7 @@ tags:
   - parameter-view
 title: Morphological Objects
 cover:
-draft: true
+draft: false
 updated: 2026-12-07T01:13:13
 ---
 

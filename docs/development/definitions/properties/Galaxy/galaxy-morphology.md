@@ -2,7 +2,7 @@
 tags:
 title: Galaxy.morphology
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The galaxy's Hubble type, the classification by shape Hubble introduced in

@@ -2,7 +2,7 @@
 tags:
 title: Star.star_supports_earthlike_life (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Whether this star could host an Earth-like biosphere at all, as a coarse

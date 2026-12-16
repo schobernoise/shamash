@@ -2,7 +2,7 @@
 tags:
 title: description
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Free-text notes about this entity — a place to write worldbuilding

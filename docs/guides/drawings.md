@@ -2,7 +2,7 @@
 tags:
 title: Drawings
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Some of a world's maps can come from your own drawing instead of a simulation: the starting plates and their continents, the land the terrain is built on, the areas a step runs in, and cities you place yourself. This page is the standard those drawings follow: where each one lives, what it holds, and what shamash checks when it reads it.

@@ -2,7 +2,7 @@
 tags:
 title: Settings.default_first_moon_orbit_radius
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 `semi_major_axis` (in metres) of the first slot when bulk-generating a

@@ -2,7 +2,7 @@
 tags:
 title: Solar system
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The Solar system lens draws the active star with its planets and their moons on their orbits, animated, with the habitable zone, the frost line and, when the system has a gas giant (a planet of at least 10 Earth masses), the asteroid and Kuiper belts.

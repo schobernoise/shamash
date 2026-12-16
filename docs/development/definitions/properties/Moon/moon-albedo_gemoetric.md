@@ -2,7 +2,7 @@
 tags:
 title: Moon.albedo_gemoetric
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 [Geometric albedo](https://en.wikipedia.org/wiki/Geometric_albedo):

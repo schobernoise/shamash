@@ -2,7 +2,7 @@
 tags:
 title: Star.star_color (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 A blackbody-to-sRGB approximation of the star's colour, from

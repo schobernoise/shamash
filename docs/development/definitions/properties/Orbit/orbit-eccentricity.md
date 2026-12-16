@@ -2,7 +2,7 @@
 tags:
 title: Orbit.eccentricity
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How elliptical the [orbit](https://en.wikipedia.org/wiki/Orbital_eccentricity)

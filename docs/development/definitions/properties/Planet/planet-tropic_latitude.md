@@ -2,7 +2,7 @@
 tags:
 title: Planet.tropic_latitude (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The furthest from the equator the star is ever directly overhead, north and

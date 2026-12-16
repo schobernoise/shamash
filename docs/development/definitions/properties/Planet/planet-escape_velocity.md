@@ -2,7 +2,7 @@
 tags:
 title: Planet.escape_velocity (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Speed needed to [escape](https://en.wikipedia.org/wiki/Escape_velocity)

@@ -2,7 +2,7 @@
 tags:
 title: Star.habitable_zone (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The (inner, outer) distance range, in AU, where a planet receives

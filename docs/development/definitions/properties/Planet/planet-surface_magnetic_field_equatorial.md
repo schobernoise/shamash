@@ -2,7 +2,7 @@
 tags:
 title: Planet.surface_magnetic_field_equatorial (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Magnetic field strength at the surface, at the magnetic equator, for an

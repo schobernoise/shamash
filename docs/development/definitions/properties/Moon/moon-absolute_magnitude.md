@@ -2,7 +2,7 @@
 tags:
 title: Moon.absolute_magnitude (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Magnitude-scale brightness of reflected light:

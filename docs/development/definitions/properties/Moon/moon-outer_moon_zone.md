@@ -2,7 +2,7 @@
 tags:
 title: Moon.outer_moon_zone (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Farthest stable distance from the parent planet: half the

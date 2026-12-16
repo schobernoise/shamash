@@ -2,7 +2,7 @@
 tags:
 title: general-guide
 cover:
-draft:
+draft: false
 updated: 2026-12-13T17:30:00
 ---
 

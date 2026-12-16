@@ -2,6 +2,6 @@
 tags:
 title: shamash-in-marimo
 cover:
-draft: true
+draft: false
 updated: 2026-12-12T00:00:00
 ---

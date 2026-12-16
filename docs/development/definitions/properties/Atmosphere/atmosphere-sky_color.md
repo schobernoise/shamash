@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.sky_color (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Colour of the daytime sky from the ground, as `[[r,g,b], "#hex"]`. What

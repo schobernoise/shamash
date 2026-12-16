@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.radiogenic_abundance
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How much uranium, thorium and potassium the body formed with, relative to

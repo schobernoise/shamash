@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.magnetotail_length (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How far the [magnetotail](https://en.wikipedia.org/wiki/Magnetotail)'s

@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.mantle_viscosity
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The convecting mantle's mean viscosity, in Pa·s. Earth's is about 1e21

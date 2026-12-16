@@ -2,7 +2,7 @@
 tags:
 title: Planet.core_liquid_fraction
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The percentage of the core that is liquid and convecting. Earth ≈ **96%**.

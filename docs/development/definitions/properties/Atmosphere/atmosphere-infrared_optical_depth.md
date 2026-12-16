@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.infrared_optical_depth (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How opaque the air column is to the infrared the ground radiates, in the

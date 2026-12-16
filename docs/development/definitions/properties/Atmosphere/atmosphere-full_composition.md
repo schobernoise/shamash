@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.full_composition (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 `atm_composition` plus the derived nitrogen share, keyed `n_2`, summing to

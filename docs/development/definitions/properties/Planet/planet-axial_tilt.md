@@ -2,7 +2,7 @@
 tags:
 title: Planet.axial_tilt
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Obliquity: the angle between the planet's rotation axis and the pole of its

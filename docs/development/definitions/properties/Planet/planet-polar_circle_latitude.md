@@ -2,7 +2,7 @@
 tags:
 title: Planet.polar_circle_latitude (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Poleward of this latitude the star stays above the horizon for at least one

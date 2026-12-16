@@ -2,7 +2,7 @@
 tags:
 title: Star.density (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Mean density, from `mass` and (computed) `radius`, treating the star as a

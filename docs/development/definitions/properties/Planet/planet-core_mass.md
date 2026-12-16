@@ -2,7 +2,7 @@
 tags:
 title: Planet.core_mass (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Mass of the metallic core:

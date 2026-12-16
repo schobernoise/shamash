@@ -2,7 +2,7 @@
 tags:
 title: Orbit.semi_major_axis
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The average orbital distance from the parent body. An `Orbit` is used in

@@ -2,7 +2,7 @@
 tags:
 title: Sources
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Where shamash's formulas come from, as recorded in its code.

@@ -2,7 +2,7 @@
 tags:
 title: Moon.habitability (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Probability (0-1) this moon could host life — a weighted

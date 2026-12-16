@@ -2,7 +2,7 @@
 tags:
 title: Moon.habitability_limiting_factor (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Name of the single worst-scoring factor in `habitability_factors` — what

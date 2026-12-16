@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.scale_height (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The height over which pressure and density fall by a factor of *e*, for an

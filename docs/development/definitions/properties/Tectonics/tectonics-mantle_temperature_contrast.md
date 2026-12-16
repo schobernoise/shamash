@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.mantle_temperature_contrast (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The temperature difference that drives convection. In a steady state the

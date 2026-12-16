@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.magnetopause_standoff (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Subsolar [magnetopause](https://en.wikipedia.org/wiki/Magnetopause)

@@ -2,7 +2,7 @@
 tags:
 title: Star.kuiper_belt (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The (inner, outer) edges of the system's Kuiper belt, in AU, corralled by its

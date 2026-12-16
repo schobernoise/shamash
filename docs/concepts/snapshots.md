@@ -2,7 +2,7 @@
 tags:
 title: Snapshots
 cover:
-draft:
+draft: false
 updated: 2026-12-07T01:28:02
 ---
 Snapshots are selected moments in [[geological-timeline|time]] that have [[layers]] attached to them.

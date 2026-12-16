@@ -2,7 +2,7 @@
 tags:
 title: Planet.greenhouse_effect (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 **This is an effective emissivity, not a "how strong is the greenhouse

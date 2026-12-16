@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.radiogenic_heating (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The heat the mantle's radioactive isotopes make per kg, at the body's age

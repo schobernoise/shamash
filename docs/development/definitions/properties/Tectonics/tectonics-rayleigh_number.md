@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.rayleigh_number (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How vigorously the mantle convects: buoyancy against viscous drag and

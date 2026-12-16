@@ -3,7 +3,7 @@ tags:
   - mapping-view
 title: Layers
 cover:
-draft: true
+draft: false
 updated: 2026-12-07T01:16:52
 ---
 Layers in shamash are a way to manage a set of hierarchically dependent geographical transformation algorithms for planets and moons. A mapping view is always connected to and georeferenced for a specific stellar object, for now only possible for earth-like planets and moons.

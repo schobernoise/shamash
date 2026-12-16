@@ -2,7 +2,7 @@
 tags:
 title: position
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 An `(x, y, z)` position in metres, meant for straight-line distance

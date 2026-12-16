@@ -2,7 +2,7 @@
 tags:
 title: Star.galactic_radius
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How far the star is from its galaxy's centre, measured in the plane of the

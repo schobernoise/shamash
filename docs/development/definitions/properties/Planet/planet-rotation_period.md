@@ -2,7 +2,7 @@
 tags:
 title: Planet.rotation_period
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Length of the planet's day — the time for one full rotation about its

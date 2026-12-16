@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.yield_stress
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The stress at which the lithosphere breaks. Where the mantle's convective

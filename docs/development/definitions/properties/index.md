@@ -2,7 +2,7 @@
 tags:
 title: Properties
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:37:10
 ---
 A page for every field and computed property of every object, and for the simulation settings.

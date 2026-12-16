@@ -2,7 +2,7 @@
 tags:
 title: Moon.main_planet_tidal_range (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The equilibrium [tidal](https://en.wikipedia.org/wiki/Tidal_force) bulge

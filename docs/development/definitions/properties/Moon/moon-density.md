@@ -2,7 +2,7 @@
 tags:
 title: Moon.density
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The moon's average density, in kg/m³. Our Moon = 3344 kg/m³ (3.34 g/cm³).

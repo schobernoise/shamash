@@ -2,7 +2,7 @@
 tags:
 title: Moon.months_per_year (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How many months fit in the planet's year, counting a month as new moon to

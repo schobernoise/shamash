@@ -2,7 +2,7 @@
 tags:
 title: Climate
 cover:
-draft: true
+draft: false
 updated: 2026-12-11T20:00:00
 ---
 ## Facts

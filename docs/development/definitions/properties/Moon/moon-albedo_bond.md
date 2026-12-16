@@ -2,7 +2,7 @@
 tags:
 title: Moon.albedo_bond
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 [Bond albedo](https://en.wikipedia.org/wiki/Bond_albedo): fraction of

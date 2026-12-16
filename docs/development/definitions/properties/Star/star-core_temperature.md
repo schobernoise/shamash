@@ -2,7 +2,7 @@
 tags:
 title: Star.core_temperature (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Core temperature via the [virial theorem](https://en.wikipedia.org/wiki/Virial_theorem),

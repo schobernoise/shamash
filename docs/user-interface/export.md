@@ -2,7 +2,7 @@
 tags:
 title: Export
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 **Export** in the top bar (an arrow out of a tray, beside the Epoch; **Export…** in the logo menu) opens one page for everything that leaves shamash. On the left the formats, on the right the **Status**: the solar system's objects, and which layers are built for the chosen snapshot.

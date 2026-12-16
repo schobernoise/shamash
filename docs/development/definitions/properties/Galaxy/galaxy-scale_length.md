@@ -2,7 +2,7 @@
 tags:
 title: Galaxy.scale_length
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The radius over which the surface density of the galaxy's disc falls by a

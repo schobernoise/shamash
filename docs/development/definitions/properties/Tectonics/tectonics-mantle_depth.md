@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.mantle_depth (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How deep the convecting mantle is, from the surface down to the core:

@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.atm_composition
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Species percentages (not fractions) of the atmosphere, e.g.

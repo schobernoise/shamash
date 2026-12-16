@@ -2,7 +2,7 @@
 tags:
 title: Star.radius (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The star's radius, in solar radii (Sol = 1 R☉ = 695,700 km).

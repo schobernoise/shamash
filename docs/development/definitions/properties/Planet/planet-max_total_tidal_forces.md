@@ -2,7 +2,7 @@
 tags:
 title: Planet.max_total_tidal_forces (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Peak tidal acceleration gradient from the star plus every moon in

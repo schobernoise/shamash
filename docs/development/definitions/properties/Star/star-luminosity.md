@@ -2,7 +2,7 @@
 tags:
 title: Star.luminosity (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How much light the star emits, in watts (Sol = 1 L☉ = 3.846×10²⁶ W).

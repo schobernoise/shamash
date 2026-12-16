@@ -2,7 +2,7 @@
 tags:
 title: Planet.habitable_zone_orbit (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Whether the star's `habitable_zone` holds this body's orbit at

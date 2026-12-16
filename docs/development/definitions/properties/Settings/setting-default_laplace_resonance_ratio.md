@@ -2,7 +2,7 @@
 tags:
 title: Settings.default_laplace_resonance_ratio
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The spacing multiplier applied to each successive generated orbit's

@@ -2,7 +2,7 @@
 tags:
 title: Moon.habitability_factors (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Every applicable habitability factor's individual score (0-1), by name —

@@ -2,7 +2,7 @@
 tags:
 title: Settings
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 **Default values** are the simulation defaults the server uses when it creates orbits and moons, saved in its `config.yml` (in the app, `~/.config/shamash-desktop/`):

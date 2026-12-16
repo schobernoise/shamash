@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.convection_degree (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The spherical-harmonic degree of the convection: how many rising-and-

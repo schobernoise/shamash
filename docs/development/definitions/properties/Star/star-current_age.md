@@ -2,7 +2,7 @@
 tags:
 title: Star.current_age
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How far along the star's main-sequence lifetime it is, in billions of

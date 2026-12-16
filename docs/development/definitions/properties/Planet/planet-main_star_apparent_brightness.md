@@ -2,7 +2,7 @@
 tags:
 title: Planet.main_star_apparent_brightness (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Stellar flux received here, at **(perihelion, aphelion)** — what

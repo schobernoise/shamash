@@ -2,7 +2,7 @@
 tags:
 title: Tectonics
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The settings of the tectonics layer, kept per body in its map.yml.

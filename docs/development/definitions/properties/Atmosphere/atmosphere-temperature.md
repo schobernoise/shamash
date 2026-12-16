@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.temperature (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 At **(perihelion, aphelion)**: just the parent body's

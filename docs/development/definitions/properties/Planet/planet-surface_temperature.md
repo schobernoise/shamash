@@ -2,7 +2,7 @@
 tags:
 title: Planet.surface_temperature (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The planet's equilibrium surface temperature, in kelvin, at

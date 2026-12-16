@@ -2,7 +2,7 @@
 tags:
 title: Planet.mass
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The planet's mass, in Earth masses (Earth = 1 M⊕ = 5.972×10²⁴ kg).

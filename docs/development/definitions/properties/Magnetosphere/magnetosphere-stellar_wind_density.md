@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.stellar_wind_density (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Wind particle density at the body's mean orbital distance, from

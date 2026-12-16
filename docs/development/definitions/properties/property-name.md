@@ -2,7 +2,7 @@
 tags:
 title: name
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 A human-readable label, shown alongside the id throughout the app.

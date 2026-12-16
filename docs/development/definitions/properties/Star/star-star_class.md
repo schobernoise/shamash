@@ -2,7 +2,7 @@
 tags:
 title: Star.star_class (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 [Spectral classification](https://en.wikipedia.org/wiki/Stellar_classification)

@@ -2,7 +2,7 @@
 tags:
 title: Star.parent_galaxy
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Id of the Galaxy this star, and so its solar system, is in. Optional: a world

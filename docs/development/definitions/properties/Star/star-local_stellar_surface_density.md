@@ -2,7 +2,7 @@
 tags:
 title: Star.local_stellar_surface_density (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How much mass in stars lies above and below each square parsec of the

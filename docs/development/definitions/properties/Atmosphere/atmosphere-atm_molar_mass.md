@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.atm_molar_mass (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Mean [molar mass](https://en.wikipedia.org/wiki/Molar_mass),

@@ -2,7 +2,7 @@
 tags:
 title: Settings.default_moon_orbit_slots
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How many candidate orbit slots `planet_orbit_generator`/

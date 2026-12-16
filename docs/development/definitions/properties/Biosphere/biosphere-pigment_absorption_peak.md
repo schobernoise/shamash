@@ -2,7 +2,7 @@
 tags:
 title: Biosphere.pigment_absorption_peak (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Where the plant pigment's main absorption band (the Qy band) sits —

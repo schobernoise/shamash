@@ -2,7 +2,7 @@
 tags:
 title: Galaxy.solar_systems (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Ids of the Stars whose `parent_galaxy` is this galaxy. The one galaxy that

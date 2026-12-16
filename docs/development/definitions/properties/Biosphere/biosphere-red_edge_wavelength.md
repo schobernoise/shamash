@@ -2,7 +2,7 @@
 tags:
 title: Biosphere.red_edge_wavelength (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The wavelength where leaf reflectance jumps sharply past the pigment

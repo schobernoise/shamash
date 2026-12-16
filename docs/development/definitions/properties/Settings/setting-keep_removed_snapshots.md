@@ -2,7 +2,7 @@
 tags:
 title: Settings.keep_removed_snapshots
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 What removing a snapshot does. A snapshot is the planet at one moment,

@@ -2,7 +2,7 @@
 tags:
 title: Moon.radius (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Radius, from `mass` and `density`, treating the moon as a uniform sphere:

@@ -2,7 +2,7 @@
 tags:
 title: Star.planets
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Ids of the Planets orbiting this star. **Informational only** — a Planet

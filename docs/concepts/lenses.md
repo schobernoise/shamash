@@ -2,7 +2,7 @@
 tags:
 title: Lenses
 cover:
-draft: true
+draft: false
 updated: 2026-12-07T01:09:36
 ---
 Lenses are ways of looking at reality in different contexts.

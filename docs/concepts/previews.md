@@ -1,3 +1,6 @@
+---
+draft: false
+---
 
 
 A layer that is not built yet shows a preview: the real step at a coarse resolution, from the current settings, drawn faded. Changing a setting starts a new preview after a moment.

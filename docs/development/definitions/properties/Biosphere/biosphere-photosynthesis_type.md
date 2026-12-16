@@ -2,7 +2,7 @@
 tags:
 title: Biosphere.photosynthesis_type
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Either `"oxygenic"` (Earth's kind —

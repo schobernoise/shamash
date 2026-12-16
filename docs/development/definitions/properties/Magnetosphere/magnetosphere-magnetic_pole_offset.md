@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.magnetic_pole_offset (input)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The angle, 0–180°, between the north pole of the body's magnetic dipole and

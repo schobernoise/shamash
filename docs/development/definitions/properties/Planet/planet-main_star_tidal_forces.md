@@ -2,7 +2,7 @@
 tags:
 title: Planet.main_star_tidal_forces (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 [Tidal force](https://en.wikipedia.org/wiki/Tidal_force) gradient this

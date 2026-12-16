@@ -2,7 +2,7 @@
 tags:
 title: Star.mass
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The star's mass, in solar masses (Sol = 1 M☉ = 1.989×10³⁰ kg). This is the

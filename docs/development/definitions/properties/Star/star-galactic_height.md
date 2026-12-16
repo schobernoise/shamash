@@ -2,7 +2,7 @@
 tags:
 title: Star.galactic_height
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How far the star is above (positive) or below (negative) its galaxy's

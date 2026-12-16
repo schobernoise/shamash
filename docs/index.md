@@ -2,7 +2,7 @@
 tags:
 title: Overview
 cover:
-draft:
+draft: false
 ---
 
 Shamash is an open source stellar modelling engine and interface. It can be used for research, worldbuilding and education in the planetary sciences. These pages explain what it computes and how it is used; the app shows the same pages.

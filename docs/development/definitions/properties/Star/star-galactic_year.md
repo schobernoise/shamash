@@ -2,7 +2,7 @@
 tags:
 title: Star.galactic_year (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How long the star takes to go once around its galaxy's centre, on a circular

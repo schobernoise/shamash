@@ -7,4 +7,5 @@ views:
     order:
       - file.name
       - draft
+      - ai-written
       - title

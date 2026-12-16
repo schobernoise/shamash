@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.magnetosheath_thickness (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Thickness of the [magnetosheath](https://en.wikipedia.org/wiki/Magnetosheath),

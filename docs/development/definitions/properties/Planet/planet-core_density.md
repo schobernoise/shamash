@@ -2,7 +2,7 @@
 tags:
 title: Planet.core_density
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Density of the core material. Earth ≈ 10,900 kg/m³ (iron-nickel).

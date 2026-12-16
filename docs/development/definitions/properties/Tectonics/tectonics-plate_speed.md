@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.plate_speed (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How fast the plates typically move. Boundary-layer theory gives a

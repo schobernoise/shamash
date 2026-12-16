@@ -2,7 +2,7 @@
 tags:
 title: Galaxy.mass
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The mass of the galaxy's stars, in solar masses: not its gas and not its

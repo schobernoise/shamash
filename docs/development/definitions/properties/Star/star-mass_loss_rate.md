@@ -2,7 +2,7 @@
 tags:
 title: Star.mass_loss_rate
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How much mass the [stellar wind](https://en.wikipedia.org/wiki/Stellar_wind)

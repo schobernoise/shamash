@@ -2,7 +2,7 @@
 tags:
 title: Orbit.v_periapsis, v_apoapsis (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The orbital speeds at the orbit's two ends, via the

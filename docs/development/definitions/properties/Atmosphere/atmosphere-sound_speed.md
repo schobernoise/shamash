@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.sound_speed (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) at the

@@ -2,7 +2,7 @@
 tags:
 title: Star.frost_line (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The distance from the star, in AU, where water ice condensed in its

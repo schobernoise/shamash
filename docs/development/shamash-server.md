@@ -2,7 +2,7 @@
 tags:
 title: shamash-server
 cover:
-draft:
+draft: false
 updated: 2026-12-11T20:00:00
 ---
 

@@ -2,7 +2,7 @@
 tags:
 title: Tectonics.parent_moon_or_planet
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Id of the Planet whose mantle this describes. Needs the body's core

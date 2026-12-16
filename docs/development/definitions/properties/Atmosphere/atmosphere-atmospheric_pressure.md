@@ -2,7 +2,7 @@
 tags:
 title: Atmosphere.atmospheric_pressure
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Surface [atmospheric pressure](https://en.wikipedia.org/wiki/Atmospheric_pressure).

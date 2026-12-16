@@ -2,7 +2,7 @@
 tags:
 title: Planet.orbits
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Ids of the Orbits around this planet (for moons to occupy).

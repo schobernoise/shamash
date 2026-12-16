@@ -2,7 +2,7 @@
 tags:
 title: Moon.main_planet_tidal_period (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Tidal period — the time between consecutive high tides:

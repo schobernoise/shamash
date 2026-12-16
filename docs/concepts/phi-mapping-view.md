@@ -3,7 +3,7 @@ tags:
   - mapping-view
 title: Mapping View
 cover:
-draft: true
+draft: false
 updated: 2026-12-07T01:40:48
 ---
 ## Facts

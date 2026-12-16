@@ -2,7 +2,7 @@
 tags:
 title: Orbit.parent_celestial_object
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Id of the Star or Planet this orbit circles. Decides:

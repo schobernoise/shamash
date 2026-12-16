@@ -3,7 +3,7 @@ tags:
   - system-lens
 title: Stellar Neighbourhood
 cover:
-draft:
+draft: false
 updated: 2026-12-07T01:25:23
 ---
 As the most zoomed-out lens, the stellar neighbourhood shows the local cluster.

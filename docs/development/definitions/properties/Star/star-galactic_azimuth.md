@@ -2,7 +2,7 @@
 tags:
 title: Star.galactic_azimuth
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The star's direction from its galaxy's centre, in degrees from the galaxy's x

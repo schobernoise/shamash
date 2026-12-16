@@ -2,7 +2,7 @@
 tags:
 title: Star.galactic_centre_distance (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The straight-line distance from the star to its galaxy's centre,

@@ -2,7 +2,7 @@
 tags:
 title: Magnetosphere.magnetic_pole_longitude (input)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 The longitude, −180–180°, that the north magnetic pole leans towards.

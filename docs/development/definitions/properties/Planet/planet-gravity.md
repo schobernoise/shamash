@@ -2,7 +2,7 @@
 tags:
 title: Planet.gravity (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 Gravitational acceleration at `height_observer` above the ground:

@@ -2,7 +2,7 @@
 tags:
 title: Planet.main_star_apparent_size (computed)
 cover:
-draft:
+draft: false
 updated: 2026-12-11T19:36:42
 ---
 How big the parent star appears in the sky, at **(perihelion,

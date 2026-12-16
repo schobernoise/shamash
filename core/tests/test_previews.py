@@ -48,7 +48,7 @@ class Previews(unittest.TestCase):
         dem = previews.folder(self.project, "earth", "terrain") / "dem.json"
         self.assertEqual(
             json.loads(dem.read_text())["resolution"],
-            previews.PREVIEW_RESOLUTION["terrain"],
+            previews.resolution(),
         )
         frames = sh.services.tectonics.frames(self.project, "earth")
         self.assertTrue(frames["preview"])

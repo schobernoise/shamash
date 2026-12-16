@@ -10,7 +10,7 @@ from pathlib import Path
 import orogen
 import shamash as sh
 
-PREVIEW_RESOLUTION = {"tectonics": 5.0, "terrain": 1.0, "climate": 5.0}
+DEGREE_STEPS = ("tectonics", "terrain", "climate")
 PREVIEW_WIDTH = 2000
 NEEDS = {
     "tectonics": (),
@@ -28,6 +28,10 @@ FINGERPRINT = "fingerprint.json"
 
 _previewing: ContextVar[frozenset] = ContextVar("previewing", default=frozenset())
 _moments: ContextVar[dict] = ContextVar("moments", default={})
+
+
+def resolution() -> float:
+    return sh.settings.config.preview_resolution
 
 
 def previewed(step: str) -> bool:
@@ -119,8 +123,8 @@ def preview(directory: Path, body_id: str, step: str, at: int | None = None) -> 
                 body_id,
                 current,
                 (
-                    "at {:g} deg".format(PREVIEW_RESOLUTION[current])
-                    if current in PREVIEW_RESOLUTION
+                    "at {:g} deg".format(resolution())
+                    if current in DEGREE_STEPS
                     else "{} px wide".format(PREVIEW_WIDTH)
                 ),
             )
@@ -174,6 +178,7 @@ def _fingerprint(directory: Path, body_id: str, phase: Path) -> str:
     }
     parts = [
         sh.__version__,
+        str(resolution()),
         phase.name,
         str((phase / "next" / "plates.geojson").stat().st_mtime_ns),
         json.dumps(settings, sort_keys=True, default=str),

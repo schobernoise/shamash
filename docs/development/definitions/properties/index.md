@@ -228,3 +228,4 @@ A page for every field and computed property of every object, and for the simula
 - [[setting-default_laplace_resonance_ratio|default_laplace_resonance_ratio]]
 - [[setting-default_moon_orbit_slots|default_moon_orbit_slots]]
 - [[setting-keep_removed_snapshots|keep_removed_snapshots]]
+- [[setting-preview_resolution|preview_resolution]]

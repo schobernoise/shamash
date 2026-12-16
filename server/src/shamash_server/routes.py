@@ -884,7 +884,8 @@ _INT_FIELDS = {"default_moon_orbit_slots"}
 
 
 def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
-    known = {f.name for f in dataclasses.fields(sh.settings.Config)}
+    fields = {f.name: f for f in dataclasses.fields(sh.settings.Config)}
+    known = set(fields)
     problems = []
     clean: Dict[str, float] = {}
     for name, value in payload.items():
@@ -903,6 +904,13 @@ def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
             value = int(value)
         elif value <= 0:
             problems.append(f"'{name}': must be greater than 0")
+            continue
+        low, _, high = sh.utils.field_bounds(fields[name])
+        if (low is not None and value < low) or (high is not None and value > high):
+            problems.append(f"'{name}': must lie between {low:g} and {high:g}")
+            continue
+        if name == "preview_resolution" and not (180 / value).is_integer():
+            problems.append(f"'{name}': must divide 180 into whole cells")
             continue
         clean[name] = value
     if problems:

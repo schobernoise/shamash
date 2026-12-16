@@ -1511,8 +1511,8 @@ def _check_wells(path: Path, wells) -> None:
 
 def placement(entry: dict, key: str, defaults: dict) -> dict:
     settings = {**defaults, **entry.get(key, {})}
-    if sh.services.previews.previewed(key) and key in sh.services.previews.PREVIEW_RESOLUTION:
-        settings["resolution"] = sh.services.previews.PREVIEW_RESOLUTION[key]
+    if sh.services.previews.previewed(key) and key in sh.services.previews.DEGREE_STEPS:
+        settings["resolution"] = sh.services.previews.resolution()
     return settings
 
 

@@ -94,6 +94,16 @@ class Settings:
                 "choices": ((0, "delete"), (1, "keep as .removed")),
             },
         )
+        preview_resolution: float = field(
+            default=2.0,
+            metadata={
+                "description": "The grid spacing in degrees of every preview "
+                "of Tectonics, Terrain and Climate, at the present and at a "
+                "moment; it must divide 180 into whole cells.",
+                "minimum": 0.5,
+                "maximum": 10.0,
+            },
+        )
 
 
 settings = Settings()

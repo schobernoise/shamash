@@ -547,7 +547,7 @@ const WELL_ICONS = {
     .playhead:focus-visible::before { border-top-color: var(--accent-ink); }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
-    .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
+    .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr) 18ch; margin-top: 52px; }
     .snapshot { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
     .snap-group { --leave-delay: 400ms; position: absolute; bottom: calc(100% + 2px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
     .snap-group:hover { --leave-delay: 0ms; }
@@ -609,7 +609,7 @@ const WELL_ICONS = {
       .bottombar > * { flex: none; }
       :host ::ng-deep .sh-scale { bottom: 12px; }
       .cursor { bottom: 12px; }
-      .timeline.snapshots { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
+      .timeline.snapshots { grid-template-columns: auto auto auto minmax(0, 1fr); row-gap: 34px; margin-top: 40px; }
       .timeline.snapshots .track { grid-column: 1 / -1; grid-row: 1; margin-right: 56px; }
     }
     .build ::ng-deep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }

@@ -1085,8 +1085,10 @@ export class PhiPage {
       });
       const theme = new MutationObserver(() => this.editor?.themeChanged());
       theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      this.sheets.mapArea.set(() => this.editor?.area() ?? null);
       destroyRef.onDestroy(() => {
         theme.disconnect();
+        this.sheets.mapArea.set(null);
         this.editor?.dispose();
       });
       this.ready.set(true);

@@ -1,120 +1,114 @@
 import { formatNumber } from "@src/lib/format";
-import { frameUrl, readFrames, request } from "./api";
+import { describeProject, frameUrl, readFrames, readRender, readRendered, request, startRender } from "./api";
+import { MapEditor, WHOLE_GLOBE, type MapArea } from "./editor";
 
-const WIDTH = 1920;
-const HEIGHT = 960;
 const FRAME_MS = 250;
-const GOLDEN_ANGLE = 137.508;
-
-type Ring = number[][];
-interface Geometry {
-  type: string;
-  coordinates: unknown;
-}
-interface Collection {
-  features: { geometry: Geometry | null; properties: Record<string, unknown> | null }[];
-}
+const RENDER_POLL_MS = 1000;
 
 export interface VideoFrame {
   phase: string;
   time: number;
   years: number;
+  age: number;
+}
+
+export interface VideoOptions {
+  area: MapArea | null;
+  longEdge: number;
+  plates: boolean;
+  continents: boolean;
+  topography: boolean;
+  climate: boolean;
+  merged: boolean;
 }
 
 export async function videoFrames(project: string, body: string): Promise<VideoFrame[]> {
   const frames = await readFrames(project, body);
   const end = frames.start + (frames.phases.at(-1)?.duration ?? 0) * 1e6;
-  const all = frames.phases.flatMap((p) => p.times.map((time) => ({ phase: p.phase, time, years: Math.round(end - (time + p.offset) * 1e6) })));
+  const all = frames.phases.flatMap((p) =>
+    p.times.map((time) => {
+      const years = Math.round(end - (time + p.offset) * 1e6);
+      return { phase: p.phase, time, years, age: Math.round((end - years) / 1e6) };
+    }),
+  );
   const seen = new Set<number>();
   return all.sort((a, b) => a.years - b.years).filter((frame) => !seen.has(frame.years) && !!seen.add(frame.years));
-}
-
-function css(name: string, fallback: string): string {
-  return getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
-}
-
-function polygons(geometry: Geometry | null): Ring[][] {
-  if (!geometry) return [];
-  if (geometry.type === "Polygon") return [geometry.coordinates as Ring[]];
-  if (geometry.type === "MultiPolygon") return geometry.coordinates as Ring[][];
-  return [];
-}
-
-function unwrapped(ring: Ring): Ring {
-  const out: Ring = [];
-  let shift = 0;
-  ring.forEach(([lon, lat], i) => {
-    if (i) {
-      const previous = ring[i - 1][0];
-      if (lon - previous > 180) shift -= 360;
-      else if (previous - lon > 180) shift += 360;
-    }
-    out.push([lon + shift, lat]);
-  });
-  const span = out.length ? out[out.length - 1][0] - out[0][0] : 0;
-  if (Math.abs(span) < 180) return out;
-  const pole = out.reduce((sum, [, lat]) => sum + lat, 0) > 0 ? 90 : -90;
-  return [...out, [out[out.length - 1][0], pole], [out[0][0], pole]];
-}
-
-function fillCollection(context: CanvasRenderingContext2D, collection: Collection, fill: (properties: Record<string, unknown>) => string | null, stroke: string | null): void {
-  for (const feature of collection.features) {
-    for (const polygon of polygons(feature.geometry)) {
-      for (const offset of [-360, 0, 360]) {
-        const trace = (closed: boolean) => {
-          context.beginPath();
-          for (const ring of polygon) {
-            const points = unwrapped(ring);
-            (closed ? points : points.slice(0, ring.length)).forEach(([lon, lat], i) => {
-              const [x, y] = [((lon + offset + 180) / 360) * WIDTH, ((90 - lat) / 180) * HEIGHT];
-              if (i) context.lineTo(x, y);
-              else context.moveTo(x, y);
-            });
-            if (closed || points.length === ring.length) context.closePath();
-          }
-        };
-        const colour = fill(feature.properties ?? {});
-        if (colour) {
-          trace(true);
-          context.fillStyle = colour;
-          context.fill("evenodd");
-        }
-        if (stroke) {
-          trace(false);
-          context.strokeStyle = stroke;
-          context.lineWidth = 1.5;
-          context.stroke();
-        }
-      }
-    }
-  }
-}
-
-function paint(context: CanvasRenderingContext2D, plates: Collection, continents: Collection, label: string): void {
-  context.fillStyle = css("--m-hydrosphere", "#4a78a8");
-  context.fillRect(0, 0, WIDTH, HEIGHT);
-  fillCollection(context, continents, () => css("--m-foundation", "#c9b68a"), null);
-  fillCollection(
-    context,
-    plates,
-    (properties) => (typeof properties["PLATEID1"] === "number" ? `hsla(${((properties["PLATEID1"] as number) * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : null),
-    css("--m-tectonics", "#c0392b"),
-  );
-  context.font = "500 28px 'IBM Plex Mono', monospace";
-  context.fillStyle = "rgba(0, 0, 0, 0.55)";
-  context.fillRect(16, HEIGHT - 60, context.measureText(label).width + 28, 44);
-  context.fillStyle = "#ffffff";
-  context.fillText(label, 30, HEIGHT - 28);
 }
 
 export function videoLabel(body: string, years: number): string {
   return `${body} · ${formatNumber(years / 1e9, 5)} Ga`;
 }
 
-export async function recordWebm(project: string, body: string, frames: VideoFrame[], merged: boolean, progress: (done: number, total: number) => void): Promise<Blob> {
+export async function renderForVideo(body: string, frames: VideoFrame[], options: VideoOptions, progress: (stage: string) => void): Promise<void> {
+  const ages = frames.map((f) => f.age).filter((age) => age > 0);
+  if (!ages.length || !(options.topography || options.climate)) return;
+  const step = options.climate ? "climate" : "terrain";
+  const [first, last] = [Math.max(...ages), Math.min(...ages)];
+  await startRender(body, step, first, last, ages.length);
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, RENDER_POLL_MS));
+    const render = await readRender();
+    if (!render || render.state === "done") return;
+    if (render.state !== "running") throw new Error(`the ${step} render ${render.state}${render.error ? `: ${render.error}` : ""}`);
+    progress(render.total ? `rendering ${step} ${render.done}/${render.total}` : `rendering ${step}…`);
+  }
+}
+
+export async function recordVideo(project: string, body: string, frames: VideoFrame[], options: VideoOptions, progress: (stage: string) => void): Promise<Blob> {
   if (!frames.length) throw new Error(`${body} has no reconstruction to record`);
+  const [terrainAt, climateAt] = await Promise.all([readRendered(body, "terrain"), readRendered(body, "climate")]).then((lists) => lists.map((list) => new Set([0, ...list])));
+  const aspect = options.area?.aspect ?? 2;
+  const even = (value: number) => 2 * Math.round(value / 2);
+  const [width, height] = aspect >= 1 ? [even(options.longEdge), even(options.longEdge / aspect)] : [even(options.longEdge * aspect), even(options.longEdge)];
+  const ratio = devicePixelRatio;
+  const host = document.createElement("div");
+  Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", width: `${width / ratio}px`, height: `${height / ratio}px` });
+  document.body.append(host);
+  let failure: Error | null = null;
+  const editor = new MapEditor(host, { failed: (error) => (failure ??= error), cursor: () => undefined, recentred: () => undefined });
+  const shots: Blob[] = [];
+  try {
+    for (const [i, frame] of frames.entries()) {
+      const info = await describeProject(project, null, frame.age || null);
+      const found = info.bodies.find((b) => b.id === body);
+      if (!found) throw new Error(`${body} is not mapped`);
+      if (i === 0) {
+        editor.show(info, found, options.area?.view ?? "equirectangular", options.area?.centre);
+        editor.setOcean(Boolean(found.ocean) && found.view.ocean !== false);
+        editor.frameTo(options.area?.extent ?? WHOLE_GLOBE);
+      } else editor.refresh(info, found);
+      const url = (layer: "plates" | "continents") => frameUrl(project, body, frame.phase, frame.time, layer, 0, options.merged && layer === "continents");
+      editor.setFrame({ plates: options.plates ? url("plates") : null, continents: options.continents ? url("continents") : null, merged: options.merged });
+      editor.setBasemap(options.topography && terrainAt.has(frame.age) ? "dem" : null, 1);
+      editor.setOverlay(options.climate && climateAt.has(frame.age) ? "koppen" : null);
+      await editor.settled();
+      if (failure) throw failure;
+      const picture = editor.composite(ratio);
+      if (!picture) throw new Error("the map has no size");
+      label(picture, videoLabel(body, frame.years));
+      shots.push(await new Promise<Blob>((resolve, reject) => picture.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("a frame could not be encoded"))), "image/webp", 0.95)));
+      progress(`drawing ${i + 1}/${frames.length}`);
+    }
+  } finally {
+    editor.dispose();
+    host.remove();
+  }
+  return encode(shots, width, height, progress);
+}
+
+function label(canvas: HTMLCanvasElement, text: string): void {
+  const context = canvas.getContext("2d")!;
+  const size = Math.max(14, Math.round(canvas.height / 34));
+  context.font = `500 ${size}px 'IBM Plex Mono', monospace`;
+  context.fillStyle = "rgba(0, 0, 0, 0.55)";
+  context.fillRect(size * 0.6, canvas.height - size * 2.2, context.measureText(text).width + size, size * 1.6);
+  context.fillStyle = "#ffffff";
+  context.fillText(text, size * 1.1, canvas.height - size);
+}
+
+async function encode(shots: Blob[], width: number, height: number, progress: (stage: string) => void): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [WIDTH, HEIGHT];
+  [canvas.width, canvas.height] = [width, height];
   const context = canvas.getContext("2d")!;
   const stream = canvas.captureStream(0);
   const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
@@ -124,19 +118,17 @@ export async function recordWebm(project: string, body: string, frames: VideoFra
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
-  const load = (frame: VideoFrame, layer: "plates" | "continents") => request<Collection>(frameUrl(project, body, frame.phase, frame.time, layer, 0, merged && layer === "continents")).then(
-      ({ body }) => body,
-      (): Collection => ({ features: [] }),
-    );
-  const loaded = frames.map((frame) => Promise.all([load(frame, "plates"), load(frame, "continents")]));
-  paint(context, { features: [] }, { features: [] }, videoLabel(body, frames[0].years));
+  let next = createImageBitmap(shots[0]);
+  context.drawImage(await next, 0, 0);
   recorder.start();
   try {
-    for (const [i, frame] of frames.entries()) {
-      const [plates, continents] = await loaded[i];
-      paint(context, plates, continents, videoLabel(body, frame.years));
+    for (let i = 0; i < shots.length; i++) {
+      const bitmap = await next;
+      if (i + 1 < shots.length) next = createImageBitmap(shots[i + 1]);
+      context.drawImage(bitmap, 0, 0);
+      bitmap.close();
       track.requestFrame();
-      progress(i + 1, frames.length);
+      progress(`recording ${i + 1}/${shots.length}`);
       await new Promise((resolve) => setTimeout(resolve, FRAME_MS));
     }
   } finally {

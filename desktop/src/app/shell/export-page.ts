@@ -3,7 +3,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { formatSnapshotId } from "@src/lib/format";
 import { COLUMNS, buildRows, download, matrixCsv, matrixYaml } from "../lenses/matrix-rows";
 import { describeProject, listProjects, readSnapshots, type Snapshots } from "../map/api";
-import { mp4Offered, recordWebm, toMp4, videoFrames } from "../map/video";
+import { mp4Offered, recordVideo, renderForVideo, toMp4, videoFrames } from "../map/video";
 import { downloadBlob } from "@src/lib/graphic";
 import { EXPORT_HELP, EXPORT_TABS, type ExportKind } from "../phi/export-tabs";
 import { nameOf, stellarObjects } from "../sigma/model";
@@ -64,6 +64,28 @@ const TABLE_HELP = {
               <sh-info [text]="videoHelp()" docs="user-interface/export" />
               <button class="sh-cell go" aria-label="Export Video" [attr.aria-disabled]="!!recording()" [shTip]="recording() ?? 'Record the reconstruction of ' + (body() ?? '')" [innerHTML]="icon" (click)="recording() || saveVideo()"></button>
             </div>
+            <div class="video-options" [inert]="!!recording()">
+              <span class="sh-micro">Area</span>
+              <div class="sh-grid kinds" role="group" aria-label="Video area">
+                <button class="sh-cell" [attr.aria-pressed]="!videoMapArea()" (click)="videoMapArea.set(false)"><span class="sh-micro">default projection (global equirectangular)</span></button>
+                <button class="sh-cell" [attr.aria-pressed]="videoMapArea()" [attr.aria-disabled]="!sheets.mapArea()" [shTip]="sheets.mapArea() ? 'What the map in φ shows now' : 'Open the export from φ to record its map area'" (click)="sheets.mapArea() && videoMapArea.set(true)"><span class="sh-micro">map area</span></button>
+              </div>
+              <span class="sh-micro">Long edge · px</span>
+              <input class="sh-pill number" type="text" inputmode="numeric" [value]="videoLongEdge()" (change)="setLongEdge($event.target)" />
+              <span class="sh-micro">Show</span>
+              <div class="sh-grid multi kinds" role="group" aria-label="Video layers">
+                @for (shown of VIDEO_LAYERS; track shown.key) {
+                  <button class="sh-cell" [attr.aria-pressed]="videoShow()[shown.key]" (click)="toggleShown(shown.key)"><span class="sh-micro">{{ shown.label }}</span></button>
+                }
+              </div>
+              @if (videoShow().topography || videoShow().climate) {
+                <span class="sh-micro">Source</span>
+                <div class="sh-grid kinds" role="group" aria-label="Topography and climate source">
+                  <button class="sh-cell" [attr.aria-pressed]="!videoRenders()" [shTip]="'The timeline renders already made; other frames show plates only'" (click)="videoRenders.set(false)"><span class="sh-micro">rendered frames</span></button>
+                  <button class="sh-cell" [attr.aria-pressed]="videoRenders()" [shTip]="'Renders every frame of the video first, at the preview resolution in Settings'" (click)="videoRenders.set(true)"><span class="sh-micro">render during export</span></button>
+                </div>
+              }
+            </div>
             @if (recording(); as r) { <p class="sh-micro progress">{{ r }}</p> }
           } @else {
             <p class="hint">Maps need a project: save the world in a folder first.</p>
@@ -112,6 +134,9 @@ const TABLE_HELP = {
     .kinds .sh-cell { padding: 0 8px; height: 26px; }
     .kinds .sh-cell[aria-disabled="true"] { opacity: 0.4; cursor: default; }
     .progress { color: var(--ink-dim); margin: 2px 0 0 30px; }
+    .video-options { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin: 4px 0 0 30px; }
+    .video-options .kinds { grid-column: 2; justify-self: start; flex-wrap: wrap; }
+    .video-options .number { width: 8ch; justify-self: start; }
     .format .name { grid-column: 2; }
     .format:not(:has(.glyph)) .name { grid-column: 1 / 3; }
     .glyph ::ng-deep svg, .go ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -157,7 +182,17 @@ export class ExportPage {
   protected readonly videoFormat = signal<"webm" | "mp4">("webm");
   protected readonly mp4 = signal(false);
   protected readonly recording = signal<string | null>(null);
-  protected readonly videoHelp = computed(() => `${this.body() ?? "The body"}'s reconstruction from its starting plates to its newest snapshot, one frame per step at 4 a second, 1920 × 960, equirectangular: plates, their continents (merged when Merge continents is on in φ) and the star's age.`);
+  protected readonly VIDEO_LAYERS = [
+    { key: "plates", label: "plate boundaries" },
+    { key: "continents", label: "continents" },
+    { key: "topography", label: "topography" },
+    { key: "climate", label: "climate" },
+  ] as const;
+  protected readonly videoMapArea = signal(false);
+  protected readonly videoLongEdge = signal(1920);
+  protected readonly videoShow = signal({ plates: true, continents: true, topography: false, climate: false });
+  protected readonly videoRenders = signal(false);
+  protected readonly videoHelp = computed(() => `${this.body() ?? "The body"}'s reconstruction from its starting plates to its newest snapshot, one frame per step at 4 a second, drawn like φ's map: the whole planet in equirectangular or the area φ's map shows now, with the layers chosen under it and the star's age. Topography is the relief and climate the Köppen classes, from the timeline renders at each frame's moment and the build at the present; a frame without one shows plates only.`);
   private pending: { kind: ExportKind; body: string; before: number | null } | null = null;
 
   protected readonly bodyOptions = computed(() =>
@@ -241,6 +276,17 @@ export class ExportPage {
     });
   }
 
+  protected setLongEdge(target: EventTarget | null): void {
+    const input = target as HTMLInputElement;
+    const value = Math.round(Number(input.value));
+    if (Number.isFinite(value) && value >= 256 && value <= 7680) this.videoLongEdge.set(value);
+    else input.value = String(this.videoLongEdge());
+  }
+
+  protected toggleShown(key: "plates" | "continents" | "topography" | "climate"): void {
+    this.videoShow.update((shown) => ({ ...shown, [key]: !shown[key] }));
+  }
+
   protected async saveVideo(): Promise<void> {
     const [project, body, format] = [this.projectName(), this.body(), this.videoFormat()];
     if (!project || !body) return;
@@ -248,7 +294,12 @@ export class ExportPage {
     try {
       const [frames, info] = await Promise.all([videoFrames(project, body), describeProject(project)]);
       const merged = info.bodies.find((b) => b.id === body)?.view.merged ?? false;
-      const webm = await recordWebm(project, body, frames, merged, (done, total) => this.recording.set(`recording ${done}/${total}`));
+      const area = this.videoMapArea() ? (this.sheets.mapArea()?.() ?? null) : null;
+      if (this.videoMapArea() && !area) throw new Error("φ's map is not open");
+      const options = { area, longEdge: this.videoLongEdge(), merged, ...this.videoShow() };
+      const progress = (stage: string) => this.recording.set(stage);
+      if (this.videoRenders()) await renderForVideo(body, frames, options, progress);
+      const webm = await recordVideo(project, body, frames, options, progress);
       if (format === "mp4") this.recording.set("converting to MP4…");
       const video = format === "mp4" ? await toMp4(webm) : webm;
       const name = `${this.world.draft()?.world.name || "world"}-${body}-reconstruction.${format}`.replace(/[^\w.-]+/g, "_");

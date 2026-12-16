@@ -22,7 +22,7 @@ import { drawingStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStro
 export const VIEWS = ["equirectangular", "north-polar", "south-polar", "globe"] as const;
 export type ViewName = (typeof VIEWS)[number];
 
-const WHOLE_GLOBE = [-180, -90, 180, 90];
+export const WHOLE_GLOBE = [-180, -90, 180, 90];
 
 export interface EditorEvents {
   failed(error: Error): void;
@@ -31,6 +31,14 @@ export interface EditorEvents {
 }
 
 const PREVIEW_OPACITY = 0.6;
+const OVERLAY_OPACITY = 0.65;
+
+export interface MapArea {
+  view: ViewName;
+  centre: [number, number];
+  extent: number[];
+  aspect: number;
+}
 
 function codesFor(body: BodyInfo, centre: [number, number] = [0, 0]): Record<ViewName | "geographic" | "raster", string> {
   const base = `shamash:${body.id}`;
@@ -105,6 +113,7 @@ export class MapEditor {
   private readonly pointers = new Set<number>();
   private basemap: ImageLayer<ImageSource> | null = null;
   private basemapName: string | null = null;
+  private overlay: ImageLayer<ImageSource> | null = null;
   private ocean: ImageLayer<ImageSource> | null = null;
   private oceanShown = false;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
@@ -227,26 +236,53 @@ export class MapEditor {
     }
   }
 
-  setBasemap(name: string | null): void {
+  setBasemap(name: string | null, opacity?: number): void {
     if (this.basemap) this.map.removeLayer(this.basemap);
     this.basemap = null;
     this.basemapName = name;
     if (!name || !this.project || !this.body) return;
-    const url = this.layerUrl("raster", name);
-    this.basemap = new ImageLayer({
+    this.basemap = this.rasterLayer(name, 0, opacity ?? (this.isPreview(name) ? PREVIEW_OPACITY : 1));
+    this.map.addLayer(this.basemap);
+  }
+
+  setOverlay(name: string | null): void {
+    if (this.overlay) this.map.removeLayer(this.overlay);
+    this.overlay = name && this.project && this.body ? this.rasterLayer(name, 1, OVERLAY_OPACITY) : null;
+    if (this.overlay) this.map.addLayer(this.overlay);
+  }
+
+  frameTo(extent: number[]): void {
+    this.keepFitted = false;
+    this.map.getView().fit(extent, { padding: [0, 0, 0, 0] });
+  }
+
+  area(): MapArea | null {
+    const size = this.map.getSize();
+    return size ? { view: this.view, centre: this.globeCentre, extent: this.map.getView().calculateExtent(size), aspect: size[0] / size[1] } : null;
+  }
+
+  settled(): Promise<void> {
+    return new Promise((resolve) => {
+      this.map.once("rendercomplete", () => resolve());
+      this.map.render();
+    });
+  }
+
+  private rasterLayer(name: string, zIndex: number, opacity: number): ImageLayer<ImageSource> {
+    const [url, body] = [this.layerUrl("raster", name), this.body!];
+    return new ImageLayer({
       source:
         this.view === "globe"
-          ? globeRaster(url, this.body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode())
+          ? globeRaster(url, body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode())
           : new ImageStatic({
               url,
-              projection: this.view === "equirectangular" ? this.geographic() : codesFor(this.body).raster,
+              projection: this.view === "equirectangular" ? this.geographic() : codesFor(body).raster,
               imageExtent: WHOLE_GLOBE,
               interpolate: true,
             }),
-      zIndex: 0,
-      opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
+      zIndex,
+      opacity,
     });
-    this.map.addLayer(this.basemap);
   }
 
   private layerUrl(kind: "raster" | "vector", name: string): string {
@@ -298,11 +334,12 @@ export class MapEditor {
     this.map.addLayer(layer);
   }
 
-  setFrame(urls: { plates: string; continents: string; merged: boolean } | null): void {
+  setFrame(urls: { plates: string | null; continents: string | null; merged: boolean } | null): void {
     this.frame.forEach((layer) => this.map.removeLayer(layer));
     this.frame = [];
     if (!urls) return;
     for (const [url, colour] of [[urls.continents, "foundation"], [urls.plates, "tectonics"]] as const) {
+      if (!url) continue;
       const layer = new VectorLayer({
         source: new VectorSource({ url, format: new GeoJSON({ dataProjection: this.geographic() }), wrapX: this.view === "equirectangular" }),
         style: frameStyle(() => this.tokens, colour, urls.merged && colour === "foundation"),

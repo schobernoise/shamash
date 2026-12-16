@@ -897,6 +897,14 @@ def _validate_config(payload: Dict[str, Any]) -> Dict[str, float]:
         if not math.isfinite(value):
             problems.append(f"'{name}': must be finite")
             continue
+        choices = sh.utils.field_choices(fields[name])
+        if choices:
+            allowed = [choice for choice, _ in choices]
+            if value not in allowed:
+                problems.append(f"'{name}': must be one of {', '.join(map(str, allowed))}")
+                continue
+            clean[name] = allowed[allowed.index(value)]
+            continue
         if name in _INT_FIELDS:
             if value != int(value) or value < 1:
                 problems.append(f"'{name}': must be a positive integer")

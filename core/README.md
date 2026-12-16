@@ -157,6 +157,18 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.14.0
+
+- [x] Snapshots are moments: phases are spans of motion, a snapshot is a
+  mark at any whole Myr (`map snapshot`), the present moves with
+  `map extend`
+- [x] A drawing as the end of a new snapshot (`map import --duration`);
+  motion for still plates (`--give-motion`)
+- [x] Previews at a moment between snapshots, kept in the project's
+  preview cache; one preview resolution (`preview_resolution`)
+- [x] Every property names its doc page; unique page names
+- [x] Needs naturedynamics 1.10 and shamash-orogen 0.10.0
+
 ### 2026.13.0
 
 - [x] Drawings read in longitude/latitude only and checked; Map Import of

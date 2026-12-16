@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import dataclasses
 import math
 
+import numpy
+from naturedynamics import constants as nd_constants
 from naturedynamics.astrophysics import insolation, orbital, photometry
+from naturedynamics.geophysics import energy_balance
+from naturedynamics.thermodynamics import laws
 
 import shamash as sh
 
@@ -55,4 +60,53 @@ def plant_colour(biosphere_id: str) -> dict:
     }
 
 
-LENSES = {"seasons": ("Planet", seasons), "plant-colour": ("Biosphere", plant_colour)}
+def climate(body_id: str) -> dict:
+    body = sh.god.summons(body_id)
+    atmosphere = sh.god.summons_companion(body_id, sh.models.Atmosphere)
+    tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
+    year = seasons(body_id)
+    centres = numpy.degrees(numpy.arcsin(energy_balance.band_centres()))
+    table = [numpy.interp(centres, year["latitudes"], row) for row in year["insolation"]]
+    land_fraction = (
+        tectonics.continental_fraction
+        if tectonics
+        else next(f.default for f in dataclasses.fields(sh.models.Tectonics) if f.name == "continental_fraction")
+    )
+    ocean = atmosphere is not None and sh.services.cartography.boiled_off(body_id) is None
+    diffusion, land_capacity = 0.0, 0.0
+    if atmosphere is not None:
+        molar_mass = atmosphere.atm_molar_mass
+        gamma = nd_constants.ADIABATIC_INDEX_DIATOMIC
+        heat_capacity = gamma / (gamma - 1) * laws.specific_gas_constant(molar_mass)
+        pressure = atmosphere.atmospheric_pressure
+        diffusion = energy_balance.zonal_diffusion(pressure, heat_capacity, molar_mass, 2 * math.pi / body.rotation_period)
+        land_capacity = energy_balance.land_heat_capacity(pressure, heat_capacity, body.surface_gravity)
+    result = energy_balance.seasonal_energy_balance(
+        table,
+        body.greenhouse_effect,
+        body.albedo_bond,
+        land_fraction,
+        ocean,
+        diffusion,
+        land_capacity,
+        sh.god.summons(body.parent_orbit).orbital_period,
+    )
+    zero = sh.utils.units.convert(0.0, sh.utils.units.TemperatureUnit.C, sh.utils.units.TemperatureUnit.K)
+    months = energy_balance.monthly(result["temperature"]) - zero
+    annual = result["temperature"].mean(axis=0) - zero
+    return {
+        "latitudes": centres.tolist(),
+        "annual": annual.tolist(),
+        "warmest": months.max(axis=0).tolist(),
+        "coldest": months.min(axis=0).tolist(),
+        "ice": result["ice"].tolist(),
+        "global_mean": float(annual.mean()),
+        "land_fraction": 1.0 if not ocean else land_fraction,
+        "ocean": ocean,
+        "open_albedo": result["open_albedo"],
+        "converged": bool(result["converged"]),
+        "tilt": year["tilt"],
+    }
+
+
+LENSES = {"seasons": ("Planet", seasons), "plant-colour": ("Biosphere", plant_colour), "climate": ("Planet", climate)}

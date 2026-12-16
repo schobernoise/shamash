@@ -18,6 +18,20 @@ export interface PlantColour {
   leaf_reflectance: number[];
 }
 
+export interface Climate {
+  latitudes: number[];
+  annual: number[];
+  warmest: number[];
+  coldest: number[];
+  ice: number[];
+  global_mean: number;
+  land_fraction: number;
+  ocean: boolean;
+  open_albedo: number;
+  converged: boolean;
+  tilt: number | null;
+}
+
 export function lensData<T>(lens: string, entityId: Signal<string | null>) {
   const world = inject(WorldState);
   const data = resource({

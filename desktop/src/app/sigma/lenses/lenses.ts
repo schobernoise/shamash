@@ -18,6 +18,13 @@ const BERGER_1978: Source = {
   link: "https://doi.org/10.1175/1520-0469(1978)035%3C2362:LTVODI%3E2.0.CO;2",
 };
 
+const NORTH_COAKLEY_1979: Source = {
+  authors: "North & Coakley",
+  year: 1979,
+  title: "Differences between seasonal and mean annual energy balance model calculations of climate and climate sensitivity",
+  link: "https://doi.org/10.1175/1520-0469(1979)036%3C1189:DAOSCM%3E2.0.CO;2",
+};
+
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
@@ -51,10 +58,25 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
       sources: [BERGER_1978],
     },
   ];
+  const star = entities.find((e) => e.type === "Star" && e.id === body["parent_star"]);
+  const climate: [Entity | undefined, string[], string[]][] = [
+    [body, ["albedo_bond"], ["surface_temperature", "greenhouse_effect", "habitable_zone_orbit"]],
+    [star, ["mass", "current_age"], ["habitable_zone"]],
+    [companion("Atmosphere"), ["atmospheric_pressure", "atm_composition"], ["infrared_optical_depth"]],
+    [orbit, ["semi_major_axis", "eccentricity"], []],
+  ];
+  const climatePresent = climate.filter((entry): entry is [Entity, string[], string[]] => entry[0] !== undefined);
+  lenses.push({
+    key: "climate",
+    name: "Climate",
+    glyph: "climate",
+    entities: climatePresent.map(([entity]) => entity),
+    fields: { inputs: climatePresent.map(([, inputs]) => inputs), outputs: climatePresent.map(([, , outputs]) => outputs) },
+    sources: [NORTH_COAKLEY_1979],
+  });
   const biosphere = companion("Biosphere");
   if (biosphere) {
     const atmosphere = companion("Atmosphere");
-    const star = entities.find((e) => e.type === "Star" && e.id === body["parent_star"]);
     const shown: [Entity | undefined, string[], string[]][] = [
       [biosphere, ["photosynthesis_type"], ["plant_color", "photon_flux_peak", "pigment_absorption_peak", "red_edge_wavelength", "photon_availability"]],
       [star, ["mass", "current_age"], []],

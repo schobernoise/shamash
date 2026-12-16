@@ -7,6 +7,7 @@ _SERVICE = "shamash.services.lenses.service"
 
 _EXPORTS = {
     "LENSES": _SERVICE,
+    "climate": _SERVICE,
     "plant_colour": _SERVICE,
     "seasons": _SERVICE,
 }
@@ -25,6 +26,6 @@ def __dir__() -> list[str]:
 
 
 if TYPE_CHECKING:
-    from shamash.services.lenses.service import LENSES, plant_colour, seasons
+    from shamash.services.lenses.service import LENSES, climate, plant_colour, seasons
 
 __all__ = sorted(_EXPORTS)

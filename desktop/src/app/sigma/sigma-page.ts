@@ -23,6 +23,9 @@ import { HrDiagram } from "./hr-diagram";
 import { lensesOf } from "./lenses/lenses";
 import { PlantColourFigure } from "./lenses/plant-colour";
 import { SeasonsFigure } from "./lenses/seasons";
+import { ClimateFigure } from "./lenses/climate";
+import { AtmosphereSliders } from "./widgets/atmosphere-sliders";
+import { OrbitZone } from "./widgets/orbit-zone";
 import { TidesFigure } from "./lenses/tides";
 import { StarGlyph } from "./widgets/star-glyph";
 import { Cards } from "./cards";
@@ -43,7 +46,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
 
 @Component({
   selector: "sh-sigma",
-  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
+  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -97,6 +100,8 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
             <sh-hr-diagram class="hr" [mass]="starMass()" (massChange)="setStarMass($event)" />
           } @else if (lens()?.key === "seasons") {
             <sh-seasons-figure [planet]="o.entity" />
+          } @else if (lens()?.key === "climate") {
+            <sh-climate-figure [planet]="o.entity" />
           } @else if (lens()?.key === "plant-colour") {
             <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
           } @else if (lens()?.key === "tides") {
@@ -162,8 +167,12 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
               <h2>Descriptive</h2>
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
-                @if (lens()?.key === "plant-colour" && group.type === "Star") {
+                @if (widgetOf(group.type) === "star") {
                   <section class="sh-card"><sh-star-glyph [starId]="group.id" /></section>
+                } @else if (widgetOf(group.type) === "atmosphere") {
+                  <section class="sh-card"><span class="title sh-micro">Pressure and greenhouse gases</span><sh-atmosphere-sliders [atmosphereId]="group.id" /></section>
+                } @else if (widgetOf(group.type) === "orbit" && lensStar(); as starId) {
+                  <section class="sh-card"><span class="title sh-micro">Orbit</span><sh-orbit-zone [orbitId]="group.id" [starId]="starId" /></section>
                 } @else {
                   <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" />
                 }
@@ -294,6 +303,13 @@ export class SigmaPage {
     const tip = `Distance from the ${{ star: "galaxy's centre", planet: "star", moon: "planet", belt: "star" }[this.object()!.kind]}`;
     return value === undefined ? { shown: "—", unit: "", tip } : { shown: formatNumber(value, 4), unit: unitOf(distance), tip };
   });
+  protected widgetOf(type: string): string | null {
+    const key = this.lens()?.key;
+    if (type === "Star" && (key === "plant-colour" || key === "climate")) return "star";
+    if (key !== "climate") return null;
+    return { Atmosphere: "atmosphere", Orbit: "orbit" }[type] ?? null;
+  }
+  protected readonly lensStar = computed(() => this.lens()?.entities.find((e) => e.type === "Star")?.id ?? null);
   protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
 
   protected railReleased(event: PointerEvent, body: string): void {

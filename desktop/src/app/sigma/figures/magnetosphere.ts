@@ -42,9 +42,11 @@ function rangeOf(entity: Entity, name: string): number[] {
         <path [attr.d]="f.pause" class="ln15 bleed" />
         @for (d of f.lines; track $index) { <path class="bleed" [attr.d]="d" fill="none" stroke="var(--m-magnetosphere)" stroke-width="1.2" /> }
       }
-      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="paper" />
-      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="ln15" />
-      <path [attr.d]="f.night" class="inkfill" opacity="0.8" />
+      <g class="day">
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="paper" />
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="f.pr" class="ln15" />
+        <path [attr.d]="f.night" class="inkfill" opacity="0.8" />
+      </g>
       @for (mark of f.ovals; track $index) { <path [attr.d]="mark" class="acc" stroke-width="3" /> }
       <path class="ln dash" [attr.d]="f.axis" />
       <g shCrosshair [x]="f.axisTop[0]" [y]="f.axisTop[1]" (pointerdown)="fig.grab($event, 'offset')" />

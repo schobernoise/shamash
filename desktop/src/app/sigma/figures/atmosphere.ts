@@ -53,9 +53,11 @@ function valuesOf(entity: Entity, name: string): number[] {
         <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="layer.r" class="faint dash" />
         <text [attr.x]="CX" [attr.y]="CY - layer.r - 4" text-anchor="middle" style="font-size: calc(8px * var(--k, 1))">{{ layer.name }} · {{ fmt(layer.km, 2) }} km</text>
       }
-      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="paper" />
-      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" fill="url(#stip)" opacity="0.25" />
-      <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="ln15" />
+      <g class="day">
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="paper" />
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" fill="url(#stip)" opacity="0.25" />
+        <circle [attr.cx]="CX" [attr.cy]="CY" [attr.r]="R0" class="ln15" />
+      </g>
       @for (s of f.segments; track s.name) {
         <path [attr.d]="s.d" [attr.fill]="s.fill" opacity="0.85" />
         <path [attr.d]="s.d" fill="url(#hatch)" class="ln" opacity="0.5" />
@@ -65,9 +67,11 @@ function valuesOf(entity: Entity, name: string): number[] {
       @for (s of f.segments; track s.name) {
         @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
       }
-      <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: calc(30px * var(--k, 1)); font-weight: 300">{{ fmt(f.pressure) }}</text>
-      <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
-      @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
+      <g class="day">
+        <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: calc(30px * var(--k, 1)); font-weight: 300">{{ fmt(f.pressure) }}</text>
+        <text [attr.x]="CX" [attr.y]="CY + 18" text-anchor="middle">{{ f.unit }} at the surface</text>
+        @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
+      </g>
       @if (f.pressure !== null) {
         <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure')" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>

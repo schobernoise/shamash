@@ -29,14 +29,16 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
     @let f = figure();
     <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Tectonics drawing" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
-      <path [attr.d]="f.mantle" class="paper" />
-      <path [attr.d]="f.mantle" fill="url(#xhatch)" opacity="0.4" />
-      <path [attr.d]="f.rim" class="ln15" />
-      @if (f.core) { <path [attr.d]="f.core" fill="var(--m-foundation)" class="ln" /> }
-      @for (cell of f.cells; track $index) {
-        <ellipse [attr.cx]="cell.cx" [attr.cy]="cell.cy" [attr.rx]="cell.rx" [attr.ry]="cell.ry" [attr.transform]="cell.rotate" class="ln" [attr.stroke-dasharray]="cell.dash" />
-        <path class="accfill" [attr.d]="cell.arrow" [attr.transform]="cell.arrowRotate" />
-      }
+      <g class="day">
+        <path [attr.d]="f.mantle" class="paper" />
+        <path [attr.d]="f.mantle" fill="url(#xhatch)" opacity="0.4" />
+        <path [attr.d]="f.rim" class="ln15" />
+        @if (f.core) { <path [attr.d]="f.core" fill="var(--m-foundation)" class="ln" /> }
+        @for (cell of f.cells; track $index) {
+          <ellipse [attr.cx]="cell.cx" [attr.cy]="cell.cy" [attr.rx]="cell.rx" [attr.ry]="cell.ry" [attr.transform]="cell.rotate" class="ln" [attr.stroke-dasharray]="cell.dash" />
+          <path class="accfill" [attr.d]="cell.arrow" [attr.transform]="cell.arrowRotate" />
+        }
+      </g>
       <path [attr.d]="f.continents" stroke="var(--m-tectonics)" stroke-width="9" fill="none" stroke-linecap="butt" />
       <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="f.handleAngle" (pointerdown)="fig.grab($event, 'continents')" />
       @for (w of f.wedges; track w.field) {

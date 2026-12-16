@@ -56,15 +56,17 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path [attr.d]="loop.d" fill="none" [attr.stroke]="s.colour" [attr.stroke-width]="loop.width" stroke-linecap="round" opacity="0.85" />
           <path class="ln" [attr.d]="loop.d" />
         }
-        <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" [attr.fill]="s.colour" />
-        <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" fill="url(#stip)" opacity="0.22" />
-        <path [attr.d]="s.cut" class="paper" />
-        <path [attr.d]="s.cut" fill="url(#xhatch)" class="ln" />
-        <path [attr.d]="s.core" [attr.fill]="s.colour" class="ln" />
-        <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" class="ln15" />
-        <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
-        <path class="ln" [attr.d]="s.radiusLine" />
-        <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> {{ fmt(s.radius) }} R☉</text>
+        <g class="day">
+          <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" [attr.fill]="s.colour" />
+          <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" fill="url(#stip)" opacity="0.22" />
+          <path [attr.d]="s.cut" class="paper" />
+          <path [attr.d]="s.cut" fill="url(#xhatch)" class="ln" />
+          <path [attr.d]="s.core" [attr.fill]="s.colour" class="ln" />
+          <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.r" class="ln15" />
+          <circle [attr.cx]="S.cx" [attr.cy]="S.cy" [attr.r]="s.coreR" class="ln dash" />
+          <path class="ln" [attr.d]="s.radiusLine" />
+          <text class="note" text-anchor="middle" [attr.transform]="s.radiusLabel"><tspan class="name">radius</tspan> {{ fmt(s.radius) }} R☉</text>
+        </g>
         <path class="ln" [attr.d]="s.lumArc" />
         @for (tick of s.lumTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <path class="acc" [attr.d]="s.lumValue" />
@@ -94,16 +96,18 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <mask id="shade"><rect width="640" height="640" fill="white" /><circle [attr.cx]="B.cx - b.r * 0.32" [attr.cy]="B.cy - b.r * 0.3" [attr.r]="b.r * 1.08" fill="black" /></mask>
           <clipPath id="disc"><circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" /></clipPath>
         </defs>
-        <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="paper" />
-        <g clip-path="url(#disc)">
-          <rect width="640" height="640" fill="url(#stip)" mask="url(#shade)" opacity="0.75" />
-          <path [attr.d]="b.cap" fill="url(#hatch)" [attr.opacity]="b.capOpacity" />
-          <ellipse [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.rx]="b.r" [attr.ry]="b.r * 0.2" class="dim" [attr.transform]="'rotate(' + b.tilt + ' ' + B.cx + ' ' + B.cy + ')'" />
+        <g class="day">
+          <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="paper" />
+          <g clip-path="url(#disc)">
+            <rect width="640" height="640" fill="url(#stip)" mask="url(#shade)" opacity="0.75" />
+            <path [attr.d]="b.cap" fill="url(#hatch)" [attr.opacity]="b.capOpacity" />
+            <ellipse [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.rx]="b.r" [attr.ry]="b.r * 0.2" class="dim" [attr.transform]="'rotate(' + b.tilt + ' ' + B.cx + ' ' + B.cy + ')'" />
+          </g>
+          <path [attr.d]="b.cut" class="ground" />
+          <path [attr.d]="b.cut" fill="url(#xhatch)" class="ln" />
+          @if (b.core) { <path [attr.d]="b.core" fill="var(--m-foundation)" class="ln" /> }
+          <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="ln15" />
         </g>
-        <path [attr.d]="b.cut" class="ground" />
-        <path [attr.d]="b.cut" fill="url(#xhatch)" class="ln" />
-        @if (b.core) { <path [attr.d]="b.core" fill="var(--m-foundation)" class="ln" /> }
-        <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="ln15" />
         @if (b.cmf !== null) {
           <path class="dim" [attr.d]="b.coreLeader" />
           <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5"><tspan class="name">core</tspan> {{ fmt(b.cmf, 3) }} % of mass</text>
@@ -135,8 +139,10 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         @for (end of b.ends; track $index) { <text class="end" [attr.x]="end.x" [attr.y]="end.y" [attr.text-anchor]="end.anchor">{{ end.text }}</text> }
         @for (other of b.others; track other.id) {
           <g class="clickable" (click)="go.emit(other.id)">
-            <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="paper" [style.fill]="other.sky" />
-            <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="ln" />
+            <g class="day">
+              <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="paper" [style.fill]="other.sky" />
+              <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r" class="ln" />
+            </g>
             <circle [attr.cx]="560" [attr.cy]="other.y" [attr.r]="other.r + 10" class="hit" />
             <text class="note" x="560" [attr.y]="other.y + other.r + 22" text-anchor="middle">{{ other.name }}</text>
           </g>

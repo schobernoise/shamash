@@ -16,7 +16,8 @@ const families = Object.entries(tokens.type.families).map(([name, value]) => dec
 
 const css =
   `:root,\n:root[data-theme="light"] {\n${theme("light")}${families}${flat.map((t) => declare(t.name, t.value)).join("")}  color-scheme: light;\n}\n\n` +
-  `:root[data-theme="dark"] {\n${theme("dark")}  color-scheme: dark;\n}\n`;
+  `:root[data-theme="dark"] {\n${theme("dark")}  color-scheme: dark;\n}\n\n` +
+  `:root[data-theme="dark"] .fig .day {\n${theme("light")}}\n`;
 
 const docsCss =
   `:root {\n${theme("light")}${families}${flat.map((t) => declare(t.name, t.value)).join("")}  color-scheme: light;\n}\n\n` +

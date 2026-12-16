@@ -19,10 +19,12 @@ const fmt = (v: number | null, d = 3) => (v === null ? "—" : formatNumber(v, d
       <defs shFigureDefs></defs>
       <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="ORBIT" class="faint dash" />
       <ellipse [attr.cx]="PX" [attr.cy]="PY" [attr.rx]="PR + v.bulge" [attr.ry]="PR - v.bulge / 3" fill="var(--m-hydrosphere)" opacity="0.35" />
-      <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="PR" class="paper" />
-      <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="PR" class="ln15" />
-      <circle [attr.cx]="PX + ORBIT" [attr.cy]="PY" r="16" class="paper" />
-      <circle [attr.cx]="PX + ORBIT" [attr.cy]="PY" r="16" class="ln15" />
+      <g class="day">
+        <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="PR" class="paper" />
+        <circle [attr.cx]="PX" [attr.cy]="PY" [attr.r]="PR" class="ln15" />
+        <circle [attr.cx]="PX + ORBIT" [attr.cy]="PY" r="16" class="paper" />
+        <circle [attr.cx]="PX + ORBIT" [attr.cy]="PY" r="16" class="ln15" />
+      </g>
       <text class="note" [attr.x]="PX" [attr.y]="PY + PR + 40" text-anchor="middle">{{ v.planet }}</text>
       <text class="note" [attr.x]="PX + ORBIT" [attr.y]="PY + 44" text-anchor="middle">{{ v.moon }}</text>
       <path class="dim" [attr.d]="'M' + (PX + PR + v.bulge) + ' ' + PY + 'L' + (PX + PR + 40) + ' ' + (PY - 120)" />

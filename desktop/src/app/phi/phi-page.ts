@@ -152,6 +152,8 @@ const TIMELINE_ICONS = {
   merge: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5c-1.5-3 1-6.5 4.5-6 1.8.3 2.6 1.6 3.4 2.4 1 .9 3.4.6 4 2.6.8 2.6-1.4 5.7-4.4 5.9-2.4.2-3.3-1.2-4.6-1.7-1.5-.5-2.2-1-2.9-3.2z" /></svg>',
   live: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9c2-3.6 4.6-5.2 7.5-5.2S14.5 5.4 16.5 9c-2 3.6-4.6 5.2-7.5 5.2S3.5 12.6 1.5 9z" /><path d="M7.8 7v4l3.2-2z" /></svg>',
   apply: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 14.5h15M3 12v5M9 12v5M15 12v5" /><path d="M2 6.5h13M12 3.5l3 3-3 3" /></svg>',
+  start: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M10.5 3H6.5v12h4" /></svg>',
+  end: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7.5 3h4v12h-4" /></svg>',
 };
 
 const WELL_ICONS = {
@@ -445,10 +447,14 @@ const WELL_ICONS = {
           <section class="sh-card render">
             <span class="title sh-micro">Render preview<sh-info [text]="RENDER_HELP" docs="concepts/previews" /></span>
             <div class="setting"><span class="sh-micro">Range</span><output class="sh-pill">{{ renderRange().from }} → {{ renderRange().to }} Ma</output></div>
-            <div class="row-buttons">
-              <button class="sh-button" [disabled]="!!rendering()" (click)="setMarker('start')">Set start marker</button>
-              <button class="sh-button" [disabled]="!!rendering()" (click)="setMarker('end')">Set end marker</button>
-              @if (markersSet()) { <button class="sh-button" [disabled]="!!rendering()" (click)="clearMarkers()">Clear markers</button> }
+            <div class="setting"><span class="sh-micro">Markers</span>
+              <div class="marker-cells">
+                <div class="sh-grid markers" role="group" aria-label="Render markers">
+                  <button class="sh-cell" aria-label="Set start marker" shTip="Set start marker" [disabled]="!!rendering()" [innerHTML]="TIMELINE_ICONS.start" (click)="setMarker('start')"></button>
+                  <button class="sh-cell" aria-label="Set end marker" shTip="Set end marker" [disabled]="!!rendering()" [innerHTML]="TIMELINE_ICONS.end" (click)="setMarker('end')"></button>
+                </div>
+                <div class="sh-grid markers"><button class="sh-cell" aria-label="Clear markers" shTip="Clear markers" [disabled]="!!rendering() || !markersSet()" [innerHTML]="WELL_ICONS.bin" (click)="clearMarkers()"></button></div>
+              </div>
             </div>
             <div class="setting"><span class="sh-micro">Frames</span><input class="sh-pill number" type="text" inputmode="numeric" [value]="frameCount()" (change)="setFrames($event.target)" /></div>
             <div class="setting"><span class="sh-micro">Resolution · °<sh-info text="The preview resolution, the same as in Settings: changing it here changes it there." /></span><input class="sh-pill number" type="text" inputmode="decimal" [value]="previewResolution() ?? ''" (change)="setResolution($event.target)" /></div>
@@ -582,6 +588,10 @@ const WELL_ICONS = {
     .render-mark.end { border-left: none; transform: translateX(-100%); }
     .render-mark:focus-visible { border-color: var(--accent-ink); }
     .render .number { width: 7ch; }
+    .marker-cells { display: flex; gap: 8px; }
+    .sh-grid.markers { display: flex; }
+    .markers .sh-cell { min-width: 34px; }
+    .markers ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .render-progress { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .end-mark { position: absolute; top: 14px; transform: translateX(-8px); display: flex; align-items: center; gap: 6px; cursor: ew-resize; touch-action: none; white-space: nowrap; }
     .end-mark .bracket { width: 6px; height: 22px; border: 1.5px solid var(--ink); border-left: none; box-sizing: border-box; }
@@ -851,12 +861,11 @@ export class PhiPage {
   });
   protected readonly renderShown = computed(() => this.previewable() && this.appliedSpan() > 0);
   protected readonly renderMarkers = computed(() => {
-    const { from, to } = this.renderRange();
     const at = (age: number) => (100 * (this.appliedSpan() - age)) / this.timelineSpan();
     return [
-      { which: "start" as const, age: from, at: at(from) },
-      { which: "end" as const, age: to, at: at(to) },
-    ];
+      { which: "start" as const, age: this.renderStart() },
+      { which: "end" as const, age: this.renderEnd() },
+    ].flatMap((marker) => (marker.age === null ? [] : [{ ...marker, age: marker.age, at: at(marker.age) }]));
   });
   protected readonly rendering = signal<Render | null>(null);
   protected readonly renderError = signal<string | null>(null);

@@ -1,5 +1,6 @@
 ---
-draft: true
+draft: false
+ai-written: true
 ---
 
 A timeline render previews the shown layer at many moments at once, so the history can be played as a film before anything is built at full resolution.

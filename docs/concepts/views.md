@@ -5,9 +5,8 @@ cover:
 draft: false
 updated: 2026-12-11T20:00:00
 ---
-## Facts
+The
 
-### What it is
 - The app has two views, switched in the top bar: **Σ** (parameters) and **φ** (maps).
 - The switch's buttons are labelled "Parameters (Σ)" and "Mapping (φ)".
 - Σ edits the world: the stellar objects, their morphological objects and the lenses on them.

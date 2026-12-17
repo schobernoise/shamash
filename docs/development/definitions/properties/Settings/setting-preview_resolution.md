@@ -2,7 +2,7 @@
 tags:
 title: Settings.preview_resolution
 cover:
-draft: true
+draft: false
 updated: 2026-12-16T12:00:00
 ---
 The grid spacing, in degrees, of every preview of Tectonics, Terrain and

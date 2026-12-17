@@ -3,7 +3,7 @@ tags:
 title: Galaxy
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
 ---
 The Galaxy lens shows the galaxy of the active solar system, face on, with every solar system of this world that has a place in it.
 

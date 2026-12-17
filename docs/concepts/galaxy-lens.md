@@ -4,9 +4,13 @@ tags:
 title: System Lenses
 cover:
 draft: false
-updated: 2026-12-07T01:40:17
+updated: 2026-12-17T12:36:00
+ai-written: false
 ---
-## Facts
+
+
+
+![[system-lenses.webp]]
 
 ### What it is
 - System lenses show the whole solar system or its surroundings, not one body.
@@ -20,7 +24,7 @@ updated: 2026-12-07T01:40:17
 ### The four lenses
 - **Stellar neighborhood**: the galaxies around the home galaxy in a box by x, y, z (kpc), each dot sized by stellar mass; one neighbourhood per world. See [[stellar-neighbourhood|Stellar Neighbourhood]].
 - **Galaxy**: the active solar system's galaxy face on, with every solar system of the world that has a place in it; place a system by dragging or by radius, azimuth and height. See [[galaxy|Galaxy]].
-- **Solar system**: the active star with its planets and moons on animated orbits, the habitable zone, the frost line and, with a gas giant, the asteroid and Kuiper belts; comets as dashed ellipses. Distances are to scale, sizes are not. See [[solar-system|Solar system]].
+- **Solar system**: the active star with its planets and moons on animated orbits, the habitable zone, the frost line and, with a gas giant, the asteroid and Kuiper belts; comets as dashed ellipses. Distances are to scale, sizes are not. See [[user-interface/solar-system|Solar system]].
 - **Matrix**: every value of the world as one table (entity, type, property, source, value, unit, dimension), with a filter and "hide unavailable"; property names link to their docs pages. Its CSV, YAML and PDF are saved from [[export|Export]].
 
 ### How it relates

@@ -3,18 +3,18 @@ tags:
 title: Concepts
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
 ---
 ## Facts
 
 ### Pages in this section
-- [[views|Views]]: the app has two views, Σ (parameters) and φ (maps), switched in the top bar.
+- [[view-switcher|Views]]: the app has two views, Σ (parameters) and φ (maps), switched in the top bar.
 - [[sigma-parameters-view|Parameters View]]: Σ sets the world's values; each object has a drawing, input cards and output cards.
 - [[phi-mapping-view|Mapping View]]: φ shows and builds one body's maps, layer by layer, per snapshot.
 - [[stellar-objects|Stellar Objects]]: the star, its planets, their moons and asteroid belts, listed in the top bar.
 - [[morphological-objects|Morphological Objects]]: Magnetosphere, Atmosphere, Tectonics and Biosphere, each attached to a planet or moon.
 - [[lenses|Lenses]]: drawings of one aspect: system lenses, object lenses in Σ, layer lenses in φ.
-- [[system-lenses|System Lenses]]: Stellar neighborhood, Galaxy, Solar system and Matrix, for the whole system.
+- [[galaxy-lens|System Lenses]]: Stellar neighborhood, Galaxy, Solar system and Matrix, for the whole system.
 - [[stellar-neighbourhood|Stellar Neighbourhood]]: the galaxies around the home galaxy, one neighbourhood per world.
 - [[layers|Layers]]: the map's steps in build order, Tectonics, Terrain, Climate, Hydrology, Deserts, Networks, Texture.
 - [[previews|Previews]]: an unbuilt layer is shown as the real step at a coarse resolution, faded.

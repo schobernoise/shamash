@@ -3,9 +3,10 @@ tags:
 title: Networks
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - Places cities and other objects, routes roads and sea lanes between the cities, and paints night lights.

@@ -3,7 +3,8 @@ tags:
 title: Biosphere.red_edge_wavelength (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The wavelength where leaf reflectance jumps sharply past the pigment
 absorption bands — vegetation strongly absorbs visible light for

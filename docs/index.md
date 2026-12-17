@@ -3,6 +3,7 @@ tags:
 title: Overview
 cover:
 draft: false
+updated: 2026-12-17T12:36:00
 ---
 
 Shamash is an open source stellar modelling engine and interface. It can be used for research, worldbuilding and education in the planetary sciences. These pages explain what it computes and how it is used; the app shows the same pages.
@@ -13,7 +14,7 @@ Shamash is an open source stellar modelling engine and interface. It can be used
 - [[general-guide|Guide]]: the desktop app, from a new project to the maps.
 - [[cli-guide|Command-line guide]]: one planet end to end with the `shamash` command line.
 - [[drawings|Drawings]]: plates, continents, areas and cities drawn by hand, their format and what shamash checks.
-- The app's views: [[solar-system|solar system]], [[stellar-neighbourhood|stellar neighborhood]], [[galaxy|galaxy]], [[snapshots|phases and snapshots]], [[wells|convection wells]], [[previews|previews]], [[export|export]], [[settings|settings]].
+- The app's views: [[user-interface/solar-system|solar system]], [[stellar-neighbourhood|stellar neighborhood]], [[galaxy|galaxy]], [[snapshots|phases and snapshots]], [[wells|convection wells]], [[previews|previews]], [[export|export]], [[settings|settings]].
 
 ## Computation
 

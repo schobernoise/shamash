@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.magnetopause_standoff (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Subsolar [magnetopause](https://en.wikipedia.org/wiki/Magnetopause)
 distance from the body's centre — where the planet's own dipole magnetic

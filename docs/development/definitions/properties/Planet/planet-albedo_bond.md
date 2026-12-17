@@ -3,7 +3,8 @@ tags:
 title: Planet.albedo_bond
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 [Bond albedo](https://en.wikipedia.org/wiki/Bond_albedo): the fraction of
 incoming starlight the planet reflects back to space, on a scale of 0 to

@@ -3,7 +3,8 @@ tags:
 title: Orbit.orbital_period (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 One full orbit's duration — by definition, one local year for whatever
 occupies this orbit — via

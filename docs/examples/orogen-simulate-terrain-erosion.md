@@ -3,5 +3,6 @@ tags:
 title: orogen-simulate-terrain-erosion
 cover:
 draft: false
-updated: 2026-12-12T00:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---

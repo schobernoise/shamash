@@ -3,7 +3,8 @@ tags:
 title: Moon.months_per_year (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How many months fit in the planet's year, counting a month as new moon to
 new moon: the synodic month, the one a calendar on the planet would follow.

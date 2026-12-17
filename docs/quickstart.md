@@ -3,7 +3,8 @@ tags:
 title: Quickstart
 cover:
 draft: false
-updated: 2026-12-13T16:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 
 A project is started from the Earth template, a planet preset or an empty seed world. This page covers installation, the welcome screen and the first build.

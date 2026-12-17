@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.bow_shock_distance (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Where the stellar wind first goes subsonic, ahead of the magnetopause —
 a [bow shock](https://en.wikipedia.org/wiki/Bow_shock):

@@ -3,7 +3,8 @@ tags:
 title: Orbit.true_anomaly (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Where the occupying body currently sits along its orbit, as an angle from
 periapsis — the

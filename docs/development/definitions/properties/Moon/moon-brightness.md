@@ -3,7 +3,8 @@ tags:
 title: Moon.brightness (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Apparent brightness of reflected starlight, seen from `parent_planet`.
 

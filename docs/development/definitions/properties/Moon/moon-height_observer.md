@@ -3,7 +3,8 @@ tags:
 title: Moon.height_observer
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Eye height of an observer standing on this moon. `shamash map blender` puts
 a camera at this height above the moon's surface, in a scene of its own,

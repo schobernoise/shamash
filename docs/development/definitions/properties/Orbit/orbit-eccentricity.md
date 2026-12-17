@@ -3,7 +3,8 @@ tags:
 title: Orbit.eccentricity
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How elliptical the [orbit](https://en.wikipedia.org/wiki/Orbital_eccentricity)
 is, on a scale of 0 to 1:

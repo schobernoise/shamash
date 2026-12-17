@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.magnetic_pole_offset (input)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The angle, 0–180°, between the north pole of the body's magnetic dipole and
 its spin axis. Optional, default 0°: the magnetic poles sit on the

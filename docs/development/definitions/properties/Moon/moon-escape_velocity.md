@@ -3,7 +3,8 @@ tags:
 title: Moon.escape_velocity (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Speed needed to [escape](https://en.wikipedia.org/wiki/Escape_velocity)
 the moon's gravity from the surface:

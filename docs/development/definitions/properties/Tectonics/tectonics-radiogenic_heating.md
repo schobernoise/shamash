@@ -3,7 +3,8 @@ tags:
 title: Tectonics.radiogenic_heating (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The heat the mantle's radioactive isotopes make per kg, at the body's age
 (its star's `current_age`). U-238, U-235, Th-232 and K-40 each decay

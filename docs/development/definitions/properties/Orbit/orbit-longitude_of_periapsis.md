@@ -3,7 +3,8 @@ tags:
 title: Orbit.longitude_of_periapsis
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Where in the orbit
 [periapsis](https://en.wikipedia.org/wiki/Longitude_of_the_periapsis)

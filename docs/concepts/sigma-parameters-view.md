@@ -4,7 +4,8 @@ tags:
 title: Parameters View
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 ## Facts
 
@@ -28,8 +29,8 @@ updated: 2026-12-11T20:00:00
 
 ### How it relates
 - Objects: [[stellar-objects|stellar objects]] and their [[morphological-objects|morphological objects]].
-- Lenses: [[lenses|object lenses]] per body, [[system-lenses|system lenses]] for the whole system.
-- The other view: [[phi-mapping-view|φ, the mapping view]]; see [[views|views]].
+- Lenses: [[lenses|object lenses]] per body, [[galaxy-lens|system lenses]] for the whole system.
+- The other view: [[phi-mapping-view|φ, the mapping view]]; see [[view-switcher|views]].
 - Every field and property has a page under [[development/definitions/properties/index|Properties]].
 
 ### Details

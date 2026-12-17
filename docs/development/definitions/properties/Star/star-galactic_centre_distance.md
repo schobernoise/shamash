@@ -3,7 +3,8 @@ tags:
 title: Star.galactic_centre_distance (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The straight-line distance from the star to its galaxy's centre,
 √(R² + z²) from `galactic_radius` and `galactic_height`. For the Sun the

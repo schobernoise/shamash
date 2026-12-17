@@ -3,9 +3,10 @@ tags:
 title: Köppen-Geiger Climate
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - The Köppen-Geiger climate class of every DEM cell, from the [[calculation-climate|climate]]'s monthly temperature and precipitation.

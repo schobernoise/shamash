@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.infrared_optical_depth (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How opaque the air column is to the infrared the ground radiates, in the
 simplest model there is: a **grey** atmosphere, one optical depth for all

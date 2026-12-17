@@ -3,7 +3,8 @@ tags:
 title: Biosphere.plant_color (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Plausible `[[r,g,b], "#hex"]` colour of this world's plant life, run
 through the same colour pipeline as `Star.star_color` and

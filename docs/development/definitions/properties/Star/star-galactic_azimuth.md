@@ -3,7 +3,8 @@ tags:
 title: Star.galactic_azimuth
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The star's direction from its galaxy's centre, in degrees from the galaxy's x
 axis, counter-clockwise seen from the galaxy's north. In the Local Group's

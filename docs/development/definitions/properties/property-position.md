@@ -3,7 +3,8 @@ tags:
 title: position
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 An `(x, y, z)` position in metres, meant for straight-line distance
 between two entities (`math.dist(a.position, b.position)`).

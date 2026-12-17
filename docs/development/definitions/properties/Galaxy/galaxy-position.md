@@ -3,7 +3,8 @@ tags:
 title: Galaxy.x, y, z
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The galaxy's place in the world's stellar neighbourhood: three coordinates
 `x`, `y` and `z`, in kpc. Every solar system of a world shares one

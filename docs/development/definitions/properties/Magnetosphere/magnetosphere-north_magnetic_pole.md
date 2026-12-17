@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.north_magnetic_pole (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 (lat, lon) where the axis of the body's magnetic dipole meets the surface
 in the north: latitude 90° − `magnetic_pole_offset`, longitude

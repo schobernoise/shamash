@@ -3,7 +3,8 @@ tags:
 title: Climate
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The settings of the climate layer, kept per body in its map.yml. A body whose mean surface temperature reaches water's boiling point at its surface pressure, or water's critical point (374 °C) at any pressure, has its oceans boiled off: the climate runs dry, with no sea and no rain, the basins stay dry land, and φ greys out the ocean toggle. Its map.yml keeps `ocean: true`, so the oceans come back when the world cools.
 

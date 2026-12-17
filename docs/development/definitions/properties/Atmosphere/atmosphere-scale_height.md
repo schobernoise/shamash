@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.scale_height (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The height over which pressure and density fall by a factor of *e*, for an
 isothermal atmosphere at the surface temperature:

@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.magnetic_pole_longitude (input)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The longitude, −180–180°, that the north magnetic pole leans towards.
 Optional, default 0°. It matters only once `magnetic_pole_offset` is above

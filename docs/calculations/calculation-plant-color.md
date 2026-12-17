@@ -3,9 +3,10 @@ tags:
 title: Plant Color
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - A plausible colour of a world's plant life, computed by the `Biosphere` companion entity from its star's light and the body's atmosphere.

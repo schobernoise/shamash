@@ -3,9 +3,10 @@ tags:
 title: Hydrology
 cover:
 draft: false
-updated: 2026-12-11T19:55:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - Finds where rain goes on the ground: rivers, lakes, closed basins, salt flats.

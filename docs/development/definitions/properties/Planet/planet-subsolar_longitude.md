@@ -3,7 +3,8 @@ tags:
 title: Planet.subsolar_longitude
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Longitude of the subsolar point (where the star sits directly overhead)
 at the vernal equinox, 0-360°. A free choice within that range — it fixes

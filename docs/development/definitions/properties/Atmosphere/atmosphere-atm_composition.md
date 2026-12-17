@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.atm_composition
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Species percentages (not fractions) of the atmosphere, e.g.
 `{o_2: 20.95, co_2: 0.04, ar: 0.93, water_vapor: 0.4}`. Every key must be

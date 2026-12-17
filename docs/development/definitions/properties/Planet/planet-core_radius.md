@@ -3,7 +3,8 @@ tags:
 title: Planet.core_radius (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 [Core-mantle boundary](https://en.wikipedia.org/wiki/Core%E2%80%93mantle_boundary)
 radius, treating the core as a uniform sphere:

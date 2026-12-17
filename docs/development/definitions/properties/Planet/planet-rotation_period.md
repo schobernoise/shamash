@@ -3,7 +3,8 @@ tags:
 title: Planet.rotation_period
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Length of the planet's day — the time for one full rotation about its
 axis. From the original spreadsheet: habitable Earth-like planets should

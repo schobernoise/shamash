@@ -3,7 +3,8 @@ tags:
 title: Orbit.inclination
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How tilted this [orbit](https://en.wikipedia.org/wiki/Orbital_inclination)
 is relative to the primary habitable world's orbital plane, 0-180°. The primary world itself is 0° by definition;

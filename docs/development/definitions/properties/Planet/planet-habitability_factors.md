@@ -3,7 +3,8 @@ tags:
 title: Planet.habitability_factors (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Every applicable habitability factor's individual score (0-1), by name —
 what `habitability`'s geometric mean is built from. Includes a

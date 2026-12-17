@@ -3,9 +3,10 @@ tags:
 title: Stellar Hierarchy
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - How a world's entities hang together: galaxy → star → planet → moon, each body on its own orbit, with asteroid belts, asteroids and comets around a star and companions (atmosphere, magnetosphere, tectonics, biosphere) on a body.

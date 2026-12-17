@@ -3,7 +3,7 @@ tags:
 title: Lenses
 cover:
 draft: false
-updated: 2026-12-07T01:09:36
+updated: 2026-12-17T12:36:00
 ---
 Lenses are ways of looking at reality in different contexts.
 
@@ -24,7 +24,7 @@ Lenses are ways of looking at reality in different contexts.
 - The object lenses are not only planetary: the star has Main sequence and a moon has Tides.
 
 ### System lenses
-- Stellar neighborhood, Galaxy, Solar system, Matrix; see [[system-lenses|System Lenses]].
+- Stellar neighborhood, Galaxy, Solar system, Matrix; see [[galaxy-lens|System Lenses]].
 
 ### Object lenses (Σ)
 - The rail switches between a body's **Objects** and its **Lenses**; a body without lenses reads "No lens for this object".

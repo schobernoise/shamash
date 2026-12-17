@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.atmospheric_density (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Surface air density at **(perihelion, aphelion)**, via the
 [ideal gas law](https://en.wikipedia.org/wiki/Ideal_gas_law) applied to

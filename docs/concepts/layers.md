@@ -4,32 +4,23 @@ tags:
 title: Layers
 cover:
 draft: false
-updated: 2026-12-07T01:16:52
+updated: 2026-12-17T12:36:00
+ai-written: false
 ---
 Layers in shamash are a way to manage a set of hierarchically dependent geographical transformation algorithms for planets and moons. A mapping view is always connected to and georeferenced for a specific stellar object, for now only possible for earth-like planets and moons.
 
+![[layers.webp]]
 
-## Facts
+## State Indicators
 
-### What it is
-- A layer is one step of a body's map, built from the steps before it.
-- Build order: Tectonics, Terrain, Climate, Hydrology, Deserts, Networks, Texture.
-- Erosion is part of Terrain in the app: its settings are a card there and its duration a band on the timeline.
-- Tectonics is built per body over time; every layer above it is built per [[snapshots|snapshot]], into `<body>/<step>/<body>-<years>/`.
-- Building a layer again for the same snapshot replaces its build in place.
-- The guide names an eighth layer, Painted; the app's stack lists the seven above.
+- **built** (orange dot)
+- **stale** (black: an input is newer than the output, or a step before it is stale)
+- **ready** (hollow: nothing built)
+- **off** (grey: erosion without a duration)
+- **blocked** (grey: an input is missing; hover for the reason)
+- half orange for a preview.
 
-### Where it appears in the app
-- φ's stack on the left: one plane per layer, showing the layer's image, with a dot for its state.
-- The hammer at the left of the bar under the map builds the shown layer for the snapshot under the playhead; Terrain has two, **DEM** and **E** (erosion).
-- **Build…** in the logo menu runs every step in order.
-- A layer not built yet shows a [[previews|preview]].
-
-### States
-- **built** (orange dot), **stale** (black: an input is newer than the output, or a step before it is stale), **ready** (hollow: nothing built), **off** (grey: erosion without a duration), **blocked** (grey: an input is missing; hover for the reason), and half orange for a preview.
-- A changed setting does not make a layer stale.
-- States are per snapshot.
-- An imported DEM or texture reads built, "imported from …".
+A changed setting does not make a layer stale. States are always per moment. An imported DEM or texture is set to *built*, "imported from …".
 
 ### The layers
 - [[calculation-tectonics|Tectonics]]: the starting plates, their motion and continents; generated from the body's Tectonics object and its [[wells|convection wells]], or drawn. Settings: [[settings-tectonics|Tectonics]].

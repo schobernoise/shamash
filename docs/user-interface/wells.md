@@ -3,7 +3,8 @@ tags:
 title: Convection wells
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Wells shape the starting plates, the ones before the first snapshot: an upwelling pushes plates apart around it, a downwelling draws them together. They are kept in the body's map.yml under `wells`.
 

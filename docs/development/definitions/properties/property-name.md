@@ -3,7 +3,8 @@ tags:
 title: name
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 A human-readable label, shown alongside the id throughout the app.
 Entirely optional and cosmetic — the **id** is what other entities

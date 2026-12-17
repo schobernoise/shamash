@@ -3,13 +3,16 @@ tags:
 title: Snapshots
 cover:
 draft: false
-updated: 2026-12-07T01:28:02
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Snapshots are selected moments in [[geological-timeline|time]] that have [[layers]] attached to them.
 
-A **snapshot** is the planet at one moment: the plates have moved from the snapshot before it, over the time between them. Every layer above Tectonics is built per snapshot. A snapshot is named by its body and its star's age in years at that moment, `earth-4800000000`, shown in the app as `earth-4.8e9`; its folders carry the full name (`earth/tectonics/earth-4800000000/`, `earth/terrain/earth-4800000000/`); the one still being drawn is `earth/tectonics/temp/`. shamash-orogen calls the motion leading up to a snapshot a *phase*.
+A **snapshot** is the planet at one moment: the plates have moved from the snapshot before it, over the time between them. Every layer above Tectonics is built per snapshot. A snapshot is named by its body and its star's age in years at that moment, `earth-4800000000`, shown in the app as `earth-4.8e9`.
 
-- **The timeline** runs from the starting plates to the present (0 Ma). Every computed snapshot has an **S** on the timeline, and above it a dot with the number of layers built for it. Point at them and the dots spread into one per layer, with the snapshot's name above; point at a dot to see its layer. A click on the S moves the playhead onto the snapshot; the one under the playhead is highlighted. A planned snapshot's mark names it when you point at it. Play moves forward in time; drag the playhead or step it with the arrow keys.
+Its folders carry the full chronological expression (`earth/tectonics/earth-4800000000/`, `earth/terrain/earth-4800000000/`); the one still being drawn is `earth/tectonics/temp/`. shamash-orogen calls the motion leading up to a snapshot a [[phases|phase]].
+
+- **T
 - **+** beside play plans the next snapshot after the latest one, with map.yml's duration. Planned snapshots live in the window until they are applied.
 - **Times**: drag a mark to set how long the plates move before that snapshot; the 0 Ma end sets the latest one's. Applied snapshots other than the latest are fixed. Times snap to the step.
 - **The hammer** at the left of the bar under the map generates the starting plates, their motion and continents from the planet's Tectonics and its convection wells, or regenerates them. New plates replace the starting plates; a drawn `plates.gpkg` is kept as `plates.gpkg.bak`, then the snapshots are applied again.

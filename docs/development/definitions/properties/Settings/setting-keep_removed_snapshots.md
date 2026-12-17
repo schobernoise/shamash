@@ -3,7 +3,8 @@ tags:
 title: Settings.keep_removed_snapshots
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 What removing a snapshot does. A snapshot is the planet at one moment,
 named by its body and its star's age in years (`earth-4800000000`), and

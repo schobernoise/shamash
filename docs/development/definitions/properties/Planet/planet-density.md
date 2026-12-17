@@ -3,7 +3,8 @@ tags:
 title: Planet.density
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The planet's average density, in kg/m³. Earth = 5514 kg/m³ (5.514 g/cm³).
 Silicate rock is roughly 3000 kg/m³; iron is roughly 8000 kg/m³ — a

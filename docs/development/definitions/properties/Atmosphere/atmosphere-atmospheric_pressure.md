@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.atmospheric_pressure
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Surface [atmospheric pressure](https://en.wikipedia.org/wiki/Atmospheric_pressure).
 Earth = 1 atm (101,325 Pa).

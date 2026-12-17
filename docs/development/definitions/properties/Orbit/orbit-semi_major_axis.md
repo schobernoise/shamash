@@ -3,7 +3,8 @@ tags:
 title: Orbit.semi_major_axis
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The average orbital distance from the parent body. An `Orbit` is used in
 two contexts — a planet around a star, or a moon around a planet — and

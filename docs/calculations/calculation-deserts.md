@@ -3,9 +3,9 @@ tags:
 title: Deserts
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
 
 ### What it is
 - Finds where sand seas (ergs) lie and which dunes their winds build, as a guide for drawing.

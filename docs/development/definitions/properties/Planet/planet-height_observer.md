@@ -3,7 +3,8 @@ tags:
 title: Planet.height_observer
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Eye height of the observer used for
 [`horizon_distance`](https://en.wikipedia.org/wiki/Horizon#Distance_to_the_horizon)

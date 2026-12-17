@@ -3,7 +3,8 @@ tags:
 title: Biosphere.pigment_absorption_peak (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Where the plant pigment's main absorption band (the Qy band) sits —
 `photon_flux_peak`, capped at `photosynthesis_type`'s red limit. Around

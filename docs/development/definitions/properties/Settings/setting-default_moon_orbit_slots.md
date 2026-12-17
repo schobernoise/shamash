@@ -3,7 +3,8 @@ tags:
 title: Settings.default_moon_orbit_slots
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How many candidate orbit slots `planet_orbit_generator`/
 `star_orbit_generator` create at once when generating a resonance-spaced

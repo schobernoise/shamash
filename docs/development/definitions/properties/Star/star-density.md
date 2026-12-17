@@ -3,7 +3,8 @@ tags:
 title: Star.density (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Mean density, from `mass` and (computed) `radius`, treating the star as a
 uniform sphere:

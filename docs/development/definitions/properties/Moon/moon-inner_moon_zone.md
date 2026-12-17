@@ -3,7 +3,8 @@ tags:
 title: Moon.inner_moon_zone (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Closest stable distance from the parent planet: the
 [Roche limit](https://en.wikipedia.org/wiki/Roche_limit):

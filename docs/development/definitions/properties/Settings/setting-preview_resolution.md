@@ -3,7 +3,8 @@ tags:
 title: Settings.preview_resolution
 cover:
 draft: false
-updated: 2026-12-16T12:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The grid spacing, in degrees, of every preview of Tectonics, Terrain and
 Climate: the preview of a layer not built yet at the present, and a Live

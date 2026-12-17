@@ -3,7 +3,8 @@ tags:
 title: Planet.axial_tilt
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Obliquity: the angle between the planet's rotation axis and the pole of its
 orbit, 0-180°. Earth's is 23.44°. Above 90° the planet rotates backwards

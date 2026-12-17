@@ -9,3 +9,7 @@ views:
       - draft
       - ai-written
       - title
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

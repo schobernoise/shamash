@@ -3,7 +3,8 @@ tags:
 title: Galaxy.mass
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The mass of the galaxy's stars, in solar masses: not its gas and not its
 dark matter halo, which outweighs the stars many times over. The Milky Way

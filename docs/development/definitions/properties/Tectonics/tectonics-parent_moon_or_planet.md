@@ -3,7 +3,8 @@ tags:
 title: Tectonics.parent_moon_or_planet
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Id of the Planet whose mantle this describes. Needs the body's core
 (`core_mass_fraction`, `core_density`): the mantle runs from the surface

@@ -3,7 +3,8 @@ tags:
 title: Star.asteroid_belt (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The (inner, outer) edges of the system's asteroid belt, in AU, cleared and
 corralled by its innermost gas giant.

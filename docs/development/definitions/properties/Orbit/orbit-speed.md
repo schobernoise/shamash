@@ -3,7 +3,8 @@ tags:
 title: Orbit.v_periapsis, v_apoapsis (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The orbital speeds at the orbit's two ends, via the
 [vis-viva equation](https://en.wikipedia.org/wiki/Vis-viva_equation):

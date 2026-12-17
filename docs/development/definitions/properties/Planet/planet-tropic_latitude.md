@@ -3,7 +3,8 @@ tags:
 title: Planet.tropic_latitude (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The furthest from the equator the star is ever directly overhead, north and
 south. For a tilt $\varepsilon$ up to 90° it is the tilt itself; past 90°

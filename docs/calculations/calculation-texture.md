@@ -3,7 +3,8 @@ tags:
 title: Texture
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 
 - The moisture ramp gives each cell its colour. Only the stops from moisture 0.6 upward take the plant colour's hue.

@@ -3,7 +3,8 @@ tags:
 title: Magnetosphere.south_magnetic_pole (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 (lat, lon) of the southern end of the magnetic dipole's axis: the antipode
 of `north_magnetic_pole`, since a dipole's axis runs straight through the

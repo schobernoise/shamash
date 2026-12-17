@@ -3,12 +3,10 @@ tags:
 title: shamash-desktop
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 
-## Architecture
-
-## Facts
 
 ### What it is
 - shamash's one frontend: Electron around an Angular UI, with [[shamash-server|shamash-server]] as its backend process.

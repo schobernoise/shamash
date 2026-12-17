@@ -3,7 +3,8 @@ tags:
 title: Planet.main_star_tidal_forces (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 [Tidal force](https://en.wikipedia.org/wiki/Tidal_force) gradient this
 planet experiences from its star alone, at **(min, max)**:

@@ -3,7 +3,8 @@ tags:
 title: Tectonics.mantle_temperature_contrast (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The temperature difference that drives convection. In a steady state the
 heat the mantle carries out balances the heat it makes. Boundary-layer

@@ -3,7 +3,8 @@ tags:
 title: Star.mass
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The star's mass, in solar masses (Sol = 1 M☉ = 1.989×10³⁰ kg). This is the
 one real input a star needs — `radius`, `luminosity`, `temperature`,

@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.atm_molar_mass (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Mean [molar mass](https://en.wikipedia.org/wiki/Molar_mass),
 mole-fraction-weighted over `full_composition` (every declared species

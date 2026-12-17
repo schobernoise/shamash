@@ -3,7 +3,8 @@ tags:
 title: Star.parent_galaxy
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Id of the Galaxy this star, and so its solar system, is in. Optional: a world
 without a stellar neighbourhood leaves it out, and every other property works

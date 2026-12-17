@@ -3,9 +3,10 @@ tags:
 title: Mantle Convections
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - The physics of a body's mantle, held by its `Tectonics` companion entity: how much heat it makes, how hard it convects, how fast its plates move and whether its lithosphere breaks into plates at all.

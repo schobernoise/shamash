@@ -3,7 +3,8 @@ tags:
 title: Star.galactic_height
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How far the star is above (positive) or below (negative) its galaxy's
 mid-plane, in pc. The Sun is 20.8 ± 0.3 pc above it (Bennett & Bovy 2019,

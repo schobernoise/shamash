@@ -3,7 +3,8 @@ tags:
 title: Atmosphere.sound_speed (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) at the
 surface, at **(perihelion, aphelion)**, from `specific_gas_constant` and a

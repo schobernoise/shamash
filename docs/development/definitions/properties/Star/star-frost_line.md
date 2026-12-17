@@ -3,7 +3,8 @@ tags:
 title: Star.frost_line (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The distance from the star, in AU, where water ice condensed in its
 protoplanetary disk. Inside it, only rock and metal could condense, so rocky

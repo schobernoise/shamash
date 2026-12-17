@@ -3,9 +3,10 @@ tags:
 title: Terrain
 cover:
 draft: false
-updated: 2026-12-11T20:00:00
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
-## Facts
+
 
 ### What it is
 - Builds one global DEM of a [[snapshots|snapshot]]'s present from the plates, their boundaries and the crust that rode on them.

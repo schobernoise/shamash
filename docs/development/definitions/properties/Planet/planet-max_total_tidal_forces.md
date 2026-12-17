@@ -3,7 +3,8 @@ tags:
 title: Planet.max_total_tidal_forces (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Peak tidal acceleration gradient from the star plus every moon in
 `moons`, combined. From the spreadsheet's own scale: **<1** = milder

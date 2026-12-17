@@ -3,7 +3,8 @@ tags:
 title: Orbit.raan
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 Longitude of the ascending node, Ω, 0-360°: the direction, measured in the
 primary world's orbital plane from the vernal equinox direction, at which a

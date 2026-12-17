@@ -3,7 +3,8 @@ tags:
 title: Moon.albedo_gemoetric
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 [Geometric albedo](https://en.wikipedia.org/wiki/Geometric_albedo):
 reflectivity at zero phase angle (full illumination), the way

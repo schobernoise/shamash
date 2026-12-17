@@ -3,7 +3,8 @@ tags:
 title: Tectonics.yield_stress
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 The stress at which the lithosphere breaks. Where the mantle's convective
 stress exceeds it the surface is split into moving plates (a *mobile

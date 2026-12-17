@@ -3,7 +3,8 @@ tags:
 title: Star.local_stellar_surface_density (computed)
 cover:
 draft: false
-updated: 2026-12-11T19:36:42
+updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 How much mass in stars lies above and below each square parsec of the
 galaxy's disc where the star is, in M☉/pc², from an exponential disc

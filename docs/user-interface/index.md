@@ -3,7 +3,7 @@ tags:
 title: User Interface
 cover:
 draft: false
-updated: 2026-12-07T01:14:41
+updated: 2026-12-17T12:36:00
 ---
 
 
@@ -44,12 +44,12 @@ updated: 2026-12-07T01:14:41
 ### Pages in this section
 - [[export|Export]]: one page for everything that leaves shamash: the value table (CSV, YAML, PDF), map products per body and snapshot, graphics and the video.
 - [[galaxy|Galaxy]]: the Galaxy lens, placing solar systems in their galaxy.
-- [[solar-system|Solar system]]: the Solar system lens, orbits, zones, belts and comets.
+- [[user-interface/solar-system|Solar system]]: the Solar system lens, orbits, zones, belts and comets.
 - [[settings|Settings]]: the server's default values and the app's own settings (drop shadows, verbose log, system notifications).
 - [[wells|Convection wells]]: the upwellings and downwellings that shape the starting plates.
 
 ### How it relates
-- [[views|Views]], [[sigma-parameters-view|Parameters View]], [[phi-mapping-view|Mapping View]], [[lenses|Lenses]], [[epoch|Epoch]].
+- [[view-switcher|Views]], [[sigma-parameters-view|Parameters View]], [[phi-mapping-view|Mapping View]], [[lenses|Lenses]], [[epoch|Epoch]].
 
 ### Where the facts come from
 - `desktop/src/app/shell/top-edge.ts`; `docs/guides/general-guide.md`, *Guide*, *Indicators*; `docs/concepts/snapshots.md`.

@@ -14,11 +14,11 @@ def read(name: str) -> dict:
             str(DIRECTORY / "{}.yml".format(name)),
             "is no preset; the presets are {}".format(", ".join(PRESETS)),
         )
-    return yaml.safe_load((DIRECTORY / "{}.yml".format(name)).read_text())
+    return yaml.safe_load((DIRECTORY / "{}.yml".format(name)).read_text(encoding="utf-8"))
 
 
 def write_world(name: str, target: Path) -> None:
-    world = yaml.safe_load(sh.services.BaseService.default_world_path().read_text())
+    world = yaml.safe_load(sh.services.BaseService.default_world_path().read_text(encoding="utf-8"))
     entities = {entity["id"]: entity for entity in world["world"]["entities"]}
     for entity_id, fields in read(name)["world"].items():
         entities[entity_id].update(fields)

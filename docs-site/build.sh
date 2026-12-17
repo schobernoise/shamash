@@ -31,6 +31,7 @@ rm -rf "$QUARTZ/quartz/static/fonts" && cp -r "$REPOSITORY/desktop/public/fonts"
 cp "$REPOSITORY/desktop/public/favicon.png" "$QUARTZ/quartz/static/icon.png"
 
 (cd "$QUARTZ" && npx quartz build --directory "$REPOSITORY/docs" --output "$output")
+node "$HERE/authorship.mjs" "$output" "$REPOSITORY/docs"
 cp "$REPOSITORY/site/robots.txt" "$output/robots.txt"
 cp "$REPOSITORY/docs-site/.htaccess" "$output/.htaccess"
 

@@ -162,8 +162,9 @@ def spilled(depth, label, receiver, dryness) -> numpy.ndarray:
     label, depth = label.ravel(), depth.ravel()
     count = max(int(label.max()) + 1, 1)
     inside = label >= 0
-    held = numpy.bincount(label[inside], weights=dryness[inside], minlength=count)
-    held /= numpy.maximum(numpy.bincount(label[inside], minlength=count), 1)
+    held = numpy.bincount(label[inside], weights=dryness[inside], minlength=count) / numpy.maximum(
+        numpy.bincount(label[inside], minlength=count), 1
+    )
     deepest = numpy.zeros(count)
     numpy.maximum.at(deepest, label[inside], depth[inside])
     held = numpy.where(deepest >= lakes.MIN_LAKE_DEPTH, held, 0.0)

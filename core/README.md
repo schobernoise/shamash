@@ -157,6 +157,16 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.15.0
+
+- [x] Timeline renders: a layer previewed at many moments between two
+  markers (`map render`)
+- [x] The Climate lens: a seasonal zonal energy balance per latitude band
+- [x] A comet's argument of perihelion
+- [x] Texture's `vegetation`: neutral or the Biosphere's plant colour
+- [x] Presets work on Windows (their YAML is read as UTF-8)
+- [x] Needs naturedynamics 1.12 and shamash-orogen 0.11.2
+
 ### 2026.14.0
 
 - [x] Snapshots are moments: phases are spans of motion, a snapshot is a

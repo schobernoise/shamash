@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamash-core"
-version = "2026.14.0"
+version = "2026.15.0"
 description = "A Toolbox for creating a physically modelled world for worldbuilding purposes, based on Artifexian's Worldsmith."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -15,7 +15,7 @@ dependencies = [
     "ruamel.yaml>=0.18",
     "rich",
     "naturedynamics>=1.12",
-    "shamash-orogen>=0.11.1",
+    "shamash-orogen>=0.11.2",
 ]
 
 [project.urls]

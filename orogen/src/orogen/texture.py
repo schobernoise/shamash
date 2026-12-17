@@ -135,9 +135,9 @@ def filled(values: numpy.ndarray, passes: int = 8) -> numpy.ndarray:
     return numpy.nan_to_num(values)
 
 
-def vegetated(plant_color: str | None) -> tuple:
+def plant_coloured(plant_color: str | None):
     if not plant_color:
-        return MOISTURE
+        return lambda rgb: rgb
     hue, _, vividness = colorsys.rgb_to_hls(
         *(int(plant_color[i : i + 2], 16) / 255 for i in (1, 3, 5))
     )
@@ -147,9 +147,7 @@ def vegetated(plant_color: str | None) -> tuple:
         turned = colorsys.hls_to_rgb(hue, lightness, saturation * vividness)
         return tuple(round(255 * c) for c in turned)
 
-    return tuple(
-        (key, turned(rgb) if key >= GREEN_FROM else rgb) for key, rgb in MOISTURE
-    )
+    return turned
 
 
 def ground(heights, climate_dir: Path, planet: dict) -> numpy.ndarray:
@@ -160,6 +158,12 @@ def ground(heights, climate_dir: Path, planet: dict) -> numpy.ndarray:
     slope = steepness(heights, planet["radius"])
     scale = (grid.resolution / ROCK_RESOLUTION) ** -ROCK_EXPONENT
     colours = numpy.empty((rows, cols, 3))
+    plant = plant_coloured(planet.get("plant_color"))
+    stops = [
+        (math.log(key), plant(rgb) if key >= GREEN_FROM else rgb)
+        for key, rgb in MOISTURE
+    ]
+    boreal = plant(BOREAL)
     for top in range(0, rows, GROUND_ROWS):
         band = slice(top, top + GROUND_ROWS)
         at = lon[band].ravel(), lat[band].ravel()
@@ -180,11 +184,11 @@ def ground(heights, climate_dir: Path, planet: dict) -> numpy.ndarray:
             )
         colour = ramp(
             numpy.log(numpy.clip(moisture, MOISTURE[0][0], MOISTURE[-1][0])),
-            [(math.log(key), rgb) for key, rgb in vegetated(planet.get("plant_color"))],
+            stops,
         )
         cold = share(coldest, *WINTER_COLD)
         wet = share(moisture, 0.5, 1.5)
-        colour = mixed(colour, BOREAL, cold * wet)
+        colour = mixed(colour, boreal, cold * wet)
         colour = mixed(colour, COLD_DESERT, cold * (1 - wet))
         colour = mixed(colour, TUNDRA, share(warmest, *TUNDRA_FROM))
         rock = share(slope[band].ravel(), *(s * scale for s in ROCK_SLOPE))

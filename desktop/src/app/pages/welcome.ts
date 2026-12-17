@@ -11,6 +11,7 @@ const GUIDE = "guides/general-guide";
 
 @Component({
   selector: "sh-welcome",
+  host: { "[class.draggable]": "!sheets.open()" },
   template: `
     <div class="welcome">
       <header>
@@ -63,6 +64,8 @@ const GUIDE = "guides/general-guide";
   `,
   styles: `
     :host { display: grid; place-items: center; height: 100vh; }
+    :host(.draggable) { app-region: drag; }
+    button, section { app-region: no-drag; }
     .welcome { display: grid; gap: 28px; justify-items: center; width: min(520px, calc(100vw - 32px)); }
     header { display: flex; align-items: center; gap: 18px; }
     .logo { margin: 0; color: var(--ink); line-height: 0; }

@@ -1,4 +1,4 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { LOGO_FULL } from "../shell/glyphs";
 import { ProjectState } from "../state/project";
@@ -19,11 +19,12 @@ const GUIDE = "guides/general-guide";
       <div class="actions">
         <button class="sh-button go" (click)="run(project.create())">New project…</button>
         <button class="sh-button" (click)="run(project.open())">Open project…</button>
-        <button class="sh-button" (click)="sheets.docs(GUIDE)">Get started…</button>
+        <button class="sh-button" (click)="sheets.docs(GUIDE)">Documentation</button>
       </div>
       <section class="sh-card">
         <span class="title">Templates</span>
-        <div class="presets" role="group" aria-label="Templates">
+        <div class="scroller">
+        <div class="presets" #list role="group" aria-label="Templates" (scroll)="scrolled.set(list.scrollTop)">
         @for (preset of PRESETS; track preset.key) {
           <button class="preset" [disabled]="downloading()" (click)="run(choose(preset))">
             <img [src]="'presets/' + preset.key + '.webp'" alt="" />
@@ -38,6 +39,13 @@ const GUIDE = "guides/general-guide";
               }
             }
           </button>
+        }
+        </div>
+        @if (PRESET_ROWS > 1) {
+          <div class="arrows">
+            <button class="sh-cell" aria-label="Previous row" [disabled]="scrolled() < 1" (click)="step(list, -1)"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 8l4-4 4 4" /></svg></button>
+            <button class="sh-cell" aria-label="Next row" [disabled]="scrolled() >= (PRESET_ROWS - 1) * list.clientHeight - 1" (click)="step(list, 1)"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 4l4 4 4-4" /></svg></button>
+          </div>
         }
         </div>
       </section>
@@ -60,8 +68,12 @@ const GUIDE = "guides/general-guide";
     .logo { margin: 0; color: var(--ink); line-height: 0; }
     .logo ::ng-deep svg { width: min(360px, calc(100vw - 32px)); height: auto; }
     .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-    .presets { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: var(--preset-row); gap: 0 10px; max-height: var(--preset-row); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --preset-row: 176px; }
-    .preset { all: unset; box-sizing: border-box; scroll-snap-align: start; overflow: hidden; border-radius: var(--radius-cell); display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px; cursor: pointer; text-align: center; }
+    .presets { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: var(--preset-row); gap: 0 10px; max-height: var(--preset-row); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; --preset-row: 176px; }
+    .scroller { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .arrows { display: grid; gap: 6px; }
+    .arrows svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .arrows button:disabled { opacity: 0.3; }
+    .preset { all: unset; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; border-radius: var(--radius-cell); display: grid; justify-items: center; align-content: start; gap: 4px; padding: 12px 10px; cursor: pointer; text-align: center; }
     .preset:hover { background: var(--hover-wash); }
     .preset:focus-visible { outline: 2px solid var(--accent-ink); }
     .preset img { width: 96px; height: 96px; }
@@ -81,6 +93,8 @@ export class Welcome {
   protected readonly sheets = inject(SheetState);
   protected readonly GUIDE = GUIDE;
   protected readonly PRESETS = PRESETS;
+  protected readonly PRESET_ROWS = Math.ceil(PRESETS.length / 3);
+  protected readonly scrolled = signal(0);
   protected readonly templates = inject(TemplateState);
   protected readonly downloading = computed(() => this.templates.status()?.state === "running");
   private readonly world = inject(WorldState);
@@ -89,6 +103,10 @@ export class Welcome {
   protected async choose(preset: Preset): Promise<void> {
     if (preset.template && !(await this.templates.downloaded(preset.key))) return;
     await this.project.createFrom(preset);
+  }
+
+  protected step(list: HTMLElement, rows: number): void {
+    list.scrollBy({ top: rows * list.clientHeight, behavior: "smooth" });
   }
 
   protected run(action: Promise<unknown>): void {

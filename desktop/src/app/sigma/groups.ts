@@ -54,7 +54,7 @@ export const INPUT_GROUPS: Record<string, Groups> = {
     ["Relations", ["parent_asteroid_belt"]],
   ],
   Comet: [
-    ["Shape", ["perihelion", "eccentricity", "perihelion_time"]],
+    ["Shape", ["perihelion", "eccentricity", "argument_of_perihelion", "perihelion_time"]],
     ["Body", ["nucleus_radius"]],
     ["Relations", ["parent_star"]],
   ],

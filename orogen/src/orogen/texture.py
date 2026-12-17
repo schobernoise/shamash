@@ -1,3 +1,4 @@
+import colorsys
 import json
 import math
 import time
@@ -19,6 +20,7 @@ SETTINGS = {
     "shading": 0.6,
     "azimuth": 315.0,
     "saturation": 0.8,
+    "vegetation": 0.0,
 }
 
 MOISTURE = (
@@ -30,6 +32,7 @@ MOISTURE = (
     (2.0, (56, 90, 42)),
     (4.0, (34, 72, 32)),
 )
+GREEN_FROM = 0.6
 COLD_DESERT = (190, 180, 152)
 BOREAL = (50, 72, 50)
 TUNDRA = (128, 120, 100)
@@ -132,6 +135,23 @@ def filled(values: numpy.ndarray, passes: int = 8) -> numpy.ndarray:
     return numpy.nan_to_num(values)
 
 
+def vegetated(plant_color: str | None) -> tuple:
+    if not plant_color:
+        return MOISTURE
+    hue, _, vividness = colorsys.rgb_to_hls(
+        *(int(plant_color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    )
+
+    def turned(rgb: tuple) -> tuple:
+        _, lightness, saturation = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
+        turned = colorsys.hls_to_rgb(hue, lightness, saturation * vividness)
+        return tuple(round(255 * c) for c in turned)
+
+    return tuple(
+        (key, turned(rgb) if key >= GREEN_FROM else rgb) for key, rgb in MOISTURE
+    )
+
+
 def ground(heights, climate_dir: Path, planet: dict) -> numpy.ndarray:
     fields, lapse = at_sea_level(climate_dir, heights, planet)
     rows, cols = heights.shape
@@ -160,7 +180,7 @@ def ground(heights, climate_dir: Path, planet: dict) -> numpy.ndarray:
             )
         colour = ramp(
             numpy.log(numpy.clip(moisture, MOISTURE[0][0], MOISTURE[-1][0])),
-            [(math.log(key), rgb) for key, rgb in MOISTURE],
+            [(math.log(key), rgb) for key, rgb in vegetated(planet.get("plant_color"))],
         )
         cold = share(coldest, *WINTER_COLD)
         wet = share(moisture, 0.5, 1.5)

@@ -35,7 +35,7 @@
       <ellipse [attr.cx]="CX + body.cx" [attr.cy]="CY" [attr.rx]="body.rx" [attr.ry]="body.ry" class="orbit" />
     }
     @for (c of smallBodies().comets; track c.id) {
-      <ellipse [attr.cx]="CX + c.cx" [attr.cy]="CY" [attr.rx]="c.rx" [attr.ry]="c.ry" class="comet" [class.selected]="world.selectedId() === c.id" (click)="world.selectedId.set(c.id)"><title>{{ c.name }}</title></ellipse>
+      <ellipse [attr.cx]="CX + c.cx" [attr.cy]="CY" [attr.rx]="c.rx" [attr.ry]="c.ry" [attr.transform]="'rotate(' + -c.turn + ' ' + CX + ' ' + CY + ')'" class="comet" [class.selected]="world.selectedId() === c.id" (click)="world.selectedId.set(c.id)"><title>{{ c.name }}</title></ellipse>
     }
     @for (r of smallBodies().rocks; track r.id) {
       <circle [attr.cx]="CX + r.x" [attr.cy]="CY - r.y" r="2" class="rock"><title>{{ r.name }}</title></circle>

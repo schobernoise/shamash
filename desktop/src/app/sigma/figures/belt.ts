@@ -17,7 +17,7 @@ export const cometsOf = (entities: Entity[], starId: unknown) => entities.filter
 
 export function randomCometOrbit(): Record<string, string> {
   const pick = (name: string) => Number(valueAt(Math.random(), fieldsOf("Comet").find((f) => f.name === name)!.span!).toPrecision(3));
-  return { perihelion: `${pick("perihelion")}:ASol`, eccentricity: String(pick("eccentricity")) };
+  return { perihelion: `${pick("perihelion")}:ASol`, eccentricity: String(pick("eccentricity")), argument_of_perihelion: `${Math.round(Math.random() * 360)}:deg` };
 }
 
 @Component({
@@ -37,7 +37,7 @@ export function randomCometOrbit(): Record<string, string> {
         <defs shFigureDefs><clipPath id="belt-view"><circle [attr.cx]="C" [attr.cy]="C" [attr.r]="VIEW_RADIUS" /></clipPath></defs>
         <g class="bleed" clip-path="url(#belt-view)">
           @for (c of v.comets; track c.id) {
-            <ellipse [class]="c.sel ? 'comet sel' : 'comet'" [attr.cx]="c.cx" [attr.cy]="C" [attr.rx]="c.rx" [attr.ry]="c.ry" (click)="world.selectedId.set(c.id)"><title>{{ c.name }}</title></ellipse>
+            <ellipse [class]="c.sel ? 'comet sel' : 'comet'" [attr.cx]="c.cx" [attr.cy]="C" [attr.rx]="c.rx" [attr.ry]="c.ry" [attr.transform]="'rotate(' + -c.turn + ' ' + C + ' ' + C + ')'" (click)="world.selectedId.set(c.id)"><title>{{ c.name }}</title></ellipse>
           }
         </g>
         <path class="belt" [attr.d]="v.ring" />
@@ -80,8 +80,9 @@ export class BeltFigure {
     });
     const comets = cometsOf(entities, belt["parent_star"]).map((comet) => {
       const a = (numberOf(comet, "semi_major_axis") ?? 0) * px;
-      const e = numberOf(live(this.world, comet), "eccentricity") ?? 0;
-      return { id: comet.id, name: String(comet["name"] || comet.id), cx: C - a * e, rx: a, ry: a * Math.sqrt(Math.max(0, 1 - e * e)), sel: comet.id === selected };
+      const shown = live(this.world, comet);
+      const e = numberOf(shown, "eccentricity") ?? 0;
+      return { id: comet.id, name: String(comet["name"] || comet.id), cx: C - a * e, rx: a, ry: a * Math.sqrt(Math.max(0, 1 - e * e)), turn: numberOf(shown, "argument_of_perihelion") ?? 0, sel: comet.id === selected };
     });
     return {
       ring: circle(outerAsol * px) + circle(innerAsol * px),

@@ -777,6 +777,28 @@ export const ENTITY_SCHEMA = {
         "parents": null
       },
       {
+        "name": "argument_of_perihelion",
+        "required": false,
+        "description": "Direction of perihelion seen from the star, 0-360° counter-clockwise from the reference direction; it turns the orbit in the system's plane. Halley: 111°.",
+        "docs": "Comet/comet-argument_of_perihelion",
+        "dimension": "angle",
+        "si_unit": "rad",
+        "export_unit": "deg",
+        "units": [
+          "deg",
+          "rad"
+        ],
+        "span": {
+          "low": 0,
+          "high": 360,
+          "scale": "linear",
+          "plausible": false
+        },
+        "choices": null,
+        "presets": null,
+        "parents": null
+      },
+      {
         "name": "perihelion_time",
         "required": false,
         "description": "When the comet first passes perihelion, in years after the star's formation; it returns every orbital_period after.",

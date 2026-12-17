@@ -158,6 +158,7 @@ A page for every field and computed property of every object, and for the simula
 - [[comet-eccentricity|eccentricity]]
 - [[comet-parent_star|parent_star]]
 - [[comet-perihelion|perihelion]]
+- [[comet-argument_of_perihelion|argument_of_perihelion]]
 - [[comet-perihelion_time|perihelion_time]]
 - [[comet-nucleus_radius|nucleus_radius]]
 - [[comet-aphelion_distance|aphelion_distance]]

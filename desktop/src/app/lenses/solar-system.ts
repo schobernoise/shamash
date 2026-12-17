@@ -214,7 +214,7 @@ export class SolarSystemLens {
         const a = (scalar(comet, "semi_major_axis") ?? 0) * px;
         const e = scalar(comet, "eccentricity") ?? 0;
         const years = scalar(comet, "orbital_period");
-        return { id: comet.id, name: String(comet["name"] || comet.id), cx: -a * e, rx: a, ry: a * Math.sqrt(Math.max(0, 1 - e * e)), period: years === null ? "" : `${formatNumber(years, 3)} years` };
+        return { id: comet.id, name: String(comet["name"] || comet.id), cx: -a * e, rx: a, ry: a * Math.sqrt(Math.max(0, 1 - e * e)), turn: scalar(comet, "argument_of_perihelion") ?? 0, period: years === null ? "" : `${formatNumber(years, 3)} years` };
       });
     return { rocks, comets };
   });

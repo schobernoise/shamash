@@ -41,6 +41,17 @@ class Comet(sh.models.Metaphysical):
             "comet returns. Halley: 0.967.",
         },
     )
+    argument_of_perihelion: float = field(
+        default=0.0,
+        metadata={
+            "domain": sh.utils.span(0, 360, sh.utils.units.AngleUnit.DEG),
+            "si_unit": sh.utils.units.AngleUnit.RAD,
+            "export_unit": sh.utils.units.AngleUnit.DEG,
+            "description": "Direction of perihelion seen from the star, "
+            "0-360° counter-clockwise from the reference direction; it turns "
+            "the orbit in the system's plane. Halley: 111°.",
+        },
+    )
     perihelion_time: float = field(
         default=0.0,
         metadata={

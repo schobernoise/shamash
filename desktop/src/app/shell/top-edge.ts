@@ -207,7 +207,9 @@ const COPIED_MS = 1500;
 
       <div class="epoch-anchor">
         @if (sheets.selectedSnapshot(); as s) {
-          <button class="sh-pill snap" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="formatSnapshotId(s.id)" (click)="toggle('snapshot')">S</button>
+          <button class="sh-pill snap on" aria-label="Snapshot" [attr.aria-expanded]="menu() === 'snapshot'" [shTip]="formatSnapshotId(s.id)" (click)="toggle('snapshot')">S</button>
+        } @else if (age()?.newest) {
+          <button class="sh-pill snap" aria-label="Snapshot" aria-disabled="true" shTip="The playhead is not on a snapshot">S</button>
         }
         <button class="sh-pill epoch" aria-label="Epoch" [attr.aria-expanded]="menu() === 'epoch'" [disabled]="!age()" (click)="toggle('epoch')">Epoch <span class="offset">{{ age() ? offsetText() : "—" }}</span></button>
         @if (menu() === "snapshot" && sheets.selectedSnapshot(); as s) {
@@ -238,26 +240,25 @@ const COPIED_MS = 1500;
         }
       </div>
 
-      @if (project.info()) {
-        <div class="sh-mode sh-grid" role="group" aria-label="Map Import">
-          <button class="import" [attr.aria-pressed]="sheets.open() === 'import'" aria-label="Map Import" (click)="sheet('import')"><span class="sh-micro">Map Import</span></button>
-        </div>
-      }
-
-      <div class="sh-mode sh-grid" role="group" aria-label="Export">
-        <button [attr.aria-pressed]="sheets.open() === 'export'" aria-label="Export" [innerHTML]="glyph.export" (click)="sheet('export')"></button>
+      <div class="sh-mode sh-grid" role="group" aria-label="Import, export and build">
+        @if (project.info()) {
+          <button [attr.aria-pressed]="sheets.open() === 'import'" aria-label="Map Import" shTip="Map Import" [innerHTML]="glyph.import" (click)="sheet('import')"></button>
+        }
+        <button [attr.aria-pressed]="sheets.open() === 'export'" aria-label="Export" shTip="Export" [innerHTML]="glyph.export" (click)="sheet('export')"></button>
+        @if (project.info()) {
+          <button class="anchored" [attr.aria-pressed]="sheets.open() === 'build'" aria-label="Build" shTip="Build" (click)="sheet('build')">
+            <span [innerHTML]="glyph.build"></span>
+            @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
+          </button>
+        }
       </div>
 
-      @if (project.info()) {
-        <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Build">
-          <button [attr.aria-pressed]="sheets.open() === 'build'" aria-label="Build" [innerHTML]="glyph.build" (click)="sheet('build')"></button>
-          @if (jobs.running()) { <i class="log-spin" aria-hidden="true"></i> } @else if (log.outcome(); as outcome) { <i class="log-dot" [class.ok]="outcome === 'succeeded'" aria-hidden="true"></i> }
-        </div>
-      }
-
-      <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log">
-        <button [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" [innerHTML]="glyph.log" (click)="toggle('log')"></button>
-        @if (log.alert()) { <i class="log-dot" aria-hidden="true"></i> }
+      <div class="sh-mode sh-grid log-anchor" role="group" aria-label="Log and docs">
+        <button class="anchored" [attr.aria-pressed]="menu() === 'log' || sheets.open() === 'log'" aria-label="Log" (click)="toggle('log')">
+          <span [innerHTML]="glyph.log"></span>
+          @if (log.alert()) { <i class="log-dot" aria-hidden="true"></i> }
+        </button>
+        <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.toggleDocs()"></button>
         @if (menu() === "log") {
           <div class="log-pop" role="menu" aria-label="Latest log entries">
             @for (entry of latestNotes(); track entry.id) {
@@ -266,10 +267,6 @@ const COPIED_MS = 1500;
             <button class="all" role="menuitem" (click)="sheet('log')">open the log</button>
           </div>
         }
-      </div>
-
-      <div class="sh-mode sh-grid" role="group" aria-label="Docs">
-        <button [attr.aria-pressed]="sheets.open() === 'docs'" aria-label="Docs" [innerHTML]="glyph.docs" (click)="sheets.toggleDocs()"></button>
       </div>
       }
 
@@ -305,10 +302,13 @@ const COPIED_MS = 1500;
     }
   `,
   styles: `
-    .sh-mode button.import { width: auto; padding: 0 12px; white-space: nowrap; }
+    .sh-mode button.anchored { position: relative; }
+    .sh-mode button span { display: contents; }
     .log-anchor, .history-anchor, .epoch-anchor { position: relative; }
     .epoch-anchor { display: flex; }
     .snap { border: none; background: transparent; color: var(--ink); box-shadow: var(--shadow-raise); cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .snap.on { background: var(--accent); color: var(--on-accent); }
+    .snap[aria-disabled="true"] { color: var(--ink-faint); cursor: default; }
     .snap + .epoch { border-top-left-radius: 0; border-bottom-left-radius: 0; }
     .snapshot-pop { top: calc(100% + 10px); right: 0; width: 300px; gap: 8px; padding: 14px; }
     .snapshot-pop .id { font-size: 15px; }
@@ -434,6 +434,7 @@ export class TopEdge {
       log: trust.bypassSecurityTrustHtml(MODE_GLYPH.log),
       build: trust.bypassSecurityTrustHtml(MODE_GLYPH.build),
       export: trust.bypassSecurityTrustHtml(MODE_GLYPH.export),
+      import: trust.bypassSecurityTrustHtml(MODE_GLYPH.import),
       history: trust.bypassSecurityTrustHtml(MODE_GLYPH.history),
       copy: trust.bypassSecurityTrustHtml(COPY_GLYPH),
       picto: Object.fromEntries(Object.entries(PICTO).map(([k, v]) => [k, trust.bypassSecurityTrustHtml(v)])),

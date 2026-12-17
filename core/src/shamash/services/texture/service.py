@@ -21,6 +21,16 @@ def imported_from(directory: Path, body_id: str) -> str | None:
     return orogen.texture.imported_from(texture_directory(directory, body_id))
 
 
+def plant_color(body_id: str) -> str | None:
+    biosphere = sh.god.summons_companion(body_id, sh.models.Biosphere)
+    if biosphere is None:
+        sh.logger.info(
+            "%s has no Biosphere, so its vegetation is painted neutral", body_id
+        )
+        return None
+    return biosphere.plant_color[1]
+
+
 def missing(directory: Path, body_id: str, entry: dict) -> str | None:
     return sh.services.climate.climate_missing(directory, body_id, entry)
 
@@ -72,6 +82,9 @@ class TextureService:
         settings = sh.services.cartography.placement(
             entry, "texture", sh.services.cartography.TEXTURE
         )
+        planet = json.loads((climate / "planet.json").read_text())
+        if settings["vegetation"]:
+            planet["plant_color"] = plant_color(body_id)
         sh.logger.info("%s: painting the texture from %s and %s", body_id, dem, climate)
         summary = orogen.texture.build(
             orogen.grid.read_png16(dem, *elevation),
@@ -79,7 +92,7 @@ class TextureService:
             climate,
             water if water.is_file() else None,
             entry["width"],
-            json.loads((climate / "planet.json").read_text()),
+            planet,
             settings,
             texture_directory(directory, body_id),
             sh.utils.reporter("rows"),

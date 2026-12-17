@@ -345,6 +345,12 @@ class Texture:
         "How vivid the colours are, from grey at 0. 0.8 is the palette as drawn.",
         domain=sh.utils.span(0, 1),
     )
+    vegetation: int = setting(
+        0,
+        "The colour of the vegetation: neutral, green as on Earth, or the "
+        "plant color of the body's Biosphere. Without a Biosphere it is neutral.",
+        choices=((0, "neutral"), (1, "plant color")),
+    )
 
 
 SECTIONS = {

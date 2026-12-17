@@ -12,6 +12,10 @@ output="$(realpath -m "$1")"
 
 mkdir -p "$output/fonts"
 cp -r "$HERE/index.html" "$HERE/style.css" "$HERE/logo-night.png" "$HERE/robots.txt" "$HERE/screenshots" "$output/"
+version="$(sed -nE 's/^  "version": "([^"]+)",$/\1/p' "$PUBLIC/../package.json")"
+[[ -n "$version" ]] || { echo "no version in desktop/package.json" >&2; exit 1; }
+sed -i -E "s|releases/tag/desktop-v[0-9A-Za-z.-]+\">Version [0-9A-Za-z.-]+<|releases/tag/desktop-v$version\">Version $version<|" "$output/index.html"
+grep -q ">Version $version<" "$output/index.html" || { echo "index.html has no version line" >&2; exit 1; }
 style_hash="$(sha256sum "$HERE/style.css" | cut -c1-8)"
 sed -i "s|href=\"style.css\"|href=\"style.css?v=$style_hash\"|" "$output/index.html"
 grep -q "style.css?v=$style_hash" "$output/index.html" || { echo "index.html does not link style.css" >&2; exit 1; }

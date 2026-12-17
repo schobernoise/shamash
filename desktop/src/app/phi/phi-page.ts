@@ -67,6 +67,7 @@ import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const PREVIEW_DEBOUNCE_MS = 800;
 const DEFAULT_MYR_PER_FRAME = 5;
+const NEUTRAL_VEGETATION = "#5e723a";
 const CHOSEN_LENSES = "shamash-desktop.lenses";
 const UNDERLAY = "dem";
 
@@ -478,6 +479,16 @@ const WELL_ICONS = {
           </section>
         }
 
+        @if (vegetation(); as v) {
+          <section class="sh-card">
+            <span class="title sh-micro">vegetation@if (settingHelp("vegetation", "texture"); as help) {<sh-info [text]="help" [docs]="'development/definitions/layers/settings-texture'" />}</span>
+            <div class="swatches" role="group" aria-label="Vegetation">
+              <button class="swatch" [attr.aria-pressed]="!v.chosen" (click)="setSetting('vegetation', 0, 'texture')"><i [style.background]="NEUTRAL_VEGETATION"></i><span class="sh-micro">neutral</span><small>green as on Earth</small></button>
+              <button class="swatch" [attr.aria-pressed]="v.chosen" [attr.aria-disabled]="!v.plant" [shTip]="v.plant ? '' : 'No Biosphere on this body: the vegetation stays neutral'" (click)="v.plant && setSetting('vegetation', 1, 'texture')"><i [style.background]="v.plant ?? 'transparent'"></i><span class="sh-micro">plant color</span><small>as on the planet</small></button>
+            </div>
+          </section>
+        }
+
         @if (zonesShown() && koppen().length) {
           <section class="sh-card zones">
             <div class="zones-head">
@@ -548,6 +559,13 @@ const WELL_ICONS = {
     .state-pill.preview { background: var(--warn); color: var(--on-ink); }
     .group { display: grid; gap: 8px; }
     .row-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .swatch { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: var(--radius-cell); cursor: pointer; text-align: center; box-shadow: var(--shadow-raise); }
+    .swatch:hover { background: var(--hover-wash); }
+    .swatch[aria-pressed="true"] { box-shadow: var(--shadow-press), inset 0 0 0 1.5px var(--accent); }
+    .swatch[aria-disabled="true"] { cursor: default; opacity: 0.4; }
+    .swatch i { width: 100%; height: 28px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
+    .swatch small { font-size: 11px; color: var(--ink-dim); }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
     .defs { position: absolute; width: 0; height: 0; }
@@ -977,13 +995,21 @@ export class PhiPage {
   protected readonly settingCards = computed(() => {
     const layer = this.layer();
     const section = this.settings()?.[layer];
-    const entries = section ? Object.entries(section).filter(([key]) => !(layer === "tectonics" && key === "duration")) : [];
+    const entries = section ? Object.entries(section).filter(([key]) => !(layer === "tectonics" && key === "duration") && !(layer === "texture" && key === "vegetation")) : [];
     const merged = this.mergedSteps().map((step) => ({ title: step, section: step, entries: Object.entries(this.settings()?.[step] ?? {}) }));
     return [
       { title: "technical", section: layer, entries: entries.filter(([key]) => TECHNICAL.includes(key)) },
       { title: "algorithmic", section: layer, entries: entries.filter(([key]) => !TECHNICAL.includes(key)) },
       ...merged,
     ].filter((card) => card.entries.length);
+  });
+  protected readonly NEUTRAL_VEGETATION = NEUTRAL_VEGETATION;
+  protected readonly vegetation = computed(() => {
+    const [layer, body] = [this.layer(), this.body()];
+    if (layer !== "texture" || !body) return null;
+    const biosphere = this.world.entities().find((e) => e.type === "Biosphere" && e["parent_moon_or_planet"] === body.id);
+    const colour = biosphere?.["plant_color"];
+    return { chosen: Number(this.settings()?.["texture"]?.["vegetation"] ?? 0) === 1, plant: Array.isArray(colour) ? String(colour[1]) : null };
   });
   protected readonly mergedSteps = computed(() => Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === this.layer()));
   protected readonly areaIds = signal<number[]>([]);

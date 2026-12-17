@@ -5,7 +5,10 @@ cover:
 draft: false
 updated: 2026-12-11T20:00:00
 ---
-## Facts
+
+- The moisture ramp gives each cell its colour. Only the stops from moisture 0.6 upward take the plant colour's hue.
+- Then `mixed(colour, BOREAL, cold * wet)` blends toward that dark green wherever the coldest month is below 0 °C and the ground is wet. At −20 °C and below, wet ground is fully boreal.
+- Tundra, rock and snow are mixed in after that, also unchanged. Tundra (128, 120, 100) and rock (122, 104, 84) are grey-brown, though, so they don't read as green.
 
 ### What it is
 - A colour map in shades of green, yellow, brown and blue, linked under what is painted in the map's SVG and PSD.

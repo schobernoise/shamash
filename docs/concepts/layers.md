@@ -37,6 +37,6 @@ A changed setting does not make a layer stale. States are always per moment. An 
 - Every layer has its own settings in φ's panel and its own lenses under the map ([[lenses|Lenses]]).
 
 ### Where the facts come from
-- `docs/guides/general-guide.md`, *5. The layers*, *Indicators*; `docs/concepts/snapshots.md`; `docs/concepts/previews.md`.
+- `docs/guides/general-desktop-guide.md`, *5. The layers*, *Indicators*; `docs/concepts/snapshots.md`; `docs/concepts/previews.md`.
 - `desktop/src/app/phi/layers.ts` (`STACK`, `MERGED_INTO`).
 - `core/CLAUDE.md`, *Snapshots*, *Layer states*, *An imported DEM and the Earth template*; `desktop/CLAUDE.md`, v0.4.3-rc.6.

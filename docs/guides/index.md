@@ -17,4 +17,4 @@ updated: 2026-12-17T12:36:00
 - Short start: [[quickstart|Quickstart]]; the app's parts: [[user-interface/index|User Interface]]; the ideas behind them: [[concepts/index|Concepts]].
 
 ### Where the facts come from
-- `docs/guides/general-guide.md`, `docs/guides/cli-guide.md`, `docs/guides/drawings.md`, `docs/guides/shamash-in-marimo.md`; `desktop/src/app/pages/welcome.ts` (`GUIDE`).
+- `docs/guides/general-desktop-guide.md`, `docs/guides/cli-guide.md`, `docs/guides/drawings.md`, `docs/guides/shamash-in-marimo.md`; `desktop/src/app/pages/welcome.ts` (`GUIDE`).

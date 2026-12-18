@@ -33,5 +33,5 @@ ai-written: false
 
 ### Where the facts come from
 - `desktop/src/app/shell/top-edge.ts` (`SYSTEM_LENSES`), `desktop/src/app/app.routes.ts`, `desktop/src/app/lenses/matrix.ts`.
-- `docs/guides/general-guide.md`, *2. Σ: the objects*; `docs/concepts/stellar-neighbourhood.md`; `docs/user-interface/galaxy.md`; `docs/user-interface/solar-system.md`; `docs/user-interface/export.md`.
+- `docs/guides/general-desktop-guide.md`, *2. Σ: the objects*; `docs/concepts/stellar-neighbourhood.md`; `docs/user-interface/galaxy.md`; `docs/user-interface/solar-system.md`; `docs/user-interface/export.md`.
 - `desktop/CLAUDE.md`, *The moment and the Epoch*.

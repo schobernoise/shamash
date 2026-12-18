@@ -40,6 +40,6 @@ ai-written: true
 - The asteroid belt page draws the belt between the gas giant's 4:1 and 2:1 resonances, lists its asteroids and the star's comets, and marks an asteroid outside the belt's edges.
 
 ### Where the facts come from
-- `docs/guides/general-guide.md`, sections *Guide*, *2. Σ: the objects*, *Indicators*.
+- `docs/guides/general-desktop-guide.md`, sections *Guide*, *2. Σ: the objects*, *Indicators*.
 - `desktop/src/app/sigma/sigma-page.ts`, `sigma/groups.ts`, `sigma/model.ts`, `sigma/figures/`, `shell/top-edge.ts`.
 - `docs/user-interface/export.md`, *Graphics*.

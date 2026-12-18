@@ -52,6 +52,6 @@ ai-written: true
 - [[view-switcher|Views]], [[sigma-parameters-view|Parameters View]], [[phi-mapping-view|Mapping View]], [[lenses|Lenses]], [[epoch|Epoch]].
 
 ### Where the facts come from
-- `desktop/src/app/shell/top-edge.ts`; `docs/guides/general-guide.md`, *Guide*, *Indicators*; `docs/concepts/snapshots.md`.
+- `desktop/src/app/shell/top-edge.ts`; `docs/guides/general-desktop-guide.md`, *Guide*, *Indicators*; `docs/concepts/snapshots.md`.
 - `desktop/CLAUDE.md`, *Export page, graphics and video*, *New project flow*, v0.4.3-rc.3 (Map Import).
 - `docs/user-interface/*.md`.

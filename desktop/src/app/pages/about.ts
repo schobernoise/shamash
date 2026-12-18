@@ -98,7 +98,7 @@ export class About {
   protected readonly REPOSITORY = REPOSITORY;
   protected readonly FONTS = FONTS;
   protected readonly health = resource({ loader: async (): Promise<Health> => JSON.parse(await text("/healthz")) });
-  private readonly guideSource = resource({ loader: () => text("docs/guides/general-guide.md") });
+  private readonly guideSource = resource({ loader: () => text("docs/guides/general-desktop-guide.md") });
   private readonly attributionSource = resource({ loader: () => text("/v1/about/attribution") });
   protected readonly guide = computed(() => this.render(this.guideSource.hasValue() ? this.guideSource.value() : ""));
   protected readonly attribution = computed(() => this.render(this.attributionSource.hasValue() ? this.attributionSource.value() : ""));

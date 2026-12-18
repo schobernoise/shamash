@@ -57,5 +57,5 @@ code { background: var(--field); color: var(--on-field); }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.authorship.ai { background: var(--field); color: var(--on-field); }
-.authorship.human { background: var(--accent); color: var(--on-accent); }
+.authorship.ai { background: #b3261e; color: #fff; }
+.authorship.human { background: #3f7a35; color: #fff; }

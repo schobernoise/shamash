@@ -7,7 +7,7 @@ import { WorldState } from "../state/world";
 import { PRESETS, type Preset } from "../state/presets";
 import { TemplateState } from "../state/templates";
 
-const GUIDE = "guides/general-guide";
+const GUIDE = "guides/general-desktop-guide";
 
 @Component({
   selector: "sh-welcome",

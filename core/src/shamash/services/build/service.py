@@ -9,6 +9,7 @@ from pathlib import Path
 import shamash as sh
 
 LAYERS = ("refresh", "export", "georeference", "qgis-inputs", "qgis", "blender-inputs", "blender")
+OF_OTHER_PROGRAMS = ("export", "georeference", "qgis-inputs", "qgis", "blender-inputs", "blender")
 PROGRAMS = {"INKSCAPE": "inkscape", "QGIS_PYTHON": "python3", "BLENDER": "blender"}
 
 
@@ -124,7 +125,9 @@ class BuildService:
         unknown = sorted(set(names or ()) - {name for name, _, _ in steps})
         if unknown:
             raise ValueError("no build step {}; the steps are {}".format(", ".join(unknown), ", ".join(n for n, _, _ in steps)))
-        chosen = [step for step in steps if names is None or step[0] in names]
+        chosen = [step for step in steps if step[0] in names] if names is not None else [
+            step for step in steps if step[0] not in OF_OTHER_PROGRAMS
+        ]
         for number, (name, label, action) in enumerate(chosen, 1):
             sh.logger.info("[%d/%d] %s", number, len(chosen), label)
             action(directory)

@@ -345,14 +345,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     build = actions.add_parser(
         "build",
         help="Regenerate everything derived from the world, each body's map.yml and the SVGs.",
-        description="Run every step in order: the tectonics, the layers, the "
-        "terrain, climate, erosion, rivers, sand seas and cities, the Inkscape "
-        "export (only maps whose SVG is newer than their PNGs), the "
-        "georeferencing, the QGIS projects and the Blender scene. Each step "
-        "prints [step/steps] first. Save and close the SVGs in Inkscape "
-        "first; the .qgz and scene.blend are rebuilt from scratch. Inkscape, "
-        "QGIS's Python and Blender come from PATH, or INKSCAPE, QGIS_PYTHON "
-        "and BLENDER.",
+        description="Run the tectonics, the layers, the terrain, climate, "
+        "erosion, rivers, sand seas, cities and texture in order. Each step "
+        "prints [step/steps] first. The steps that need other programs run "
+        "only when named with --steps or --layers: the Inkscape export (only "
+        "maps whose SVG is newer than their PNGs), the georeferencing, the "
+        "QGIS projects and the Blender scene. Save and close the SVGs in "
+        "Inkscape first; the .qgz and scene.blend are rebuilt from scratch. "
+        "Inkscape, QGIS's Python and Blender come from PATH, or INKSCAPE, "
+        "QGIS_PYTHON and BLENDER.",
     )
     build.add_argument(
         "directory",

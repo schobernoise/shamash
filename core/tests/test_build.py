@@ -57,6 +57,13 @@ class Build(unittest.TestCase):
         total = len(sh.services.build.LAYERS)
         self.assertEqual(markers, ["[{}/{}] do {}".format(i, total, n) for i, n in enumerate(called, 1)])
 
+    def test_a_whole_build_leaves_out_the_steps_of_other_programs(self):
+        service, called = self.service(), []
+        service.steps = lambda incremental=False: [(name, "do " + name, lambda d, n=name: called.append(n)) for name in ORDER]
+        service.build(self.directory)
+        self.assertEqual(called, ORDER[:9])
+
+
     def test_an_unknown_step_is_refused_with_the_known_ones(self):
         with self.assertRaisesRegex(ValueError, "no build step paint.*tectonics"):
             self.service().build(self.directory, ["paint"])

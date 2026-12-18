@@ -1,14 +1,13 @@
 ---
 tags:
 title: Terrain
-cover:
+cover: "[[calculation-terrain.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
-
-### What it is
+![[calculation-terrain.webp]]
 - Builds one global DEM of a [[snapshots|snapshot]]'s present from the plates, their boundaries and the crust that rode on them.
 - Runs after [[calculation-tectonics|tectonics]]; [[calculation-climate|climate]], [[calculation-hydrology|hydrology]], [[calculation-networks|networks]] and [[calculation-dem-erosion|erosion]] read its DEM.
 - Refuses a snapshot without `next/crust.npz` (built before desktop 0.4.0-rc.3): Tectonics has to run again.
@@ -20,7 +19,7 @@ ai-written: true
 - The convection potential of generated plates (`convection.asc`), for the uplands; drawn plates have none.
 - The body's gravity, from its mass and radius.
 
-### How it works (orogen `dem.build`)
+### Algorithmic Steps ([[shamash-orogen]] `dem.build`)
 1. Boundaries: every 0.5° along the plate boundaries, the two plates' velocities from their Euler poles (v = ω × r) and the crust on each side name the kind: collision, subduction, island arc, rift, ridge, transform; kind and shortening are smoothed along each line (`boundaries.smoothed`).
 2. Coast: the reconstructed coast is warped by two fractal noise fields (6 octaves, frequency 8), scaled by the Tectonics resolution; the crust's ages, thickness, shelf width, uplift and depressions are moved with it. Drawn continents are not warped.
 3. Base: continental lowland rising inland from the coast (`COAST_HEIGHT`, e-folding `INTERIOR_SCALE`); a shelf 31 km wide on active margins and 88 km on passive ones (Harris et al. 2014's means), then a slope down to the age-depth floor; plain Perlin noise (Perlin 2002) on the sphere, `ROUGHNESS` 150 m standard deviation.
@@ -54,9 +53,24 @@ ai-written: true
 - 16 cells of 6.5 M reached the 9200 m clip at 0.1° in the strongest collision of one test world.
 - Volcano cones are added after the growth; Earth's small isolated peaks (mostly volcanoes) are otherwise missing.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`: *Ranges grown from uplift*, *Crust*, *Coast and lakes*, *Boundaries warped with the coast*, *Mountain ranges refined*, *Dry plateaus*, *Plateau interiors*, *Inland basins*, *Relief*, `dem.py`, `boundaries.py`, `orogeny.py`, `growth.py`, `rain.py`, `seafloor.py`, `volcanoes.py`.
-- `core/CLAUDE.md`: *Terrain*, *An imported DEM and the Earth template*.
-- `docs/development/definitions/layers/terrain.md`, `docs/development/shamash-orogen.md`.
 
-Settings and sources: [[settings-terrain|Terrain settings]].
+Settings in [[settings-terrain|Terrain settings]].
+
+> [!info] Sources and Further Reading
+> #### Sources
+> - [Harris, Macmillan-Lawler, Rupp & Baker (2014)](https://doi.org/10.1016/j.margeo.2014.01.011)
+> - [Stein & Stein (1992)](https://doi.org/10.1038/359123a0)
+> - [Perlin (2002)](https://doi.org/10.1145/566654.566636)
+> - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
+> - [Cordonnier et al. (2016), *Large scale terrain generation from tectonic uplift and fluvial erosion*](https://doi.org/10.1111/cgf.12820)
+> - [Cordonnier, Cani, Benes, Braun & Galin (2018), *Sculpting mountains: interactive terrain modeling based on subsurface geology*](https://doi.org/10.1109/TVCG.2017.2689022)
+> - [Braun & Yamato (2010), *Structural evolution of a three-dimensional, finite-width crustal wedge*](https://doi.org/10.1016/j.tecto.2009.08.032)
+> - [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
+> - [Crosby, Fishwick & White (2010), *Structure and evolution of the intracratonic Congo Basin*](https://doi.org/10.1029/2009GC003014)
+> - [England, Engdahl & Thatcher (2004), *Systematic variation in the depths of slabs beneath arc volcanoes*](https://doi.org/10.1111/j.1365-246x.2003.02132.x)
+> - [Morgan (1971), *Convection plumes in the lower mantle*](https://doi.org/10.1038/230042a0)
+> - [Roe (2005), *Orographic precipitation*](https://doi.org/10.1146/annurev.earth.33.092203.122541)
+> - [Fielding, Isacks, Barazangi & Duncan (1994), *How flat is Tibet?*](https://doi.org/10.1130/0091-7613(1994)022%3C0163:HFIT%3E2.3.CO;2)
+> - [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
+
+

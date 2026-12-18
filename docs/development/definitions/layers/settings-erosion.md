@@ -17,9 +17,3 @@ The settings of the erosion layer, kept per body in its map.yml.
 | steps | 10 |  | 1 – 50 | Time steps the duration is split into. More is slower and more accurate; the result depends on it a little. |
 | area | 0 | fid |  | Only inside this area of the body's areas.gpkg; 0 is everywhere. |
 
-## Sources
-
-- [Yuan et al. (2019)](https://doi.org/10.1029/2018JF004867)
-- [Davy & Lague (2009)](https://doi.org/10.1029/2008JF001146)
-- [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
-- [Hergarten (2021)](https://doi.org/10.5194/esurf-9-937-2021)

@@ -6,9 +6,9 @@ draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
-Where shamash's formulas come from, as recorded in its code.
 
-## The world (Σ)
+
+## [[sigma-parameters-view|Parametrical View]] (Σ)
 
 ### Atmosphere
 
@@ -48,7 +48,7 @@ Where shamash's formulas come from, as recorded in its code.
 - [McDonough & Sun (1995), *The composition of the Earth*](https://doi.org/10.1016/0009-2541(94)00140-4): radiogenic_heating
 - [Moresi & Solomatov (1998), *Mantle convection with a brittle lithosphere: thoughts on the global tectonic styles of the Earth and Venus*](https://doi.org/10.1046/j.1365-246X.1998.00521.x): tectonic_regime
 
-## The maps (φ)
+## [[phi-mapping-view|Mapping View]] (φ)
 
 ### Tectonics
 

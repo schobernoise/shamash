@@ -2,7 +2,7 @@
 tags:
   - mapping-view
 title: Geological Timeline
-cover:
+cover: "[[geological-timeline.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: false

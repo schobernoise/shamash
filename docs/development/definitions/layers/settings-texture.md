@@ -17,6 +17,4 @@ The settings of the texture layer, kept per body in its map.yml. A texture impor
 | saturation | 0.8 |  | 0 – 1 | How vivid the colours are, from grey at 0. 0.8 is the palette as drawn. |
 | vegetation | 0 |  | 0: neutral; 1: plant color | The colour of the vegetation: neutral, green as on Earth, or the plant color of the body's Biosphere. Without a Biosphere it is neutral. |
 
-## Sources
 
-- Thornthwaite (1948), *An approach toward a rational classification of climate, Geographical Review 38, 55-94*

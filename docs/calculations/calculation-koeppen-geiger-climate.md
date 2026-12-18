@@ -1,13 +1,13 @@
 ---
 tags:
 title: Köppen-Geiger Climate
-cover:
+cover: "[[calculation-climate.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
-
+![[calculation-climate.webp]]
 ### What it is
 - The Köppen-Geiger climate class of every DEM cell, from the [[calculation-climate|climate]]'s monthly temperature and precipitation.
 - Classified per DEM cell since desktop 0.4.0-rc.5; before, it was blocks of the climate grid.
@@ -17,7 +17,7 @@ ai-written: true
 - The climate's 12 monthly sea-level temperatures and monthly precipitation, on the climate grid.
 - The DEM's heights (Terrain's, not the eroded one) and the lapse rate.
 
-### How it works (orogen `climate.downscaled_classes`, `koppen.classify`)
+### Algorithmic Steps ([[shamash-orogen]] `climate.downscaled_classes`, `koppen.classify`)
 1. The monthly temperatures and rain are interpolated bilinearly from the climate grid to each DEM cell; the temperature is lowered by the lapse rate to the cell's own height. Rain is only interpolated.
 2. Rules of Kottek et al. 2006, with two generalisations for other worlds: a "month" is a twelfth of the body's year, and summer is each cell's warmest six months rather than a calendar half-year; thresholds are in Earth months and years, so precipitation comes in mm per 30 days.
 3. E first: EF where the warmest month is below 0 °C, ET below 10 °C.
@@ -42,8 +42,5 @@ ai-written: true
 - The classes inherit the climate's errors: no Indian monsoon of the right length, Arctic summers too cold (EF where Beck has ET and Dfc).
 - On one test world the land at the south pole has warmer summers than the band at 70–80° S, so the pole is classed D.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`: *Köppen per DEM cell*, *The climate model*, *Surface wetness*, *Sea ice*, `koppen.py`, `climate.py`; `orogen/src/orogen/koppen.py`.
-- `docs/development/definitions/layers/climate.md`.
 
-Settings and sources: [[settings-climate|Climate settings]].
+Settings in [[settings-climate|Climate settings]]

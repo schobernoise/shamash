@@ -1,14 +1,13 @@
 ---
 tags:
 title: Tectonics
-cover:
+cover: "[[calculation-tectonics.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
-
-### What it is
+![[calculation-tectonics.webp]]
 - The plate reconstruction: plates and continents drawn (or generated) at one moment, turned rigidly about their Euler poles to the [[snapshots|snapshot]]'s present, with the crust riding on them.
 - Kinematic, not a simulation: each plate turns at a constant rate about one pole over the whole `duration`; collisions do not change the motion.
 - Works per snapshot: `<body>/tectonics/temp` while one is drawn, then `<body>/tectonics/<body>-<years>`, the star's age at the snapshot; the present of one snapshot is the drawing of the next, and its crust goes with it.
@@ -19,7 +18,7 @@ ai-written: true
 - Settings: `duration`, `step`, `seed`, `resolution`, `drawn`.
 - The previous snapshot's `next/` (plates, continents, `crust.npz`) for every snapshot after the first.
 
-### How it works (orogen `reconstruction.build`, `crust.simulate`)
+### Algorithm ([[shamash-orogen]] `reconstruction.build`, `crust.simulate`)
 1. Motion: a plate's `direction`, `speed` and `spin` at its centre give one rotation vector ω; v = ω × c (Cox & Hart 1986).
 2. Turning: each polygon is cut into 30° pieces, densified to 1°, turned by a Rodrigues rotation matrix; edges spanning more than 2° of longitude are split along their great circle; a ring that winds around a pole is closed through it; every rotation is composed with a 1e-6° turn so no edge passes exactly over a pole.
 3. Joining: pieces are joined by snap rounding on a 1e-9° grid and folded into ±180°; slivers of imperfect snapping (under 10 % of the smallest plate they touch) are resolved without asking.
@@ -51,9 +50,16 @@ ai-written: true
 - Fitted plates are mostly capped in speed: mean 34.5 mm/yr on fitted Earth, 21 on a breakup, against 49.3 asked.
 - The plates, boundaries and crust grids keep their simulated outlines; the coast warp lives in the DEM only.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`: *Phases and snapshots*, *The reconstruction*, *Crust*, *Plateau interiors*, *Mountain ranges refined*, *Needles in the next snapshot*, *The reverse run*, *Fitted plates*, *Many small continents*, `rotation.py`, `ridges.py`, `tiling.py`, `motion.py`, `crust.py`.
-- `core/CLAUDE.md`: *Plate tectonics*, *Plate motion*, *The reverse run*, *Plates fitted to drawn land*, *Crust*.
-- `docs/development/definitions/layers/tectonics.md`, `docs/development/shamash-orogen.md`.
 
-Settings and sources: [[settings-tectonics|Tectonics settings]].
+ [[settings-tectonics|Tectonics settings]]
+
+> [!info] Sources and Further Reading
+> #### Sources
+> - [Bird (2003)](https://doi.org/10.1029/2001GC000252)
+> - [Gurnis (1988)](https://doi.org/10.1038/332695a0)
+> - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
+> - [Clark & Royden (2000), *Topographic ooze: Building the eastern margin of Tibet by lower crustal flow*](https://doi.org/10.1130/0091-7613(2000)28%3C703:TOBTEM%3E2.0.CO;2)
+> - [Perlin (2002)](https://doi.org/10.1145/566654.566636)
+> 
+
+

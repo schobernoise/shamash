@@ -7,7 +7,9 @@ draft: false
 updated: 2026-12-17T12:36:00
 ai-written: false
 ---
-As the most zoomed-out lens, the stellar neighbourhood shows the local cluster.
+![[stellar-neighbourhood.webp]]
+
+As the most zoomed-out lens, the stellar neighbourhood shows the local galactic cluster.
 
 Every solar system of a world shares one neighborhood: the galaxies around its home galaxy, placed in a box by their x, y and z (kpc), each dot sized by its stellar mass.
 
@@ -21,4 +23,3 @@ Every solar system of a world shares one neighborhood: the galaxies around its h
 > - A solar system's galaxy can't be changed.
 
 
-![[stellar-neighbourhood.webp]]

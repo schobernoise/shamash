@@ -1,14 +1,14 @@
 ---
 tags:
 title: Mantle Convections
-cover:
+cover: "[[mantle-convections.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
+![[mantle-convections.webp]]
 
-### What it is
 - The physics of a body's mantle, held by its `Tectonics` companion entity: how much heat it makes, how hard it convects, how fast its plates move and whether its lithosphere breaks into plates at all.
 - Generated plates are drawn from it: the convection degree sizes the pattern, the plate speed scales the motion, the regime decides between plates and a single lid; see [[calculation-tectonics|tectonics]].
 - Scaled from Earth throughout: every number below is Earth's value times a ratio.
@@ -18,7 +18,7 @@ ai-written: true
 - Tectonics fields: `mantle_viscosity` (default 1e21 Pa·s), `radiogenic_abundance` (default 1, Earth's), `yield_stress` (default 100 MPa), `continental_fraction` (default 0.3).
 - A Moon cannot hold one: it has no core fields.
 
-### How it works (shamash-core `Tectonics`, naturedynamics `convection`)
+### Algorithmic Steps ([[shamash-core ]]`Tectonics`, [[naturedynamics]] `convection`)
 1. Mantle depth: d = R − R_core.
 2. Radiogenic heating: U-238, U-235, Th-232 and K-40 decaying exponentially back from Earth's present concentrations to the body's age, times `radiogenic_abundance` (Turcotte & Schubert, *Geodynamics*, table 4.2; abundances after McDonough & Sun 1995).
 3. Temperature contrast: boundary-layer scaling (Nu ∝ Ra^1/3) balanced against the radiogenic heat per m² of surface, ΔT = 1300 K × (q/q⊕)^3/4 × (η ρ⊕ g⊕ / (η⊕ ρ g))^1/4.
@@ -54,9 +54,5 @@ ai-written: true
 - The seed Earth's mantle is 2880.7 km deep (computed, 2026-12-11); the field description in `tectonics.py` says 2890 km.
 - Generated coastlines are ragged and plate edges keep some of the grid's staircase.
 
-### Where the facts come from
-- `core/src/shamash/models/planetary/tectonics.py`; the property pages under `docs/development/definitions/properties/Tectonics/`.
-- `orogen/CLAUDE.md`: *Generated plates*, *Convection wells*, *Fitted plates*, `plates.py`, `fitting.py`.
-- `core/CLAUDE.md`: *Generated plates*, *Convection wells and reconstruction frames*.
 
 Properties and sources: [[tectonics-rayleigh_number|rayleigh_number]], [[tectonics-surface_heat_flux|surface_heat_flux]], [[tectonics-plate_speed|plate_speed]], [[tectonics-convection_degree|convection_degree]], [[tectonics-tectonic_regime|tectonic_regime]].

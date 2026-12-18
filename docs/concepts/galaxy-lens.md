@@ -2,36 +2,27 @@
 tags:
   - system-lens
 title: System Lenses
-cover:
+cover: "[[system-lenses.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: false
 ---
 
-
-
 ![[system-lenses.webp]]
 
-### What it is
-- System lenses show the whole solar system or its surroundings, not one body.
-- There are four: **Stellar neighborhood**, **Galaxy**, **Solar system** and **Matrix**.
+The Galaxy lens shows the galaxy of the active solar system with every solar system of this world that has a place in it.
 
-### Where it appears in the app
-- A group of icon buttons labelled "Lenses" at the top right of the top bar, in Σ only; on a narrow window one lens shows with a **More lenses** menu.
-- Addresses: `/sigma/lens/neighborhood`, `/sigma/lens/galaxy`, `/sigma/lens/system`, `/sigma/lens/matrix`.
-- Each drawing has a save button (PNG, JPG, SVG) at its top right.
+- **Placing a solar system**: drag it in the drawing, or type its galactic radius (kpc), azimuth (degrees, counter-clockwise from the right) and height (pc) in the panel. A solar system without a place has no handle until it has a radius and an azimuth.
+- **Another solar system**: click its dot to make it the active one.
+- **The galaxy**: morphology, spiral arms, scale length and mass are set in the panel. The drawing is generated from them and is illustrative: the arms' pitch, the bulge and the bar are not to scale.
+- **Readouts**: the distance to the galaxy's centre, the galactic year (the baryonic Tully–Fisher speed of the galaxy's mass) and the stellar surface density at the solar system (an exponential disc).
 
-### The four lenses
-- **Stellar neighborhood**: the galaxies around the home galaxy in a box by x, y, z (kpc), each dot sized by stellar mass; one neighbourhood per world. See [[stellar-neighbourhood|Stellar Neighbourhood]].
-- **Galaxy**: the active solar system's galaxy face on, with every solar system of the world that has a place in it; place a system by dragging or by radius, azimuth and height. See [[galaxy|Galaxy]].
-- **Solar system**: the active star with its planets and moons on animated orbits, the habitable zone, the frost line and, with a gas giant, the asteroid and Kuiper belts; comets as dashed ellipses. Distances are to scale, sizes are not. See [[user-interface/solar-system|Solar system]].
-- **Matrix**: every value of the world as one table (entity, type, property, source, value, unit, dimension), with a filter and "hide unavailable"; property names link to their docs pages. Its CSV, YAML and PDF are saved from [[export|Export]].
+A solar system's galaxy can't be changed yet, and entering another galaxy isn't designed yet. A world without a galaxy offers **Add the Local Group**, which puts its solar systems into the Milky Way, where the Sun is.
 
-### How it relates
-- The other kind: object lenses on one body (Main sequence, Seasons, Plant color, Tides), see [[lenses|Lenses]].
-- The Solar system lens places asteroids at the moment ([[epoch|Epoch]]); its planets keep their animation.
 
-### Where the facts come from
-- `desktop/src/app/shell/top-edge.ts` (`SYSTEM_LENSES`), `desktop/src/app/app.routes.ts`, `desktop/src/app/lenses/matrix.ts`.
-- `docs/guides/general-desktop-guide.md`, *2. Σ: the objects*; `docs/concepts/stellar-neighbourhood.md`; `docs/user-interface/galaxy.md`; `docs/user-interface/solar-system.md`; `docs/user-interface/export.md`.
-- `desktop/CLAUDE.md`, *The moment and the Epoch*.
+> [!info] Sources and Further Reading
+> #### Sources
+> - [McGaugh (2012)](https://doi.org/10.1088/0004-6256/143/2/40), 
+> - [Freeman (1970)](https://doi.org/10.1086/150474).
+> #### Further Reading
+> 

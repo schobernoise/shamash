@@ -1,13 +1,13 @@
 ---
 tags:
 title: Deserts
-cover:
+cover: "[[calculation-deserts.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
-### What it is
+![[calculation-deserts.webp]]
 - Finds where sand seas (ergs) lie and which dunes their winds build, as a guide for drawing.
 - Changes nothing in the DEM: real dunes are smaller than an 11 km cell.
 - Runs per [[snapshots|snapshot]] after [[calculation-climate|climate]].
@@ -18,7 +18,7 @@ ai-written: true
 - The climate's two solstice wind files.
 - Setting: `area`.
 
-### How it works (orogen `deserts.build`)
+### Algorithmic Steps ([[shamash-orogen]] `deserts.build`)
 1. Arid land: cells of class BWh or BWk.
 2. Sand collects in basins: an erg is arid land whose slope, smoothed, is under `ERG_SLOPE` and whose local mean height lies below the regional mean height.
 3. A majority filter and a minimum area (`MIN_ERG_KM2`) clean the mask into coherent ergs.
@@ -39,8 +39,8 @@ ai-written: true
 - Every erg comes out transverse with RDP/DP 1.00: the model's circulation gives each place one wind direction all year, so linear and star dunes need winds that vary within a cell (topographic steering, a thermal low). The classifier itself is tested on synthetic winds.
 - Where the climate is wrong the ergs are: the central Saharan sand seas are missing (too wet there), false ergs sit in Bolivia's lowlands, the Gran Chaco, Manitoba, Minnesota, on the Volga and in Bangladesh; the Taklamakan is missing.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`: *Sand seas and dunes*, *Köppen per DEM cell*, *Areas*, `deserts.py`.
-- `docs/development/definitions/layers/deserts.md`.
+Settings in [[settings-deserts|Deserts settings]]
 
-Settings and sources: [[settings-deserts|Deserts settings]].
+> [!info] Sources
+> - [Fryberger & Dean (1979), *Dune forms and wind regime*](https://pubs.usgs.gov/pp/1052/report.pdf)
+> - [Rubin & Hunter (1987)](https://doi.org/10.1126/science.237.4812.276)

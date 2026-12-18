@@ -1,9 +1,10 @@
 ---
 draft: false
-ai-written: true
+ai-written: false
 updated: 2026-12-17T12:36:00
+cover: "[[previews.webp]]"
 ---
-
+![[previews.webp]]
 
 A layer that is not built yet shows a preview: the real step at a coarse resolution, from the current settings, drawn faded. Changing a setting starts a new preview after a moment.
 

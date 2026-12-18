@@ -1,5 +1,6 @@
 ---
 tags:
+  - user-interface
 title: Views
 cover:
 draft: false

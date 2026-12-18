@@ -5,23 +5,16 @@ cover:
 draft: false
 updated: 2026-12-17T12:36:00
 ---
-Lenses are ways of looking at reality in different contexts.
+Lenses are ways of looking at reality from different perspectives. Existing data can be combined in various ways, like e.g. a climate model looks at precipitation and temperature to model the climate, while a soil erosion model might look at the same things to model soil erosion.
 
 
-## System Lenses
+![[tags/system-lens]]
 
 
-## Planetary Lenses
+![[tags/planetary-lens]]
 
 
-## Map Lenses
-## Facts
 
-### What it is
-- A lens is a drawing of one aspect of the world, picked from a set of buttons.
-- The app has three groups of lenses: system lenses in the top bar, object lenses in Σ's rail, and layer lenses under φ's map.
-- The app labels them "Lenses" (top bar), "Object lenses" (Σ's rail) and "Layer lenses" (φ's bar); the headings above say System, Planetary and Map Lenses.
-- The object lenses are not only planetary: the star has Main sequence and a moon has Tides.
 
 ### System lenses
 - Stellar neighborhood, Galaxy, Solar system, Matrix; see [[galaxy-lens|System Lenses]].

@@ -1,14 +1,14 @@
 ---
 tags:
 title: Erosion
-cover:
+cover: "[[calculation-terrain.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
+![[calculation-terrain.webp]]
 
-### What it is
 - Carves the DEM by rivers and glaciers and deposits the eroded sediment downstream, on a copy of [[calculation-terrain|terrain]]'s DEM.
 - Each run starts again from the terrain's DEM, so runs do not stack.
 - Off (duration 0) unless set; new projects are written with 2.0 Myr.
@@ -20,7 +20,7 @@ ai-written: true
 - The climate: runoff, the warmest month (for ice) and the Köppen classes per DEM cell (for dryness).
 - Settings: `duration`, `erodibility`, `deposition`, `glacial`, `steps`, `area`.
 
-### How it works (orogen `erosion.build`)
+### Algorithmic Steps ([[shamash-orogen]] `erosion.build`)
 1. One law: Yuan et al. 2019's erosion and deposition law (after Davy & Lague 2009), dh/dt = −K (pA)^m S + G Qs / (pA), with m 0.5 and n 1; the discretisation is shamash's own.
 2. Solved implicitly receiver-first as Braun & Willett 2013, with the sediment flux from the previous of three Gauss-Seidel passes; the cell's own sediment is implicit too.
 3. Glaciers: Hergarten 2021's glacial erosion, the same law on the ice flux, ice made where the warmest month is below freezing at the cell's height; meltwater erodes the rest. `glacial` multiplies the erodibility for ice.
@@ -49,9 +49,12 @@ ai-written: true
 - Where incision is strong, a 50 km area taper still reads as an edge.
 - Yuan et al. 2019's full text was not read; the law is assembled from the abstract and citing papers.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`: *Erosion and deposition*, *Inland basins*, *Plateau interiors*, *Mountain ranges refined* (fourth round), `erosion.py`, `drainage.py`.
-- `core/CLAUDE.md`: *New projects erode by default*, *An imported DEM and the Earth template*.
-- `docs/development/definitions/layers/erosion.md`.
 
-Settings and sources: [[settings-erosion|Erosion settings]].
+Settings in [[settings-erosion|Erosion settings]]
+
+> [!info] Sources
+> - [Yuan et al. (2019)](https://doi.org/10.1029/2018JF004867)
+> - [Davy & Lague (2009)](https://doi.org/10.1029/2008JF001146)
+> - [Braun & Willett (2013)](https://doi.org/10.1016/j.geomorph.2012.10.008)
+> - [Hergarten (2021)](https://doi.org/10.5194/esurf-9-937-2021)
+> 

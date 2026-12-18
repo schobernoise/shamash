@@ -5,12 +5,6 @@ cover:
 draft: false
 updated: 2026-12-17T12:36:00
 ---
-## Facts
-
-### The monorepo
-- One git repository, `shamash`, since 2026-10-21; it merged the repos shamash-core, shamash-orogen, shamash-gui and shamash-server with their histories.
-- `git log --follow` reaches past the merge: each old repo's last commit before the merge moves it into its directory.
-- Each package directory keeps its own `pyproject.toml` (or `package.json`), `Makefile`, `README.md` and `CLAUDE.md`.
 
 ### Layout
 - `core/`: shamash-core, the engine and the `shamash` CLI (Python). See [[shamash-core|shamash-core]].

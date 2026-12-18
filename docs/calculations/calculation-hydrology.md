@@ -1,14 +1,13 @@
 ---
 tags:
 title: Hydrology
-cover:
+cover: "[[calculation-hydrology.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: true
 ---
 
-
-### What it is
+![[calculation-hydrology.webp]]
 - Finds where rain goes on the ground: rivers, lakes, closed basins, salt flats.
 - Reads the elevation and the climate; leaves the elevation unchanged (carving valleys is [[calculation-dem-erosion|erosion]]).
 - Runs per [[snapshots|snapshot]], after [[calculation-climate|climate]] (and erosion, when it is on).
@@ -17,7 +16,7 @@ ai-written: true
 - Elevation of every cell from [[calculation-terrain|terrain]], or from erosion when it ran.
 - Rain and temperature through the year from climate.
 
-### How it works (orogen `hydrology.build`, five modules, one algorithm each)
+### Algorithmic Steps ([[shamash-orogen]] `hydrology.build`, five modules, one algorithm each)
 1. Depressions: Priority-Flood (Barnes et al.) fills every pit just enough that water can leave it; flooding starts at the coast and covers land only.
 2. Drainage: D8, every cell drains to its lowest neighbour; neighbours wrap in longitude and cross each pole; flow is summed level by level upstream to downstream.
 3. Runoff: potential evaporation from temperature (Thornthwaite); evaporation and runoff split by the Budyko curve in Fu's form.
@@ -37,7 +36,14 @@ ai-written: true
 - A gorge narrower than one cell is averaged away, so the basin behind it fills: on Earth at 0.1° the Congo basin becomes one lake.
 - Evaporation is held at its value for 26.5 °C above that temperature; the largest modelled river on Earth carries 43 000 m³/s against the Amazon's 209 000.
 
-### Where the facts come from
-- `orogen/CLAUDE.md`, *Hydrology*; `docs/development/definitions/layers/hydrology.md`.
 
-Settings and sources: [[settings-hydrology|Hydrology settings]].
+Settings in [[settings-hydrology|Hydrology settings]]
+
+> [!info] Sources
+> - [Lehman & Mulla (2014)](https://doi.org/10.1016/j.cageo.2013.04.024)
+> - [Mark (1984)](https://doi.org/10.1016/S0734-189X(84)80011-0)
+> - [Fairfield & Leymarie (1991)](https://doi.org/10.1029/90WR02658)
+> - [Barnes, Callaghan & Wickert (2021)](https://doi.org/10.5194/esurf-9-105-2021)
+> - [Strahler (1957)](https://doi.org/10.1029/TR038i006p00913)
+> - Fu (1981), *Scientia Atmospherica Sinica 5, 23-31*
+> - [Zhang et al. (2004)](https://doi.org/10.1029/2003WR002710)

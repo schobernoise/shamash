@@ -1,7 +1,7 @@
 ---
 tags:
-title: Datum
-cover:
+title: Epoch
+cover: "[[epoch.webp]]"
 draft: false
 updated: 2026-12-17T12:36:00
 ai-written: false

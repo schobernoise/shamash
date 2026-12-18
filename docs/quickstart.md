@@ -12,17 +12,14 @@ A project is started from the Earth template, a planet preset or an empty seed w
 ## Installation
 
 - Installers are attached to every `desktop-v*` release on [Codeberg](https://codeberg.org/schobernoise/shamash/releases): an AppImage for Linux x64 (glibc 2.34 or newer), an installer for Windows x64 and a dmg for macOS on Apple silicon. They are unsigned.
-- shamash-server is packed inside the app. No account is required.
-- The app keeps its configuration, log and cache in `~/.config/shamash-desktop/` on Linux.
-- The same interface runs in a browser, served by shamash-server's Docker image.
-- The command line is installed with `pip install shamash-core`; see the [[cli-guide|command-line guide]].
+- The app keeps its configuration, log and cache in `~/.config/shamash/` on Linux.
 - Inkscape, QGIS and Blender (5.0 or newer) are optional. They are found in their install folders, on `PATH`, or where `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point.
 
 ## The welcome screen
 
 - With no project open, the window shows **New project…**, **Open project…**, **Get started…**, six template cards and **Recent**.
 - **Open project…** opens a folder that holds a `world.yml`.
-- **Get started…** opens the [[general-guide|Guide]].
+- **Get started…** opens the [[general-desktop-guide|Guide]].
 - **Recent** lists the last project folders.
 
 ## The Earth template
@@ -57,4 +54,4 @@ A project is started from the Earth template, a planet preset or an empty seed w
 
 ## See also
 
-- [[general-guide|Guide]], [[snapshots|Snapshots]], [[previews|Previews]], [[export|Export]], [[settings|Settings]].
+- [[general-desktop-guide|Guide]], [[snapshots|Snapshots]], [[previews|Previews]], [[export|Export]], [[settings|Settings]].

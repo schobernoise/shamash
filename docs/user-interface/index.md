@@ -4,6 +4,7 @@ title: User Interface
 cover:
 draft: false
 updated: 2026-12-17T12:36:00
+ai-written: true
 ---
 
 
@@ -11,7 +12,6 @@ updated: 2026-12-17T12:36:00
 ## Parametrical View
 ### Stellar Object Chooser
 
-## Facts
 
 ### The top bar, left to right
 - The logo menu: **Open world…**, **New world…**, the recent folders, **Save**, **Save world as…**, **Close world**, **Export…**, **Export .yml**, **Undo**, **Redo**, **Project…**, **Build…**, **Settings…**, **About**, and the theme (Day, Night, Auto).

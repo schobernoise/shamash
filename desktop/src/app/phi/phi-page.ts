@@ -434,7 +434,7 @@ const WELL_ICONS = {
             }
           </section>
           <section class="sh-card">
-            <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" docs="user-interface/wells" /></span>
+            <span class="title sh-micro">Convection wells · {{ wells().length }}<sh-info [text]="wellsHelp()" docs="concepts/mantle-convections" /></span>
             <div class="sh-grid wells" role="group" aria-label="Convection wells">
               <button class="sh-cell" [attr.aria-pressed]="showWells()" [attr.aria-label]="(showWells() ? 'hide' : 'show') + ' on the map'" [shTip]="(showWells() ? 'hide' : 'show') + ' on the map'" [innerHTML]="WELL_ICONS.eye" (click)="toggleWells()"></button>
               <button class="sh-cell" aria-label="+ upwelling" shTip="+ upwelling" [disabled]="laterSnapshots()" [innerHTML]="WELL_ICONS.up" (click)="addWell('up')"></button>

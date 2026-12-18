@@ -22,6 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Install flatpak-builder
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - name: Build
         env:
           PYTHON: python
@@ -34,6 +40,7 @@ jobs:
           name: installer-${{ matrix.os }}
           path: |
             desktop/release/*.AppImage
+            desktop/release/*.flatpak
             desktop/release/*.exe
             desktop/release/*.dmg
           if-no-files-found: error

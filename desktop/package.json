@@ -53,10 +53,25 @@
       "output": "release"
     },
     "linux": {
-      "target": "AppImage",
+      "target": [
+        "AppImage",
+        "flatpak"
+      ],
       "category": "Science",
       "icon": "packaging/icon.png",
       "artifactName": "shamash-desktop-${version}-${arch}.${ext}"
+    },
+    "flatpak": {
+      "runtimeVersion": "26.08",
+      "baseVersion": "26.08",
+      "finishArgs": [
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--share=ipc",
+        "--device=dri",
+        "--share=network",
+        "--filesystem=home"
+      ]
     },
     "win": {
       "target": "nsis",

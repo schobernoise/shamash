@@ -613,7 +613,7 @@ class MapProject(unittest.TestCase):
         path = sh.services.cartography.manifest_path(project, "earth")
         path.write_text(path.read_text().replace("ocean: true", "ocean: maybe"))
         with self.assertRaisesRegex(
-            sh.core.exceptions.MapProjectError, "earth/map.yml: ocean must be true or false"
+            sh.core.exceptions.MapProjectError, r"earth[/\\]map\.yml: ocean must be true or false"
         ):
             sh.services.cartography.read_manifest(project)
 

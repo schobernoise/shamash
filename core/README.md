@@ -157,6 +157,12 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.15.1
+
+- [x] A whole `map build` needs no other program: the Inkscape export,
+  georeferencing, QGIS and Blender run only when named (`--steps`,
+  `--layers`)
+
 ### 2026.15.0
 
 - [x] Timeline renders: a layer previewed at many moments between two

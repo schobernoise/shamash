@@ -1,6 +1,6 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell } from "electron";
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,17 +18,40 @@ const RECENT_LIMIT = 10;
 const TITLE_BAR_HEIGHT = 32;
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 1;
+const LOG_TAIL_LINES = 20;
 
 let server = null;
 let quitting = false;
 let window = null;
 let url = null;
 let openFolderPath = null;
+let serverLog = null;
+let logTail = [];
 
-function fail(message) {
+function logPath() {
+  return path.join(app.getPath("logs"), "server.log");
+}
+
+function record(chunk) {
+  serverLog.write(chunk);
+  logTail = logTail.concat(chunk.toString("utf-8").split(/\r?\n/).filter(Boolean)).slice(-LOG_TAIL_LINES);
+}
+
+async function fail(message) {
   quitting = true;
   server?.kill();
-  dialog.showErrorBox("shamash-desktop", message);
+  if (serverLog) await new Promise((resolve) => serverLog.end(resolve));
+  const detail = logTail.length ? `Last lines of ${logPath()}:\n\n${logTail.join("\n")}` : "";
+  const buttons = serverLog ? ["Quit", "Copy log", "Save log…"] : ["Quit"];
+  for (;;) {
+    const choice = dialog.showMessageBoxSync({ type: "error", title: "shamash-desktop", message, detail, buttons, defaultId: 0, cancelId: 0, noLink: true });
+    if (choice === 0) break;
+    if (choice === 1) clipboard.writeText(readFileSync(logPath(), "utf-8"));
+    if (choice === 2) {
+      const target = dialog.showSaveDialogSync({ defaultPath: path.join(app.getPath("desktop"), "shamash-server.log") });
+      if (target) writeFileSync(target, readFileSync(logPath()));
+    }
+  }
   app.exit(1);
 }
 
@@ -62,13 +85,24 @@ function startServer(port, project) {
   delete env.SHAMASH_PROJECT;
   if (project) env.SHAMASH_PROJECT = project;
   openFolderPath = project ? path.resolve(project) : null;
+  if (!serverLog) {
+    mkdirSync(path.dirname(logPath()), { recursive: true });
+    serverLog = createWriteStream(logPath(), { flags: "w" });
+  }
+  serverLog.write(`--- ${new Date().toISOString()} ${SERVER_BIN} port ${port} project ${project ?? "none"}\n`);
   server = spawn(SERVER_BIN, ["--host", "127.0.0.1", "--port", String(port)], {
     cwd: workspace,
-    env,
-    stdio: "inherit",
+    env: { ...env, PYTHONUNBUFFERED: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
   });
+  for (const [from, to] of [[server.stdout, process.stdout], [server.stderr, process.stderr]]) {
+    from.on("data", (chunk) => {
+      if (!app.isPackaged) to.write(chunk);
+      record(chunk);
+    });
+  }
   server.once("error", (error) => fail(`cannot start ${SERVER_BIN}: ${error.message}`));
-  server.once("exit", (code, signal) => {
+  server.once("close", (code, signal) => {
     if (!quitting) fail(`shamash-server exited (code ${code}, signal ${signal})`);
   });
 }
@@ -76,9 +110,9 @@ function startServer(port, project) {
 function stopServer() {
   const stopping = server;
   server = null;
-  stopping.removeAllListeners("exit");
+  stopping.removeAllListeners("close");
   return new Promise((resolve) => {
-    stopping.once("exit", resolve);
+    stopping.once("close", resolve);
     stopping.kill();
   });
 }

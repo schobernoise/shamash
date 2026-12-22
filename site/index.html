@@ -47,6 +47,61 @@ Documentation
 <a class="day" href="screenshots/sigma-sol-day.webp" target="_blank" rel="noopener"><img src="screenshots/sigma-sol-day.webp" alt="Σ showing Sol: the star drawing with its handles for mass and age, and its values on the right" width="1600" height="1000" loading="lazy"></a>
 <a class="night" href="screenshots/sigma-sol-night.webp" target="_blank" rel="noopener"><img src="screenshots/sigma-sol-night.webp" alt="Σ showing Sol: the star drawing with its handles for mass and age, and its values on the right" width="1600" height="1000" loading="lazy"></a>
 </figure>
+<div class="packages">
+<div class="panel">
+<div class="panel-head">
+<h2>Packages</h2>
+<div class="tabs" role="group" aria-label="Package">
+<button type="button" data-package="core" aria-pressed="true">Core</button>
+<button type="button" data-package="orogen" aria-pressed="false">Orogen</button>
+<button type="button" data-package="server" aria-pressed="false">Server</button>
+</div>
+</div>
+<div class="package" id="package-core">
+<p>Shamash-core is the cli-tool of shamash. Everything else is based on it.</p>
+<ul class="lines">
+<li><span class="prefix">$</span><code>pip install shamash-core</code><button type="button" class="copy" aria-label="Copy pip install shamash-core"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>shamash -p &gt; world.yml</code><button type="button" class="copy" aria-label="Copy shamash -p &gt; world.yml"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>shamash new my-world.yml</code><button type="button" class="copy" aria-label="Copy shamash new my-world.yml"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>shamash map init earth earth-map -w my-world.yml</code><button type="button" class="copy" aria-label="Copy shamash map init earth earth-map -w my-world.yml"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>shamash map build</code><button type="button" class="copy" aria-label="Copy shamash map build"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+</ul>
+<p class="mono">Python 3.12 or later. Without -w, shamash reads the packaged seed world: Sol, Earth and the Moon.</p>
+<div class="links">
+<a class="pill" href="core.html"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>About shamash-core</a>
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-core" target="_blank" rel="noopener"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>Documentation</a>
+</div>
+</div>
+<div class="package" id="package-orogen" hidden>
+<p>Experimental, heuristic algorithms for plate movement, terrain and climate. shamash-core runs them in-process; they also run on their own.</p>
+<ul class="lines">
+<li><span class="prefix">$</span><code>pip install shamash-orogen</code><button type="button" class="copy" aria-label="Copy pip install shamash-orogen"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WKTFILE]</code><button type="button" class="copy" aria-label="Copy python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WKTFILE]"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">$</span><code>orogen climate DEM_PNG OUT --planet planet.json --range LOW HIGH</code><button type="button" class="copy" aria-label="Copy orogen climate DEM_PNG OUT --planet planet.json --range LOW HIGH"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+</ul>
+<p class="mono">Verbs: plates, reconstruct, seafloor, history, boundaries, orogeny, dem, climate, hydrology, erosion, deserts, settlements, networks, lights, texture.</p>
+<div class="links">
+<a class="pill" href="orogen.html"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>About shamash-orogen</a>
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-orogen" target="_blank" rel="noopener"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>Documentation</a>
+</div>
+</div>
+<div class="package" id="package-server" hidden>
+<p>The HTTP API. It computes and stores worlds with shamash-core through FastAPI, and ships as a Docker image.</p>
+<ul class="lines">
+<li><span class="prefix">POST</span><code>/v1/world:compute</code><button type="button" class="copy" aria-label="Copy /v1/world:compute"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">GET</span><code>/v1/world/default</code><button type="button" class="copy" aria-label="Copy /v1/world/default"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">POST</span><code>/v1/world:crs</code><button type="button" class="copy" aria-label="Copy /v1/world:crs"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">POST</span><code>/v1/worlds</code><button type="button" class="copy" aria-label="Copy /v1/worlds"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+<li><span class="prefix">GET</span><code>/healthz</code><button type="button" class="copy" aria-label="Copy /healthz"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></li>
+</ul>
+<p class="mono">YAML responses match the output of shamash -p.</p>
+<div class="links">
+<a class="pill" href="server.html"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>About shamash-server</a>
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-server" target="_blank" rel="noopener"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>Documentation</a>
+</div>
+</div>
+</div>
+</div>
 </section>
 
 <section class="wrap feature" aria-labelledby="physical">
@@ -201,5 +256,19 @@ Download
 </div>
 </footer>
 
+<script>
+for (const tab of document.querySelectorAll(".tabs button")) {
+  tab.addEventListener("click", () => {
+    for (const other of document.querySelectorAll(".tabs button")) {
+      const picked = other === tab;
+      other.setAttribute("aria-pressed", String(picked));
+      document.getElementById("package-" + other.dataset.package).hidden = !picked;
+    }
+  });
+}
+for (const button of document.querySelectorAll(".lines .copy")) {
+  button.addEventListener("click", () => navigator.clipboard.writeText(button.previousElementSibling.textContent));
+}
+</script>
 </body>
 </html>

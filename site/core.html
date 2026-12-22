@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shamash-core · shamash</title>
+<meta name="description" content="shamash-core: the engine and the shamash command-line tool.">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+
+<header class="wrap top">
+<a href="index.html" aria-label="shamash, home"><img class="day" src="logo.png" alt="shamash" width="1705" height="870"><img class="night" src="logo-night.png" alt="shamash" width="1705" height="870"></a>
+<nav aria-label="Main">
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Download</a>
+</nav>
+</header>
+
+<main>
+<section class="wrap intro">
+<a class="back" href="index.html">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+All packages
+</a>
+<span class="kicker">Package · PyPI</span>
+<h1>shamash-core</h1>
+<p class="lead">The engine and the <code>shamash</code> command-line tool. It computes a world (stars, planets, moons, orbits and atmospheres) from a world file, and builds map projects from it.</p>
+<div class="command"><span>$</span><code>pip install shamash-core</code></div>
+<p class="mono">Python 3.12 or later · verified on 3.14</p>
+</section>
+
+<section class="wrap feature" aria-labelledby="engine">
+<h2 id="engine">The engine</h2>
+<ul class="points">
+<li>A world file is a list of entities under <code>world.entities</code>. Each entity has a type and an id; only its required fields must be given.</li>
+<li>Without <code>-w</code>, the packaged seed world is read: Sol, Earth and the Moon.</li>
+<li>A dump holds every field plus every computable property. Logs go to stderr, so a dump written to a file loads back with <code>-w</code>.</li>
+<li>The physical formulas are kept in naturedynamics. The model ports Artifexian's WorldSmith 8.00 spreadsheet.</li>
+</ul>
+</section>
+
+<section class="wrap feature" aria-labelledby="worlds">
+<h2 id="worlds">World files</h2>
+<div class="table">
+<table class="commands">
+<thead>
+<tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="code">shamash -p &gt; world.yml</td><td>Computes the seed world and writes it to a file.</td></tr>
+<tr><td class="code">shamash new my-world.yml</td><td>Copies the seed world into a new file.</td></tr>
+<tr><td class="code">shamash -w my-world.yml -p</td><td>Computes everything from a world file.</td></tr>
+<tr><td class="code">shamash create Moon earth -w my-world.yml</td><td>Adds a moon to the planet earth, asking for its values.</td></tr>
+<tr><td class="code">shamash set earth --set axial_tilt=23.4:deg -w my-world.yml</td><td>Sets one value of a body.</td></tr>
+<tr><td class="code">shamash delete earth_moon_1 -w my-world.yml</td><td>Removes a body.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="wrap feature" aria-labelledby="maps">
+<h2 id="maps">Map projects</h2>
+<div class="table">
+<table class="commands">
+<thead>
+<tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="code">shamash map init earth earth-map -w my-world.yml</td><td>Creates a map project for a planet of a world file.</td></tr>
+<tr><td class="code">shamash map plates</td><td>Generates the starting tectonic plates.</td></tr>
+<tr><td class="code">shamash map tectonics</td><td>Rotates the plates through time.</td></tr>
+<tr><td class="code">shamash map terrain</td><td>Builds the global elevation map.</td></tr>
+<tr><td class="code">shamash map climate</td><td>Runs the climate model.</td></tr>
+<tr><td class="code">shamash map hydrology</td><td>Routes rivers, lakes and salt flats.</td></tr>
+<tr><td class="code">shamash map qgis</td><td>Writes the QGIS project files.</td></tr>
+<tr><td class="code">shamash map blender</td><td>Writes the Blender scene data and script.</td></tr>
+<tr><td class="code">shamash map build</td><td>Runs every step in order.</td></tr>
+<tr><td class="code">shamash map build --steps terrain climate</td><td>Runs only the named steps.</td></tr>
+</tbody>
+</table>
+</div>
+<p class="after">The other steps are erosion, deserts, networks, texture, export and georeference. The <a href="https://docs.shamash-worldbuilding.net/guides/cli-guide" target="_blank" rel="noopener">command-line guide</a> walks through all of them.</p>
+</section>
+
+<section class="wrap feature" aria-labelledby="needs">
+<h2 id="needs">Dependencies</h2>
+<ul class="points">
+<li>pyyaml, ruamel.yaml and rich.</li>
+<li>naturedynamics, for the physical formulas.</li>
+<li><a href="orogen.html">shamash-orogen</a>, for plates, terrain and climate.</li>
+</ul>
+<div class="links">
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-core" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>
+Documentation
+</a>
+<a class="pill" href="https://codeberg.org/schobernoise/shamash/src/branch/main/core" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/></svg>
+Source
+</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<div>
+<span class="name">shamash</span>
+<span class="mono">Code AGPL-3.0-or-later · Docs CC BY-SA 4.0</span>
+</div>
+<nav aria-label="Footer">
+<a href="https://codeberg.org/schobernoise/shamash" target="_blank" rel="noopener">Source</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Release notes</a>
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/src/branch/main/LICENSE" target="_blank" rel="noopener">Licence</a>
+</nav>
+</div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shamash-orogen · shamash</title>
+<meta name="description" content="shamash-orogen: heuristic algorithms for plate movement, elevation models and climate.">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+
+<header class="wrap top">
+<a href="index.html" aria-label="shamash, home"><img class="day" src="logo.png" alt="shamash" width="1705" height="870"><img class="night" src="logo-night.png" alt="shamash" width="1705" height="870"></a>
+<nav aria-label="Main">
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Download</a>
+</nav>
+</header>
+
+<main>
+<section class="wrap intro">
+<a class="back" href="index.html">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+All packages
+</a>
+<span class="kicker">Package · PyPI · Experimental</span>
+<h1>shamash-orogen</h1>
+<p class="lead">Heuristic algorithms for plate movement, elevation models and climate, as a Python package and a command-line tool. shamash-core runs them in-process; each also runs on its own.</p>
+<div class="command"><span>$</span><code>pip install shamash-orogen</code></div>
+</section>
+
+<section class="wrap feature" aria-labelledby="verbs">
+<h2 id="verbs">Verbs</h2>
+<p>Each verb is one phase of building a planet's surface, from the first plates to a finished elevation model, its climate, rivers, cities and texture.</p>
+<div class="table">
+<table class="verbs">
+<thead>
+<tr><th scope="col">Verb</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">plates</th><td>Generates the first phase's plates, continents and their motion from the planet's convection, or from wells placed by hand.</td></tr>
+<tr><th scope="row">reconstruct</th><td>Rotates the plates back in time about Euler poles and carries the continental and oceanic crust with them, tracking collisions, thickening and thinning.</td></tr>
+<tr><th scope="row">seafloor</th><td>Computes today's seafloor age and depth from the moved crust.</td></tr>
+<tr><th scope="row">history</th><td>Records how long each cell spent under overlapping plates or under none.</td></tr>
+<tr><th scope="row">boundaries</th><td>Classifies today's plate boundaries (collision, subduction, island arc, rift, ridge, transform) and estimates shortening.</td></tr>
+<tr><th scope="row">orogeny</th><td>Turns boundary types and closing rates into uplift and depression grids.</td></tr>
+<tr><th scope="row">dem</th><td>Combines everything into the final elevation model, with coastal noise, isostasy, erosion of the ranges, and trench and rift cuts.</td></tr>
+<tr><th scope="row">climate</th><td>Runs a seasonal energy-balance model with Hadley cells, the ITCZ, rainfall and ocean gyres, and classifies the result by Köppen-Geiger.</td></tr>
+<tr><th scope="row">hydrology</th><td>Routes rivers over the filled terrain, balances runoff and evaporation, and fills lakes, terminal lakes and salt flats.</td></tr>
+<tr><th scope="row">erosion</th><td>Carves the elevation model with rivers and glaciers and deposits the sediment downstream.</td></tr>
+<tr><th scope="row">deserts</th><td>Finds the sand seas in hot and cold deserts and the dunes their winds build.</td></tr>
+<tr><th scope="row">settlements</th><td>Places cities, sized by Zipf's law, where climate, coast, rivers and flat ground suit them, and objects by recipes of their own.</td></tr>
+<tr><th scope="row">networks</th><td>Connects the cities with roads and sea lanes along the cheapest routes, classed by the traffic between them.</td></tr>
+<tr><th scope="row">lights</th><td>Draws the cities and highways as night lights.</td></tr>
+<tr><th scope="row">texture</th><td>Paints a colour map of the surface from the climate, the heights, the sea's depth and ice, lakes and rivers.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="wrap feature" aria-labelledby="usage">
+<h2 id="usage">On its own</h2>
+<div class="table">
+<table class="usage">
+<thead>
+<tr><th scope="col">Command</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="code">python -m orogen VERB PHASE OUT [--resolution DEG] [--crs WKTFILE]</td><td>Runs one verb on a phase folder. reconstruct writes into the phase folder instead of OUT.</td></tr>
+<tr><td class="code">orogen climate DEM_PNG OUT --planet planet.json --range LOW HIGH [--set KEY=VALUE]</td><td>Runs the climate model on an elevation image.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="wrap feature" aria-labelledby="with-core">
+<h2 id="with-core">With shamash-core</h2>
+<ul class="points">
+<li><a href="core.html">shamash-core</a> supplies the inputs and takes the outputs.</li>
+<li>The body's coordinate reference system comes from <code>qgis/project.json</code>.</li>
+<li>The climate parameters come from <code>climate/planet.json</code> and <code>map.yml</code>; the desktop app shows them on its climate page.</li>
+<li>The <code>next/</code> folder seeds the next reconstruction snapshot.</li>
+</ul>
+<div class="links">
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-orogen" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>
+Documentation
+</a>
+<a class="pill" href="https://codeberg.org/schobernoise/shamash/src/branch/main/orogen" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/></svg>
+Source
+</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<div>
+<span class="name">shamash</span>
+<span class="mono">Code AGPL-3.0-or-later · Docs CC BY-SA 4.0</span>
+</div>
+<nav aria-label="Footer">
+<a href="https://codeberg.org/schobernoise/shamash" target="_blank" rel="noopener">Source</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Release notes</a>
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/src/branch/main/LICENSE" target="_blank" rel="noopener">Licence</a>
+</nav>
+</div>
+</footer>
+
+</body>
+</html>

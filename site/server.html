@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shamash-server · shamash</title>
+<meta name="description" content="shamash-server: the HTTP API for shamash, built on FastAPI.">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+
+<header class="wrap top">
+<a href="index.html" aria-label="shamash, home"><img class="day" src="logo.png" alt="shamash" width="1705" height="870"><img class="night" src="logo-night.png" alt="shamash" width="1705" height="870"></a>
+<nav aria-label="Main">
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Download</a>
+</nav>
+</header>
+
+<main>
+<section class="wrap intro">
+<a class="back" href="index.html">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+All packages
+</a>
+<span class="kicker">Package · Docker image</span>
+<h1>shamash-server</h1>
+<p class="lead">The HTTP API for shamash. It computes and stores worlds with the <a href="core.html">shamash-core</a> engine, built on FastAPI, and answers in JSON or YAML.</p>
+<div class="command"><span>GET</span><code>/v1/world/default</code></div>
+<p class="mono">Returns the packaged seed world, computed · YAML matches the output of shamash -p</p>
+</section>
+
+<section class="wrap feature" aria-labelledby="worlds">
+<h2 id="worlds">Computing worlds</h2>
+<div class="table">
+<table class="routes">
+<thead>
+<tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="method">POST</td><td class="code">/v1/world:compute</td><td>Computes a world you send.</td></tr>
+<tr><td class="method">GET</td><td class="code">/v1/world/default</td><td>Returns the seed world, computed.</td></tr>
+<tr><td class="method">POST</td><td class="code">/v1/world:crs</td><td>Returns a WKT2 coordinate reference system for a body's surface.</td></tr>
+<tr><td class="method">GET</td><td class="code">/v1/schema/entities</td><td>Describes the fields of each entity.</td></tr>
+<tr><td class="method">GET</td><td class="code">/v1/schema/config</td><td>Describes the simulation settings.</td></tr>
+<tr><td class="method">GET, PUT</td><td class="code">/v1/settings</td><td>Reads or saves the simulation settings.</td></tr>
+<tr><td class="method">GET</td><td class="code">/healthz</td><td>Reports liveness and versions.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="wrap feature" aria-labelledby="stored">
+<h2 id="stored">Stored worlds</h2>
+<div class="table">
+<table class="routes">
+<thead>
+<tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">What it does</th></tr>
+</thead>
+<tbody>
+<tr><td class="method">POST</td><td class="code">/v1/worlds</td><td>Stores a new world as revision 1.</td></tr>
+<tr><td class="method">GET</td><td class="code">/v1/worlds</td><td>Lists the stored worlds, newest first.</td></tr>
+<tr><td class="method">GET, DELETE</td><td class="code">/v1/worlds/{id}</td><td>Fetches or deletes a world and all its revisions.</td></tr>
+<tr><td class="method">GET, POST</td><td class="code">/v1/worlds/{id}/revisions</td><td>Lists a world's revisions or adds one.</td></tr>
+</tbody>
+</table>
+</div>
+<ul class="points">
+<li>Stored worlds live in PostgreSQL. <code>make db</code> starts PostgreSQL 18 in Docker on 127.0.0.1:5432.</li>
+<li><code>SHAMASH_DATABASE_URL</code> points the server at the database.</li>
+</ul>
+</section>
+
+<section class="wrap feature" aria-labelledby="errors">
+<h2 id="errors">Errors</h2>
+<ul class="points">
+<li>Every error has the same JSON shape.</li>
+<li>A world that can't be read returns 422; a fault in the server returns 500.</li>
+<li>The stored-world routes can also return 404, 409 or 503.</li>
+</ul>
+<div class="links">
+<a class="pill" href="https://docs.shamash-worldbuilding.net/development/shamash-server" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>
+Documentation
+</a>
+<a class="pill" href="https://codeberg.org/schobernoise/shamash/src/branch/main/server" target="_blank" rel="noopener">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/></svg>
+Source
+</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<div>
+<span class="name">shamash</span>
+<span class="mono">Code AGPL-3.0-or-later · Docs CC BY-SA 4.0</span>
+</div>
+<nav aria-label="Footer">
+<a href="https://codeberg.org/schobernoise/shamash" target="_blank" rel="noopener">Source</a>
+<a href="https://codeberg.org/schobernoise/shamash/releases" target="_blank" rel="noopener">Release notes</a>
+<a href="https://docs.shamash-worldbuilding.net" target="_blank" rel="noopener">Documentation</a>
+<a href="https://codeberg.org/schobernoise/shamash/src/branch/main/LICENSE" target="_blank" rel="noopener">Licence</a>
+</nav>
+</div>
+</footer>
+
+</body>
+</html>

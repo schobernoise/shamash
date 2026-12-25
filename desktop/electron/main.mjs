@@ -12,7 +12,7 @@ const BUNDLED_BIN = app.isPackaged
   ? path.join(process.resourcesPath, "server", `shamash-server${EXE}`)
   : path.resolve(HERE, "../../server/venv", process.platform === "win32" ? "Scripts" : "bin", `shamash-server${EXE}`);
 const SERVER_BIN = process.env.SHAMASH_SERVER_BIN ?? BUNDLED_BIN;
-const STARTUP_TIMEOUT_MS = 15_000;
+const STARTUP_TIMEOUT_MS = 60_000;
 const WORLD_FILE = "world.yml";
 const RECENT_LIMIT = 10;
 const TITLE_BAR_HEIGHT = 32;

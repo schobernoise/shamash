@@ -8,5 +8,11 @@ const REPOSITORY = path.resolve(DESKTOP, "..");
 const OUT = path.join(DESKTOP, "public/docs");
 const ABOUT_GUIDE = "guides/general-desktop-guide.md";
 
-execFileSync("bash", [path.join(REPOSITORY, "docs-site/build.sh"), OUT, "/docs"], { stdio: "inherit" });
+function bash() {
+  if (process.platform !== "win32") return "bash";
+  const git = execFileSync("git", ["--exec-path"], { encoding: "utf-8" }).trim();
+  return path.resolve(git, "../../../bin/bash.exe");
+}
+
+execFileSync(bash(), [path.join(REPOSITORY, "docs-site/build.sh"), OUT, "/docs"], { stdio: "inherit" });
 copyFileSync(path.join(REPOSITORY, "docs", ABOUT_GUIDE), path.join(OUT, ABOUT_GUIDE));

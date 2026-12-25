@@ -39,7 +39,7 @@ GitHub Actions builds the installers for Linux, Windows and macOS (`.github/work
 packaging/build.sh   # release/shamash-desktop-<version>-<arch>.{AppImage,exe,dmg}
 ```
 
-It freezes shamash-server with PyInstaller (naturedynamics from PyPI) and packs it with the UI through electron-builder. The app keeps its files (`config.yml`, Electron's cache) in `~/.config/shamash-desktop`.
+It freezes shamash-server with PyInstaller (naturedynamics from PyPI, every package at the version in `packaging/constraints.txt`), runs the frozen server and CLI once (`packaging/check_server.py`), packs them with the UI through electron-builder and, on Windows, opens the packed app (`packaging/check_app.py`). A check that fails stops the build. The app keeps its files (`config.yml`, Electron's cache) in `~/.config/shamash-desktop`.
 
 ## Running it
 
@@ -51,7 +51,7 @@ node node_modules/electron/install.js # once: npm 12 skips Electron's binary dow
 make start                            # build, then launch maximized
 ```
 
-On Windows, without make or uv: `npm install`, `npm run build`, `npm start` do the same. Create the server's venv with pip, installing core and its siblings editable first and the server without its dependencies, since its pin on a released `shamash-core` would replace the editable one:
+On Windows, without make or uv: `npm install`, `npm run build`, `npm start` do the same (the build needs Git for Windows, whose bash builds the docs). Create the server's venv from a normal terminal with an installed Python (3.12 or newer): a Python that an app from the Microsoft Store or the Claude desktop app put into `%APPDATA%` is visible to that app only, and the venv then fails with "did not find executable at …". Create it with pip, installing core and its siblings editable first and the server without its dependencies, since its pin on a released `shamash-core` would replace the editable one:
 
 ```bash
 cd ../server

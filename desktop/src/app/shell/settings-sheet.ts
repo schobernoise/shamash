@@ -3,8 +3,10 @@ import { Component, inject, signal } from "@angular/core";
 import { ApiError, fetchConfigSchema, fetchSettings, saveSettings, type ConfigFieldSpec } from "@src/api/client";
 import { labelOf } from "@src/lib/format";
 import { LogState } from "../state/log";
-import { applyShadows, setSystemNotifications, setVerboseLog, shadowsOn, systemNotifications, verboseLog } from "../state/preferences";
+import { applyShadows, setSystemNotifications, setVerboseLog, shadowsOn, systemNotifications, updateCheck, verboseLog } from "../state/preferences";
+import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
+import { UpdateState } from "../state/update";
 import { Info } from "./info";
 import { clearPreviewCache, readPreviewCache } from "../map/api";
 
@@ -44,6 +46,12 @@ import { clearPreviewCache, readPreviewCache } from "../map/api";
         <input type="checkbox" class="switch" [checked]="notify()" (change)="setNotify($any($event.target).checked)" />
       </label>
       @if (notify() && permission() === "denied") { <p class="hint">Notifications are blocked for shamash in the system or browser settings.</p> }
+      @if (inApp) {
+        <label class="row" shTip="At every start shamash asks Codeberg for its newest release. Nothing is downloaded or installed.">
+          <span class="sh-micro">Check for updates</span>
+          <input type="checkbox" class="switch" [checked]="checksUpdates()" (change)="setUpdates($any($event.target).checked)" />
+        </label>
+      }
       @if (cacheBytes() !== null) {
         <div class="row">
           <span class="sh-micro">Preview cache · {{ megabytes(cacheBytes()!) }}</span>
@@ -72,6 +80,9 @@ export class SettingsSheet {
   protected readonly shadows = signal(shadowsOn());
   protected readonly verbose = signal(verboseLog());
   protected readonly notify = signal(systemNotifications());
+  protected readonly inApp = !!desktop;
+  protected readonly checksUpdates = signal(updateCheck());
+  private readonly update = inject(UpdateState);
   protected readonly cacheBytes = signal<number | null>(null);
   protected readonly permission = signal(typeof Notification === "undefined" ? "denied" : Notification.permission);
 
@@ -119,6 +130,11 @@ export class SettingsSheet {
     if (on && typeof Notification !== "undefined" && Notification.permission === "default") {
       Notification.requestPermission().then((answer) => this.permission.set(answer));
     }
+  }
+
+  protected setUpdates(on: boolean): void {
+    this.checksUpdates.set(on);
+    this.update.turn(on);
   }
 
   protected setShadows(on: boolean): void {

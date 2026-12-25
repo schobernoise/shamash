@@ -3,7 +3,7 @@ tags:
 title: Quickstart
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-25T21:00:00
 ai-written: true
 ---
 
@@ -14,6 +14,12 @@ A project is started from the Earth template, a planet preset or an empty seed w
 - Installers are attached to every `desktop-v*` release on [Codeberg](https://codeberg.org/schobernoise/shamash/releases): an AppImage for Linux x64 (glibc 2.34 or newer), an installer for Windows x64 and a dmg for macOS on Apple silicon. They are unsigned.
 - The app keeps its configuration, log and cache in `~/.config/shamash/` on Linux.
 - Inkscape, QGIS and Blender (5.0 or newer) are optional. They are found in their install folders, on `PATH`, or where `INKSCAPE`, `QGIS_PYTHON` and `BLENDER` point.
+
+## Updates
+
+- At every start the app asks Codeberg for the newest release. When there is one, a notice at the bottom right shows its version, with **Download** (opens the release page in the browser) and **Later** (hides it until the next start).
+- The app does not download or install updates itself. On Windows, the new installer is run over the old version: it closes shamash if it is open and replaces it. Projects and settings are kept.
+- **Check for updates** in [[settings|Settings]] turns the check off.
 
 ## The welcome screen
 

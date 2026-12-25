@@ -16,6 +16,7 @@ import { LogState } from "./state/log";
 import { ProjectState, desktop } from "./state/project";
 import { applyShadows, shadowsOn } from "./state/preferences";
 import { SheetState } from "./state/sheets";
+import { UpdateState } from "./state/update";
 import { ViewportState } from "./state/viewport";
 import { WorldState } from "./state/world";
 
@@ -78,6 +79,7 @@ export class App {
     effect(() => {
       if (this.project.conflict()) untracked(() => this.log.fail("world.yml changed on disk: reload or overwrite in the project sheet"));
     });
+    inject(UpdateState).start();
     this.project.start().catch((error: Error) => this.world.failure.set(error));
   }
 

@@ -1,6 +1,7 @@
 import { Location } from "@angular/common";
 import { Component, computed, inject, resource } from "@angular/core";
 import { SheetState } from "../state/sheets";
+import { REPOSITORY } from "../state/update";
 import { DomSanitizer } from "@angular/platform-browser";
 import { markdown } from "@src/lib/markdown";
 import desktopPackage from "../../../package.json";
@@ -13,7 +14,6 @@ interface Health {
   naturedynamics: string;
 }
 
-const REPOSITORY = "https://codeberg.org/schobernoise/shamash";
 const FONTS: [string, string][] = [
   ["Space Grotesk", "fonts/LICENSE-SpaceGrotesk.txt"],
   ["Instrument Serif", "fonts/LICENSE-InstrumentSerif.txt"],

@@ -17,6 +17,7 @@ A project is started from the Earth template, a planet preset or an empty seed w
 
 ## Updates
 
+- The installed version is shown at the bottom left of the welcome screen.
 - At every start the app asks Codeberg for the newest release. When there is one, a notice at the bottom right shows its version, with **Download** (opens the release page in the browser) and **Later** (hides it until the next start).
 - The app does not download or install updates itself. On Windows, the new installer is run over the old version: it closes shamash if it is open and replaces it. Projects and settings are kept.
 - **Check for updates** in [[settings|Settings]] turns the check off.

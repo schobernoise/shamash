@@ -43,7 +43,6 @@ export function newestUpdate(releases: Release[], current: string, endings: stri
 @Injectable({ providedIn: "root" })
 export class UpdateState {
   private readonly log = inject(LogState);
-  readonly current = desktopPackage.version;
   readonly available = signal<Update | null>(null);
 
   async start(): Promise<void> {
@@ -68,7 +67,7 @@ export class UpdateState {
     try {
       const response = await fetch(RELEASES, { signal: AbortSignal.timeout(TIMEOUT_MS), referrerPolicy: "no-referrer" });
       if (!response.ok) throw new Error(`Codeberg answered ${response.status}`);
-      const update = newestUpdate(await response.json(), this.current, installers());
+      const update = newestUpdate(await response.json(), desktopPackage.version, installers());
       if (updateCheck()) this.keep(update);
     } catch (error) {
       this.log.build("INFO", `Update check failed: ${(error as Error).message}`);

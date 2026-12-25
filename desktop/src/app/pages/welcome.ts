@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
+import desktopPackage from "../../../package.json";
 import { LOGO_FULL } from "../shell/glyphs";
 import { ProjectState } from "../state/project";
 import { SheetState } from "../state/sheets";
@@ -61,6 +62,7 @@ const GUIDE = "guides/general-desktop-guide";
         </section>
       }
     </div>
+    <span class="version sh-micro">{{ version }}</span>
   `,
   styles: `
     :host { display: grid; place-items: center; height: 100vh; }
@@ -85,6 +87,7 @@ const GUIDE = "guides/general-desktop-guide";
     .preset .bad { color: var(--bad); }
     .preset .bar { width: 100%; height: 3px; border-radius: var(--radius-pill); background: var(--surface-inset); overflow: hidden; }
     .preset .bar i { display: block; height: 100%; background: var(--accent); }
+    .version { position: fixed; left: 16px; bottom: 8px; text-transform: none; }
     section { gap: 4px; width: min(520px, 100%); box-sizing: border-box; }
     .rows { display: grid; max-height: calc(8 * var(--recent-row)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-strong) transparent; --recent-row: 25px; }
     .recent { all: unset; cursor: pointer; padding: 4px 0; height: calc(var(--recent-row) - 8px); line-height: calc(var(--recent-row) - 8px); font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,6 +97,7 @@ const GUIDE = "guides/general-desktop-guide";
 export class Welcome {
   protected readonly project = inject(ProjectState);
   protected readonly sheets = inject(SheetState);
+  protected readonly version = desktopPackage.version;
   protected readonly GUIDE = GUIDE;
   protected readonly PRESETS = PRESETS;
   protected readonly PRESET_ROWS = Math.ceil(PRESETS.length / 3);

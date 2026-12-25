@@ -10,7 +10,7 @@ import { UpdateState } from "../state/update";
     }
     @if (update.available(); as found) {
       <div class="update" role="status">
-        <span>shamash {{ found.version }} is available. This is {{ update.current }}.</span>
+        <span>shamash {{ found.version }} is available.</span>
         <div class="buttons">
           <a class="sh-button go" [href]="found.url" target="_blank" rel="noopener">Download</a>
           <button class="sh-button" (click)="update.dismiss()">Later</button>
@@ -22,7 +22,7 @@ import { UpdateState } from "../state/update";
     :host { position: fixed; right: 20px; bottom: calc(var(--foot-row) + 20px); z-index: 95; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
     .major { width: 340px; padding: 12px 14px 12px 16px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--shadow-float), inset 3px 0 0 var(--bad), inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--ink); }
     .minor { max-width: 340px; padding: 6px 10px; border-radius: 4px; background: var(--surface-raised); box-shadow: var(--shadow-raise), inset 0 0 0 1px var(--hair); font-family: var(--font-micro); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-dim); }
-    .update { width: 340px; max-width: calc(100vw - 40px); padding: 12px 14px 12px 16px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--shadow-float), inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--ink); display: grid; gap: 10px; pointer-events: auto; }
+    .update { width: 340px; max-width: calc(100vw - 40px); padding: 12px 14px 12px 16px; border-radius: 6px; background: var(--surface-raised); box-shadow: var(--shadow-float), inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--ink); display: grid; gap: 10px; pointer-events: auto; app-region: no-drag; }
     .buttons { display: flex; gap: 8px; }
     a { text-decoration: none; }
   `,

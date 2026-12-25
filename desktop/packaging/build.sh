@@ -26,6 +26,7 @@ readonly VENV="$WORK/venv/$venv_bin"
 
 "$VENV/pyinstaller" --noconfirm --log-level WARN --distpath "$DESKTOP/packaging" --workpath "$WORK/pyinstaller" \
     "$DESKTOP/packaging/shamash-server.spec"
+"$DESKTOP/packaging/server/shamash-server" --help > /dev/null
 "$VENV/python" "$DESKTOP/packaging/collect_licences.py" "$DESKTOP/packaging/server/licenses/python"
 
 cd "$DESKTOP"

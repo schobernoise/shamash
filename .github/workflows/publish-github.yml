@@ -1,0 +1,44 @@
+name: Publish a Codeberg release on GitHub
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as desktop-v0.4.9
+        required: true
+        type: string
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Copy the release from Codeberg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          CODEBERG: https://codeberg.org/schobernoise/shamash/releases/tag
+          API: https://codeberg.org/api/v1/repos/schobernoise/shamash/releases
+        run: |
+          set -euo pipefail
+          [[ $TAG == desktop-v* ]] || { echo "$TAG is not a desktop-v* tag" >&2; exit 1; }
+          curl -sSf -o release.json "$API/tags/$TAG"
+          mkdir installers
+          jq -r '.assets[] | [.name, .browser_download_url] | @tsv' release.json > files.tsv
+          [[ -s files.tsv ]] || { echo "the Codeberg release $TAG has no files" >&2; exit 1; }
+          while IFS=$'\t' read -r name url; do
+            curl -sSfL --retry 3 -o "installers/$name" "$url"
+          done < files.tsv
+          kind=(--latest)
+          if [[ ${TAG#desktop-v} == *-* ]]; then kind=(--prerelease); fi
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "shamash-desktop ${TAG#desktop-v}" \
+              --notes "Release notes: $CODEBERG/$TAG"
+          fi
+          gh release upload "$TAG" installers/* --clobber
+          gh release edit "$TAG" --draft=false "${kind[@]}"

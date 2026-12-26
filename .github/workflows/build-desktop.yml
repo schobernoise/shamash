@@ -77,3 +77,11 @@ jobs:
               echo "removed the previous $(basename "$file") ($old)"
             done
           done
+  github:
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-github.yml
+    with:
+      tag: ${{ github.ref_name }}

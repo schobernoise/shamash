@@ -72,4 +72,8 @@ jobs:
           for file in installers/*; do
             curl -sSf -o /dev/null "${auth[@]}" -F "attachment=@$file" "$API/$id/assets?name=$(basename "$file")"
             echo "uploaded $(basename "$file")"
+            for old in $(jq -r --arg name "$(basename "$file")" '.assets[]? | select(.name == $name) | .id' release.json); do
+              curl -sSf -o /dev/null "${auth[@]}" -X DELETE "$API/$id/assets/$old"
+              echo "removed the previous $(basename "$file") ($old)"
+            done
           done

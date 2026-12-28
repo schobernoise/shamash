@@ -1,5 +1,5 @@
-import { Component, computed, input, output, resource } from "@angular/core";
-import { fetchMainSequence } from "@src/api/client";
+import { Component, computed, effect, input, linkedSignal, output, resource, signal } from "@angular/core";
+import { fetchMainSequence, type MainSequence } from "@src/api/client";
 import { formatNumber } from "@src/lib/format";
 import { XyPad, type CurvePick, type PadBand, type PadPoint } from "../micro/xy-pad";
 
@@ -11,10 +11,10 @@ function between(a: number, b: number, t: number): number {
   selector: "sh-hr-diagram",
   imports: [XyPad],
   template: `
-    @if (sequence.hasValue()) {
+    @if (sequence(); as s) {
       <sh-xy-pad
-        [xSpan]="sequence.value().axes.temperature"
-        [ySpan]="sequence.value().axes.luminosity"
+        [xSpan]="s.axes.temperature"
+        [ySpan]="s.axes.luminosity"
         [xReversed]="true"
         xLabel="effective temperature · K"
         yLabel="luminosity · L☉"
@@ -26,8 +26,8 @@ function between(a: number, b: number, t: number): number {
         (pickedOnCurve)="pick($event)"
         (pickedReference)="pickReference($event)"
       />
-    } @else if (sequence.error()) {
-      <p class="sh-micro">{{ sequence.error()?.message }}</p>
+    } @else if (fetched.error()) {
+      <p class="sh-micro">{{ fetched.error()?.message }}</p>
     }
   `,
   styles: `
@@ -38,10 +38,23 @@ function between(a: number, b: number, t: number): number {
 })
 export class HrDiagram {
   readonly mass = input<number | null>(null);
+  readonly age = input<number | null>(null);
   readonly massChange = output<number>();
 
-  protected readonly sequence = resource({ loader: fetchMainSequence });
-  private readonly samples = computed(() => (this.sequence.hasValue() ? this.sequence.value().samples : []));
+  private readonly askedAge = signal<number | undefined>(undefined);
+  protected readonly fetched = resource({ params: this.askedAge, loader: ({ params }) => fetchMainSequence(params) });
+  protected readonly sequence = linkedSignal<MainSequence | undefined, MainSequence | undefined>({
+    source: () => (this.fetched.hasValue() ? this.fetched.value() : undefined),
+    computation: (next, previous) => next ?? (this.fetched.error() ? undefined : previous?.value),
+  });
+  private readonly samples = computed(() => this.sequence()?.samples ?? []);
+
+  constructor() {
+    effect(() => {
+      const age = this.age();
+      if (!this.fetched.isLoading()) this.askedAge.set(age === null ? undefined : Math.max(0, age));
+    });
+  }
 
   protected readonly curve = computed<PadPoint[]>(() =>
     this.samples().map((s) => ({
@@ -71,14 +84,12 @@ export class HrDiagram {
   });
 
   protected readonly references = computed(() =>
-    this.sequence.hasValue()
-      ? this.sequence.value().references.map((r) => ({
-          x: r.temperature,
-          y: r.luminosity,
-          name: r.name,
-          hollow: !r.main_sequence,
-        }))
-      : [],
+    (this.sequence()?.references ?? []).map((r) => ({
+      x: r.temperature,
+      y: r.luminosity,
+      name: r.name,
+      hollow: !r.main_sequence,
+    })),
   );
 
   protected readonly point = computed<PadPoint | null>(() => {
@@ -92,7 +103,7 @@ export class HrDiagram {
   });
 
   protected pickReference(index: number): void {
-    if (this.sequence.hasValue()) this.massChange.emit(this.sequence.value().references[index].mass);
+    this.massChange.emit(this.sequence()!.references[index].mass);
   }
 
   protected pick({ index, t }: CurvePick): void {

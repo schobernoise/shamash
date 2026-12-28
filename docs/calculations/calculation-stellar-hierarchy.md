@@ -34,7 +34,7 @@ ai-written: true
 - Orbit-related readouts: a moon's stable zone runs from the Roche limit, 2.44 R_planet (ρ_planet/ρ_moon)^1/3, to half the planet's Hill radius at its perihelion; `Moon.stable` checks that the moon clears the planet's surface at its perihelion and stays inside the outer edge at its aphelion; inside the Roche limit it still counts as stable, as Phobos does.
 
 ### Numbers
-- Sol: frost line 2.7 AU (Hayashi 1981); asteroid belt 2.06–3.28 AU from Jupiter at 5.2026 AU; Kuiper belt 39.4–47.7 AU from Neptune at 30.07 AU; conservative habitable zone 0.9535–1.3736 AU.
+- Sol: frost line 2.7 AU (Hayashi 1981); asteroid belt 2.06–3.28 AU from Jupiter at 5.2026 AU; Kuiper belt 39.4–47.7 AU from Neptune at 30.07 AU; conservative habitable zone 0.951–1.677 AU (Kopparapu et al. 2014).
 - The seed Earth at 20 Earth masses gives a belt of 0.397–0.630 AU (a test).
 - Comet defaults are Halley's: perihelion 0.586 AU, e 0.967, a period of 74.9 years here.
 - The Sun's place in a Milky Way-like galaxy: 8.178 kpc from the centre, azimuth 180°, 20.8 pc above the mid-plane; its galactic year reads 264.9 Myr against a measured ≈ 230 Myr.

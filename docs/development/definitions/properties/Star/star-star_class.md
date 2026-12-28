@@ -8,7 +8,7 @@ ai-written: true
 ---
 [Spectral classification](https://en.wikipedia.org/wiki/Stellar_classification)
 (letter + subclass number, e.g. `G2.9`) from `temperature` alone, by
-matching against known class temperature ranges (O, B, A, F, G, K, M —
+matching against known class temperature ranges (O, B, A, F, G, K, M, L —
 most to least massive/luminous, each split 0-9, where 0 is hottest within
 the class). Sol = G2.9.
 
@@ -21,6 +21,8 @@ $$
 
 so `0` sits at the hot edge of the class and `9.9` at the cool edge — Sol
 at 5770.76 K falls just inside G (5200–6000 K), giving G2.9.
+
+Class L covers 1300–2400 K, the stars below about 0.08 M☉ here.
 
 Raises `ValueError` if `temperature` falls outside every supported range
 — this is what silently broke the whole export when `Star.radius`'s unit

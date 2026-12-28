@@ -1,11 +1,11 @@
 import { Pin } from "../handles";
-import { Component, computed, inject, input } from "@angular/core";
+import { Component, computed, inject, input, viewChild } from "@angular/core";
 import { formatNumber } from "@src/lib/format";
 import { WatchState, ageLocked, newestSnapshot } from "../../state/watch";
 import { WorldState } from "../../state/world";
 import { Tip } from "../../shell/tooltip";
-import { arcPath, clamp, lerp, live, numberOf, share, spanOf, valueAt } from "../drawing";
-import { FigureDrag, dragNumbers, editNumbers, type Drag } from "../figures/frame";
+import { ageAxisEnd, arcPath, clamp, lerp, live, luminosityShare, numberOf, share, spanOf, valueAt } from "../drawing";
+import { FigureDrag, dragNumbers, editNumbers, held, type Drag } from "../figures/frame";
 import { NumberPill } from "../number-pill";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
@@ -61,6 +61,8 @@ export class StarGlyph {
   protected readonly fmt = (value: number | null) => (value === null ? "—" : formatNumber(value, 4));
 
   private readonly entity = computed(() => this.world.byId().get(this.starId()));
+  private readonly fig = viewChild(FigureDrag);
+  private readonly ageHigh = held(this.fig, () => ageAxisEnd(this.entity()!));
 
   protected readonly star = computed(() => {
     const entity = this.entity();
@@ -70,7 +72,7 @@ export class StarGlyph {
     const age = numberOf(e, "current_age") ?? 0;
     const luminosity = (numberOf(e, "luminosity") ?? SOLAR_LUMINOSITY_W) / SOLAR_LUMINOSITY_W;
     const massSpan = spanOf(e, "mass");
-    const lumA = lerp(LUMINOSITY.from, LUMINOSITY.to, clamp(Math.log(luminosity / 1e-3) / Math.log(1e8), 0, 1));
+    const lumA = lerp(LUMINOSITY.from, LUMINOSITY.to, luminosityShare(luminosity));
     return {
       colour: Array.isArray(e["star_color"]) ? String(e["star_color"][1]) : "var(--star)",
       mass,
@@ -86,11 +88,6 @@ export class StarGlyph {
       massX: lerp(MASS.left, MASS.right, massSpan ? share(mass, massSpan) : 0.5),
     };
   });
-
-  private ageHigh(): number {
-    const e = this.entity()!;
-    return Math.max(spanOf(e, "current_age")?.high ?? 15, numberOf(e, "max_age") ?? 0, numberOf(e, "current_age") ?? 0);
-  }
 
   protected type(values: Record<string, number>): void {
     editNumbers(this.world, this.entity()!, values);

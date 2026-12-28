@@ -9,7 +9,7 @@ import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
 import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, held, type Drag } from "./figures/frame";
-import { along, arcPath, arcTicks, clamp, earthRadii, flips, fromNorth, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
+import { along, ageAxisEnd, arcPath, arcTicks, clamp, earthRadii, flips, fromNorth, lerp, lineTicks, live, luminosityShare, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const STAR = { cx: 330, cy: 340, r: 150 };
@@ -172,6 +172,7 @@ export class FoundationFigure {
   });
   private readonly fig = viewChild(FigureDrag);
   private readonly around = held(this.fig, () => this.drawn());
+  private readonly ageHigh = held(this.fig, () => ageAxisEnd(this.entity()));
 
   protected readonly star = computed(() => {
     const e = live(this.world, this.entity());
@@ -187,14 +188,13 @@ export class FoundationFigure {
     const wind = numberOf(e, "wind_velocity");
     const windSpan = spanOf(e, "wind_velocity");
     const windGap = lerp(WIND_GAP[0], WIND_GAP[1], wind !== null && windSpan ? share(wind, windSpan) : 0.5);
-    const ageSpan = spanOf(e, "current_age");
-    const ageHigh = Math.max(ageSpan?.high ?? 15, lifetime ?? 0, age);
+    const ageHigh = this.ageHigh();
     const ageBot = cy - around - 16;
     const ageTop = ageBot - STAR_AGE_LENGTH;
     const ageY = lerp(ageBot, ageTop, clamp(age / ageHigh, 0, 1));
     const stableY = lerp(ageBot, ageTop, clamp((lifetime ?? ageHigh) / ageHigh, 0, 1));
     const coreR = r * clamp(0.18 + 0.1 * Math.log10(mass + 1), 0.12, 0.45);
-    const lumA = lerp(196, LUMINOSITY_END_ANGLE, clamp(Math.log(luminosity / 1e-3) / Math.log(1e8), 0, 1));
+    const lumA = lerp(196, LUMINOSITY_END_ANGLE, luminosityShare(luminosity));
     const massSpan = spanOf(e, "mass");
     const t = massSpan ? share(mass, massSpan) : 0.5;
     const massLine = starMassLine(around);
@@ -240,9 +240,9 @@ export class FoundationFigure {
       windLabel: `translate(${pt(cx, cy, r + WIND_RADIUS + windGap + 24, -50).join(" ")}) rotate(52)`,
       windPin: windSpan ? pt(cx, cy, r + WIND_RADIUS + windGap, WIND_ANGLE) : null,
       ends: [
-        ...arcEnds(cx, cy, r + STAR_LUMINOSITY_GAP, 196, LUMINOSITY_END_ANGLE, "10⁻³", "10⁵ L☉"),
+        ...arcEnds(cx, cy, r + STAR_LUMINOSITY_GAP, 196, LUMINOSITY_END_ANGLE, "10⁻⁴", "10⁷ L☉"),
         { x: cx + 12, y: ageBot + 4, text: "0", anchor: "start" },
-        { x: cx + 12, y: ageTop + 4, text: `${fmt(ageHigh, 2)} Ga`, anchor: "start" },
+        { x: cx + 12, y: ageTop + 4, text: `${fmt(ageHigh, 3)} Ga`, anchor: "start" },
         ...(massSpan ? lineEnds(massLine, fmt(massSpan.low, 2), `${fmt(massSpan.high, 2)} M☉`) : []),
       ],
     };

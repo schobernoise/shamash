@@ -31,7 +31,7 @@ Answers 419b, 444b and 445a in Obsidian "2026-12-28 shamash 0.4.10 plan".
 - **`orogeny.nearest`** takes the side of a boundary on the sphere too; with the exact nearest point the old lon/lat formula put up to 17 % of the cells above 85° on the wrong side.
 - **`suitability.river_points(path, spacing)`** segmentizes the river lines to the grid's resolution. Their vertices are one hydrology cell apart, so on the finer grid roads are planned on, rivers had gaps and no boats ran: 0 → 38 river routes on a 1° project, unconnected cities 8 → 2; a 0.1° project stayed byte-identical (measured before the nearest-point change, which moves the cities).
 - **`climate.diffusion`**: no more transport below Earth's rotation rate (Kaspi & Showman 2015, section 3.1). Williams & Kasting's 1/Ω² made a slow planet uniform: at 240 h the tropics were 0.6 K warmer than the poles, now 44.3 K. Earth stays byte-identical.
-- **Open**: the wind-driven gyres still grow with the length of the day (Stommel without inertia): 838 Sv and 12 m/s at 5832 h, which lowers that planet's contrast to 21.8 K.
+- **`ocean.capped_rotation`** (rc.6, answer 452a) keeps the gyres and the upwelling at Earth's rotation rate for slower planets, with the planet's sign: without inertia Stommel's gyres grew with the length of the day (838 Sv and 12 m/s at 5832 h, now 4.1 Sv and 0.06 m/s; that planet's contrast 21.8 → 45.7 K). Earth stays byte-identical. The cap has no source of its own.
 
 ## Threads for noise and nearest lookups (2026-12-16, shamash 0.4.8 rc.1)
 

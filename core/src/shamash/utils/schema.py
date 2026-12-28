@@ -191,15 +191,13 @@ def describe_config() -> Dict[str, Any]:
 MAIN_SEQUENCE_SAMPLES = 200
 
 
-def main_sequence() -> Dict[str, Any]:
+def main_sequence(age_gyr: float = 4.6) -> Dict[str, Any]:
     from naturedynamics import constants
 
     star_type = sh.models.Star
     mass_field = next(f for f in dataclasses.fields(star_type) if f.name == "mass")
     low, high, _, _ = sh.utils.field_span(mass_field)
-    with sh.god.scope():
-        sh.services.Worldloader().load(sh.services.BaseService.default_world_path())
-        age = sh.god.summons_all_of_type(star_type)[0].current_age
+    age = age_gyr * 1e9 * constants.EARTH_ORBITAL_PERIOD
     samples = []
     for k in range(MAIN_SEQUENCE_SAMPLES):
         star = star_type(
@@ -237,7 +235,7 @@ def main_sequence() -> Dict[str, Any]:
                 None,
             ),
         },
-        "age": age / constants.EARTH_ORBITAL_PERIOD / 1e9,
+        "age": age_gyr,
         "samples": samples,
         "references": [
             dict(

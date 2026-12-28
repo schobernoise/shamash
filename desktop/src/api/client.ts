@@ -210,8 +210,8 @@ export interface MainSequence {
   references: ReferenceStar[];
 }
 
-export async function fetchMainSequence(): Promise<MainSequence> {
-  const res = await fetch("/v1/schema/main-sequence", { headers: { Accept: JSON_TYPE } });
+export async function fetchMainSequence(age: number): Promise<MainSequence> {
+  const res = await fetch(`/v1/schema/main-sequence?age=${age}`, { headers: { Accept: JSON_TYPE } });
   if (!res.ok) throw await toError(res);
   return (await res.json()) as MainSequence;
 }

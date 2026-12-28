@@ -98,7 +98,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
         <div class="figure">
           @if (lens() || (morph() && hasDrawing(morph()!.key))) { <sh-save-graphic [name]="o.entity.id + '-' + (lens()?.key ?? morph()!.key)" /> }
           @if (lens()?.key === "main-sequence") {
-            <sh-hr-diagram class="hr" [mass]="starMass()" (massChange)="setStarMass($event)" />
+            <sh-hr-diagram class="hr" [mass]="starNumber('mass')" [age]="starNumber('current_age')" (massChange)="setStarMass($event)" />
           } @else if (lens()?.key === "seasons") {
             <sh-seasons-figure [planet]="o.entity" />
           } @else if (lens()?.key === "climate") {
@@ -267,10 +267,6 @@ export class SigmaPage {
     const morphs = this.object()?.morphs ?? [];
     return morphs.find((m) => m.key === this.morphKey()) ?? morphs.at(0);
   });
-  protected readonly starMass = computed(() => {
-    const star = this.object()?.entity;
-    return star ? numberOf(star, "mass") : null;
-  });
   protected readonly addable = computed(() => {
     const o = this.object();
     return o ? addableTypes(this.world.entities(), o.entity) : [];
@@ -318,7 +314,10 @@ export class SigmaPage {
     return { Atmosphere: "atmosphere", Orbit: "orbit" }[type] ?? null;
   }
   protected readonly lensStar = computed(() => this.lens()?.entities.find((e) => e.type === "Star")?.id ?? null);
-  protected readonly lead = computed(() => this.outputs().find((row) => !row.invalid && row.numbers.length));
+  protected readonly lead = computed(() => {
+    const rows = this.outputs().filter((row) => !row.invalid && row.numbers.length);
+    return rows.find((row) => row.name === this.lens()?.lead) ?? rows.at(0);
+  });
 
   protected railReleased(event: PointerEvent, body: string): void {
     if (Math.abs(event.clientY - this.railPressed) < RAIL_SWIPE) {
@@ -354,6 +353,11 @@ export class SigmaPage {
       this.railOpen.set(false);
       if (untracked(this.viewport.compact)) host.querySelector(".params")?.scrollTo(0, 0);
     });
+  }
+
+  protected starNumber(field: string): number | null {
+    const star = this.object()?.entity;
+    return star ? numberOf(star, field) : null;
   }
 
   protected setStarMass(mass: number): void {

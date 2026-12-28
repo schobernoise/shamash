@@ -40,7 +40,11 @@ ai-written: true
 - [Mizuno (1980), *Formation of the giant planets*](https://doi.org/10.1143/PTP.64.544): asteroid_belt, kuiper_belt
 - [Hayashi (1981), *Structure of the solar nebula, growth and decay of magnetic fields and effects of magnetic and turbulent viscosities on the nebula*](https://doi.org/10.1143/PTPS.70.35): frost_line
 - [McGaugh (2012), *The baryonic Tully-Fisher relation of gas-rich galaxies as a test of ΛCDM and MOND*](https://doi.org/10.1088/0004-6256/143/2/40): galactic_year
+- [Kopparapu et al. (2014), *Habitable zones around main-sequence stars: dependence on planetary mass*](https://arxiv.org/abs/1404.5292): habitable_zone
 - [Freeman (1970), *On the disks of spiral and S0 galaxies*](https://doi.org/10.1086/150474): local_stellar_surface_density
+- [Pecaut & Mamajek (2013), *Intrinsic colors, temperatures, and bolometric corrections of pre-main-sequence stars, with the dwarf table as extended by E. Mamajek (2022)*](https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt): luminosity, radius
+- [Gough (1981), *Solar interior structure and luminosity variations*](https://doi.org/10.1007/BF00151270): luminosity
+- [Schröder & Smith (2008), *Distant future of the Sun and Earth revisited*](https://arxiv.org/abs/0801.4031): radius
 
 ### Tectonics
 

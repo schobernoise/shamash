@@ -16,7 +16,7 @@ the same two ends.
 
 The orbit's `perihelion_distance` a(1 − e) and `aphelion_distance`
 a(1 + e) are each compared with the (inner, outer) edges of
-`Star.habitable_zone`, edges included. Earth reads (true, true): 0.983 and 1.017 AU, inside Sol's 0.95–1.37 AU.
+`Star.habitable_zone`, edges included. Earth reads (true, true): 0.983 and 1.017 AU, inside Sol's 0.951–1.677 AU.
 
 This value is a check only. The `habitable_zone` factor in
-`habitability` still scores the semi-major axis.
+`habitability` scores one distance, the circle with the orbit's mean light.

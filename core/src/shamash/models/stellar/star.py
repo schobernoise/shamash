@@ -133,28 +133,34 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.RSOL,
-        # TRAPPIST-1, 0.119 RSol (Agol 2021), https://arxiv.org/pdf/2508.08416;
-        # this radius relation at 150 MSol, 17.4 RSol
-        plausible=sh.utils.span(0.1, 20, sh.utils.units.LengthUnit.RSOL, "log"),
-        description="The star's radius. Computed from mass via Artifexian's "
-        "simplified main-sequence relation, not an input.",
+        # the mass span through this relation: 0.097 RSol at 0.075 MSol, 47.4 at
+        # 150 MSol past the end of its life
+        plausible=sh.utils.span(0.09, 50, sh.utils.units.LengthUnit.RSOL, "log"),
+        description="The star's radius, from its mass via a table of real "
+        "dwarf stars, and its age: a star grows as it brightens. The Sun: "
+        "0.85 R☉ at birth, 1 R☉ today, 1.37 R☉ at 10 billion years.",
+        sources=(
+            sh.utils.sources.PECAUT_MAMAJEK_2013,
+            sh.utils.sources.SCHRODER_SMITH_2008,
+        ),
     )
     def radius(self) -> float:
-        # Artifexian, The WorldSmith 8.00: R/R☉ = (M/M☉)^0.8 below one solar
-        # mass, ^0.57 above.
-        mass_solar = self.mass / nd_constants.SOLAR_MASS
-        exponent = 0.8 if mass_solar < 1.0 else 0.57
-        return mass_solar**exponent * nd_constants.SOLAR_RADIUS
+        return stellar.stellar_radius_by_age(
+            self.mass, self.current_age / nd_constants.EARTH_ORBITAL_PERIOD
+        )
 
     @property
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.PowerUnit.W,
         export_unit=sh.utils.units.PowerUnit.W,
-        # 5.5e-4 LSol (TRAPPIST-1, https://arxiv.org/pdf/2508.08416) to 6e6 LSol (R136a1, unverified);
-        # L ~ M^3.5 overshoots it above ~80 MSol
-        plausible=sh.utils.span(2.1e23, 2.3e33, scale="log"),
-        description="How much light the star emits, computed from its mass "
-        "and age. Sol = 1 L☉ = 3.846e26 W.",
+        # 1.5e-4 LSol (this relation at 0.075 MSol) to 6e6 LSol (R136a1, unverified);
+        # a star near 150 MSol past the end of its life overshoots it
+        plausible=sh.utils.span(5.7e22, 2.3e33, scale="log"),
+        description="How much light the star emits, from its mass via a "
+        "table of real dwarf stars, and its age: a star brightens as it "
+        "lives. Sol = 1 L☉ = 3.828e26 W; 0.71 L☉ at birth, 1.89 L☉ at 10 "
+        "billion years.",
+        sources=(sh.utils.sources.PECAUT_MAMAJEK_2013, sh.utils.sources.GOUGH_1981),
     )
     def luminosity(self) -> float:
         return stellar.stellar_luminosity_by_age(
@@ -165,11 +171,12 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TemperatureUnit.K,
         export_unit=sh.utils.units.TemperatureUnit.K,
-        # TRAPPIST-1, 2566 K, https://arxiv.org/pdf/2508.08416;
+        # 2055 K, this model at 0.075 MSol;
         # the hottest O dwarfs (Martins 2005, unverified), https://arxiv.org/abs/astro-ph/0503346
-        plausible=sh.utils.span(2500, 45000, scale="log"),
+        plausible=sh.utils.span(2000, 45000, scale="log"),
         description="The star's effective surface temperature, computed "
-        "from its luminosity and radius.",
+        "from its luminosity and radius. It follows the mass alone: a star "
+        "brightens by growing.",
     )
     def temperature(self) -> float:
         return stellar.effective_temperature(
@@ -221,8 +228,9 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TimeUnit.S,
         export_unit=sh.utils.units.TimeUnit.GYR,
-        description="How long the star stays on the main sequence, "
-        "computed from mass. current_age must stay below this.",
+        description="How long the star stays on the main sequence: the "
+        "Sun's 10 billion years, scaled by mass over luminosity. "
+        "current_age must stay below this.",
     )
     def max_age(self) -> float:
         return (
@@ -259,17 +267,14 @@ class Star(sh.models.Object):
     @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.ASOL,
-        description="The distance range (inner, outer) where a planet "
-        "receives Earth-like levels of stellar heating.",
+        description="The distance range (inner, outer) where a planet like "
+        "Earth can keep liquid water: a runaway greenhouse inside it, the "
+        "strongest CO₂ greenhouse too weak outside it. From the star's "
+        "luminosity and temperature. Sol: 0.951-1.677 AU.",
+        sources=(sh.utils.sources.KOPPARAPU_2014,),
     )
     def habitable_zone(self) -> tuple[float, float]:
-        luminosity_lsun = self.luminosity / nd_constants.SOLAR_LUMINOSITY
-        inner_au = (luminosity_lsun / 1.1) ** 0.5
-        outer_au = (luminosity_lsun / 0.53) ** 0.5
-        return (
-            inner_au * nd_constants.ASTRONOMICAL_UNIT,
-            outer_au * nd_constants.ASTRONOMICAL_UNIT,
-        )
+        return stellar.habitable_zone(self.luminosity, self.temperature)
 
     @property
     @sh.utils.PropertyMeta(

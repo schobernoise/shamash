@@ -19,4 +19,4 @@ a(1 + e) are each compared with the (inner, outer) edges of
 `Star.habitable_zone`, edges included. A moon is judged by its planet's orbit around the star, since that is what sets the starlight it gets.
 
 This value is a check only. The `habitable_zone` factor in
-`habitability` still scores the semi-major axis.
+`habitability` scores one distance, the circle with the orbit's mean light.

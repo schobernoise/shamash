@@ -3,6 +3,7 @@ import math
 import shamash as sh
 
 FACTOR_FLOOR = 0.01
+ZONE_TOLERANCE = 0.12
 
 HABITABILITY_FACTORS = []
 
@@ -29,15 +30,22 @@ def ramp(value, zero_at, one_at, floor=FACTOR_FLOOR):
     return max(floor, min(1.0, fraction))
 
 
+def mean_flux_distance(orbit):
+    if orbit.eccentricity >= 1:
+        return math.inf
+    return orbit.semi_major_axis * (1 - orbit.eccentricity**2) ** 0.25
+
+
+@habitability_factor("solid_surface", weight=0.0)
+def _solid_surface(body):
+    return 0.0 if body.mass >= sh.models.GAS_GIANT_MASS else 1.0
+
+
 @habitability_factor("habitable_zone", weight=3.0)
 def _habitable_zone(body):
     inner, outer = body.habitability_star().habitable_zone
-    return band(
-        body.habitability_stellar_orbit().semi_major_axis,
-        inner,
-        outer,
-        0.3 * (outer - inner),
-    )
+    distance = mean_flux_distance(body.habitability_stellar_orbit())
+    return band(math.log(distance), math.log(inner), math.log(outer), ZONE_TOLERANCE)
 
 
 @habitability_factor("stellar_mass")
@@ -65,10 +73,14 @@ def _atmosphere_present(body):
 
 @habitability_factor("atmospheric_oxygen", weight=2.0)
 def _atmospheric_oxygen(body):
+    from naturedynamics import constants as nd_constants
+
     atmosphere = body.habitability_atmosphere()
     if atmosphere is None:
         return None
-    return band(atmosphere.full_composition.get("o_2", 0.0), 15.0, 25.0, 8.0)
+    atmospheres = atmosphere.atmospheric_pressure / nd_constants.ATMOSPHERIC_PRESSURE
+    partial = atmosphere.full_composition.get("o_2", 0.0) * atmospheres
+    return band(partial, 15.0, 25.0, 8.0)
 
 
 @habitability_factor("atmospheric_carbon_dioxide", weight=2.0)
@@ -94,8 +106,10 @@ def _atmospheric_pressure(body):
 def _surface_temperature(body):
     if not hasattr(type(body), "surface_temperature"):
         return None
-    perihelion, aphelion = body.surface_temperature
-    return band((perihelion + aphelion) / 2.0, 273.0, 323.0, 25.0)
+    orbit = body.habitability_stellar_orbit()
+    perihelion, _ = body.surface_temperature
+    mean = perihelion * (orbit.perihelion_distance / mean_flux_distance(orbit)) ** 0.5
+    return band(mean, 273.0, 323.0, 25.0)
 
 
 @habitability_factor("atmosphere_retention", weight=2.0)
@@ -160,10 +174,10 @@ class Habitable:
         domain=sh.utils.span(0, 1),
         description="Probability (0-1) this body could host life -- a "
         "weighted geometric mean of habitability_factors. A zero from any "
-        "veto factor (atmosphere_present, orbital_stability) takes the "
-        "whole score to zero; otherwise mediocre factors give a mediocre "
-        "score rather than decaying toward nothing. Earth = 1.000, Mars = "
-        "0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+        "veto factor (solid_surface, atmosphere_present, orbital_stability) "
+        "takes the whole score to zero; otherwise mediocre factors give a "
+        "mediocre score rather than decaying toward nothing. Earth = 1.000, "
+        "Mars = 0.270, the Moon = 0.000 (vetoed by atmosphere_present).",
     )
     def habitability(self) -> float:
         scores = self.habitability_factors

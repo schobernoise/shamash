@@ -163,5 +163,5 @@ class FormSchema(unittest.TestCase):
         self.assertAlmostEqual(earth["mass"], 1.0, delta=0.005)
         self.assertEqual(described["Star"]["references"], [])
         axes = sh.utils.schema.main_sequence()["axes"]
-        self.assertEqual(axes["temperature"]["low"], 2500)
-        self.assertAlmostEqual(axes["luminosity"]["low"], 5.5e-4, delta=1e-5)
+        self.assertEqual(axes["temperature"]["low"], 2000)
+        self.assertAlmostEqual(axes["luminosity"]["low"], 1.49e-4, delta=1e-6)

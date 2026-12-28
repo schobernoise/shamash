@@ -21,7 +21,7 @@ Lenses are ways of looking at reality from different perspectives. Existing data
 
 ### Object lenses (Σ)
 - The rail switches between a body's **Objects** and its **Lenses**; a body without lenses reads "No lens for this object".
-- Star: **Main sequence** (the HR diagram; its handle sets the star's mass).
+- Star: **Main sequence** (the HR diagram at the star's own age; its handle sets the star's mass).
 - Planet: **Seasons** (top-of-atmosphere insolation over the year, Berger 1978), and **Plant color** when the planet has a Biosphere.
 - Moon: **Tides**.
 - Asteroid belt: none.

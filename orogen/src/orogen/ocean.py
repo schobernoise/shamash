@@ -17,9 +17,16 @@ CURRENT_LATITUDES = 72.0
 
 EKMAN_LATITUDE = 5.0
 
+EARTH_ROTATION_RATE = 7.2921e-5
+
 RELAXATION = 1.6
 TOLERANCE = 1e-4
 MAX_SWEEPS = 6000
+
+
+def capped_rotation(planet: dict) -> float:
+    rate = planet["rotation_rate"]
+    return math.copysign(max(abs(rate), EARTH_ROTATION_RATE), rate)
 
 
 # Stommel 1948, https://doi.org/10.1029/TR029i002p00202
@@ -29,7 +36,7 @@ def currents(wind, sea, grid: Grid, planet: dict, start=None, open_water=None) -
     radius = planet["radius"]
     dy = math.radians(grid.resolution) * radius
     dx = numpy.maximum(numpy.cos(lat), 0.05) * dy
-    beta = 2 * planet["rotation_rate"] * numpy.cos(lat) / radius
+    beta = 2 * capped_rotation(planet) * numpy.cos(lat) / radius
     friction = beta * BOUNDARY_CELLS * dx
     forcing = curl(stress(wind, planet), dx, dy) / WATER_DENSITY
     solved = numpy.abs(numpy.degrees(lat)) < CURRENT_LATITUDES
@@ -105,7 +112,7 @@ def open_sea(sea) -> numpy.ndarray:
 
 def upwelling(wind, sea, grid: Grid, planet: dict) -> numpy.ndarray:
     lat = grid.centres()[1]
-    f = 2 * planet["rotation_rate"] * numpy.sin(numpy.radians(lat))
+    f = 2 * capped_rotation(planet) * numpy.sin(numpy.radians(lat))
     tau = stress(wind, planet)
     safe_f = numpy.where(numpy.abs(lat) < EKMAN_LATITUDE, numpy.inf, f)
     ekman = numpy.stack([tau[1], -tau[0]]) / (WATER_DENSITY * safe_f)

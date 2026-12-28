@@ -21,4 +21,5 @@ From the spreadsheet, safe [partial-pressure](https://en.wikipedia.org/wiki/Part
 ranges for a habitable Earth-like world: O₂ between 0.16 and 0.5 atm, CO₂
 under 0.02 atm (ideally under 0.005), argon under 1.6 atm, nitrogen under
 3 atm — all of which depend on `atmospheric_pressure` too, since a
-partial pressure is this percentage times the total.
+partial pressure is this percentage times the total. `habitability` scores
+oxygen that way, and carbon dioxide by its percentage alone.

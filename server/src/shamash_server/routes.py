@@ -586,15 +586,18 @@ def entity_schema(request: Request) -> Response:
         200: {
             "content": _WORLD_CONTENT,
             "description": "Stars over Star's mass span as the model computes "
-            "them at the seed world's age, and cited reference stars.",
+            "them at the given age, and cited reference stars.",
         }
     },
 )
-def main_sequence(request: Request) -> Response:
+def main_sequence(
+    request: Request,
+    age: float = Query(4.6, ge=0, description="The stars' age in Gyr."),
+) -> Response:
     """Temperature, luminosity, class and colour of a star of each mass."""
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     return Response(
-        content=srv.payload.render(sh.utils.schema.main_sequence(), media_out),
+        content=srv.payload.render(sh.utils.schema.main_sequence(age), media_out),
         media_type=media_out,
     )
 

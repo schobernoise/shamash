@@ -21,7 +21,8 @@ Rough main-sequence mass ranges, from the original spreadsheet:
 | F | 1.06 – 1.44 |
 | G | 0.84 – 1.06 |
 | K | 0.47 – 0.84 |
-| M | 0.075 – 0.47 |
+| M | 0.08 – 0.47 |
+| L | 0.075 – 0.08 |
 
 Stars between 0.5 and 1.4 M☉ are generally considered suitable for
 Earth-like habitability (see `Star.habitable_zone` and
@@ -35,14 +36,7 @@ from temperature rather than mass directly.
 
 ## How it's used here
 
-`Star.radius` uses Artifexian's simplified
-[main-sequence](https://en.wikipedia.org/wiki/Main_sequence) relation,
-
-$$
-\frac{R}{R_\odot} = \left(\frac{M}{M_\odot}\right)^{k}, \qquad
-k = \begin{cases} 0.8 & M < M_\odot \\\\ 0.57 & M \ge M_\odot \end{cases}
-$$
-
-a **ratio in, ratio out** relation, so accuracy degrades toward the ends of
-the main sequence (0.5 M☉ at 4.6 Gyr gives 4044 K against a real ~3800 K). Sol itself
-lands almost exactly on target: 1.000 R☉ / 5771 K / class G2.9.
+`luminosity`, `radius` and `max_age` are read from a table of real dwarf stars
+by `mass` (see `luminosity`), from 0.075 to 150 M☉. The spreadsheet's ranges
+above are coarser than what `star_class` gives. Sol itself lands exactly on
+target: 1 L☉, 1 R☉, 5771 K, class G2.9.

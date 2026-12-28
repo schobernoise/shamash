@@ -7,6 +7,7 @@ import numpy
 
 from orogen import koppen, ocean
 from orogen.grid import Grid
+from orogen.ocean import EARTH_ROTATION_RATE
 
 STEFAN_BOLTZMANN = 5.670374419e-8
 GAS_CONSTANT = 8.314462618
@@ -14,7 +15,6 @@ GAS_CONSTANT = 8.314462618
 EARTH_PRESSURE = 101325.0
 EARTH_HEAT_CAPACITY = 1004.0
 EARTH_MOLAR_MASS = 0.028964
-EARTH_ROTATION_RATE = 7.2921e-5
 EARTH_RADIUS = 6.371e6
 EARTH_HADLEY = 30.0
 # Below this width a planet counts as almost equally warm everywhere and gets
@@ -480,7 +480,7 @@ def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple
         * planet["heat_capacity"]
         / EARTH_HEAT_CAPACITY
         * (EARTH_MOLAR_MASS / planet["molar_mass"]) ** 2
-        * (EARTH_ROTATION_RATE / max(abs(planet["rotation_rate"]), EARTH_ROTATION_RATE)) ** 2
+        * (EARTH_ROTATION_RATE / ocean.capped_rotation(planet)) ** 2
     )
     step = math.radians(grid.resolution)
     centres = numpy.radians(grid.centres()[1][:, 0])[:, None]

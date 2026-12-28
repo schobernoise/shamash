@@ -15,8 +15,8 @@ H = \exp\left(\frac{\sum_i w_i \ln s_i}{\sum_i w_i}\right)
 $$
 
 over each factor's score $s_i$ and weight $w_i$. A veto factor at zero
-(`atmosphere_present` or `orbital_stability`, the moon-only one built on
-`stable`) takes the whole score to zero; otherwise mediocre factors give
+(`atmosphere_present`, `solid_surface`, or `orbital_stability`, the moon-only
+one built on `stable`) takes the whole score to zero; otherwise mediocre factors give
 a mediocre score rather than decaying toward nothing the way a raw
 product would — the reason a geometric mean was chosen over a plain
 average or product in the first place. This is explicitly an

@@ -20,6 +20,12 @@ FREEMAN_1970 = source(
     "On the disks of spiral and S0 galaxies",
     "https://doi.org/10.1086/150474",
 )
+GOUGH_1981 = source(
+    "Gough",
+    1981,
+    "Solar interior structure and luminosity variations",
+    "https://doi.org/10.1007/BF00151270",
+)
 HAYASHI_1981 = source(
     "Hayashi",
     1981,
@@ -37,6 +43,12 @@ KIANG_2007 = source(
     2007,
     "Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds",
     "https://doi.org/10.1089/ast.2006.0108",
+)
+KOPPARAPU_2014 = source(
+    "Kopparapu et al.",
+    2014,
+    "Habitable zones around main-sequence stars: dependence on planetary mass",
+    "https://arxiv.org/abs/1404.5292",
 )
 MCDONOUGH_SUN_1995 = source(
     "McDonough & Sun",
@@ -68,6 +80,12 @@ MYHRE_1998 = source(
     "New estimates of radiative forcing due to well mixed greenhouse gases",
     "https://doi.org/10.1029/98GL01908",
 )
+PECAUT_MAMAJEK_2013 = source(
+    "Pecaut & Mamajek",
+    2013,
+    "Intrinsic colors, temperatures, and bolometric corrections of pre-main-sequence stars, with the dwarf table as extended by E. Mamajek (2022)",
+    "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+)
 POLAR_CAP_2025 = source(
     "arXiv:2511.16370, read from its abstract only",
     2025,
@@ -85,6 +103,12 @@ SCHMIDT_2010 = source(
     2010,
     "Attribution of the present-day total greenhouse effect",
     "https://doi.org/10.1029/2010JD014287",
+)
+SCHRODER_SMITH_2008 = source(
+    "Schröder & Smith",
+    2008,
+    "Distant future of the Sun and Earth revisited",
+    "https://arxiv.org/abs/0801.4031",
 )
 STAGNANT_LID_2023 = source(
     "arXiv:2301.03466",

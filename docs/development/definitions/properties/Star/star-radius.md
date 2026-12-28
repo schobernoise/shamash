@@ -9,30 +9,26 @@ ai-written: true
 The star's radius, in solar radii (Sol = 1 R☉ = 695,700 km).
 
 **Computed, not an input.** In the original spreadsheet you'd type this in
-directly. Here it's derived from `mass` alone, via Artifexian's simplified
-[main-sequence](https://en.wikipedia.org/wiki/Main_sequence) relation:
+directly. Here it is interpolated (log-log) by `mass` from
+[Mamajek's table of dwarf stars](https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt)
+([Pecaut & Mamajek 2013](https://doi.org/10.1088/0067-0049/208/1/9), version 2022.04.16),
+the same rows as `luminosity`, and grows with age:
 
 $$
-\frac{R}{R_\odot} = \left(\frac{M}{M_\odot}\right)^{k}, \qquad
-k = \begin{cases} 0.8 & M < M_\odot \\\\ 0.57 & M \ge M_\odot \end{cases}
+R = R_{\mathrm{table}}(M) \sqrt{\frac{L}{L_{\mathrm{table}}(M)}}
 $$
 
-This is a deliberately simplified fit (credited to the worldbuilding
-channel Artifexian, not a peer-reviewed derivation) standing in for the
-real mass–radius relation, which isn't a clean single power law across the
-whole main sequence — it steepens for the outer convective envelopes of
-low-mass stars and flattens for radiative, luminosity-driven high-mass
-ones. The break at exactly 1 M☉ is this model's simplification of that
-real, gradual change in behaviour.
+So a star that brightens grows, and its `temperature` stays. The Sun goes from
+0.85 R☉ at birth to 1.37 R☉ at 10 Gyr;
+[Schröder & Smith 2008](https://arxiv.org/abs/0801.4031) give 0.89 and 1.37 in
+their Table 1, with a temperature that changes by about 3 %.
 
-That's a ratio in, ratio out relation — the mass is divided by the solar
-mass first, and the result multiplied by the solar radius, so a value
-handed in as kilograms rather than solar masses would silently blow up
-(this was a real bug here early on: a radius of ~10¹⁷ "meters", a
-temperature of 0.35 K, and a `star_class` that raised outright).
+| Mass (M☉) | Radius (R☉) at 4.6 Gyr |
+| --- | --- |
+| 0.0898 | 0.120 |
+| 0.5 | 0.501 |
+| 1 | 1 |
+| 7 | 5.5 (past its life; 4.0 before) |
 
-## Accuracy
-
-Sol lands almost exactly on target: 1.000 R☉. The relation loosens toward
-the ends of the main sequence — a 0.5 M☉ star at 4.6 Gyr gives 4044 K against a real
-~3800 K — because it's a deliberately simplified model, not a bug.
+The table ends at 59 M☉ and 13.4 R☉. Up to 150 M☉ the radius is extrapolated
+at a constant temperature of 44,900 K.

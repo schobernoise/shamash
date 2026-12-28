@@ -8,6 +8,7 @@ export interface Lens {
   glyph: string;
   entities: Entity[];
   fields: { inputs: string[][]; outputs: string[][] } | null;
+  lead?: string;
   sources?: Source[];
 }
 
@@ -45,6 +46,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
         name: "Tides",
         glyph: "tides",
         entities: orbit ? [body, orbit] : [body],
+        lead: "tidal_range_on_planet",
         fields: {
           inputs: [["mass"], ["semi_major_axis", "eccentricity"]],
           outputs: [["tidal_range_on_planet", "main_planet_tidal_period", "main_planet_tidal_forces", "tidal_force_on_planet", "months_per_year"], []],

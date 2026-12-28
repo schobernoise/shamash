@@ -1635,7 +1635,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "habitability",
-        "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+        "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (solid_surface, atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.270, the Moon = 0.000 (vetoed by atmosphere_present).",
         "docs": "Moon/moon-habitability",
         "sources": [],
         "dimension": null,
@@ -2523,7 +2523,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "habitability",
-        "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.171, the Moon = 0.000 (vetoed by atmosphere_present).",
+        "description": "Probability (0-1) this body could host life -- a weighted geometric mean of habitability_factors. A zero from any veto factor (solid_surface, atmosphere_present, orbital_stability) takes the whole score to zero; otherwise mediocre factors give a mediocre score rather than decaying toward nothing. Earth = 1.000, Mars = 0.270, the Moon = 0.000 (vetoed by atmosphere_present).",
         "docs": "Planet/planet-habitability",
         "sources": [],
         "dimension": null,
@@ -3144,9 +3144,16 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "habitable_zone",
-        "description": "The distance range (inner, outer) where a planet receives Earth-like levels of stellar heating.",
+        "description": "The distance range (inner, outer) where a planet like Earth can keep liquid water: a runaway greenhouse inside it, the strongest CO₂ greenhouse too weak outside it. From the star's luminosity and temperature. Sol: 0.951-1.677 AU.",
         "docs": "Star/star-habitable_zone",
-        "sources": [],
+        "sources": [
+          {
+            "authors": "Kopparapu et al.",
+            "year": 2014,
+            "title": "Habitable zones around main-sequence stars: dependence on planetary mass",
+            "link": "https://arxiv.org/abs/1404.5292"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "ASol",
@@ -3191,14 +3198,27 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "luminosity",
-        "description": "How much light the star emits, computed from its mass and age. Sol = 1 L☉ = 3.846e26 W.",
+        "description": "How much light the star emits, from its mass via a table of real dwarf stars, and its age: a star brightens as it lives. Sol = 1 L☉ = 3.828e26 W; 0.71 L☉ at birth, 1.89 L☉ at 10 billion years.",
         "docs": "Star/star-luminosity",
-        "sources": [],
+        "sources": [
+          {
+            "authors": "Pecaut & Mamajek",
+            "year": 2013,
+            "title": "Intrinsic colors, temperatures, and bolometric corrections of pre-main-sequence stars, with the dwarf table as extended by E. Mamajek (2022)",
+            "link": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt"
+          },
+          {
+            "authors": "Gough",
+            "year": 1981,
+            "title": "Solar interior structure and luminosity variations",
+            "link": "https://doi.org/10.1007/BF00151270"
+          }
+        ],
         "dimension": "power",
         "si_unit": "W",
         "export_unit": "W",
         "span": {
-          "low": 2.1e+23,
+          "low": 5.7e+22,
           "high": 2.3e+33,
           "scale": "log",
           "plausible": true
@@ -3218,7 +3238,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "max_age",
-        "description": "How long the star stays on the main sequence, computed from mass. current_age must stay below this.",
+        "description": "How long the star stays on the main sequence: the Sun's 10 billion years, scaled by mass over luminosity. current_age must stay below this.",
         "docs": "Star/star-max_age",
         "sources": [],
         "dimension": "time",
@@ -3229,15 +3249,28 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "radius",
-        "description": "The star's radius. Computed from mass via Artifexian's simplified main-sequence relation, not an input.",
+        "description": "The star's radius, from its mass via a table of real dwarf stars, and its age: a star grows as it brightens. The Sun: 0.85 R☉ at birth, 1 R☉ today, 1.37 R☉ at 10 billion years.",
         "docs": "Star/star-radius",
-        "sources": [],
+        "sources": [
+          {
+            "authors": "Pecaut & Mamajek",
+            "year": 2013,
+            "title": "Intrinsic colors, temperatures, and bolometric corrections of pre-main-sequence stars, with the dwarf table as extended by E. Mamajek (2022)",
+            "link": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt"
+          },
+          {
+            "authors": "Schröder & Smith",
+            "year": 2008,
+            "title": "Distant future of the Sun and Earth revisited",
+            "link": "https://arxiv.org/abs/0801.4031"
+          }
+        ],
         "dimension": "length",
         "si_unit": "m",
         "export_unit": "RSol",
         "span": {
-          "low": 0.1,
-          "high": 20,
+          "low": 0.09,
+          "high": 50,
           "scale": "log",
           "plausible": true
         },
@@ -3278,14 +3311,14 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "temperature",
-        "description": "The star's effective surface temperature, computed from its luminosity and radius.",
+        "description": "The star's effective surface temperature, computed from its luminosity and radius. It follows the mass alone: a star brightens by growing.",
         "docs": "Star/star-temperature",
         "sources": [],
         "dimension": "temperature",
         "si_unit": "K",
         "export_unit": "K",
         "span": {
-          "low": 2500,
+          "low": 2000,
           "high": 45000,
           "scale": "log",
           "plausible": true

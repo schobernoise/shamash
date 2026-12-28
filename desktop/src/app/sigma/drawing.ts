@@ -59,6 +59,14 @@ export function lineTicks(x0: number, y0: number, x1: number, y1: number, count:
   });
 }
 
+export function ageAxisEnd(star: Entity): number {
+  return Math.max(spanOf(star, "current_age")?.high ?? 13.8, numberOf(star, "current_age") ?? 0);
+}
+
+export function luminosityShare(solarLuminosities: number): number {
+  return clamp(Math.log10(solarLuminosities / 1e-4) / 11, 0, 1);
+}
+
 export function share(value: number, span: SpanSpec): number {
   return clamp(shareOf(value, span), 0, 1);
 }

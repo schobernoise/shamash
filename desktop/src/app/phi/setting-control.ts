@@ -73,7 +73,7 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
     .value { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
     .body { fill: var(--surface-raised); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25)); }
     .pointer { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
-    .number { border: none; font: inherit; font-size: 13px; width: 9ch; text-align: right; appearance: textfield; }
+    .number { border: none; font: inherit; font-size: 13px; field-sizing: content; min-width: 9ch; text-align: right; appearance: textfield; }
     output .number { all: unset; field-sizing: content; min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
     .number::-webkit-inner-spin-button, .number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
@@ -93,7 +93,7 @@ export class SettingControl {
   readonly value = input.required<number>();
   readonly spec = input<SettingSpec | null>(null);
   readonly control = input<Control>("stepper");
-  readonly areas = input<number[]>([]);
+  readonly areas = input<[number, string][]>([]);
   readonly changed = output<number>();
   protected readonly KNOB = KNOB;
   private readonly sanitizer = inject(DomSanitizer);
@@ -119,7 +119,7 @@ export class SettingControl {
   protected readonly choices = computed(() => this.options().map(([value, label]): [string, string] => [String(value), label]));
   protected readonly options = computed((): [number, string][] => {
     if (this.spec()?.choices) return this.spec()!.choices!;
-    return [[0, "whole planet"], ...this.areas().map((fid): [number, string] => [fid, String(fid)])];
+    return [[0, "whole planet"], ...this.areas()];
   });
   protected readonly knob = computed(() => {
     const range = this.range();
@@ -169,6 +169,12 @@ export class SettingControl {
   }
 
   protected step(direction: number): void {
+    const presets = this.spec()?.presets;
+    if (presets) {
+      const next = direction > 0 ? presets.find((p) => p > this.value()) : presets.filter((p) => p < this.value()).at(-1);
+      if (next !== undefined) this.changed.emit(next);
+      return;
+    }
     const decimals = (String(this.value()).split(".")[1] ?? "").length;
     const span = this.spec()?.span;
     const next = Number((this.value() + direction * 10 ** -decimals).toFixed(decimals));

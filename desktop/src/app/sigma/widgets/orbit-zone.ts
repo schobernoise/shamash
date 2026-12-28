@@ -3,12 +3,14 @@ import { formatNumber, unitOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { Pin } from "../handles";
 import { clamp, live, numberOf } from "../drawing";
-import { FigureDrag, dragNumbers, held, type Drag } from "../figures/frame";
+import { FigureDrag, dragNumbers, editNumbers, held, type Drag } from "../figures/frame";
+import { NumberPill } from "../number-pill";
 import { numbersOf } from "../rows";
 
 const FOCUS = { x: 112, y: 70 };
 const REACH = 96;
 const SMALLEST_SHARE = 0.02;
+const ECCENTRICITY_MAX = 0.99;
 
 const niceCeil = (value: number) => {
   const decade = 10 ** Math.floor(Math.log10(value));
@@ -17,7 +19,7 @@ const niceCeil = (value: number) => {
 
 @Component({
   selector: "sh-orbit-zone",
-  imports: [FigureDrag, Pin],
+  imports: [FigureDrag, NumberPill, Pin],
   template: `
     @if (orbit(); as o) {
       <svg viewBox="0 0 224 140" width="224" height="140" role="img" aria-label="The orbit and the habitable zone" shFigure #fig="figure" (dragged)="drag($event)">
@@ -30,8 +32,8 @@ const niceCeil = (value: number) => {
         <text x="2" y="136">{{ fmt(o.extent) }} {{ o.unit }}</text>
       </svg>
       <ul>
-        <li>semi-major axis<span class="sh-pill">{{ fmt(o.a) }}<small>{{ o.unit }}</small></span></li>
-        <li>eccentricity<span class="sh-pill">{{ fmt(o.e) }}</span></li>
+        <li>semi-major axis<sh-number-pill [value]="o.a" [unit]="o.unit" label="semi-major axis" [above]="0" (changed)="type({ semi_major_axis: $event })" /></li>
+        <li>eccentricity<sh-number-pill [value]="o.e" label="eccentricity" [fromZero]="0.01" (changed)="type({ eccentricity: clamp($event, 0, ECCENTRICITY_MAX) })" /></li>
         <li>perihelion · aphelion<span class="sh-pill">{{ fmt(o.q) }} · {{ fmt(o.Q) }}<small>{{ o.unit }}</small></span></li>
         @if (o.inner !== null) { <li><i></i>habitable zone<span class="sh-pill">{{ fmt(o.inner) }} – {{ fmt(o.outer!) }}<small>{{ o.unit }}</small></span></li> }
       </ul>
@@ -48,7 +50,7 @@ const niceCeil = (value: number) => {
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; width: 100%; }
     li { display: flex; align-items: center; gap: 8px; }
     li i { width: 8px; height: 8px; border-radius: 50%; background: var(--m-biosphere); }
-    li .sh-pill { margin-left: auto; }
+    li .sh-pill, li sh-number-pill { margin-left: auto; }
   `,
 })
 export class OrbitZone {
@@ -57,6 +59,8 @@ export class OrbitZone {
   readonly starId = input.required<string>();
   protected readonly FOCUS = FOCUS;
   protected readonly REACH = REACH;
+  protected readonly ECCENTRICITY_MAX = ECCENTRICITY_MAX;
+  protected readonly clamp = clamp;
   protected readonly fmt = (v: number) => formatNumber(v, 3);
 
   private readonly entity = computed(() => this.world.byId().get(this.orbitId()));
@@ -93,11 +97,15 @@ export class OrbitZone {
       zone: inner !== undefined && outer !== undefined ? ring(outer) + ring(inner) : null,
       centre: FOCUS.x - a * ecc * scale,
       rx: a * scale,
-      ry: a * Math.sqrt(1 - ecc * ecc) * scale,
+      ry: a * Math.sqrt(Math.max(0, 1 - ecc * ecc)) * scale,
       peri: FOCUS.x + q * scale,
       aph: FOCUS.x - Q * scale,
     };
   });
+
+  protected type(values: Record<string, number>): void {
+    editNumbers(this.world, this.entity()!, values);
+  }
 
   protected drag({ handle, at: [x] }: Drag): void {
     const [entity, o] = [this.entity(), this.orbit()];

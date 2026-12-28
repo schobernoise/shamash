@@ -1,11 +1,12 @@
 import { Component, computed, inject, input } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord } from "@src/api/types";
-import { formatNumber, unitOf } from "@src/lib/format";
+import { unitOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { live, numberOf, share, spanOf, valueAt } from "../drawing";
+import { clamp, live, numberOf, share, spanOf, valueAt } from "../drawing";
 import { gasShare } from "../figures/atmosphere";
-import { dragNumbers } from "../figures/frame";
+import { dragNumbers, editNumbers } from "../figures/frame";
+import { NumberPill } from "../number-pill";
 
 const STEPS = 1000;
 const GASES: { key: string; label: string; low: number; high: number }[] = [
@@ -15,33 +16,38 @@ const GASES: { key: string; label: string; low: number; high: number }[] = [
 
 @Component({
   selector: "sh-atmosphere-sliders",
+  imports: [NumberPill],
   template: `
     @if (state(); as s) {
-      <label>
+      <div class="slider">
         <span class="name">pressure</span>
         <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="s.pressureStep" (input)="setPressure($event.target)" aria-label="pressure" />
-        <span class="sh-pill">{{ fmt(s.pressure) }}<small>{{ s.pressureUnit }}</small></span>
-      </label>
+        <sh-number-pill [value]="s.pressure" [unit]="s.pressureUnit" label="pressure" (changed)="typePressure($event)" />
+      </div>
       @for (gas of s.gases; track gas.key) {
-        <label>
+        <div class="slider">
           <span class="name">{{ gas.label }}</span>
           <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="gas.step" (input)="setGas(gas.key, $event.target)" [attr.aria-label]="gas.label" />
-          <span class="sh-pill">{{ fmt(gas.share) }}<small>%</small></span>
-        </label>
+          <sh-number-pill [value]="gas.share" unit="%" [label]="gas.label" (changed)="typeGas(gas.key, $event)" />
+        </div>
       }
     }
   `,
   styles: `
-    :host { display: grid; gap: 8px; font-size: 12px; }
-    label { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 8px; }
-    .sh-pill { min-width: 9ch; justify-content: flex-end; }
+    :host { display: grid; gap: 8px; font-size: 12px; container-type: inline-size; }
+    .slider { display: grid; grid-template-columns: 84px 1fr minmax(112px, auto); align-items: center; gap: 8px; }
+    sh-number-pill { display: flex; }
+    sh-number-pill ::ng-deep output { flex: 1; justify-content: flex-end; }
+    @container (max-width: 340px) {
+      .slider { grid-template-columns: 1fr auto; gap: 2px 8px; }
+      .slider input[type="range"] { grid-area: 2 / 1 / 3 / 3; }
+    }
   `,
 })
 export class AtmosphereSliders {
   private readonly world = inject(WorldState);
   readonly atmosphereId = input.required<string>();
   protected readonly STEPS = STEPS;
-  protected readonly fmt = (v: number) => formatNumber(v, 3);
 
   private readonly entity = computed(() => this.world.byId().get(this.atmosphereId()));
 
@@ -79,10 +85,24 @@ export class AtmosphereSliders {
 
   protected setGas(key: string, target: EventTarget | null): void {
     const gas = GASES.find((g) => g.key === key)!;
-    const composition = this.composition();
-    const others = Object.entries(composition).reduce((sum, [k, v]) => (k === key ? sum : sum + v), 0);
     const wanted = gas.low * (gas.high / gas.low) ** (Number((target as HTMLInputElement).value) / STEPS);
-    const value = gasShare(wanted, 100 - others);
-    this.world.edit(this.atmosphereId(), { atm_composition: { ...composition, [key]: value } as EntityValue });
+    this.writeGas(key, gasShare(wanted, this.roomFor(key)));
+  }
+
+  protected typePressure(value: number): void {
+    editNumbers(this.world, this.entity()!, { atmospheric_pressure: Math.max(0, value) });
+  }
+
+  protected typeGas(key: string, share: number): void {
+    this.writeGas(key, clamp(share, 0, this.roomFor(key)));
+  }
+
+  private roomFor(key: string): number {
+    const others = Object.entries(this.composition()).reduce((sum, [k, v]) => (k === key ? sum : sum + v), 0);
+    return Math.max(0, Number((100 - others).toFixed(6)));
+  }
+
+  private writeGas(key: string, share: number): void {
+    this.world.edit(this.atmosphereId(), { atm_composition: { ...this.composition(), [key]: share } as EntityValue });
   }
 }

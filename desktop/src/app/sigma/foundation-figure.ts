@@ -9,10 +9,9 @@ import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
 import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, held, type Drag } from "./figures/frame";
-import { along, arcPath, arcTicks, clamp, flips, fromNorth, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
+import { along, arcPath, arcTicks, clamp, earthRadii, flips, fromNorth, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
-const MOON_IN_EARTH_RADII = 0.2727;
 const STAR = { cx: 330, cy: 340, r: 150 };
 const STAR_MASS = { inner: 33.85, innerAngle: 135, outer: 224.83, outerAngle: 133.919 };
 const STAR_LUMINOSITY_GAP = 112;
@@ -168,9 +167,8 @@ export class FoundationFigure {
   protected readonly WIND_ANGLE = WIND_ANGLE;
   private readonly drawn = computed(() => {
     const e = this.entity();
-    const radius = numberOf(e, "radius") ?? 1;
-    if (e.type === "Star") return drawnRadius(STAR.r, radius);
-    return Math.max(drawnRadius(125, radius * (e.type === "Moon" ? MOON_IN_EARTH_RADII : 1)), 50);
+    if (e.type === "Star") return drawnRadius(STAR.r, numberOf(e, "radius") ?? 1);
+    return Math.max(drawnRadius(125, earthRadii(e)), 50);
   });
   private readonly fig = viewChild(FigureDrag);
   private readonly around = held(this.fig, () => this.drawn());

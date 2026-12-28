@@ -3,36 +3,37 @@ import { Tip } from "../shell/tooltip";
 import { Component, computed, inject, input, signal } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
-import { formatNumber, parseNumber } from "@src/lib/format";
 import { Gauge, toneOf } from "../micro/gauge";
 import { Select } from "../shell/select";
+import { WatchState, ageLocked, newestSnapshot } from "../state/watch";
 import { WorldState } from "../state/world";
 import { share, valueAt } from "./drawing";
+import { NumberPill } from "./number-pill";
 import type { Row } from "./rows";
 
 const STEPS = 1000;
 
 @Component({
   selector: "sh-field",
-  imports: [Tip, Info, Gauge, Select],
+  imports: [Tip, Info, Gauge, NumberPill, Select],
   template: `
     @let r = row();
     <div class="sh-field" [class.invalid]="r.invalid">
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <output class="sh-pill"><button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button><input class="number" type="text" inputmode="decimal" placeholder="unset" [id]="key()" [value]="number() === null ? '' : focused() ? number() : formatNumber(number()!, 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (input)="typed($event.target)" /><button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button><small>{{ r.unit }}</small></output>
+          <sh-number-pill [id]="key()" [value]="number()" [unit]="r.unit" [locked]="!!newest()" [shTip]="newest() ? ageLocked(newest()!) : ''" (changed)="setNumber($event)" />
         }
       </header>
       @switch (r.editor) {
         @case ("quantity") {
           @if (slider() !== null) {
-            <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="slider()" (input)="slid($event.target)" [attr.aria-label]="r.label" />
+            <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="slider()" [disabled]="!!newest()" (input)="slid($event.target)" [attr.aria-label]="r.label" />
           }
         }
         @case ("number") {
           @if (slider() !== null) {
-            <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="slider()" (input)="slid($event.target)" [attr.aria-label]="r.label" />
+            <input class="sh-slider" type="range" min="0" [max]="STEPS" [value]="slider()" [disabled]="!!newest()" (input)="slid($event.target)" [attr.aria-label]="r.label" />
           }
         }
         @case ("text") {
@@ -66,13 +67,6 @@ const STEPS = 1000;
   `,
   styles: `
     header label { flex: 1; }
-    output { white-space: nowrap; }
-    output.sh-pill { color: var(--on-field); font-size: 13px; }
-    .number { all: unset; field-sizing: content; min-width: 2ch; max-width: 16ch; text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; }
-    .step { all: unset; cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0.5; }
-    .step:hover { opacity: 1; }
-    .step:disabled { visibility: hidden; }
-    .number:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
     .text { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 5px 12px; box-shadow: var(--shadow-press); }
     .invalid .sh-micro { color: var(--bad); }
     .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
@@ -83,18 +77,19 @@ const STEPS = 1000;
 })
 export class Field {
   private readonly world = inject(WorldState);
+  private readonly watch = inject(WatchState);
   readonly row = input.required<Row>();
   protected readonly STEPS = STEPS;
   protected readonly species = signal("");
-  protected readonly focused = signal(false);
-  protected readonly formatNumber = formatNumber;
+  protected readonly ageLocked = ageLocked;
 
   protected readonly key = computed(() => `${this.row().entityId}-${this.row().name}`);
   protected readonly number = computed(() => {
     const value = this.row().value;
     const raw = isQuantity(value) ? value.value : value;
-    return typeof raw === "number" ? Number(raw.toPrecision(7)) : null;
+    return typeof raw === "number" ? raw : null;
   });
+  protected readonly newest = computed(() => (this.row().name === "current_age" ? newestSnapshot(this.watch.fingerprint(), this.world.entities(), this.row().entityId) : null));
   protected readonly slider = computed(() => {
     const { span } = this.row();
     const n = this.number();
@@ -108,24 +103,11 @@ export class Field {
     if (span) this.setNumber(valueAt((target as HTMLInputElement).valueAsNumber / STEPS, span));
   }
 
-  protected typed(target: EventTarget | null): void {
-    const n = parseNumber((target as HTMLInputElement).value);
-    if (!Number.isNaN(n)) this.setNumber(n);
-  }
-
   protected set(value: EntityValue): void {
     this.world.edit(this.row().entityId, { [this.row().name]: value });
   }
 
-  protected step(direction: number): void {
-    const n = this.number();
-    if (n === null) return;
-    const [mantissa, exponent] = n.toExponential().split("e");
-    const unit = 10 ** (Number(exponent) - (mantissa.split(".")[1] ?? "").length);
-    this.setNumber(Number((n + direction * unit).toPrecision(12)));
-  }
-
-  private setNumber(n: number): void {
+  protected setNumber(n: number): void {
     const { editor, unit } = this.row();
     this.set(editor === "quantity" ? { value: n, unit } : n);
   }

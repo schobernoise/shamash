@@ -748,4 +748,5 @@ def _setting_spec(field: dataclasses.Field) -> dict:
             else dict(zip(("low", "high", "scale", "plausible"), span))
         ),
         "choices": None if choices is None else [list(choice) for choice in choices],
+        "presets": sh.utils.field_presets(field),
     }

@@ -3,7 +3,7 @@ tags:
 title: shamash-desktop
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T20:00:00
 ai-written: true
 ---
 
@@ -35,7 +35,7 @@ ai-written: true
 - No Node in the renderer; the one exception is `electron/preload.cjs`, a `contextBridge` exposing native folder dialogs and a few calls as `window.shamashDesktop`.
 - Window controls are Electron's Window Controls Overlay (`titleBarStyle: "hidden"`); the top edge is the drag region.
 - `src/api/`: `client.ts` (fetch + `ApiError`), `types.ts`, `generated/entities.ts`; `src/lib/`: `format.ts`, `colors.ts`, `markdown.ts`; imported as `@src/*`.
-- `src/app/state/`: signals-based state; `world.ts` holds the draft the user edits and posts and the snapshot that came back (edits debounce 120 ms; a `linkedSignal` keeps the last good snapshot); also `project.ts`, `jobs.ts`, `log.ts`, `sheets.ts`, `time.ts`, `watch.ts`, `presets.ts`, `templates.ts`, `preferences.ts`, `viewport.ts`.
+- `src/app/state/`: signals-based state; `world.ts` holds the draft the user edits and posts and the snapshot that came back (one compute at a time, the newest draft next; a `linkedSignal` keeps the last good snapshot); also `project.ts`, `jobs.ts`, `log.ts`, `sheets.ts`, `time.ts`, `watch.ts`, `presets.ts`, `templates.ts`, `preferences.ts`, `viewport.ts`.
 - Zoneless change detection.
 - Routes: `/sigma/:body/:morph`, `/sigma/lens/system`, `/phi/:body/:layer` (`app.routes.ts`); the project and the build log are sheets.
 - `src/app/sigma/`: the Σ view (`sigma-page.ts`, `model.ts`, `field.ts`, `rows.ts`, `readout.ts`, `foundation-figure.ts`, `drawing.ts`, `mass-strip.ts`, figures and widgets).

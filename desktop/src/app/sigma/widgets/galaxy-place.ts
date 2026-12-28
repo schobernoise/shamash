@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from "@angular/core";
 import { WorldState } from "../../state/world";
 import { clamp } from "../drawing";
 import { FigureDrag, type Drag } from "../figures/frame";
+import { NumberPill } from "../number-pill";
 import type { Row } from "../rows";
 
 const CX = 100;
@@ -14,7 +15,7 @@ const DEFAULT_HEIGHT_PC = 1000;
 
 @Component({
   selector: "sh-galaxy-place",
-  imports: [FigureDrag],
+  imports: [FigureDrag, NumberPill],
   template: `
     @let p = place();
     <div class="place">
@@ -29,7 +30,7 @@ const DEFAULT_HEIGHT_PC = 1000;
       <dl>
         @for (r of rows(); track r.name) {
           <dt class="sh-micro">{{ r.label }}</dt>
-          <dd><span class="sh-pill">{{ r.shown }}<small>{{ r.unit }}</small></span></dd>
+          <dd><sh-number-pill [value]="r.numbers[0] ?? null" [unit]="r.unit" [label]="r.label" (changed)="type(r, $event)" /></dd>
         }
       </dl>
     </div>
@@ -84,6 +85,10 @@ export class GalaxyPlace {
     } else {
       this.set({ height: clamp((this.place().foot[1] - y) / LIFT, -1, 1) * this.maxHeight() });
     }
+  }
+
+  protected type(row: Row, value: number): void {
+    this.world.edit(row.entityId, { [row.name]: { value, unit: row.unit } });
   }
 
   private set(values: Record<string, number>): void {

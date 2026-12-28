@@ -78,6 +78,12 @@ export function numberOf(entity: Entity, name: string): number | null {
   return typeof raw === "number" ? raw : null;
 }
 
+const MOON_IN_EARTH_RADII = 0.2727;
+
+export function earthRadii(body: Entity): number {
+  return (numberOf(body, "radius") ?? 1) * (body.type === "Moon" ? MOON_IN_EARTH_RADII : 1);
+}
+
 export function meanOf(entity: Entity, name: string): number | null {
   const value = entity[name];
   const raw = isQuantity(value) ? value.value : value;

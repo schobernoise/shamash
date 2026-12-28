@@ -1,5 +1,5 @@
 import type { FeatureLike } from "ol/Feature";
-import { LineString, MultiPolygon, Point, Polygon } from "ol/geom";
+import { LineString, MultiLineString, MultiPolygon, Point, Polygon } from "ol/geom";
 import { asArray } from "ol/color";
 import { Circle, Fill, Stroke, Style, Text } from "ol/style";
 
@@ -30,6 +30,9 @@ export const GENERATED_COLOUR: Record<string, keyof Tokens> = {
   cities: "accent",
 };
 
+const ARROWS = ["flow", "currents", "winds-summer", "winds-winter"];
+const BARB_PX = 5;
+const BARB_ANGLE = Math.PI / 7;
 const LEADER_PX = 14;
 const SHELF_PX = 70;
 const MICRO_FONT = '300 10px "IBM Plex Mono", monospace';
@@ -108,15 +111,25 @@ export function drawingStyle(tokens: () => Tokens, layer: string) {
 }
 
 export function generatedStyle(tokens: () => Tokens, layer: string) {
-  return (): Style => {
+  return (feature: FeatureLike, resolution: number): Style[] => {
     const t = tokens();
     const colour = t[GENERATED_COLOUR[layer] ?? "hairStrong"];
-    return new Style({
-      stroke: new Stroke({ color: colour, width: 1 }),
+    const stroke = new Stroke({ color: colour, width: 1 });
+    const shape = new Style({
+      stroke,
       fill: new Fill({ color: "rgba(0,0,0,0)" }),
       image: new Circle({ radius: 1.5, fill: new Fill({ color: colour }) }),
     });
+    const line = feature.getGeometry();
+    return ARROWS.includes(layer) && line instanceof LineString ? [shape, new Style({ geometry: arrowhead(line, resolution), stroke })] : [shape];
   };
+}
+
+function arrowhead(line: LineString, resolution: number): MultiLineString {
+  const [[x0, y0], [x1, y1]] = [line.getFirstCoordinate(), line.getLastCoordinate()];
+  const length = Math.min(BARB_PX * resolution, Math.hypot(x1 - x0, y1 - y0) / 2);
+  const back = Math.atan2(y0 - y1, x0 - x1);
+  return new MultiLineString([-BARB_ANGLE, BARB_ANGLE].map((turn) => [[x1 + length * Math.cos(back + turn), y1 + length * Math.sin(back + turn)], [x1, y1]]));
 }
 
 const GOLDEN_ANGLE = 137.508;

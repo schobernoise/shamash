@@ -5,7 +5,7 @@ export const TECHNICAL = ["resolution", "area", "steps", "step"];
 export const LABELS: Record<string, string> = { fresh: "Re-use/add" };
 
 export const CONTROLS: Record<string, Record<string, Control>> = {
-  tectonics: { duration: "stepper", step: "stepper", seed: "dice", resolution: "stepper" },
+  tectonics: { duration: "stepper", step: "stepper", seed: "dice", resolution: "stepper", drawn: "switch" },
   terrain: { resolution: "stepper", seed: "dice", area: "dropdown", continents: "switch", fresh: "switch", clip: "switch" },
   climate: { resolution: "stepper", itcz_reach: "knob", dry_damping: "knob", rainfall: "knob", humidity: "knob", inland_scale: "knob", mixed_layer: "knob" },
   erosion: { duration: "stepper", erodibility: "knob", deposition: "knob", glacial: "knob", steps: "stepper", area: "dropdown" },

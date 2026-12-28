@@ -22,7 +22,8 @@ function grouped(text: string): string {
 }
 
 export function parseNumber(text: string): number {
-  const bare = text.replace(/[\s\u202f\u2009]/g, "");
+  const spaceless = text.replace(/[\s\u202f\u2009]/g, "");
+  const bare = spaceless.includes(".") ? spaceless : spaceless.replace(",", ".");
   return bare === "" ? NaN : Number(bare);
 }
 

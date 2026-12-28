@@ -5,7 +5,8 @@ import { WatchState, ageLocked, newestSnapshot } from "../../state/watch";
 import { WorldState } from "../../state/world";
 import { Tip } from "../../shell/tooltip";
 import { arcPath, clamp, lerp, live, numberOf, share, spanOf, valueAt } from "../drawing";
-import { FigureDrag, dragNumbers, type Drag } from "../figures/frame";
+import { FigureDrag, dragNumbers, editNumbers, type Drag } from "../figures/frame";
+import { NumberPill } from "../number-pill";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const DISC = { cx: 62, cy: 78, r: 32 };
@@ -15,7 +16,7 @@ const MASS = { y: 136, left: 14, right: 110 };
 
 @Component({
   selector: "sh-star-glyph",
-  imports: [FigureDrag, Pin, Tip],
+  imports: [FigureDrag, NumberPill, Pin, Tip],
   template: `
     @if (star(); as s) {
       <div class="glyph">
@@ -29,8 +30,8 @@ const MASS = { y: 136, left: 14, right: 110 };
           <g shPin [x]="s.massX" [y]="MASS.y" [normal]="-90" (pointerdown)="fig.grab($event, 'mass', [s.massX, MASS.y])" />
         </svg>
         <ul>
-          <li>mass<span class="sh-pill">{{ fmt(s.mass) }}<small>M☉</small></span></li>
-          <li>age<span class="sh-pill">{{ fmt(s.age) }}<small>Ga</small></span></li>
+          <li>mass<sh-number-pill [value]="s.mass" unit="M☉" label="mass" [above]="0" (changed)="type({ mass: $event })" /></li>
+          <li [shTip]="s.newest ? ageLocked(s.newest) : ''">age<sh-number-pill [value]="s.age" unit="Ga" label="age" [locked]="!!s.newest" (changed)="type({ current_age: atLeastZero($event) })" /></li>
           <li>temperature<span class="sh-pill">{{ fmt(s.temperature) }}<small>K</small></span></li>
           <li>luminosity<span class="sh-pill">{{ fmt(s.luminosity) }}<small>L☉</small></span></li>
         </ul>
@@ -45,13 +46,14 @@ const MASS = { y: 136, left: 14, right: 110 };
     .acc { fill: none; stroke: var(--accent); stroke-width: 1.5; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; width: 100%; min-width: 0; }
     li { display: flex; align-items: center; gap: 8px; }
-    li .sh-pill { margin-left: auto; }
+    li .sh-pill, li sh-number-pill { margin-left: auto; }
   `,
 })
 export class StarGlyph {
   private readonly world = inject(WorldState);
   private readonly watch = inject(WatchState);
   protected readonly ageLocked = ageLocked;
+  protected readonly atLeastZero = (n: number) => Math.max(0, n);
   readonly starId = input.required<string>();
   protected readonly DISC = DISC;
   protected readonly AGE = AGE;
@@ -88,6 +90,10 @@ export class StarGlyph {
   private ageHigh(): number {
     const e = this.entity()!;
     return Math.max(spanOf(e, "current_age")?.high ?? 15, numberOf(e, "max_age") ?? 0, numberOf(e, "current_age") ?? 0);
+  }
+
+  protected type(values: Record<string, number>): void {
+    editNumbers(this.world, this.entity()!, values);
   }
 
   protected drag({ handle, at: [x, y] }: Drag): void {

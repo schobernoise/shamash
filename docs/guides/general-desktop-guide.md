@@ -3,7 +3,7 @@ tags:
 title: general-desktop-guide
 cover:
 draft: false
-updated: 2026-12-28T19:20:00
+updated: 2026-12-28T20:00:00
 ai-written: true
 ---
 
@@ -37,7 +37,8 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 - The column on the left switches between the body's objects and its lenses, and **+** adds the objects that are missing.
 - Each object has a drawing and a panel. The cards on the left are inputs, the cards on the right are derived from them, and both update while you type or drag.
 - The pins in a drawing are inputs too: drag one and the pin moves as far as the pointer does. Hold **shift** for movement ten times finer. The knobs in φ turn the same way.
-- Values are changed with a slider, a handle in the drawing, or ‹ ›; a precise value can still be typed.
+- Values are changed with a slider, a handle in the drawing, or ‹ ›; a precise value can be typed, also in the numbers beside the small drawings. The Plant color ring's numbers are read-only.
+- A star's age is read-only while snapshots exist: it is the newest snapshot's.
 - The name and description are edited in the panel's header. **Remove** deletes the object and, after confirmation, everything that depends on it.
 - The **+** at the end of the bodies adds a planet, a moon or, once the star has a gas giant (at least 10 Earth masses), its asteroid belt.
 - The asteroid belt is a body of its own. It is drawn between the giant's 4:1 and 2:1 resonances, lists its asteroids and the star's comets, and adds either; an asteroid outside the belt's edges is marked.

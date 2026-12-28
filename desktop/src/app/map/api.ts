@@ -236,6 +236,7 @@ export interface SettingSpec {
   unit: string | null;
   span: { low: number; high: number; scale: string; plausible: boolean } | null;
   choices: [number, string][] | null;
+  presets: number[] | null;
 }
 
 export async function readMapSources(): Promise<Record<string, Source[]>> {

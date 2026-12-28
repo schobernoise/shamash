@@ -474,7 +474,7 @@ const WELL_ICONS = {
             <span class="title sh-micro">{{ card.title }}</span>
             @for (entry of card.entries; track entry[0]) {
               <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0], card.section); as help) {<sh-info [text]="help" [docs]="'development/definitions/layers/settings-' + card.section" />}</span>
-                <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areaIds()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
+                <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areas()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
             }
           </section>
         }
@@ -566,6 +566,7 @@ const WELL_ICONS = {
     .swatch[aria-disabled="true"] { cursor: default; opacity: 0.4; }
     .swatch i { width: 100%; height: 28px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--hair); }
     .swatch small { font-size: 11px; color: var(--ink-dim); }
+    .mpanel .sh-card { grid-template-columns: minmax(0, 1fr); min-width: 0; }
     .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .setting input { width: 11ch; font: inherit; font-size: 13px; text-align: right; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
     .defs { position: absolute; width: 0; height: 0; }
@@ -1012,7 +1013,7 @@ export class PhiPage {
     return { chosen: Number(this.settings()?.["texture"]?.["vegetation"] ?? 0) === 1, plant: Array.isArray(colour) ? String(colour[1]) : null };
   });
   protected readonly mergedSteps = computed(() => Object.keys(MERGED_INTO).filter((step) => MERGED_INTO[step] === this.layer()));
-  protected readonly areaIds = signal<number[]>([]);
+  protected readonly areas = signal<[number, string][]>([]);
   protected settingSpec(key: string, section = this.layer()): SettingSpec | null {
     return this.settingSpecs.hasValue() ? (this.settingSpecs.value()[section]?.[key] ?? null) : null;
   }
@@ -1792,10 +1793,10 @@ export class PhiPage {
       this.settings.set(settings);
       this.states.set(states);
     }));
-    this.areaIds.set([]);
+    this.areas.set([]);
     if (this.body()?.layers.some((l) => l.name === "areas")) {
       this.run(readVector(`${bodyUrl(project, body)}/vector/areas`).then(({ collection }) =>
-        this.areaIds.set(((collection as { features: { id: number }[] }).features ?? []).map((f) => Number(f.id)).sort((a, b) => a - b)),
+        this.areas.set(((collection as { features: { id: number; properties: { name?: string } | null }[] }).features ?? []).map((f): [number, string] => [Number(f.id), `${f.id} ${f.properties?.name ?? ""}`.trim()]).sort(([a], [b]) => a - b)),
       ));
     }
   }

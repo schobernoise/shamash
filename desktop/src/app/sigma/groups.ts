@@ -74,13 +74,13 @@ export const OUTPUT_GROUPS: Record<string, Groups> = {
   Planet: [
     ["Body", ["radius", "gravity", "surface_gravity", "escape_velocity", "mantle_density"]],
     ["Core and field", ["core_mass", "core_radius", "magnetic_moment", "surface_magnetic_field_equatorial", "surface_magnetic_field_polar"]],
-    ["Under the star", ["main_star_apparent_brightness", "main_star_apparent_magnitude", "main_star_apparent_size", "greenhouse_effect", "surface_temperature", "tropic_latitude", "polar_circle_latitude"]],
+    ["Under the star", ["main_star_apparent_brightness", "main_star_apparent_magnitude", "main_star_apparent_size", "greenhouse_effect", "surface_temperature", "days_per_year", "tropic_latitude", "polar_circle_latitude"]],
     ["Tides", ["main_star_tidal_forces", "max_total_tidal_forces"]],
     ["Habitability", HABITABILITY],
   ],
   Moon: [
     ["Body", ["radius", "escape_velocity", "absolute_magnitude", "brightness"]],
-    ["Orbit and tides", ["stable", "inner_moon_zone", "outer_moon_zone", "main_planet_tidal_forces", "main_planet_tidal_period", "main_planet_tidal_range", "tidal_force", "months_per_year"]],
+    ["Orbit and tides", ["stable", "inner_moon_zone", "outer_moon_zone", "tidal_range_on_planet", "tidal_force_on_planet", "main_planet_tidal_forces", "main_planet_tidal_period", "main_planet_tidal_range", "tidal_force", "months_per_year"]],
     ["Habitability", HABITABILITY],
   ],
   Orbit: [

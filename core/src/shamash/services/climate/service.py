@@ -81,6 +81,14 @@ class ClimateService:
                 body_id,
                 boiled_reason(boiled),
             )
+        days = sh.god.summons(body_id).days_per_year
+        if days <= 1:
+            sh.logger.warning(
+                "%s: a day lasts as long as the year or longer (%.3g days a year); "
+                "the climate is computed as if every place had day and night",
+                body_id,
+                days,
+            )
         out = climate_directory(directory, body_id)
         out.mkdir(parents=True, exist_ok=True)
         (out / "planet.json").write_text(json.dumps(planet) + "\n", encoding="utf-8")

@@ -3,7 +3,7 @@ tags:
 title: Stellar Hierarchy
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
 
@@ -31,7 +31,7 @@ ai-written: true
 
 ### Output
 - Parent rules as the code resolves them (`legal_parent_types`, run 2026-12-11): Planet → Star; Moon → Planet; AsteroidBelt → Star; Asteroid → AsteroidBelt; Comet → Star; Star → Galaxy (optional); Atmosphere, Magnetosphere, Tectonics → Planet.
-- Orbit-related readouts: a moon's stable zone runs from the Roche limit, 2.44 R_planet (ρ_planet/ρ_moon)^1/3, to half the planet's Hill radius at its perihelion; `Moon.stable` checks the moon's aphelion against it.
+- Orbit-related readouts: a moon's stable zone runs from the Roche limit, 2.44 R_planet (ρ_planet/ρ_moon)^1/3, to half the planet's Hill radius at its perihelion; `Moon.stable` checks that the moon clears the planet's surface at its perihelion and stays inside the outer edge at its aphelion; inside the Roche limit it still counts as stable, as Phobos does.
 
 ### Numbers
 - Sol: frost line 2.7 AU (Hayashi 1981); asteroid belt 2.06–3.28 AU from Jupiter at 5.2026 AU; Kuiper belt 39.4–47.7 AU from Neptune at 30.07 AU; conservative habitable zone 0.9535–1.3736 AU.

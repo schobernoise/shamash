@@ -3,22 +3,22 @@ tags:
 title: Moon.main_planet_tidal_range (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-The equilibrium [tidal](https://en.wikipedia.org/wiki/Tidal_force) bulge
-the parent planet raises on this moon's own surface, at **(min, max)**
-distance:
+The [tide](https://en.wikipedia.org/wiki/Tidal_force) the parent planet
+raises on this moon's own surface, from low to high water, at **(min, max)**:
+min at aphelion, max at perihelion.
 
 $$
-h = \frac{m}{M} \left(\frac{r}{d}\right)^{3} r
+\Delta h = \frac{3}{2} \, \frac{M}{m} \left(\frac{r}{d}\right)^{3} r
 $$
 
-where $m$ is the planet's mass, $M$ this moon's mass, $r$ this moon's own
-radius, and $d$ the orbital distance (aphelion for the min, perihelion
-for the max). From the
-[Worldbuilding Pasta post on multiple-moon tides](https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html)
-this repo's tidal formulas are ported from directly (named in the
-`naturedynamics` source itself). Distinct from
-`tidal_force`/`main_planet_tidal_forces`, which are the gradient of the
-pull rather than the resulting bulge height.
+where $M$ is the planet's mass, $m$ and $r$ this moon's mass and radius, and
+$d$ the distance between them. The equilibrium tide stands
+$\frac{M}{m}(r/d)^3 r$ above the mean level under the planet and half of that
+below it a quarter turn away, which gives the factor 3/2. After the
+[Worldbuilding Pasta post on multiple-moon tides](https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html).
+
+For our Moon 16.7 to 23.2 m. The tide this moon raises on the planet is
+[[moon-tidal_range_on_planet|tidal_range_on_planet]].

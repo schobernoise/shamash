@@ -3,19 +3,21 @@ tags:
 title: Moon.main_planet_tidal_period (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-Tidal period — the time between consecutive high tides:
+Time from one high tide to the next on the planet: half the time it takes to
+turn once under this moon, since there is a high tide on both sides.
 
 $$
-T_{\text{tide}} = \frac{T_{\text{day}} \cdot T_{\text{month}}}{2(T_{\text{month}} - T_{\text{day}})}
+T_{\text{tide}} = \left|\frac{T_{\text{day}} \cdot T_{\text{month}}}{2(T_{\text{month}} - T_{\text{day}})}\right|
 $$
 
-from the parent planet's own `rotation_period` ($T_{\text{day}}$) and
-this moon's `orbital_period` ($T_{\text{month}}$) — how often the
-planet's tidal bulge sweeps past a fixed point on the spinning planet as
-the moon orbits it. Same source as `main_planet_tidal_range`. Related to,
-but distinct from, `main_planet_tidal_water_levels`-style tide-timing
-questions the spreadsheet's "TIDES CALCULATOR" section covers, which this
-app doesn't model directly.
+from the parent planet's `rotation_period` ($T_{\text{day}}$) and this moon's
+`orbital_period` ($T_{\text{month}}$). A planet with an `axial_tilt` above
+90° spins backwards, a moon whose orbit has an `inclination` above 90° orbits
+backwards; either counts as a negative period.
+
+Earth and our Moon: 12.42 h. With the same Moon on a backward orbit it would
+be 11.55 h. When the planet turns as fast as the moon orbits, the tide stands
+still and there is no period.

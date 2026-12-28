@@ -396,6 +396,7 @@ SECTION_SOURCES = {
         sh.utils.sources.ALDUCHOV_ESKRIDGE_1996,
         sh.utils.sources.CAHALAN_COAKLEY_1981,
         sh.utils.sources.WILLIAMS_KASTING_1997,
+        sh.utils.sources.KASPI_SHOWMAN_2015,
         sh.utils.sources.HIBLER_1979,
         sh.utils.sources.WAGNER_EISENMAN_2015,
         sh.utils.sources.FERREIRA_2014,

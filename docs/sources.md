@@ -3,7 +3,7 @@ tags:
 title: Sources
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
 
@@ -28,7 +28,7 @@ ai-written: true
 
 ### Moon
 
-- [Worldbuilding Pasta (2024), *Hurried thoughts: multiple moon tides*](https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html): main_planet_tidal_range
+- [Worldbuilding Pasta (2024), *Hurried thoughts: multiple moon tides*](https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html): main_planet_tidal_range, tidal_range_on_planet
 
 ### Planet
 
@@ -82,6 +82,7 @@ ai-written: true
 - [Alduchov & Eskridge (1996)](https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2)
 - [Cahalan & Coakley (1981)](https://doi.org/10.1029/RG019i001p00091)
 - [Williams & Kasting (1997)](https://doi.org/10.1006/icar.1997.5759)
+- [Kaspi & Showman (2015), *Atmospheric dynamics of terrestrial exoplanets over a wide range of orbital and atmospheric parameters*](https://arxiv.org/abs/1407.6349)
 - [Hibler (1979)](https://doi.org/10.1175/1520-0485(1979)009%3C0815:ADTSIM%3E2.0.CO;2)
 - [Wagner & Eisenman (2015)](https://doi.org/10.1175/JCLI-D-14-00654.1)
 - [Ferreira et al. (2014), *Climate at high-obliquity*](https://doi.org/10.1016/j.icarus.2014.09.015)

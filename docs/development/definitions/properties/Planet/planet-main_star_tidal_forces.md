@@ -3,14 +3,14 @@ tags:
 title: Planet.main_star_tidal_forces (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-[Tidal force](https://en.wikipedia.org/wiki/Tidal_force) gradient this
+[Tidal acceleration](https://en.wikipedia.org/wiki/Tidal_force) this
 planet experiences from its star alone, at **(min, max)**:
 
 $$
-\frac{dg}{dr} = \frac{2GM_{\text{star}} R_{\text{planet}}}{d^{3}}
+a = \frac{2GM_{\text{star}} R_{\text{planet}}}{d^{3}}
 $$
 
 evaluated at aphelion (min) and perihelion (max) distance $d$. The same

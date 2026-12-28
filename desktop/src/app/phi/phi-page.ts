@@ -61,6 +61,7 @@ import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
 import { BASEMAP_PREFERENCE, MERGED_INTO, STACK, lensesOf, stackIdOf, worded, type StackLayer } from "./layers";
 import { clamp } from "../sigma/drawing";
+import { LONG_DAY, hasLongDay } from "../sigma/notices";
 import { SettingControl, type Control } from "./setting-control";
 import { CONTROLS, LABELS, TECHNICAL } from "./settings";
 
@@ -412,6 +413,7 @@ const WELL_ICONS = {
           @if (statePill(); as pill) { <span class="state-pill" [class]="'state-pill ' + pill" [shTip]="layerState()?.reason">{{ pill }}</span> }
           <div class="sh-micro">{{ body()?.name ?? "—" }} · layer</div>
           <h1>{{ current().name }}@if (layerHelp()) { <sh-info [text]="layerHelp()" docs="concepts/previews" /> }</h1>
+          @if (longDay()) { <p class="hint">{{ LONG_DAY.join(" ") }}</p> }
         </div>
 
 
@@ -1077,6 +1079,8 @@ export class PhiPage {
   );
   protected readonly koppen = signal<KoppenClass[]>([]);
   protected readonly allZones = signal(false);
+  protected readonly LONG_DAY = LONG_DAY;
+  protected readonly longDay = computed(() => this.layer() === "climate" && this.layerState()?.state !== "blocked" && hasLongDay(this.world.byId().get(this.body()?.id ?? "")));
   protected readonly zonesShown = computed(() => this.layer() === "climate" && this.basemap() === "koppen");
   protected readonly shownZones = computed(() => (this.allZones() ? this.koppen() : this.koppen().filter((zone) => zone.present)));
   protected readonly cursorText = computed(() => {

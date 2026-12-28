@@ -23,13 +23,23 @@ Answer 136a in Obsidian "2026-12-10 shamash 0.4.4": `grid.write_png` and `read_p
 - **Checked**: nine files of rc443p and earth2022 (dem, dem_8bit, volcanoes, relief, water, texture, night, suitability) read to identical arrays by the old reader and the new, round trips exact, files 10–45 % smaller; core's suite passes (464 tests).
 - **`dem.imported(heights, grid, out, elevation, radius, source)`** writes a DEM made elsewhere (dem.png, dem_8bit.png, relief.png, dem.json with `imported`: the source), and **`imported_from(out)`** gives the source or None; core keeps such a DEM (its CLAUDE.md, *An imported DEM*). The Earth template writes ETOPO with it.
 
+## Nearest points on the sphere, rivers on coarse grids, slow rotation (2026-12-28, shamash 0.4.10 rc.5)
+
+Answers 419b, 444b and 445a in Obsidian "2026-12-28 shamash 0.4.10 plan".
+
+- **`grid.nearest_index`** finds the nearest point with scipy's `cKDTree` on unit vectors (`rotation.unit`), used by `Grid.nearest` and `crust.py`. The STRtree before picked the nearest in the lon/lat plane, over 50 km off on 9 % of the globe near the poles; now the largest error against a brute-force search is 0.2 m. 2.4 s for 6.5 M cells at 0.1°. scipy is a dependency since then (444b). **The same seed gives other terrain, mostly above 75°, and other city sites.**
+- **`orogeny.nearest`** takes the side of a boundary on the sphere too; with the exact nearest point the old lon/lat formula put up to 17 % of the cells above 85° on the wrong side.
+- **`suitability.river_points(path, spacing)`** segmentizes the river lines to the grid's resolution. Their vertices are one hydrology cell apart, so on the finer grid roads are planned on, rivers had gaps and no boats ran: 0 → 38 river routes on a 1° project, unconnected cities 8 → 2; a 0.1° project stayed byte-identical (measured before the nearest-point change, which moves the cities).
+- **`climate.diffusion`**: no more transport below Earth's rotation rate (Kaspi & Showman 2015, section 3.1). Williams & Kasting's 1/Ω² made a slow planet uniform: at 240 h the tropics were 0.6 K warmer than the poles, now 44.3 K. Earth stays byte-identical.
+- **Open**: the wind-driven gyres still grow with the length of the day (Stommel without inertia): 838 Sv and 12 m/s at 5832 h, which lowers that planet's contrast to 21.8 K.
+
 ## Threads for noise and nearest lookups (2026-12-16, shamash 0.4.8 rc.1)
 
 Answers 357, 360 and 369 in Obsidian "2026-12-16 shamash 0.4.8": a full build of the seed Earth at 0.1° was profiled step by step (cProfile, on Windows; the table is in that note). Terrain took 939 of 1367 s, of it Perlin noise 367 s, shapely's `STRtree.query_nearest` 228 s and `depressions.flood` 144 s. No compiled kernels and no GPU for now (358); the stdlib's threads instead, since numpy and shapely release the GIL in their array work.
 
 - **`grid.threaded(function, items, size)`** maps a function over consecutive slices of `size` in a `ThreadPoolExecutor` of `WORKERS` (`os.process_cpu_count()`) and returns the results in slice order, so the concatenated output is the serial one byte for byte. It always gives at least one slice, so an empty input comes back as one empty result.
 - **`noise.on_sphere`** runs `fbm` per `CHUNK` of 25 000 points (was 500 000) in threads. Most of the gain is the chunk size itself: at 0.1°, fbm over the globe took 43 s in 500 000-point chunks, 19 s in 25 000 serially (the temporaries stay in cache) and 11 s in threads.
-- **`Grid.nearest`** and **`crust.nearest_index`** query the STRtree per `QUERY_BAND` of 100 000 cells in threads (12.1 → 3.7 s on 6.5 M cells against 200 000 points).
+- **`Grid.nearest`** and **`crust.nearest_index`** queried the STRtree per 100 000 cells in threads (12.1 → 3.7 s on 6.5 M cells against 200 000 points); replaced in 0.4.10 rc.5.
 - **Checked**: two fresh projects (`D:\Dev\shamashtest\rc481a` old code, `rc481b` new; seed Earth, Terrain 0.1°, the rest default) built through every step from Plates to Networks: all 143 files hash the same except the JSON's `seconds` and step timings and the project's own path. Terrain 907 → 428 s, the other steps unchanged (Erosion 204 / 205, Climate 63 / 64, Networks 18 / 14). 20 cores.
 - `flood` stays a single-threaded Python loop: a priority queue is sequential.
 
@@ -1338,10 +1348,10 @@ Row 0 is the northernmost, column 0 starts at -180 deg, as in an equirectangular
 Functions:
 
 - `centres()`: (lon, lat) of every cell centre, each an array of shape (height, width).
-- `threaded()`: a function over slices of an array in threads, results in order (see *Threads for noise and nearest lookups*); `WORKERS`, `QUERY_BAND`.
+- `threaded()`: a function over slices of an array in threads, results in order (see *Threads for noise and nearest lookups*); `WORKERS`.
 - `rasterise()`: Whether each cell centre lies inside the geometry.
 - `at()`: The value of the cell holding (lon, lat).
-- `nearest()`: For every cell, the nearest of a set of points: (cell indices into the flattened grid, point indices, km on the sphere), cells beyond reach_km left out. Points are repeated 360 deg east and west so a cell finds one across the antimeridian; the nearest is picked in the lon/lat plane, its distance then measured on the sphere.
+- `nearest()`: For every cell, the nearest of a set of points: (cell indices into the flattened grid, point indices, km on the sphere), cells beyond reach_km left out. Both on the unit sphere, with `nearest_index()`.
 - `write_png16()`: values as a 16-bit greyscale PNG, low as black and high as white.
 - `write_png8()`: `png8_grey()` written by `write_grey8()`: values as an 8-bit greyscale PNG, low as black and high as white, rounded away from sea level: up above 0 m, down at or below, so no land turns to sea or sea to land. The 8-bit form a drawing program reproduces exactly; Inkscape rounds a 16-bit one with a bias.
 - `write()`: values as an ESRI ASCII grid, NaN as NODATA, with the CRS beside it in a .prj when given.
@@ -1513,7 +1523,7 @@ Functions:
 - `cultivable()`: 0..1 per cell from the downscaled climate.
 - `ramp()`: values mapped linearly from low..high to 0..1, clipped.
 - `proximity()`: e^(-d/reach) to the nearest of a set of points, 0 beyond 3 reaches, optionally weighted per point.
-- `river_points()`, `lake_shapes()`: hydrology's rivers.geojson vertices with discharge, lakes.geojson's lakes.
+- `river_points()`, `lake_shapes()`: hydrology's rivers.geojson as points at most one cell apart, with discharge, lakes.geojson's lakes.
 - `river_size()`: 0.25..1 per river vertex by discharge.
 - `lake_mask()`, `river_discharge()`: lake cells (STRtree query of cell centres), and the largest discharge per cell, shared with networks.
 - `factors()`: every factor in 0..1 per cell, plus `habitable` (land, not lake, warmest month above 0 C) and `lake_water`.
@@ -1720,7 +1730,6 @@ Functions:
 - `spread()`, `pairs_within()`: crust beyond `THICKEST` shared over the same plate's continental samples within a widening radius, each taking only what fits.
 - `opened()`: ground no plate covers becomes ocean of age 0 on the plate beside it.
 - `thinned()`: thick crust relaxes towards `NORMAL_THICKNESS`.
-- `nearest_index()`: for each point, the nearest of some others (lon/lat plane, across the antimeridian).
 - `write()`: `next/crust.npz` and the four grids in `crust/`.
 - `on_grid()`, `resampled()`: age (from ocean samples), thickness and `then` (from continental ones) at the tectonics resolution, then bilinear onto a finer grid; refuses a phase without `next/crust.npz`.
 - `ocean_ages()`: ocean ages with the land NaN.

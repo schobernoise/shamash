@@ -88,10 +88,11 @@ export class SeasonsFigure {
     const nearest = (target: number) =>
       seasons.solar_longitude.reduce((best, lon, i) => (Math.abs(((lon - target + 540) % 360) - 180) < Math.abs(((seasons.solar_longitude[best] - target + 540) % 360) - 180) ? i : best), 0);
     const tilt = seasons.tilt;
+    const tropic = Math.min(tilt ?? 0, 180 - (tilt ?? 0));
     const latitudes = [{ y: yOf(0), label: "0°", dash: false }];
-    if (tilt) {
-      latitudes.push({ y: yOf(tilt), label: `${formatNumber(tilt, 3)}°`, dash: true }, { y: yOf(-tilt), label: `−${formatNumber(tilt, 3)}°`, dash: true });
-      latitudes.push({ y: yOf(90 - tilt), label: `${formatNumber(90 - tilt, 3)}°`, dash: true }, { y: yOf(tilt - 90), label: `−${formatNumber(90 - tilt, 3)}°`, dash: true });
+    if (tropic) {
+      latitudes.push({ y: yOf(tropic), label: `${formatNumber(tropic, 3)}°`, dash: true }, { y: yOf(-tropic), label: `−${formatNumber(tropic, 3)}°`, dash: true });
+      latitudes.push({ y: yOf(90 - tropic), label: `${formatNumber(90 - tropic, 3)}°`, dash: true }, { y: yOf(tropic - 90), label: `−${formatNumber(90 - tropic, 3)}°`, dash: true });
     }
     latitudes.push({ y: yOf(90), label: "90° N", dash: false }, { y: yOf(-90), label: "90° S", dash: false });
     return {

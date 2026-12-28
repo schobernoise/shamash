@@ -3,17 +3,17 @@ tags:
 title: Planet.max_total_tidal_forces (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-Peak tidal acceleration gradient from the star plus every moon in
-`moons`, combined. From the spreadsheet's own scale: **<1** = milder
-tides than Earth's, **~1** = about the same, **>1** = more extreme.
+Peak tidal acceleration on this planet from its star plus every moon in
+`moons`, all pulling along one line at their closest:
 
 $$
-\left(\frac{dg}{dr}\right)_{\text{total}} = \left(\frac{dg}{dr}\right)_{\text{star, max}} + \sum_{\text{moons}} \left(\frac{dg}{dr}\right)_{\text{moon, max}}
+a_{\text{total}} = a_{\text{star, max}} + \sum_{\text{moons}} a_{\text{moon, max}}
 $$
 
-Starts from `main_star_tidal_forces`'s max (perihelion) value, then adds
-each moon's `main_planet_tidal_forces` max on top — this is the one
-calculation that actually reads the `moons` list.
+from the max (perihelion) values of
+[[planet-main_star_tidal_forces|main_star_tidal_forces]] and of each moon's
+[[moon-tidal_force_on_planet|tidal_force_on_planet]]. Earth: 1.83 · 10⁻⁶ m/s²,
+71% of it from the Moon.

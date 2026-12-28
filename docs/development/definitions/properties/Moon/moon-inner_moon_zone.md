@@ -3,10 +3,11 @@ tags:
 title: Moon.inner_moon_zone (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-Closest stable distance from the parent planet: the
+Closest distance from the parent planet at which gravity alone holds the
+moon together: the
 [Roche limit](https://en.wikipedia.org/wiki/Roche_limit):
 
 $$
@@ -15,7 +16,8 @@ $$
 
 from the planet's mass and radius (giving its own mean density) and this
 moon's own density. Any closer and the planet's tidal pull overcomes the
-moon's self-gravity and tears it apart.
+moon's self-gravity: a loose or molten moon breaks apart. A small solid one
+can hold together by its strength, as Phobos does inside Mars's limit.
 
 Together with `outer_moon_zone`, this brackets where `semi_major_axis`
 should sit for a moon of a habitable Earth-like world.

@@ -9,10 +9,12 @@ import numpy
 import shapely
 import shapely.geometry
 from PIL import Image, PngImagePlugin
+from scipy.spatial import cKDTree
+
+from orogen import rotation
 
 NODATA = -9999.0
 AREA_TAPER = 50.0
-QUERY_BAND = 100_000
 WORKERS = os.process_cpu_count() or 1
 
 
@@ -22,6 +24,11 @@ def threaded(function, items, size: int) -> list:
     ]
     with ThreadPoolExecutor(WORKERS) as pool:
         return list(pool.map(function, parts))
+
+
+def nearest_index(from_lon, from_lat, lon, lat) -> numpy.ndarray:
+    tree = cKDTree(rotation.unit(from_lon, from_lat))
+    return tree.query(rotation.unit(lon, lat), workers=-1)[1]
 
 
 @dataclass(frozen=True)
@@ -67,27 +74,14 @@ class Grid:
 
     def nearest(self, lon, lat, radius_km: float, reach_km: float, among=None) -> tuple:
         lon, lat = numpy.asarray(lon), numpy.asarray(lat)
-        copies = numpy.concatenate([lon - 360, lon, lon + 360])
-        tree = shapely.STRtree(shapely.points(copies, numpy.tile(lat, 3)))
-        c_lon, c_lat = (axis.ravel() for axis in self.centres())
-        if among is not None:
-            c_lon, c_lat = c_lon[among], c_lat[among]
-        reach = reach_km / (radius_km * math.pi / 180)
-
-        def nearest_in(band):
-            (cell, hit), _ = tree.query_nearest(
-                shapely.points(c_lon[band], c_lat[band]),
-                max_distance=reach,
-                return_distance=True,
-                all_matches=False,
-            )
-            return band[cell], hit
-
-        found = threaded(nearest_in, numpy.arange(c_lon.size), QUERY_BAND)
-        cell, hit = (numpy.concatenate(part) for part in zip(*found))
-        point = hit % len(lon)
-        km = great_circle(c_lon[cell], c_lat[cell], lon[point], lat[point], radius_km)
-        return (cell if among is None else among[cell]), point, km
+        cells = numpy.arange(self.width * self.height) if among is None else among
+        if len(lon) == 0:
+            return cells[:0], numpy.empty(0, int), numpy.empty(0)
+        c_lon, c_lat = (axis.ravel()[cells] for axis in self.centres())
+        point = nearest_index(lon, lat, c_lon, c_lat)
+        km = great_circle(c_lon, c_lat, lon[point], lat[point], radius_km)
+        near = km <= reach_km
+        return cells[near], point[near], km[near]
 
     def write_png16(self, path: Path, values: numpy.ndarray, low: float, high: float):
         grey = numpy.round((numpy.clip(values, low, high) - low) / (high - low) * 65535)

@@ -32,6 +32,7 @@ import { Cards } from "./cards";
 import { Editable } from "./editable";
 import { HEADER_FIELDS } from "./groups";
 import { MassStrip } from "./mass-strip";
+import { INSIDE_ROCHE, insideRoche } from "./notices";
 import { MORPH_TYPES, addableTypes, stellarObjects, type StellarObject } from "./model";
 import { inputRows, numbersOf, outputRows } from "./rows";
 import { BeltFigure } from "./figures/belt";
@@ -154,6 +155,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           } @else {
             <div style="height: 22px"></div>
           }
+          @if (roche()) { <p class="hint roche">{{ INSIDE_ROCHE }}</p> }
           @if (blocked(); as message) {
             <p class="hint blocked">{{ message }}</p>
             <div class="tools">
@@ -209,6 +211,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
     .placeholder .tile ::ng-deep .sun { fill: var(--tile-color); }
     .sh-tile > span:first-child { display: contents; }
     .group { margin-top: 6px; }
+    .roche { margin-bottom: 10px; }
     .blocked { color: var(--warn); margin-bottom: 10px; }
     .tools { display: flex; gap: 8px; margin-bottom: 22px; }
     .deletable .delete { all: unset; margin-left: 10px; font-size: 14px; line-height: 1; letter-spacing: 0; vertical-align: middle; color: var(--ink-dim); cursor: pointer; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
@@ -236,6 +239,11 @@ export class SigmaPage {
   protected readonly adding = signal(false);
   protected readonly blocked = signal<string | null>(null);
   protected readonly blockedId = signal("");
+  protected readonly INSIDE_ROCHE = INSIDE_ROCHE;
+  protected readonly roche = computed(() => {
+    const o = this.object();
+    return o?.kind === "moon" && !this.lens() && this.morph()?.key === "foundation" && insideRoche(o.entity, this.world.byId().get(String(o.entity["parent_orbit"])));
+  });
   protected picture(o: StellarObject, key: string): string | null {
     const name = key === "foundation" && o.kind !== "planet" ? `${o.kind}-foundation` : key;
     return PICTURES.has(name) ? `pictograms/${name}.webp` : null;

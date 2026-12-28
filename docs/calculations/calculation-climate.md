@@ -3,7 +3,7 @@ tags:
 title: Climate
 cover: "[[calculation-climate.webp]]"
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
 ![[calculation-climate.webp]]
@@ -19,7 +19,7 @@ ai-written: true
 
 ### Algorithmic Steps ([[shamash-orogen]] `climate.build`)
 1. Temperature: a seasonal energy balance model on the lon/lat grid, C dT/dt = Q (1 − albedo) − outgoing + div(D grad T), after Budyko 1969 and Sellers 1969 in the two-dimensional seasonal form of North, Cahalan & Coakley 1981. Outgoing radiation is linearised about the body's own equilibrium temperature, so the global mean is the body's own surface temperature; ice and snow brighten the albedo while its global mean stays the body's Bond albedo.
-2. Heat transport: diffusion of moist static energy (Hwang & Frierson 2010, saturation by the Magnus formula of Alduchov & Eskridge 1996), D scaled from Earth by pressure, heat capacity, molar mass and rotation as in Williams & Kasting 1997; zonal mixing 0.1 of meridional; solved implicitly (Thomas algorithm, cyclic by Sherman-Morrison).
+2. Heat transport: diffusion of moist static energy (Hwang & Frierson 2010, saturation by the Magnus formula of Alduchov & Eskridge 1996), D scaled from Earth by pressure, heat capacity, molar mass and rotation as in Williams & Kasting 1997, with no more transport for a planet that turns slower than Earth (Kaspi & Showman 2015, whose transport hardly changes there); zonal mixing 0.1 of meridional; solved implicitly (Thomas algorithm, cyclic by Sherman-Morrison).
 3. Dry land runs hotter: the radiative slope is damped by `dry_damping` where the air is dry (Byrne & O'Gorman 2013), with the global imbalance removed in closed form.
 4. Circulation: the Hadley cell's width from Held & Hou 1980, anchored to Earth's 30°; cells alternate thermally direct and indirect to the pole and follow the ITCZ, the warmest air within `itcz_reach` of the Hadley width; winds turn with Coriolis per hemisphere.
 5. Ocean: wind-driven gyres from the Stommel 1948 model, solved by red-black SOR; the mixed layer is carried along them semi-Lagrangian with a global energy fixer; Ekman upwelling cools coasts where the wind drives water offshore.
@@ -41,6 +41,7 @@ ai-written: true
 - A planet whose tropics − poles contrast is below 5 K, or whose Held–Hou width is under 1°, gets one cell per hemisphere reaching the pole; normal worlds measured have contrasts of 23 K and more.
 
 ### Limits
+- A planet whose day lasts as long as its year or longer (days per year ≤ 1) is computed as if every place had day and night: no permanent day side. The layer and the log say so.
 - Oceans boil off: a body whose mean surface temperature reaches water's boiling point at its surface pressure, or 374 °C, has no sea and no rain; map.yml keeps `ocean: true`, so the oceans return when it cools.
 - No Indian monsoon wet season of the right length: Kolkata comes out Csa with a 2-month wet season against the real 5.
 - Arctic land summers too cold, interior winters too cold (Irkutsk −44 °C, Norilsk −52 °C), the Amazon and Congo half as wet as they are.
@@ -59,6 +60,7 @@ Settings: [[settings-climate|Climate settings]]
 > - [Alduchov & Eskridge (1996)](https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2)
 > - [Cahalan & Coakley (1981)](https://doi.org/10.1029/RG019i001p00091)
 > - [Williams & Kasting (1997)](https://doi.org/10.1006/icar.1997.5759)
+> - [Kaspi & Showman (2015), *Atmospheric dynamics of terrestrial exoplanets over a wide range of orbital and atmospheric parameters*](https://arxiv.org/abs/1407.6349)
 > - [Hibler (1979)](https://doi.org/10.1175/1520-0485(1979)009%3C0815:ADTSIM%3E2.0.CO;2)
 > - [Wagner & Eisenman (2015)](https://doi.org/10.1175/JCLI-D-14-00654.1)
 > - [Ferreira et al. (2014), *Climate at high-obliquity*](https://doi.org/10.1016/j.icarus.2014.09.015)

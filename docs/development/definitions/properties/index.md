@@ -3,7 +3,7 @@ tags:
 title: Properties
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ---
 A page for every field and computed property of every object, and for the simulation settings.
 
@@ -71,6 +71,7 @@ A page for every field and computed property of every object, and for the simula
 - [[planet-subsolar_longitude|subsolar_longitude]]
 - [[planet-core_mass|core_mass]]
 - [[planet-core_radius|core_radius]]
+- [[planet-days_per_year|days_per_year]]
 - [[planet-escape_velocity|escape_velocity]]
 - [[planet-gravity|gravity]]
 - [[planet-greenhouse_effect|greenhouse_effect]]
@@ -118,6 +119,8 @@ A page for every field and computed property of every object, and for the simula
 - [[moon-radius|radius]]
 - [[moon-stable|stable]]
 - [[moon-tidal_force|tidal_force]]
+- [[moon-tidal_force_on_planet|tidal_force_on_planet]]
+- [[moon-tidal_range_on_planet|tidal_range_on_planet]]
 
 ## Orbit
 

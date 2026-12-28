@@ -57,12 +57,15 @@ export interface Calendar {
 
 export const JULIAN: Calendar = { year: YEAR, day: 86400 };
 
+const LOCKED_BELOW = 0.01;
+
 export function calendarOf(planet: Entity | undefined, entities: Entity[]): Calendar {
   if (!planet) return JULIAN;
   const orbit = entities.find((e) => e.id === planet["parent_orbit"]);
   const year = seconds(orbit?.["orbital_period"]) ?? YEAR;
   const rotation = seconds(planet["rotation_period"]);
-  const day = rotation && rotation < year ? (rotation * year) / (year - rotation) : (rotation ?? 86400);
+  const days = planet["days_per_year"];
+  const day = typeof days === "number" && days > LOCKED_BELOW ? year / days : (rotation ?? 86400);
   return { year, day };
 }
 

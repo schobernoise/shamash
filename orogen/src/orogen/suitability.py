@@ -75,12 +75,13 @@ def proximity(lon, lat, grid: Grid, radius: float, reach_km: float, weight=None)
     return near
 
 
-def river_points(path: Path | None) -> tuple:
+def river_points(path: Path | None, spacing: float) -> tuple:
     if path is None or not path.is_file():
         return numpy.empty(0), numpy.empty(0), numpy.empty(0)
     points, discharge = [], []
     for feature in json.loads(path.read_text(encoding="utf-8"))["features"]:
-        found = shapely.get_coordinates(shapely.geometry.shape(feature["geometry"]))
+        line = shapely.segmentize(shapely.geometry.shape(feature["geometry"]), spacing)
+        found = shapely.get_coordinates(line)
         points.append(found)
         discharge.append(numpy.full(len(found), feature["properties"]["discharge"]))
     if not points:
@@ -111,7 +112,7 @@ def lake_mask(shapes: list, grid: Grid) -> numpy.ndarray:
 
 
 def river_discharge(path: Path | None, grid: Grid) -> numpy.ndarray:
-    lon, lat, discharge = river_points(path)
+    lon, lat, discharge = river_points(path, grid.resolution)
     found = numpy.zeros(grid.width * grid.height)
     rows = numpy.minimum(((90 - lat) / grid.resolution).astype(int), grid.height - 1)
     cols = numpy.minimum(((lon + 180) / grid.resolution).astype(int), grid.width - 1)
@@ -140,7 +141,7 @@ def factors(heights, climate_dir, planet, grid: Grid, rivers=None, lakes=None):
         max(1, round(SLOPE_REACH / cell_km)),
     ).ravel()
     top = max(float(heights.max()), 1.0)
-    river_lon, river_lat, discharge = river_points(rivers)
+    river_lon, river_lat, discharge = river_points(rivers, grid.resolution)
     legend = json.loads((climate_dir / "koppen.json").read_text(encoding="utf-8"))
     classes, resolution = read_asc(climate_dir / "koppen.asc")
     dry = [entry["code"] for entry in legend if entry["name"].startswith("B")]

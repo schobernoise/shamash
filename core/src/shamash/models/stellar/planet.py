@@ -249,6 +249,23 @@ class Planet(sh.models.Object, sh.models.Habitable):
     def polar_circle_latitude(self) -> float:
         return math.pi / 2 - self.tropic_latitude
 
+    def signed_rotation(self) -> float:
+        return self.rotation_period * math.copysign(1, math.cos(self.axial_tilt or 0.0))
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=None,
+        export_unit=None,
+        description="How often the star goes round the sky in a year: the "
+        "year in days from noon to noon. 0 for a planet that always shows "
+        "the star the same face; at 1 or less a day lasts as long as the "
+        "year or longer. A planet that spins backwards has one day more "
+        "than rotations, not one less. Earth: 365.25.",
+    )
+    def days_per_year(self) -> float:
+        year = sh.god.summons(self.parent_orbit).orbital_period
+        return abs(year / self.signed_rotation() - 1)
+
     def habitability_star(self):
         return sh.god.summons(self.parent_star)
 
@@ -335,10 +352,11 @@ class Planet(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        description="Tidal acceleration gradient from the star alone, at "
-        "(min, max) -- min at aphelion, max at perihelion.",
+        si_unit=sh.utils.units.AccelerationUnit.M_S2,
+        export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        description="Tidal acceleration from the star alone, at (min, "
+        "max) -- min at aphelion, max at perihelion. The Sun on Earth: "
+        "about 5.1e-7 m/s².",
     )
     def main_star_tidal_forces(self) -> tuple[float, float]:
         _star = sh.god.summons(self.parent_star)
@@ -353,16 +371,16 @@ class Planet(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        description="Peak tidal acceleration gradient from the star plus "
-        "every moon combined -- moons: <1 = milder than Earth's tides, "
-        "~1 = about the same, >1 = more extreme.",
+        si_unit=sh.utils.units.AccelerationUnit.M_S2,
+        export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        description="Peak tidal acceleration from the star plus every "
+        "moon, all pulling along one line at their closest. Earth: "
+        "1.83e-6 m/s².",
     )
     def max_total_tidal_forces(self) -> float:
         max_force = self.main_star_tidal_forces[1]
         for moon_id in self.moons:
-            max_force += sh.god.summons(moon_id).main_planet_tidal_forces[1]
+            max_force += sh.god.summons(moon_id).tidal_force_on_planet[1]
         return max_force
 
     def _require_interior(self) -> None:

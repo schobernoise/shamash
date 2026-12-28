@@ -26,6 +26,12 @@ HAYASHI_1981 = source(
     "Structure of the solar nebula, growth and decay of magnetic fields and effects of magnetic and turbulent viscosities on the nebula",
     "https://doi.org/10.1143/PTPS.70.35",
 )
+KASPI_SHOWMAN_2015 = source(
+    "Kaspi & Showman",
+    2015,
+    "Atmospheric dynamics of terrestrial exoplanets over a wide range of orbital and atmospheric parameters",
+    "https://arxiv.org/abs/1407.6349",
+)
 KIANG_2007 = source(
     "Kiang et al.",
     2007,

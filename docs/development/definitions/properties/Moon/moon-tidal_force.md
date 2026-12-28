@@ -3,14 +3,14 @@ tags:
 title: Moon.tidal_force (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
-[Tidal force](https://en.wikipedia.org/wiki/Tidal_force) gradient this
+[Tidal acceleration](https://en.wikipedia.org/wiki/Tidal_force) this
 moon experiences **from the parent planet**:
 
 $$
-\frac{dg}{dr} = \frac{2GM_{\text{planet}} R_{\text{moon}}}{d^{3}}
+a = \frac{2GM_{\text{planet}} R_{\text{moon}}}{d^{3}}
 $$
 
 evaluated at the orbit's `semi_major_axis` ($d$) as a representative

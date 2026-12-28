@@ -25,6 +25,13 @@ const NORTH_COAKLEY_1979: Source = {
   link: "https://doi.org/10.1175/1520-0469(1979)036%3C1189:DAOSCM%3E2.0.CO;2",
 };
 
+const KASPI_SHOWMAN_2015: Source = {
+  authors: "Kaspi & Showman",
+  year: 2015,
+  title: "Atmospheric dynamics of terrestrial exoplanets over a wide range of orbital and atmospheric parameters",
+  link: "https://arxiv.org/abs/1407.6349",
+};
+
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
@@ -40,7 +47,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
         entities: orbit ? [body, orbit] : [body],
         fields: {
           inputs: [["mass"], ["semi_major_axis", "eccentricity"]],
-          outputs: [["main_planet_tidal_range", "main_planet_tidal_period", "main_planet_tidal_forces", "tidal_force", "months_per_year"], []],
+          outputs: [["tidal_range_on_planet", "main_planet_tidal_period", "main_planet_tidal_forces", "tidal_force_on_planet", "months_per_year"], []],
         },
       },
     ];
@@ -72,7 +79,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
     glyph: "climate",
     entities: climatePresent.map(([entity]) => entity),
     fields: { inputs: climatePresent.map(([, inputs]) => inputs), outputs: climatePresent.map(([, , outputs]) => outputs) },
-    sources: [NORTH_COAKLEY_1979],
+    sources: [NORTH_COAKLEY_1979, KASPI_SHOWMAN_2015],
   });
   const biosphere = companion("Biosphere");
   if (biosphere) {

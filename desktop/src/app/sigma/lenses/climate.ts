@@ -2,6 +2,7 @@ import { Component, computed, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { FIGURE_HOST, FigureDefs, FigureFit } from "../figures/frame";
+import { LONG_DAY, hasLongDay } from "../notices";
 import { lensData, type Climate } from "./lens-data";
 
 const DISC = { cx: 170, cy: 300, r: 150 };
@@ -81,6 +82,9 @@ function iceLines(climate: Climate): number[] {
         <text [attr.x]="LEGEND.x + LEGEND.w" [attr.y]="LEGEND.y + 30" text-anchor="end">30 °C</text>
         <text [attr.x]="X0" [attr.y]="LEGEND.y + 30">{{ v.surface }}</text>
         @if (!v.converged) { <text [attr.x]="X0" [attr.y]="LEGEND.y + 52">the year did not settle; shown as it ended</text> }
+        @if (longDay()) {
+          @for (line of LONG_DAY; track line; let i = $index) { <text [attr.x]="LEGEND.x" [attr.y]="LEGEND.y + 82 + i * 20">{{ line }}</text> }
+        }
       } @else {
         <text x="320" y="320" text-anchor="middle">balancing the year…</text>
       }
@@ -94,6 +98,8 @@ export class ClimateFigure {
   protected readonly X1 = X1;
   protected readonly LEGEND = LEGEND;
   protected readonly LATITUDE_TICKS = LATITUDE_TICKS;
+  protected readonly LONG_DAY = LONG_DAY;
+  protected readonly longDay = computed(() => hasLongDay(this.planet()));
   protected readonly y = yOf;
   protected readonly legendStops = TEMPERATURE_STOPS.map(([c, colour]) => ({ offset: (c + 40) / 70, colour }));
   protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);

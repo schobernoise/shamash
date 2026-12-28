@@ -130,7 +130,8 @@ class Moon(sh.models.Object, sh.models.Habitable):
         export_unit=sh.utils.units.LengthUnit.M,
         description="Inner edge of where this moon can stay intact: the "
         "planet's Roche limit for this moon's density. Any closer and "
-        "the planet's tides tear it apart.",
+        "the planet's tides pull a loose or molten moon apart; a small "
+        "solid one, like Phobos, can hold together there.",
     )
     def inner_moon_zone(self) -> float:
         planet = sh.god.summons(self.parent_planet)
@@ -140,13 +141,17 @@ class Moon(sh.models.Object, sh.models.Habitable):
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
-        description="Whether the orbit's aphelion stays inside "
-        "outer_moon_zone -- the pass/fail the orbital_stability "
-        "habitability factor is built on.",
+        description="Whether the moon clears the planet's surface at its "
+        "closest and stays inside outer_moon_zone at its farthest -- the "
+        "pass/fail the orbital_stability habitability factor is built on.",
     )
     def stable(self) -> bool:
         orbit = sh.god.summons(self.parent_orbit)
-        return orbit.aphelion_distance < self.outer_moon_zone
+        planet = sh.god.summons(self.parent_planet)
+        return (
+            planet.radius + self.radius < orbit.perihelion_distance
+            and orbit.aphelion_distance < self.outer_moon_zone
+        )
 
     @property
     @sh.utils.PropertyMeta(
@@ -162,9 +167,9 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        description="Tidal acceleration gradient this moon experiences "
+        si_unit=sh.utils.units.AccelerationUnit.M_S2,
+        export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        description="Tidal acceleration this moon experiences "
         "from the parent planet, evaluated at semi_major_axis as a "
         "representative distance (there's no epoch model to pick an "
         "exact orbital point).",
@@ -224,12 +229,11 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
-        si_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        export_unit=sh.utils.units.IdentityUnit.TIDAL_GRADIENT,
-        description="Tidal acceleration gradient raised on this moon by "
-        "the parent planet, at (min, max) -- min at aphelion, max at "
-        "perihelion. Its max is what Planet.max_total_tidal_forces sums "
-        "across every moon.",
+        si_unit=sh.utils.units.AccelerationUnit.M_S2,
+        export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        description="Tidal acceleration the parent planet raises on this "
+        "moon, at (min, max) -- min at aphelion, max at perihelion. The "
+        "other way round is tidal_force_on_planet.",
     )
     def main_planet_tidal_forces(self) -> tuple[float, float]:
         _planet = sh.god.summons(self.parent_planet)
@@ -247,9 +251,9 @@ class Moon(sh.models.Object, sh.models.Habitable):
         si_unit=sh.utils.units.LengthUnit.M,
         export_unit=sh.utils.units.LengthUnit.M,
         description="The tidal bulge the parent planet raises on this "
-        "moon's own surface, at (min, max) distance -- distinct from "
-        "tidal_force, which is the gradient of that pull rather than the "
-        "resulting bulge height.",
+        "moon's own surface, from low to high water, at (min, max) -- min "
+        "at aphelion, max at perihelion. The tide the moon raises on the "
+        "planet is tidal_range_on_planet.",
         sources=(sh.utils.sources.WORLDBUILDING_PASTA_2024,),
     )
     def main_planet_tidal_range(self) -> tuple[float, float]:
@@ -265,30 +269,68 @@ class Moon(sh.models.Object, sh.models.Habitable):
 
     @property
     @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.LengthUnit.M,
+        export_unit=sh.utils.units.LengthUnit.M,
+        description="The tide this moon raises on its planet, from low to "
+        "high water in an ocean without coasts, at (min, max) -- min at "
+        "aphelion, max at perihelion. Our Moon: 0.46 to 0.63 m.",
+        sources=(sh.utils.sources.WORLDBUILDING_PASTA_2024,),
+    )
+    def tidal_range_on_planet(self) -> tuple[float, float]:
+        planet = sh.god.summons(self.parent_planet)
+        orbit = sh.god.summons(self.parent_orbit)
+        return tuple(
+            tidal.tidal_range(self.mass, planet.mass, planet.radius, distance)
+            for distance in (orbit.aphelion_distance, orbit.perihelion_distance)
+        )
+
+    @property
+    @sh.utils.PropertyMeta(
+        si_unit=sh.utils.units.AccelerationUnit.M_S2,
+        export_unit=sh.utils.units.AccelerationUnit.M_S2,
+        description="Tidal acceleration this moon raises on its planet, at "
+        "(min, max) -- min at aphelion, max at perihelion. Its max is what "
+        "Planet.max_total_tidal_forces sums across every moon. Our Moon: "
+        "9.4e-7 to 1.3e-6 m/s².",
+    )
+    def tidal_force_on_planet(self) -> tuple[float, float]:
+        planet = sh.god.summons(self.parent_planet)
+        orbit = sh.god.summons(self.parent_orbit)
+        return tuple(
+            tidal.tidal_force(self.mass, planet.mass, distance, planet.radius)
+            for distance in (orbit.aphelion_distance, orbit.perihelion_distance)
+        )
+
+    def signed_month(self) -> float:
+        orbit = sh.god.summons(self.parent_orbit)
+        return math.copysign(orbit.orbital_period, math.cos(orbit.inclination))
+
+    @property
+    @sh.utils.PropertyMeta(
         si_unit=sh.utils.units.TimeUnit.S,
         export_unit=sh.utils.units.TimeUnit.S,
-        description="Tidal period, from the parent planet's own "
-        "rotation_period and this moon's orbital_period -- how often the "
-        "planet's tidal bulge sweeps past a fixed point on the planet as "
-        "it spins relative to the moon.",
+        description="Time from one high tide to the next on the planet: "
+        "half the time it takes to turn once under this moon, from the "
+        "planet's rotation_period and the moon's orbital_period. A planet "
+        "that spins backwards or a moon that orbits backwards count as "
+        "such. Earth: 12.42 h.",
     )
     def main_planet_tidal_period(self) -> float:
-        _planet = sh.god.summons(self.parent_planet)
-        _orbit = sh.god.summons(self.parent_orbit)
-        return tidal.tidal_period(_planet.rotation_period, _orbit.orbital_period)
+        planet = sh.god.summons(self.parent_planet)
+        return abs(tidal.tidal_period(planet.signed_rotation(), self.signed_month()))
 
     @property
     @sh.utils.PropertyMeta(
         si_unit=None,
         export_unit=None,
         description="How many months (new moon to new moon, the synodic "
-        "month) fit in the planet's year. Earth's Moon: 12.31 here, 12.37 "
+        "month) fit in the planet's year; a moon that orbits backwards has "
+        "more of them. Earth's Moon: 12.31 here, 12.37 "
         "in reality (Orbit.orbital_period leaves out the moon's own mass).",
     )
     def months_per_year(self) -> float:
         year = self.habitability_stellar_orbit().orbital_period
-        month = sh.god.summons(self.parent_orbit).orbital_period
-        return year / planetary.synodic_period(month, year)
+        return year / planetary.synodic_period(self.signed_month(), year)
 
     def eclipses_possible(
         self, observer: str | None = None

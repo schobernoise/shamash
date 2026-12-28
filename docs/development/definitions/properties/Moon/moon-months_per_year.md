@@ -3,7 +3,7 @@ tags:
 title: Moon.months_per_year (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
 How many months fit in the planet's year, counting a month as new moon to
@@ -20,7 +20,9 @@ $$
 $$
 
 with this moon's orbital period, and the planet's around the star, both from
-`Orbit.orbital_period`.
+`Orbit.orbital_period`. A moon that orbits backwards (`inclination` above 90°)
+counts with a negative period and so has more months: our Moon on such an
+orbit would have 14.31.
 
 The seed world's Moon reads 12.31, against a real 12.37. The gap comes from
 `Orbit.orbital_period`, which uses only the central body's mass. Leaving out

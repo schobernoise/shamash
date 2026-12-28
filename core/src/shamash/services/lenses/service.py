@@ -73,14 +73,15 @@ def climate(body_id: str) -> dict:
         else next(f.default for f in dataclasses.fields(sh.models.Tectonics) if f.name == "continental_fraction")
     )
     ocean = atmosphere is not None and sh.services.cartography.boiled_off(body_id) is None
-    diffusion, land_capacity = 0.0, 0.0
+    orbital_period = sh.god.summons(body.parent_orbit).orbital_period
+    diffusion, land_capacity = 0.0, energy_balance.regolith_heat_capacity(orbital_period)
     if atmosphere is not None:
         molar_mass = atmosphere.atm_molar_mass
         gamma = nd_constants.ADIABATIC_INDEX_DIATOMIC
         heat_capacity = gamma / (gamma - 1) * laws.specific_gas_constant(molar_mass)
         pressure = atmosphere.atmospheric_pressure
         diffusion = energy_balance.zonal_diffusion(pressure, heat_capacity, molar_mass, 2 * math.pi / body.rotation_period)
-        land_capacity = energy_balance.land_heat_capacity(pressure, heat_capacity, body.surface_gravity)
+        land_capacity = max(land_capacity, energy_balance.land_heat_capacity(pressure, heat_capacity, body.surface_gravity))
     result = energy_balance.seasonal_energy_balance(
         table,
         body.greenhouse_effect,
@@ -89,7 +90,8 @@ def climate(body_id: str) -> dict:
         ocean,
         diffusion,
         land_capacity,
-        sh.god.summons(body.parent_orbit).orbital_period,
+        orbital_period,
+        freezes=atmosphere is not None,
     )
     zero = sh.utils.units.convert(0.0, sh.utils.units.TemperatureUnit.C, sh.utils.units.TemperatureUnit.K)
     months = energy_balance.monthly(result["temperature"]) - zero

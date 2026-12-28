@@ -63,10 +63,9 @@ class Orbit(sh.models.Metaphysical):
             "export_unit": sh.utils.units.AngleUnit.DEG,
             "required": True,
             "description": "Where in the orbit periapsis (closest "
-            "approach) falls, 0-360°. Mostly free choice -- it fixes the "
-            "orbit's orientation in 3D space (together with "
-            "subsolar_longitude) without needing to mean anything else "
-            "on its own. Earth ≈ 283°.",
+            "approach) falls, 0-360°. On an eccentric orbit it decides which "
+            "hemisphere has the stronger seasons: the one whose summer "
+            "falls near periapsis. Earth ≈ 103°, southern summer.",
         }
     )
     raan: float | None = field(

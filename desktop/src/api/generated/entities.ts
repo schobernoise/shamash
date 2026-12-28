@@ -1684,7 +1684,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "inner_moon_zone",
-        "description": "Inner edge of where this moon can stay intact: the planet's Roche limit for this moon's density. Any closer and the planet's tides tear it apart.",
+        "description": "Inner edge of where this moon can stay intact: the planet's Roche limit for this moon's density. Any closer and the planet's tides pull a loose or molten moon apart; a small solid one, like Phobos, can hold together there.",
         "docs": "Moon/moon-inner_moon_zone",
         "sources": [],
         "dimension": "length",
@@ -1695,18 +1695,18 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "main_planet_tidal_forces",
-        "description": "Tidal acceleration gradient raised on this moon by the parent planet, at (min, max) -- min at aphelion, max at perihelion. Its max is what Planet.max_total_tidal_forces sums across every moon.",
+        "description": "Tidal acceleration the parent planet raises on this moon, at (min, max) -- min at aphelion, max at perihelion. The other way round is tidal_force_on_planet.",
         "docs": "Moon/moon-main_planet_tidal_forces",
         "sources": [],
-        "dimension": "identity",
-        "si_unit": "m/s²/m",
-        "export_unit": "m/s²/m",
+        "dimension": "acceleration",
+        "si_unit": "m/s²",
+        "export_unit": "m/s²",
         "span": null,
         "band": null
       },
       {
         "name": "main_planet_tidal_period",
-        "description": "Tidal period, from the parent planet's own rotation_period and this moon's orbital_period -- how often the planet's tidal bulge sweeps past a fixed point on the planet as it spins relative to the moon.",
+        "description": "Time from one high tide to the next on the planet: half the time it takes to turn once under this moon, from the planet's rotation_period and the moon's orbital_period. A planet that spins backwards or a moon that orbits backwards count as such. Earth: 12.42 h.",
         "docs": "Moon/moon-main_planet_tidal_period",
         "sources": [],
         "dimension": "time",
@@ -1717,7 +1717,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "main_planet_tidal_range",
-        "description": "The tidal bulge the parent planet raises on this moon's own surface, at (min, max) distance -- distinct from tidal_force, which is the gradient of that pull rather than the resulting bulge height.",
+        "description": "The tidal bulge the parent planet raises on this moon's own surface, from low to high water, at (min, max) -- min at aphelion, max at perihelion. The tide the moon raises on the planet is tidal_range_on_planet.",
         "docs": "Moon/moon-main_planet_tidal_range",
         "sources": [
           {
@@ -1735,7 +1735,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "months_per_year",
-        "description": "How many months (new moon to new moon, the synodic month) fit in the planet's year. Earth's Moon: 12.31 here, 12.37 in reality (Orbit.orbital_period leaves out the moon's own mass).",
+        "description": "How many months (new moon to new moon, the synodic month) fit in the planet's year; a moon that orbits backwards has more of them. Earth's Moon: 12.31 here, 12.37 in reality (Orbit.orbital_period leaves out the moon's own mass).",
         "docs": "Moon/moon-months_per_year",
         "sources": [],
         "dimension": null,
@@ -1773,7 +1773,7 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "stable",
-        "description": "Whether the orbit's aphelion stays inside outer_moon_zone -- the pass/fail the orbital_stability habitability factor is built on.",
+        "description": "Whether the moon clears the planet's surface at its closest and stays inside outer_moon_zone at its farthest -- the pass/fail the orbital_stability habitability factor is built on.",
         "docs": "Moon/moon-stable",
         "sources": [],
         "dimension": null,
@@ -1784,12 +1784,41 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "tidal_force",
-        "description": "Tidal acceleration gradient this moon experiences from the parent planet, evaluated at semi_major_axis as a representative distance (there's no epoch model to pick an exact orbital point).",
+        "description": "Tidal acceleration this moon experiences from the parent planet, evaluated at semi_major_axis as a representative distance (there's no epoch model to pick an exact orbital point).",
         "docs": "Moon/moon-tidal_force",
         "sources": [],
-        "dimension": "identity",
-        "si_unit": "m/s²/m",
-        "export_unit": "m/s²/m",
+        "dimension": "acceleration",
+        "si_unit": "m/s²",
+        "export_unit": "m/s²",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "tidal_force_on_planet",
+        "description": "Tidal acceleration this moon raises on its planet, at (min, max) -- min at aphelion, max at perihelion. Its max is what Planet.max_total_tidal_forces sums across every moon. Our Moon: 9.4e-7 to 1.3e-6 m/s².",
+        "docs": "Moon/moon-tidal_force_on_planet",
+        "sources": [],
+        "dimension": "acceleration",
+        "si_unit": "m/s²",
+        "export_unit": "m/s²",
+        "span": null,
+        "band": null
+      },
+      {
+        "name": "tidal_range_on_planet",
+        "description": "The tide this moon raises on its planet, from low to high water in an ocean without coasts, at (min, max) -- min at aphelion, max at perihelion. Our Moon: 0.46 to 0.63 m.",
+        "docs": "Moon/moon-tidal_range_on_planet",
+        "sources": [
+          {
+            "authors": "Worldbuilding Pasta",
+            "year": 2024,
+            "title": "Hurried thoughts: multiple moon tides",
+            "link": "https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html"
+          }
+        ],
+        "dimension": "length",
+        "si_unit": "m",
+        "export_unit": "m",
         "span": null,
         "band": null
       }
@@ -1927,7 +1956,7 @@ export const ENTITY_SCHEMA = {
       {
         "name": "longitude_of_periapsis",
         "required": true,
-        "description": "Where in the orbit periapsis (closest approach) falls, 0-360°. Mostly free choice -- it fixes the orbit's orientation in 3D space (together with subsolar_longitude) without needing to mean anything else on its own. Earth ≈ 283°.",
+        "description": "Where in the orbit periapsis (closest approach) falls, 0-360°. On an eccentric orbit it decides which hemisphere has the stronger seasons: the one whose summer falls near periapsis. Earth ≈ 103°, southern summer.",
         "docs": "Orbit/orbit-longitude_of_periapsis",
         "dimension": "angle",
         "si_unit": "rad",
@@ -2426,6 +2455,17 @@ export const ENTITY_SCHEMA = {
         "band": null
       },
       {
+        "name": "days_per_year",
+        "description": "How often the star goes round the sky in a year: the year in days from noon to noon. 0 for a planet that always shows the star the same face; at 1 or less a day lasts as long as the year or longer. A planet that spins backwards has one day more than rotations, not one less. Earth: 365.25.",
+        "docs": "Planet/planet-days_per_year",
+        "sources": [],
+        "dimension": null,
+        "si_unit": null,
+        "export_unit": null,
+        "span": null,
+        "band": null
+      },
+      {
         "name": "escape_velocity",
         "description": "Speed needed to escape the planet's gravity from the surface. Earth = 1 V⊕ = 11.2 km/s. Higher makes spaceflight harder and costlier.",
         "docs": "Planet/planet-escape_velocity",
@@ -2576,12 +2616,12 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "main_star_tidal_forces",
-        "description": "Tidal acceleration gradient from the star alone, at (min, max) -- min at aphelion, max at perihelion.",
+        "description": "Tidal acceleration from the star alone, at (min, max) -- min at aphelion, max at perihelion. The Sun on Earth: about 5.1e-7 m/s².",
         "docs": "Planet/planet-main_star_tidal_forces",
         "sources": [],
-        "dimension": "identity",
-        "si_unit": "m/s²/m",
-        "export_unit": "m/s²/m",
+        "dimension": "acceleration",
+        "si_unit": "m/s²",
+        "export_unit": "m/s²",
         "span": null,
         "band": null
       },
@@ -2598,12 +2638,12 @@ export const ENTITY_SCHEMA = {
       },
       {
         "name": "max_total_tidal_forces",
-        "description": "Peak tidal acceleration gradient from the star plus every moon combined -- moons: <1 = milder than Earth's tides, ~1 = about the same, >1 = more extreme.",
+        "description": "Peak tidal acceleration from the star plus every moon, all pulling along one line at their closest. Earth: 1.83e-6 m/s².",
         "docs": "Planet/planet-max_total_tidal_forces",
         "sources": [],
-        "dimension": "identity",
-        "si_unit": "m/s²/m",
-        "export_unit": "m/s²/m",
+        "dimension": "acceleration",
+        "si_unit": "m/s²",
+        "export_unit": "m/s²",
         "span": null,
         "band": null
       },

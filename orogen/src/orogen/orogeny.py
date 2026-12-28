@@ -1,6 +1,6 @@
 import numpy
 
-from orogen import noise
+from orogen import noise, rotation
 from orogen.grid import box_mean
 
 REACH = 1500.0
@@ -131,9 +131,10 @@ def nearest(samples, grid, radius_km) -> tuple:
     s_lat = numpy.array([s.lat for s in samples])
     cell, index, distance = grid.nearest(s_lon, s_lat, radius_km, REACH)
     normal = numpy.array([s.normal for s in samples])[index]
-    c_lon, c_lat = lon.ravel()[cell], lat.ravel()[cell]
-    east = ((c_lon - s_lon[index] + 180) % 360 - 180) * numpy.cos(numpy.radians(c_lat))
-    north = c_lat - s_lat[index]
+    away = rotation.unit(lon.ravel()[cell], lat.ravel()[cell])
+    s_east, s_north = rotation.unit(s_lon + 90, 0 * s_lat), rotation.unit(s_lon, s_lat + 90)
+    east = (away * s_east[index]).sum(axis=1)
+    north = (away * s_north[index]).sum(axis=1)
     side = numpy.where(east * normal[:, 0] + north * normal[:, 1] >= 0, 1.0, -1.0)
     signed[cell] = side * distance
     shortening[cell] = numpy.array([s.shortening for s in samples])[index]

@@ -3,14 +3,14 @@ tags:
 title: Orbit.longitude_of_periapsis
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T21:00:00
 ai-written: true
 ---
 Where in the orbit
 [periapsis](https://en.wikipedia.org/wiki/Longitude_of_the_periapsis)
-(closest approach) falls, 0-360°. Mostly a
-free choice within that range — it fixes the orbit's orientation in 3D
-space (together with `subsolar_longitude` on the body occupying it)
-without needing to mean anything else on its own. Earth ≈ 283°.
+(closest approach) falls, 0-360°. On an eccentric orbit it decides which
+hemisphere has the stronger seasons: the one whose summer falls near
+periapsis. Earth ≈ 103°: periapsis in early January, southern summer. The
+Seasons lens shows the effect.
 
 `longitude_of_apoapsis` is derived from this: always exactly 180° away.

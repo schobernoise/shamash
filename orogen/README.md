@@ -9,7 +9,7 @@ plate's Euler pole; then a snapshot of them every few Myr, and the present with
 new seafloor shared along mid-ocean ridges). shamash-core depends on it and
 calls it in-process.
 
-Plain Python with numpy and shapely; it never imports GDAL, QGIS or pygplates:
+Plain Python with numpy, scipy and shapely; it never imports GDAL, QGIS or pygplates:
 
 ```bash
 uv pip install --python ../core/venv/bin/python -e .

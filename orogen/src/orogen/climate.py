@@ -469,7 +469,9 @@ def sea_ice(before, t, enthalpy, covered, sea, capacity, water, dt) -> tuple:
     return numpy.where(thawed, SEA_FREEZING + enthalpy / water, t), enthalpy
 
 
-# Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759
+# Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759; no more
+# transport below Earth's rotation rate: Kaspi & Showman 2015, section 3.1,
+# https://arxiv.org/abs/1407.6349
 def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple:
     d = moist(temperature, planet, humidity) * (
         EARTH_DIFFUSION
@@ -478,7 +480,7 @@ def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple
         * planet["heat_capacity"]
         / EARTH_HEAT_CAPACITY
         * (EARTH_MOLAR_MASS / planet["molar_mass"]) ** 2
-        * (EARTH_ROTATION_RATE / planet["rotation_rate"]) ** 2
+        * (EARTH_ROTATION_RATE / max(abs(planet["rotation_rate"]), EARTH_ROTATION_RATE)) ** 2
     )
     step = math.radians(grid.resolution)
     centres = numpy.radians(grid.centres()[1][:, 0])[:, None]

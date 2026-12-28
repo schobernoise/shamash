@@ -2,6 +2,7 @@ import { Component, computed, input, output, signal } from "@angular/core";
 import type { SpanSpec } from "@src/api/generated/entities";
 import { formatNumber } from "@src/lib/format";
 import { shareOf } from "./gauge";
+import { FINE } from "../sigma/drawing";
 
 export interface PadPoint {
   x: number;
@@ -295,7 +296,7 @@ export class XyPad {
   protected readonly info = signal("");
   protected readonly grabbing = signal<"star" | "pan" | null>(null);
   private readonly frame = signal<Frame>(WHOLE);
-  private pressedAt: { x: number; y: number; frame: Frame; moved: boolean } | null = null;
+  private pressedAt: { x: number; y: number; frame: Frame; moved: boolean; pointer: [number, number]; star: [number, number] } | null = null;
   private pendingClick: ReturnType<typeof setTimeout> | null = null;
 
   private px(x: number): number {
@@ -405,7 +406,7 @@ export class XyPad {
     const point = this.placedPoint();
     const onStar = !!point && Math.hypot(point.px - x, point.py - y) <= GRAB_RADIUS;
     (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
-    this.pressedAt = { x, y, frame: this.frame(), moved: false };
+    this.pressedAt = { x, y, frame: this.frame(), moved: false, pointer: [x, y], star: [point?.px ?? x, point?.py ?? y] };
     this.grabbing.set(onStar ? "star" : "pan");
   }
 
@@ -417,7 +418,10 @@ export class XyPad {
     if (!pressed.moved && Math.hypot(x - pressed.x, y - pressed.y) < CLICK_SLOP) return;
     pressed.moved = true;
     if (mode === "star") {
-      const { index, t } = this.nearestOnCurve(x, y);
+      const scale = event.shiftKey ? FINE : 1;
+      pressed.star = [pressed.star[0] + (x - pressed.pointer[0]) * scale, pressed.star[1] + (y - pressed.pointer[1]) * scale];
+      pressed.pointer = [x, y];
+      const { index, t } = this.nearestOnCurve(...pressed.star);
       this.pickedOnCurve.emit({ index, t });
       this.info.set(this.curve()[t < 0.5 ? index : index + 1].label ?? "");
       return;

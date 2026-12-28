@@ -1,4 +1,5 @@
-import { computed, inject, resource, type Signal } from "@angular/core";
+import { computed, effect, inject, linkedSignal, resource, signal, type Signal } from "@angular/core";
+import type { Envelope } from "@src/api/types";
 import { WorldState, toDraft } from "../../state/world";
 import { request } from "../../map/api";
 
@@ -32,21 +33,35 @@ export interface Climate {
   tilt: number | null;
 }
 
+interface Asked {
+  envelope: Envelope;
+  id: string;
+}
+
 export function lensData<T>(lens: string, entityId: Signal<string | null>) {
   const world = inject(WorldState);
+  const asked = signal<Asked | undefined>(undefined);
   const data = resource({
-    params: () => {
-      const [snapshot, id] = [world.snapshot(), entityId()];
-      return snapshot && id ? { envelope: toDraft(snapshot), id } : undefined;
+    params: asked,
+    loader: async ({ params }) => {
+      const { body } = await request<T>(`/v1/world:lens?entity_id=${encodeURIComponent(params.id)}&lens=${lens}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params.envelope),
+      });
+      return { id: params.id, body };
     },
-    loader: async ({ params }) =>
-      (
-        await request<T>(`/v1/world:lens?entity_id=${encodeURIComponent(params.id)}&lens=${lens}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params.envelope),
-        })
-      ).body,
   });
-  return computed(() => (data.hasValue() ? data.value() : null));
+  const wanted = computed((): Asked | undefined => {
+    const [snapshot, id] = [world.snapshot(), entityId()];
+    return snapshot && id ? { envelope: toDraft(snapshot), id } : undefined;
+  });
+  effect(() => {
+    if (!data.isLoading()) asked.set(wanted());
+  });
+  const last = linkedSignal<{ id: string; body: T } | undefined, { id: string; body: T } | undefined>({
+    source: () => (data.hasValue() ? data.value() : undefined),
+    computation: (next, previous) => next ?? (data.error() ? undefined : previous?.value),
+  });
+  return computed(() => (last()?.id === entityId() ? last()!.body : null));
 }

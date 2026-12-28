@@ -4,6 +4,7 @@ import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
+import { editNumbers } from "./figures/frame";
 import { live, numberOf, share, spanOf } from "./drawing";
 
 const x = (t: number) => 8 + t * 984;
@@ -86,11 +87,7 @@ export class MassStrip {
     };
   });
 
-  protected pick(reference: { mass: number; density?: number }): void {
-    const e = live(this.world, this.entity());
-    for (const [name, value] of [["mass", reference.mass], ["density", reference.density]] as const) {
-      const current = e[name];
-      if (value !== undefined && isQuantity(current)) this.world.edit(e.id, name, { value, unit: current.unit });
-    }
+  protected pick({ mass, density }: { mass: number; density?: number }): void {
+    editNumbers(this.world, live(this.world, this.entity()), density === undefined ? { mass } : { mass, density });
   }
 }

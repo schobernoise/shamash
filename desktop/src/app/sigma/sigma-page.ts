@@ -15,7 +15,7 @@ import { WorldState } from "../state/world";
 import { numberOf } from "./drawing";
 import { AtmosphereFigure } from "./figures/atmosphere";
 import { BiosphereFigure } from "./figures/biosphere";
-import { editNumber } from "./figures/frame";
+import { editNumbers } from "./figures/frame";
 import { MagnetosphereFigure } from "./figures/magnetosphere";
 import { TectonicsFigure } from "./figures/tectonics";
 import { FoundationFigure } from "./foundation-figure";
@@ -350,7 +350,7 @@ export class SigmaPage {
 
   protected setStarMass(mass: number): void {
     const star = this.object()?.entity;
-    if (star) editNumber(this.world, star, "mass", mass);
+    if (star) editNumbers(this.world, star, { mass });
   }
 
   protected text(id: string, field: string): string {

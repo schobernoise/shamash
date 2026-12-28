@@ -4,8 +4,8 @@ import type { EntityValue } from "@src/api/types";
 import { isPlainRecord } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { clamp, pt } from "../drawing";
-import { COLOURS, gasName } from "../figures/atmosphere";
+import { normalized, pt } from "../drawing";
+import { COLOURS, gasName, gasShare } from "../figures/atmosphere";
 import { FigureDrag, type Drag } from "../figures/frame";
 import type { Row } from "../rows";
 
@@ -29,7 +29,7 @@ const arc = (from: number, to: number) => {
       <svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="Atmosphere composition" shFigure #fig="figure" (dragged)="drag($event)">
         @for (s of segments(); track s.key) { <path [attr.d]="s.d" [style.fill]="s.fill" /> }
         @for (s of segments(); track s.key) {
-          @if (s.key !== NITROGEN) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, s.key)" /> }
+          @if (s.key !== NITROGEN) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="from = s; turn = 0; fig.grab($event, s.key, s.handle)" /> }
         }
       </svg>
       <ul>
@@ -69,7 +69,6 @@ export class AtmosphereRing {
       return {
         key,
         share,
-        from,
         name: gasName(key),
         fill: `var(--${COLOURS[key] ?? "ink-faint"})`,
         d: arc(from, from + share),
@@ -79,13 +78,16 @@ export class AtmosphereRing {
     });
   });
 
+  protected from = { share: 0, handleAngle: 0 };
+  protected turn = 0;
+
   protected drag({ handle, at }: Drag): void {
     const segment = this.segments().find((s) => s.key === handle);
     const nitrogen = this.segments().at(-1)!.share;
     if (!segment) return;
-    const angle = (Math.atan2(at[1] - C, at[0] - C) * 180) / Math.PI + 90;
-    const position = ((angle % 360) + 360) % 360 / 3.6;
-    const share = Math.round(clamp(position - segment.from, 0, segment.share + nitrogen) * 100) / 100;
-    this.world.edit(this.row().entityId, this.row().name, { ...Object.fromEntries(this.composition()), [handle]: share } as EntityValue);
+    const angle = (Math.atan2(at[1] - C, at[0] - C) * 180) / Math.PI;
+    this.turn += normalized(angle - this.from.handleAngle - this.turn);
+    const share = gasShare(Math.max(this.from.share + this.turn / 3.6, 0), segment.share + nitrogen);
+    this.world.edit(this.row().entityId, { [this.row().name]: { ...Object.fromEntries(this.composition()), [handle]: share } as EntityValue });
   }
 }

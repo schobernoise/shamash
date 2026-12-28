@@ -5,7 +5,7 @@ import { WatchState, ageLocked, newestSnapshot } from "../../state/watch";
 import { WorldState } from "../../state/world";
 import { Tip } from "../../shell/tooltip";
 import { arcPath, clamp, lerp, live, numberOf, share, spanOf, valueAt } from "../drawing";
-import { FigureDrag, editNumber, type Drag } from "../figures/frame";
+import { FigureDrag, dragNumbers, type Drag } from "../figures/frame";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const DISC = { cx: 62, cy: 78, r: 32 };
@@ -24,9 +24,9 @@ const MASS = { y: 136, left: 14, right: 110 };
           <path class="ln" [attr.d]="s.lumArc" />
           <path class="acc" [attr.d]="s.lumValue" />
           <path class="ln" [attr.d]="s.ageAxis" />
-          <g shPin [x]="AGE.x" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? ageLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age')" />
+          <g shPin [x]="AGE.x" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? ageLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age', [AGE.x, s.ageY])" />
           <path class="ln" [attr.d]="s.massAxis" />
-          <g shPin [x]="s.massX" [y]="MASS.y" [normal]="-90" (pointerdown)="fig.grab($event, 'mass')" />
+          <g shPin [x]="s.massX" [y]="MASS.y" [normal]="-90" (pointerdown)="fig.grab($event, 'mass', [s.massX, MASS.y])" />
         </svg>
         <ul>
           <li>mass<span class="sh-pill">{{ fmt(s.mass) }}<small>M☉</small></span></li>
@@ -93,8 +93,8 @@ export class StarGlyph {
   protected drag({ handle, at: [x, y] }: Drag): void {
     const e = this.entity();
     if (!e) return;
-    if (handle === "age") editNumber(this.world, e, "current_age", clamp(((AGE.bottom - y) / (AGE.bottom - AGE.top)) * this.ageHigh(), 0, this.ageHigh()));
+    if (handle === "age") dragNumbers(this.world, e, { current_age: clamp(((AGE.bottom - y) / (AGE.bottom - AGE.top)) * this.ageHigh(), 0, this.ageHigh()) });
     const span = spanOf(e, "mass");
-    if (handle === "mass" && span) editNumber(this.world, e, "mass", valueAt(clamp((x - MASS.left) / (MASS.right - MASS.left), 0, 1), span));
+    if (handle === "mass" && span) dragNumbers(this.world, e, { mass: valueAt(clamp((x - MASS.left) / (MASS.right - MASS.left), 0, 1), span) });
   }
 }

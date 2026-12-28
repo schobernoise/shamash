@@ -3,10 +3,10 @@ import { Crosshair } from "../sigma/handles";
 import { Info } from "../shell/info";
 import { Cards } from "../sigma/cards";
 import { Editable } from "../sigma/editable";
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, viewChild } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatValue, unitOf } from "@src/lib/format";
-import { FigureDrag, editNumber, type Drag } from "../sigma/figures/frame";
+import { FigureDrag, dragNumbers, held, type Drag } from "../sigma/figures/frame";
 import { live } from "../sigma/drawing";
 import { inputRows, numbersOf, outputRows } from "../sigma/rows";
 import { WorldState } from "../state/world";
@@ -145,7 +145,8 @@ export class GalaxyLens {
   });
   protected readonly radius = computed(() => first(this.liveStar(), "galactic_radius"));
   protected readonly azimuth = computed(() => first(this.liveStar(), "galactic_azimuth"));
-  protected readonly extent = computed(() => {
+  private readonly fig = viewChild(FigureDrag);
+  protected readonly extent = held(this.fig, () => {
     const reach = Math.max(DISC_SCALE_LENGTHS * this.drawnScale(), 1.1 * (this.radius() ?? 0));
     return Math.ceil(reach / RING_KPC) * RING_KPC;
   });
@@ -221,7 +222,7 @@ export class GalaxyLens {
 
   protected setArms(arms: number): void {
     const galaxy = this.galaxy();
-    if (galaxy) this.world.edit(galaxy.id, "spiral_arms", arms);
+    if (galaxy) this.world.edit(galaxy.id, { spiral_arms: arms });
   }
 
   protected drag({ at: [x, y] }: Drag): void {
@@ -229,8 +230,7 @@ export class GalaxyLens {
     if (!star) return;
     const radius = Math.min(MAX_RADIUS_KPC, Math.hypot(x - CX, y - CY) / this.px());
     const azimuth = (((Math.atan2(CY - y, x - CX) * 180) / Math.PI) % 360 + 360) % 360;
-    editNumber(this.world, star, "galactic_radius", radius);
-    editNumber(this.world, star, "galactic_azimuth", azimuth);
+    dragNumbers(this.world, star, { galactic_radius: radius, galactic_azimuth: azimuth });
   }
 
   protected run(action: Promise<void>): void {

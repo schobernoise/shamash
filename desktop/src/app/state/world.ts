@@ -1,4 +1,4 @@
-import { Injectable, computed, linkedSignal, resource, signal } from "@angular/core";
+import { Injectable, computed, effect, linkedSignal, resource, signal } from "@angular/core";
 import {
   addLocalGroup,
   ApiError,
@@ -13,9 +13,8 @@ import {
 import type { Entity, EntityValue, Envelope } from "@src/api/types";
 import { fieldsOf } from "@src/api/generated/entities";
 
-const DEBOUNCE_MS = 120;
-// Edits to the same field closer together than this are one history step
-// (a slider drag, typing a number).
+// Edits of the same fields closer together than this are one history step
+// (typing a number); a press of the pointer is one step however long it lasts.
 const MERGE_MS = 1000;
 
 // One parameter change, for the History popover and ctrl+z (round 0.3).
@@ -24,10 +23,11 @@ export interface Change {
   id: number;
   at: Date;
   entityId: string;
-  key: string;
-  before: EntityValue | undefined;
-  after: EntityValue;
+  before: Fields;
+  after: Fields;
 }
+
+export type Fields = Record<string, EntityValue | undefined>;
 
 export function toDraft(envelope: Envelope): Envelope {
   const entities = envelope.world.entities.map((entity) => {
@@ -55,13 +55,19 @@ export class WorldState {
   private nextChange = 1;
 
   private readonly settled = signal<Envelope | null>(null);
-  private timer?: ReturnType<typeof setTimeout>;
+  private press: { change: number | null } | null = null;
 
   private readonly compute = resource({
     params: () => this.settled() ?? undefined,
     loader: ({ params }) => computeWorld(params, true, true),
   });
   private readonly seedWorld = resource({ loader: () => fetchDefaultWorld(false) });
+
+  constructor() {
+    effect(() => {
+      if (!this.compute.isLoading()) this.settled.set(this.draft());
+    });
+  }
 
   readonly snapshot = linkedSignal<Envelope | undefined, Envelope | undefined>({
     source: () => (this.compute.hasValue() ? this.compute.value() : undefined),
@@ -113,19 +119,36 @@ export class WorldState {
     return computeWorldAsYaml(draft);
   }
 
-  edit(entityId: string, key: string, value: EntityValue): void {
-    const before = this.draftEntity(entityId)?.[key];
-    const now = new Date();
+  pressed(): void {
+    this.press = { change: null };
+  }
+
+  released(): void {
+    this.press = null;
+  }
+
+  edit(entityId: string, after: Fields): void {
+    const entity = this.draftEntity(entityId);
+    const before = Object.fromEntries(Object.keys(after).map((key) => [key, entity?.[key]]));
+    const at = new Date();
     this.history.update((list) => {
       const last = list.at(-1);
-      if (last && last.entityId === entityId && last.key === key && now.getTime() - last.at.getTime() < MERGE_MS) {
-        const merged = { ...last, at: now, after: value };
-        return same(merged.before, value) ? list.slice(0, -1) : [...list.slice(0, -1), merged];
+      if (last && this.continues(last, entityId, after, at)) {
+        const merged = { ...last, at, after };
+        return same(merged.before, after) ? list.slice(0, -1) : [...list.slice(0, -1), merged];
       }
-      return same(before, value) ? list : [...list, { id: this.nextChange++, at: now, entityId, key, before, after: value }];
+      if (same(before, after)) return list;
+      const change = { id: this.nextChange++, at, entityId, before, after };
+      if (this.press) this.press.change = change.id;
+      return [...list, change];
     });
     this.undone.set([]);
-    this.apply(entityId, key, value);
+    this.apply(entityId, after);
+  }
+
+  private continues(last: Change, entityId: string, fields: Fields, at: Date): boolean {
+    if (last.entityId !== entityId || !same(Object.keys(last.after), Object.keys(fields))) return false;
+    return this.press ? last.id === this.press.change : at.getTime() - last.at.getTime() < MERGE_MS;
   }
 
   /** Undo the newest change. */
@@ -140,7 +163,7 @@ export class WorldState {
     if (!next) return;
     this.undone.update((list) => list.slice(0, -1));
     this.history.update((list) => [...list, next]);
-    this.apply(next.entityId, next.key, next.after);
+    this.apply(next.entityId, next.after);
   }
 
   /** Back to just before change `id`: it and every later change are undone. */
@@ -151,18 +174,16 @@ export class WorldState {
     const undoing = list.slice(from).reverse();
     this.history.set(list.slice(0, from));
     this.undone.update((stack) => [...stack, ...undoing]);
-    for (const change of undoing) this.apply(change.entityId, change.key, change.before);
+    for (const change of undoing) this.apply(change.entityId, change.before);
   }
 
-  private apply(entityId: string, key: string, value: EntityValue | undefined): void {
+  private apply(entityId: string, fields: Fields): void {
     this.draft.update((draft) => draft && {
       world: {
         ...draft.world,
-        entities: draft.world.entities.map((e) => (e.id === entityId ? withField(e, key, value) : e)),
+        entities: draft.world.entities.map((e) => (e.id === entityId ? withFields(e, fields) : e)),
       },
     });
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.settled.set(this.draft()), DEBOUNCE_MS);
   }
 
   async create(params: CreateEntityParams): Promise<void> {
@@ -196,7 +217,6 @@ export class WorldState {
   }
 
   private replace(envelope: Envelope): void {
-    clearTimeout(this.timer);
     this.failure.set(null);
     this.draft.set(toDraft(envelope));
     this.settled.set(this.draft());
@@ -220,12 +240,11 @@ export class WorldState {
   }
 }
 
-function withField(entity: Entity, key: string, value: EntityValue | undefined): Entity {
-  if (value !== undefined) return { ...entity, [key]: value };
-  const { [key]: _, ...rest } = entity;
-  return rest as Entity;
+function withFields(entity: Entity, fields: Fields): Entity {
+  const kept = Object.entries({ ...entity, ...fields }).filter(([, value]) => value !== undefined);
+  return Object.fromEntries(kept) as Entity;
 }
 
-function same(a: EntityValue | undefined, b: EntityValue | undefined): boolean {
+function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }

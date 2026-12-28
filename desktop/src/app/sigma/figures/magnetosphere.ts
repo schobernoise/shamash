@@ -3,8 +3,8 @@ import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { clamp, live, numberOf, pt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
+import { fromNorth, live, numberOf, pt } from "../drawing";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, type Drag } from "./frame";
 
 const CX = 400;
 const CY = 320;
@@ -49,7 +49,7 @@ function rangeOf(entity: Entity, name: string): number[] {
       </g>
       @for (mark of f.ovals; track $index) { <path [attr.d]="mark" class="acc" stroke-width="3" /> }
       <path class="ln dash" [attr.d]="f.axis" />
-      <g shCrosshair [x]="f.axisTop[0]" [y]="f.axisTop[1]" (pointerdown)="fig.grab($event, 'offset')" />
+      <g shCrosshair [x]="f.axisTop[0]" [y]="f.axisTop[1]" (pointerdown)="fig.grab($event, 'offset', f.axisTop)" />
       <text class="big" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 6">{{ fmt(f.offset) }}°</text>
       <text class="note" [attr.x]="f.axisTop[0] + 14" [attr.y]="f.axisTop[1] - 26"><tspan class="name">magnetic pole offset</tspan></text>
       @if (f.standoff !== null) {
@@ -161,7 +161,7 @@ export class MagnetosphereFigure {
   });
 
   protected drag({ at: [x, y] }: Drag): void {
-    editNumber(this.world, this.entity(), "magnetic_pole_offset", clamp((Math.atan2(x - CX, CY - y) * 180) / Math.PI, 0, 90));
+    dragNumbers(this.world, this.entity(), { magnetic_pole_offset: fromNorth(x - CX, CY - y) });
   }
 }
 

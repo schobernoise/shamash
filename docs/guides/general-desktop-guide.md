@@ -3,7 +3,7 @@ tags:
 title: general-desktop-guide
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-28T19:20:00
 ai-written: true
 ---
 
@@ -35,7 +35,8 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 
 - A body is picked in the top bar; hovering it unfolds its objects (magnetosphere, atmosphere, tectonics, biosphere).
 - The column on the left switches between the body's objects and its lenses, and **+** adds the objects that are missing.
-- Each object has a drawing and a panel. The cards on the left are inputs, the cards on the right are derived from them, and both update while typing.
+- Each object has a drawing and a panel. The cards on the left are inputs, the cards on the right are derived from them, and both update while you type or drag.
+- The pins in a drawing are inputs too: drag one and the pin moves as far as the pointer does. Hold **shift** for movement ten times finer. The knobs in φ turn the same way.
 - Values are changed with a slider, a handle in the drawing, or ‹ ›; a precise value can still be typed.
 - The name and description are edited in the panel's header. **Remove** deletes the object and, after confirmation, everything that depends on it.
 - The **+** at the end of the bodies adds a planet, a moon or, once the star has a gas giant (at least 10 Earth masses), its asteroid belt.
@@ -94,7 +95,7 @@ objects:
 
 - **Layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
 - **unsaved**: the world in the window differs from `world.yml`.
-- **History** (the clock button before the Log) lists the parameter changes of this session, newest first, with old and new values. A click on a change returns the world to before it. **ctrl+z** and **ctrl+shift+z** undo and redo, also as Undo and Redo in the logo menu. Maps are not part of the history.
+- **History** (the clock button before the Log) lists the parameter changes of this session, newest first, with old and new values. One drag is one change, also when it sets two values. A click on a change returns the world to before it. **ctrl+z** and **ctrl+shift+z** undo and redo, also as Undo and Redo in the logo menu. Maps are not part of the history.
 - **Log** (the button beside the docs) lists every notification and everything a build reports, in time order. Lines with `!` are warnings and red lines are errors; **All**, **Warnings** and **Errors** filter them.
 - Failures also show at the bottom right for 7 seconds, other news for 4. After a build, a green or red dot on the Log button shows how it ended until the Log is opened.
 

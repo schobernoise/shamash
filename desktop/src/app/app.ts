@@ -43,12 +43,13 @@ import { WorldState } from "./state/world";
     @if (viewport.compact()) { <sh-foot /> }
     }
     <sh-notices />
-    <div class="status sh-micro">{{ status() }}</div>
+    @if (status(); as text) { <div class="status sh-micro">{{ text }}</div> }
   `,
   styles: `
-    .status { position: fixed; right: 16px; bottom: calc(var(--foot-row) + 8px); z-index: 5; pointer-events: none; max-width: 60vw; text-align: right; }
+    .status { position: fixed; right: 16px; bottom: calc(var(--foot-row) + 8px); z-index: 5; pointer-events: none; max-width: 60vw; text-align: right; animation: status-in 1ms 300ms both; }
+    @keyframes status-in { from { visibility: hidden; } }
   `,
-  host: { "(document:keydown)": "onKey($event)" },
+  host: { "(document:keydown)": "onKey($event)", "(document:pointerup)": "$event.isPrimary && world.released()", "(document:pointercancel)": "$event.isPrimary && world.released()" },
 })
 export class App {
   protected readonly world = inject(WorldState);
@@ -63,6 +64,7 @@ export class App {
   });
 
   constructor() {
+    document.addEventListener("pointerdown", (event) => event.isPrimary && event.button === 0 && this.world.pressed(), { capture: true });
     applyTheme(themeChoice());
     applyShadows(shadowsOn());
     effect(() => {
@@ -72,6 +74,7 @@ export class App {
     followSystemTheme();
     let lastError = "";
     effect(() => {
+      if (this.world.computing()) return;
       const message = this.world.error()?.message ?? "";
       if (message && message !== lastError) untracked(() => this.log.fail(message));
       lastError = message;

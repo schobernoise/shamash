@@ -4,7 +4,8 @@ import { isPlainRecord } from "@src/api/types";
 import { formatNumber, unitOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { live, numberOf, share, spanOf, valueAt } from "../drawing";
-import { editNumber } from "../figures/frame";
+import { gasShare } from "../figures/atmosphere";
+import { dragNumbers } from "../figures/frame";
 
 const STEPS = 1000;
 const GASES: { key: string; label: string; low: number; high: number }[] = [
@@ -73,7 +74,7 @@ export class AtmosphereSliders {
     const e = this.entity();
     const span = e ? spanOf(e, "atmospheric_pressure") : null;
     if (!e || !span) return;
-    editNumber(this.world, e, "atmospheric_pressure", Number(valueAt(Number((target as HTMLInputElement).value) / STEPS, span).toPrecision(4)));
+    dragNumbers(this.world, e, { atmospheric_pressure: valueAt(Number((target as HTMLInputElement).value) / STEPS, span) });
   }
 
   protected setGas(key: string, target: EventTarget | null): void {
@@ -81,7 +82,7 @@ export class AtmosphereSliders {
     const composition = this.composition();
     const others = Object.entries(composition).reduce((sum, [k, v]) => (k === key ? sum : sum + v), 0);
     const wanted = gas.low * (gas.high / gas.low) ** (Number((target as HTMLInputElement).value) / STEPS);
-    const value = Number(Math.min(wanted, 100 - others).toPrecision(3));
-    this.world.edit(this.atmosphereId(), "atm_composition", { ...composition, [key]: value } as EntityValue);
+    const value = gasShare(wanted, 100 - others);
+    this.world.edit(this.atmosphereId(), { atm_composition: { ...composition, [key]: value } as EntityValue });
   }
 }

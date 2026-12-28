@@ -20,11 +20,11 @@ const DEFAULT_HEIGHT_PC = 1000;
     <div class="place">
       <svg viewBox="0 0 200 184" width="170" height="156" role="img" aria-label="Place in the galaxy" shFigure #fig="figure" (dragged)="drag($event)">
         <path class="axis" [attr.d]="'M' + CX + ' ' + (CY - LIFT - 14) + 'V' + (CY + LIFT + 14)" />
-        <ellipse class="disc grab" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX" [attr.ry]="RY" (pointerdown)="fig.grab($event, 'disc'); drag({ handle: 'disc', at: fig.at($event) })" />
+        <ellipse class="disc grab" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX" [attr.ry]="RY" (pointerdown)="fig.grab($event, 'disc', fig.pointerAt($event)); drag({ handle: 'disc', at: fig.pointerAt($event) })" />
         <ellipse class="ring" [attr.cx]="CX" [attr.cy]="CY" [attr.rx]="RX * p.share" [attr.ry]="RY * p.share" />
         <path class="stem" [class.below]="p.head[1] > p.foot[1]" [attr.d]="'M' + p.foot.join(' ') + 'L' + p.head.join(' ')" />
-        <circle class="foot grab" [attr.cx]="p.foot[0]" [attr.cy]="p.foot[1]" r="6" (pointerdown)="fig.grab($event, 'disc')" />
-        <circle class="head grab" [attr.cx]="p.head[0]" [attr.cy]="p.head[1]" r="6" (pointerdown)="fig.grab($event, 'height')" />
+        <circle class="foot grab" [attr.cx]="p.foot[0]" [attr.cy]="p.foot[1]" r="6" (pointerdown)="fig.grab($event, 'disc', p.foot)" />
+        <circle class="head grab" [attr.cx]="p.head[0]" [attr.cy]="p.head[1]" r="6" (pointerdown)="fig.grab($event, 'height', p.head)" />
       </svg>
       <dl>
         @for (r of rows(); track r.name) {
@@ -80,15 +80,14 @@ export class GalaxyPlace {
   drag({ handle, at: [x, y] }: Drag): void {
     if (handle === "disc") {
       const [dx, dy] = [(x - CX) / RX, (CY - y) / RY];
-      this.set("radius", clamp(Math.hypot(dx, dy), 0, 1) * this.maxRadius());
-      this.set("azimuth", ((((Math.atan2(dy, dx) * 180) / Math.PI) % 360) + 360) % 360);
+      this.set({ radius: clamp(Math.hypot(dx, dy), 0, 1) * this.maxRadius(), azimuth: ((((Math.atan2(dy, dx) * 180) / Math.PI) % 360) + 360) % 360 });
     } else {
-      this.set("height", clamp((this.place().foot[1] - y) / LIFT, -1, 1) * this.maxHeight());
+      this.set({ height: clamp((this.place().foot[1] - y) / LIFT, -1, 1) * this.maxHeight() });
     }
   }
 
-  private set(name: string, value: number): void {
-    const row = this.row(name);
-    if (row) this.world.edit(row.entityId, row.name, { value: Number(value.toPrecision(4)), unit: row.unit });
+  private set(values: Record<string, number>): void {
+    const rows = Object.entries(values).map(([name, value]) => ({ ...this.row(name)!, set: value }));
+    this.world.edit(rows[0].entityId, Object.fromEntries(rows.map((r) => [r.name, { value: Number(r.set.toPrecision(4)), unit: r.unit }])));
   }
 }

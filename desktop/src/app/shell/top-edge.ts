@@ -193,7 +193,7 @@ const COPIED_MS = 1500;
             @for (change of changes(); track change.id) {
               <button class="row change" role="menuitem" shTip="Undo back to before this change" (click)="world.revert(change.id)">
                 <span class="at">{{ change.at.toTimeString().slice(0, 5) }}</span>
-                <span><span class="what">{{ change.body }} · {{ change.field }}</span><span class="values">{{ change.before }} → {{ change.after }}</span></span>
+                <span>@for (field of change.fields; track field.name) {<span class="line"><span class="what">{{ change.body }} · {{ field.name }}</span><span class="values">{{ field.before }} → {{ field.after }}</span></span>}</span>
               </button>
             } @empty {
               <p class="none">No changes yet</p>
@@ -333,6 +333,8 @@ const COPIED_MS = 1500;
     .history-pop { max-height: 60vh; overflow-y: auto; }
     .history-pop .change { all: unset; display: grid; grid-template-columns: 6ch 1fr; gap: 8px; width: 100%; padding: 4px 0; border-bottom: 1px solid var(--hair); cursor: pointer; box-sizing: border-box; }
     .history-pop .change:hover .what, .history-pop .change:focus-visible .what { color: var(--accent-ink); }
+    .history-pop .change span { display: inline; }
+    .history-pop .change .line { display: block; }
     .history-pop .values { margin-left: 8px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
     .history-pop .none { margin: 2px 0; color: var(--ink-dim); }
     .log-spin { position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent); pointer-events: none; animation: log-turn 1s linear infinite; }
@@ -402,9 +404,7 @@ export class TopEdge {
         id: change.id,
         at: change.at,
         body: typeof name === "string" && name ? name : change.entityId,
-        field: labelOf(change.key),
-        before: withUnit(change.before),
-        after: withUnit(change.after),
+        fields: Object.keys(change.after).map((key) => ({ name: labelOf(key), before: withUnit(change.before[key]), after: withUnit(change.after[key]) })),
       };
     }).reverse(),
   );
@@ -638,7 +638,7 @@ export class TopEdge {
     const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
     if (!star) return;
     if (text.trim() === "" || !Number.isFinite(value)) return this.world.failure.set(new Error(`age: "${text}" is not a number`));
-    this.world.edit(star.id, "current_age", { value, unit: "Gyr" });
+    this.world.edit(star.id, { current_age: { value, unit: "Gyr" } });
   }
 
   protected toggle(menu: "main" | "chooser" | "bodies" | "lenses" | "log" | "history" | "epoch" | "snapshot"): void {

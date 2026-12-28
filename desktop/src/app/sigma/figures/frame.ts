@@ -1,7 +1,8 @@
-import { Component, DestroyRef, Directive, ElementRef, afterEveryRender, inject, output } from "@angular/core";
+import { Component, DestroyRef, Directive, ElementRef, type Signal, afterEveryRender, inject, linkedSignal, output, signal } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import type { WorldState } from "../../state/world";
+import { FINE } from "../drawing";
 
 export interface Drag {
   handle: string;
@@ -11,35 +12,48 @@ export interface Drag {
 @Directive({
   selector: "svg[shFigure]",
   exportAs: "figure",
-  host: { "(pointermove)": "move($event)", "(pointerup)": "release()", "(pointercancel)": "release()" },
+  host: { "(pointermove)": "move($event)", "(pointerup)": "release()", "(pointercancel)": "release()", "(lostpointercapture)": "release()" },
 })
 export class FigureDrag {
   readonly dragged = output<Drag>();
+  readonly active = signal<string | null>(null);
   private readonly svg = inject<ElementRef<SVGSVGElement>>(ElementRef);
-  private active: string | null = null;
+  private at: [number, number] = [0, 0];
+  private pointer: [number, number] = [0, 0];
 
   constructor() {
     this.svg.nativeElement.addEventListener("touchstart", (event) => (event.target as Element).closest(".handle, .grab") && event.preventDefault(), { passive: false });
   }
 
-  grab(event: PointerEvent, handle: string): void {
-    this.active = handle;
+  grab(event: PointerEvent, handle: string, at: number[]): void {
+    this.active.set(handle);
+    this.at = [at[0], at[1]];
+    this.pointer = [event.clientX, event.clientY];
     this.svg.nativeElement.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
-  at(event: PointerEvent): [number, number] {
+  pointerAt(event: PointerEvent): [number, number] {
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.nativeElement.getScreenCTM()!.inverse());
     return [p.x, p.y];
   }
 
   protected move(event: PointerEvent): void {
-    if (this.active) this.dragged.emit({ handle: this.active, at: this.at(event) });
+    const handle = this.active();
+    if (!handle) return;
+    const scale = (event.shiftKey ? FINE : 1) / this.svg.nativeElement.getScreenCTM()!.a;
+    this.at = [this.at[0] + (event.clientX - this.pointer[0]) * scale, this.at[1] + (event.clientY - this.pointer[1]) * scale];
+    this.pointer = [event.clientX, event.clientY];
+    this.dragged.emit({ handle, at: this.at });
   }
 
   protected release(): void {
-    this.active = null;
+    this.active.set(null);
   }
+}
+
+export function held<T>(figure: Signal<FigureDrag | undefined>, source: () => T): Signal<T> {
+  return linkedSignal<T, T>({ source, computation: (next, previous) => (previous && figure()?.active() ? previous.value : next) });
 }
 
 const FIT_MARGIN = 12;
@@ -47,6 +61,7 @@ const FIT_MARGIN = 12;
 @Directive({ selector: "svg[shFit]" })
 export class FigureFit {
   private readonly svg = inject<ElementRef<SVGSVGElement>>(ElementRef).nativeElement;
+  private readonly drag = inject(FigureDrag, { self: true, optional: true });
   private base: { x: number; y: number; right: number; bottom: number } | null = null;
 
   constructor() {
@@ -66,6 +81,7 @@ export class FigureFit {
   }
 
   private fit(): void {
+    if (this.drag?.active()) return;
     const { x: bx, y: by, width: bw, height: bh } = this.svg.viewBox.baseVal;
     if (!this.base) {
       this.base = { x: bx, y: by, right: bx + bw, bottom: by + bh };
@@ -119,7 +135,14 @@ export class FigureDefs {}
 
 export const FIGURE_HOST = ":host { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }";
 
-export function editNumber(world: WorldState, entity: Entity, name: string, value: number): void {
-  const current = entity[name];
-  world.edit(entity.id, name, isQuantity(current) ? { value, unit: current.unit } : value);
+export function editNumbers(world: WorldState, entity: Entity, values: Record<string, number>): void {
+  const withUnits = Object.entries(values).map(([name, value]) => {
+    const current = entity[name];
+    return [name, isQuantity(current) ? { value, unit: current.unit } : value];
+  });
+  world.edit(entity.id, Object.fromEntries(withUnits));
+}
+
+export function dragNumbers(world: WorldState, entity: Entity, values: Record<string, number>): void {
+  editNumbers(world, entity, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Number(value.toPrecision(4))])));
 }

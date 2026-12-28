@@ -10,6 +10,7 @@ export interface Tick {
 }
 
 const DEG = Math.PI / 180;
+export const FINE = 0.1;
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -18,7 +19,7 @@ export function pt(cx: number, cy: number, r: number, a: number): [number, numbe
   return [cx + r * Math.cos(a * DEG), cy + r * Math.sin(a * DEG)];
 }
 
-const normalized = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
+export const normalized = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
 
 export const flips = (angle: number) => Math.abs(normalized(angle)) > 90;
 
@@ -91,4 +92,9 @@ export function spanOf(entity: Entity, name: string): SpanSpec | null {
 export function live(world: WorldState, entity: Entity): Entity {
   const draft = world.draftEntity(entity.id);
   return draft ? { ...entity, ...draft } : entity;
+}
+
+export function fromNorth(right: number, up: number): number {
+  const angle = (Math.atan2(right, up) * 180) / Math.PI;
+  return angle < -90 ? 180 : Math.max(angle, 0);
 }

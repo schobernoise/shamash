@@ -4,14 +4,15 @@ import type { Entity, EntityValue } from "@src/api/types";
 import { isPlainRecord, isQuantity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { clamp, live, numberOf, pt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
+import { clamp, live, normalized, numberOf, pt } from "../drawing";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, type Drag } from "./frame";
 
 const CX = 320;
 const CY = 330;
 const R0 = 120;
 const KPA_PER_ATM = 101.325;
 const TINY_LABEL_GAP = 48;
+const SMALLEST_SWEEP = 0.5;
 const TINY_LABEL_STEP_Y = 24;
 const PX_PER_KM = 0.9;
 const SCALE_BAR_MIN = 60;
@@ -27,6 +28,8 @@ const LAYERS: [string, number][] = [
 const NITROGEN = "n_2";
 
 const fmt = (value: number | null, digits = 3) => (value === null ? "—" : formatNumber(value, digits));
+export const gasShare = (wanted: number, limit: number) => Math.min(Number(wanted.toPrecision(3)), Number(limit.toFixed(6)));
+
 export const gasName = (key: string) => {
   if (key === "water_vapor") return "H₂O";
   if (ELEMENTS.has(key)) return key[0].toUpperCase() + key.slice(1);
@@ -65,7 +68,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         <text class="note" [attr.x]="s.label[0]" [attr.y]="s.label[1]" [attr.text-anchor]="s.anchor"><tspan class="name">{{ s.name }}</tspan> {{ fmt(s.share, 3) }} %</text>
       }
       @for (s of f.segments; track s.name) {
-        @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="fig.grab($event, 'gas:' + s.key)" /> }
+        @if (s.editable) { <g shPin [x]="s.handle[0]" [y]="s.handle[1]" [normal]="s.handleAngle" (pointerdown)="from = s; turn = 0; fig.grab($event, 'gas:' + s.key, s.handle)" /> }
       }
       <g class="day">
         <text class="big" [attr.x]="CX" [attr.y]="CY - 4" text-anchor="middle" style="font-size: calc(30px * var(--k, 1)); font-weight: 300">{{ fmt(f.pressure) }}</text>
@@ -73,7 +76,7 @@ function valuesOf(entity: Entity, name: string): number[] {
         @if (f.temperature) { <text [attr.x]="CX" [attr.y]="CY + 36" text-anchor="middle">{{ f.temperature }}</text> }
       </g>
       @if (f.pressure !== null) {
-        <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure')" />
+        <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="135" (pointerdown)="fig.grab($event, 'pressure', f.handle)" />
         <text class="note" [attr.x]="f.handle[0] - 14" [attr.y]="f.handle[1] + 26" text-anchor="end"><tspan class="name">pressure</tspan></text>
       }
       @if (f.scale; as bar) {
@@ -155,6 +158,9 @@ export class AtmosphereFigure {
     };
   });
 
+  protected from = { share: 0, sweep: 1, handleAngle: 0 };
+  protected turn = 0;
+
   protected drag({ handle, at: [x, y] }: Drag): void {
     if (handle.startsWith("gas:")) {
       this.dragGas(handle.slice(4), (Math.atan2(y - CY, x - CX) * 180) / Math.PI);
@@ -162,7 +168,7 @@ export class AtmosphereFigure {
     }
     const t = clamp(Math.hypot(x - CX, y - CY) - R0 - 4, 6, 110);
     const kpa = clamp(10 * (10 ** ((t - 18) / 26) - 1), 0.1, 10000);
-    editNumber(this.world, this.entity(), "atmospheric_pressure", this.figure().unit === "atm" ? kpa / KPA_PER_ATM : kpa);
+    dragNumbers(this.world, this.entity(), { atmospheric_pressure: this.figure().unit === "atm" ? kpa / KPA_PER_ATM : kpa });
   }
 
   private dragGas(key: string, pointer: number): void {
@@ -170,9 +176,10 @@ export class AtmosphereFigure {
     const segment = f.segments.find((s) => s.key === key);
     const composition = live(this.world, this.entity())["atm_composition"];
     if (!segment || !isPlainRecord(composition)) return;
-    const sweep = ((((pointer - segment.start) % 360) + 360) % 360) || 0.5;
-    const share = clamp(segment.share * (sweep / segment.sweep), 0, segment.share + f.nitrogen);
-    this.world.edit(this.entity().id, "atm_composition", { ...composition, [key]: Math.round(share * 100) / 100 } as EntityValue);
+    this.turn += normalized(pointer - this.from.handleAngle - this.turn);
+    const sweep = Math.max(this.from.sweep + this.turn, SMALLEST_SWEEP);
+    const share = gasShare(this.from.share * (sweep / this.from.sweep), segment.share + f.nitrogen);
+    this.world.edit(this.entity().id, { atm_composition: { ...composition, [key]: share } as EntityValue });
   }
 }
 

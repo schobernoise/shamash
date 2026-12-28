@@ -132,7 +132,7 @@ export class ProjectState {
     for (const galaxy of (this.world.draft()?.world.entities ?? []).filter((entity) => entity.type === "Galaxy" && entity.id !== "milky_way")) await this.world.remove(galaxy.id);
     this.world.draft.update((draft) => draft && { ...draft, world: { ...draft.world, name: this.info()?.name ?? draft.world.name } });
     const ids: Record<keyof WorldNames, string> = { galaxy: "milky_way", star: "sol", planet: "earth", moon: "earth_moon_1" };
-    for (const role of Object.keys(ids) as (keyof WorldNames)[]) this.world.edit(ids[role], "name", names[role]);
+    for (const role of Object.keys(ids) as (keyof WorldNames)[]) this.world.edit(ids[role], { name: names[role] });
     await this.save();
     await this.router.navigate(["/sigma", ids.star, "foundation"]);
   }

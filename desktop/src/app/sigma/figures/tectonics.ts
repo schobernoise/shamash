@@ -4,7 +4,7 @@ import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { arcPath, clamp, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
-import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./frame";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, type Drag } from "./frame";
 
 const CX = 320;
 const BASE = 470;
@@ -40,11 +40,11 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         }
       </g>
       <path [attr.d]="f.continents" stroke="var(--m-tectonics)" stroke-width="9" fill="none" stroke-linecap="butt" />
-      <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="f.handleAngle" (pointerdown)="fig.grab($event, 'continents')" />
+      <g shPin [x]="f.handle[0]" [y]="f.handle[1]" [normal]="f.handleAngle" (pointerdown)="fig.grab($event, 'continents', f.handle)" />
       @for (w of f.wedges; track w.field) {
         <path [attr.d]="w.d" class="wedge" />
         <text class="wedge-label" [attr.transform]="w.label" [attr.text-anchor]="w.anchor">{{ w.name }}</text>
-        <g shPin [x]="w.tip[0]" [y]="w.tip[1]" [normal]="w.angle + 90" (pointerdown)="fig.grab($event, w.field)" />
+        <g shPin [x]="w.tip[0]" [y]="w.tip[1]" [normal]="w.angle + 90" (pointerdown)="fig.grab($event, w.field, w.tip)" />
       }
       <path id="continents-label-path" [attr.d]="f.labelPath" fill="none" />
       <text class="note halo" text-anchor="middle"><textPath href="#continents-label-path" [attr.startOffset]="f.labelOffset + '%'"><tspan class="name">continents</tspan> {{ fmt(f.fraction * 100, 3) }} % of the surface</textPath></text>
@@ -140,11 +140,10 @@ export class TectonicsFigure {
     if (wedge) {
       const span = spanOf(this.entity(), handle);
       const wedgeR = this.figure().wedgeR;
-      if (span) editNumber(this.world, this.entity(), handle, Number(valueAt(clamp(Math.hypot(x - CX, y - BASE) / wedgeR, 0, 1), span).toPrecision(4)));
+      if (span) dragNumbers(this.world, this.entity(), { [handle]: valueAt(clamp(Math.hypot(x - CX, y - BASE) / wedgeR, 0, 1), span) });
       return;
     }
-    const angle = (Math.atan2(y - BASE, x - CX) * 180) / Math.PI;
-    const turned = angle < 0 ? angle + 360 : angle;
-    editNumber(this.world, this.entity(), "continental_fraction", Number(clamp((turned - 180) / 180, 0, 1).toFixed(3)));
+    const fromTop = (Math.atan2(x - CX, BASE - y) * 180) / Math.PI;
+    dragNumbers(this.world, this.entity(), { continental_fraction: clamp((fromTop + 90) / 180, 0, 1) });
   }
 }

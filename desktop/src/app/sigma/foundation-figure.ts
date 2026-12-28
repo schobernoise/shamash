@@ -1,15 +1,15 @@
 import { Pin } from "./handles";
 import { Tip } from "../shell/tooltip";
 import { WatchState, ageLocked, newestSnapshot } from "../state/watch";
-import { Component, computed, inject, input, output } from "@angular/core";
+import { Component, computed, inject, input, output, viewChild } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { atmosphereOf, skyOf } from "@src/lib/colors";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../state/world";
 import { nameOf } from "./model";
-import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, editNumber, type Drag } from "./figures/frame";
-import { along, arcPath, arcTicks, clamp, flips, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
+import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, held, type Drag } from "./figures/frame";
+import { along, arcPath, arcTicks, clamp, flips, fromNorth, lerp, lineTicks, live, numberOf, pt, sector, share, spanOf, upright, valueAt } from "./drawing";
 
 const SOLAR_LUMINOSITY_W = 3.828e26;
 const MOON_IN_EARTH_RADII = 0.2727;
@@ -75,18 +75,18 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
         <path stroke="var(--ok)" stroke-width="4" [attr.d]="s.stable" />
         <text [attr.x]="S.cx + 18" [attr.y]="s.stableLabelY">stable</text>
         <text class="note" [attr.x]="S.cx" [attr.y]="s.ageTop - 12" text-anchor="middle"><tspan class="name">age</tspan></text>
-        <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? ageLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age')" />
+        <g shPin [x]="S.cx" [y]="s.ageY" [normal]="180" [class.locked]="!!s.newest" [shTip]="s.newest ? ageLocked(s.newest) : ''" (pointerdown)="s.newest || fig.grab($event, 'age', [S.cx, s.ageY])" />
         <text class="big" [attr.x]="S.cx - 26" [attr.y]="s.ageY + 5" text-anchor="end">{{ fmt(s.age) }} Ga</text>
         <path class="ln" [attr.d]="massLine(s.massLine)" />
         @for (tick of s.massTicks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
         <text class="note" [attr.transform]="'translate(' + (s.massLine[0] - 6) + ' ' + (s.massLine[1] - 26) + ') rotate(-47)'"><tspan class="name">mass</tspan></text>
-        <g shPin [x]="s.massAt[0]" [y]="s.massAt[1]" [normal]="starMassNormal(s.massLine)" (pointerdown)="fig.grab($event, 'mass')" />
+        <g shPin [x]="s.massAt[0]" [y]="s.massAt[1]" [normal]="starMassNormal(s.massLine)" (pointerdown)="fig.grab($event, 'mass', s.massAt)" />
         <text class="big" [attr.x]="s.massAt[0] + 16" [attr.y]="s.massAt[1] + 20">{{ fmt(s.mass) }} M☉</text>
         @if (s.wind !== null) {
           <path class="acc" [attr.d]="s.windArcs[0]" />
           <path class="acc" [attr.d]="s.windArcs[1]" />
           <text class="note" [attr.transform]="s.windLabel"><tspan class="name">wind</tspan> {{ fmt(s.wind) }} km/s</text>
-          @if (s.windPin; as pin) { <g shPin [x]="pin[0]" [y]="pin[1]" [normal]="WIND_ANGLE" (pointerdown)="fig.grab($event, 'wind')" /> }
+          @if (s.windPin; as pin) { <g shPin [x]="pin[0]" [y]="pin[1]" [normal]="WIND_ANGLE" (pointerdown)="fig.grab($event, 'wind', pin)" /> }
         }
         @for (end of s.ends; track $index) { <text class="end" [attr.x]="end.x" [attr.y]="end.y" [attr.text-anchor]="end.anchor">{{ end.text }}</text> }
         <text class="note" x="26" y="60">{{ s.starClass }}</text>
@@ -120,20 +120,20 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           <path class="ln" [attr.d]="axis.line" />
           <path class="dim dash" [attr.d]="axis.normal" />
           <path class="acc" [attr.d]="axis.arc" />
-          <g shPin [x]="axis.top[0]" [y]="axis.top[1]" [normal]="b.tilt - 90" (pointerdown)="fig.grab($event, 'tilt')" />
+          <g shPin [x]="axis.top[0]" [y]="axis.top[1]" [normal]="b.tilt - 90" (pointerdown)="fig.grab($event, 'tilt', axis.top)" />
           <text class="note" [attr.x]="axis.top[0] + 14" [attr.y]="axis.top[1] - 6"><tspan class="name">axial tilt</tspan> {{ fmt(b.tilt) }}°</text>
         }
         @if (b.density; as d) {
           <path class="ln" [attr.d]="d.arc" />
           @for (tick of d.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
-          <g shPin [x]="d.at[0]" [y]="d.at[1]" [normal]="d.angle" (pointerdown)="fig.grab($event, 'density')" />
+          <g shPin [x]="d.at[0]" [y]="d.at[1]" [normal]="d.angle" (pointerdown)="fig.grab($event, 'density', d.at)" />
           <text class="note" text-anchor="middle" [attr.transform]="d.label"><tspan class="name">density</tspan> {{ fmt(d.value, 4) }} kg/m³</text>
         }
         @if (b.mass; as m) {
           <path class="ln" [attr.d]="massLine(m.line)" />
           @for (tick of m.ticks; track $index) { <path [class]="tick.long ? 'ln' : 'dim'" [attr.d]="tick.d" /> }
           <text class="note" [attr.transform]="'translate(' + (m.line[0] - 8) + ' ' + (m.line[1] - 30) + ') rotate(' + upright(BODY_MASS_ANGLE - 180) + ')'"><tspan class="name">mass</tspan></text>
-          <g shPin [x]="m.at[0]" [y]="m.at[1]" [normal]="BODY_MASS_ANGLE + 90" (pointerdown)="fig.grab($event, 'mass')" />
+          <g shPin [x]="m.at[0]" [y]="m.at[1]" [normal]="BODY_MASS_ANGLE + 90" (pointerdown)="fig.grab($event, 'mass', m.at)" />
           <text class="big" [attr.x]="m.at[0] + 16" [attr.y]="m.at[1] + 20">{{ fmt(m.value) }} {{ m.unit }}</text>
         }
         @for (end of b.ends; track $index) { <text class="end" [attr.x]="end.x" [attr.y]="end.y" [attr.text-anchor]="end.anchor">{{ end.text }}</text> }
@@ -166,11 +166,21 @@ export class FoundationFigure {
   protected readonly nameOf = nameOf;
 
   protected readonly WIND_ANGLE = WIND_ANGLE;
+  private readonly drawn = computed(() => {
+    const e = this.entity();
+    const radius = numberOf(e, "radius") ?? 1;
+    if (e.type === "Star") return drawnRadius(STAR.r, radius);
+    return Math.max(drawnRadius(125, radius * (e.type === "Moon" ? MOON_IN_EARTH_RADII : 1)), 50);
+  });
+  private readonly fig = viewChild(FigureDrag);
+  private readonly around = held(this.fig, () => this.drawn());
+
   protected readonly star = computed(() => {
     const e = live(this.world, this.entity());
     if (e.type !== "Star") return null;
     const { cx, cy } = STAR;
-    const r = drawnRadius(STAR.r, numberOf(e, "radius") ?? 1);
+    const r = this.drawn();
+    const around = this.around();
     const colour = Array.isArray(e["star_color"]) ? String(e["star_color"][1]) : "var(--star)";
     const mass = numberOf(e, "mass") ?? 1;
     const luminosity = (numberOf(e, "luminosity") ?? SOLAR_LUMINOSITY_W) / SOLAR_LUMINOSITY_W;
@@ -181,7 +191,7 @@ export class FoundationFigure {
     const windGap = lerp(WIND_GAP[0], WIND_GAP[1], wind !== null && windSpan ? share(wind, windSpan) : 0.5);
     const ageSpan = spanOf(e, "current_age");
     const ageHigh = Math.max(ageSpan?.high ?? 15, lifetime ?? 0, age);
-    const ageBot = cy - r - 16;
+    const ageBot = cy - around - 16;
     const ageTop = ageBot - STAR_AGE_LENGTH;
     const ageY = lerp(ageBot, ageTop, clamp(age / ageHigh, 0, 1));
     const stableY = lerp(ageBot, ageTop, clamp((lifetime ?? ageHigh) / ageHigh, 0, 1));
@@ -189,7 +199,7 @@ export class FoundationFigure {
     const lumA = lerp(196, LUMINOSITY_END_ANGLE, clamp(Math.log(luminosity / 1e-3) / Math.log(1e8), 0, 1));
     const massSpan = spanOf(e, "mass");
     const t = massSpan ? share(mass, massSpan) : 0.5;
-    const massLine = starMassLine(r);
+    const massLine = starMassLine(around);
     const [mx0, my0, mx1, my1] = massLine;
     const loops = ([[-38, 1], [100, 0.8], [200, 0.65]] as const).map(([a, s]) => {
       const [x0, y0] = pt(cx, cy, r, a - LOOP_FOOT_DEG);
@@ -200,6 +210,7 @@ export class FoundationFigure {
     });
     return {
       r,
+      around,
       massLine,
       colour,
       loops,
@@ -243,8 +254,8 @@ export class FoundationFigure {
     const e = live(this.world, this.entity());
     if (e.type !== "Planet" && e.type !== "Moon") return null;
     const { cx, cy } = BODY;
-    const radius = (numberOf(e, "radius") ?? 1) * (e.type === "Moon" ? MOON_IN_EARTH_RADII : 1);
-    const r = Math.max(drawnRadius(125, radius), 50);
+    const r = this.drawn();
+    const around = this.around();
     const cmf = numberOf(e, "core_mass_fraction");
     const coreR = cmf === null ? 0 : r * Math.sqrt(cmf / 100);
     const tilt = numberOf(e, "axial_tilt");
@@ -253,11 +264,11 @@ export class FoundationFigure {
     const density = numberOf(e, "density");
     const massSpan = spanOf(e, "mass");
     const mass = numberOf(e, "mass");
-    const line = bodyMassLine(r);
+    const line = bodyMassLine(around);
     const [mx0, my0, mx1, my1] = line;
     const dA = density !== null && densitySpan ? lerp(150, 215, share(density, densitySpan)) : null;
     const mt = mass !== null && massSpan ? share(mass, massSpan) : null;
-    const top = pt(cx, cy, r + 70, -90 + (tilt ?? 0));
+    const top = pt(cx, cy, around + 70, -90 + (tilt ?? 0));
     const massUnit = isQuantity(e["mass"]) ? e["mass"].unit : "";
     const entities = this.world.entities();
     const linked = e.type === "Planet"
@@ -276,17 +287,17 @@ export class FoundationFigure {
       albedoLeader: `M${cx + r * 0.55} ${cy - r * 0.45}L${cx + r + 40} ${cy - r * 0.25}`,
       axis: tilt === null ? null : {
         top,
-        line: `M${pt(cx, cy, r + 40, 90 + tilt).join(" ")}L${top.join(" ")}`,
-        normal: `M${cx} ${cy + r + 40}L${cx} ${cy - r - 76}`,
-        arc: arcPath(cx, cy, r + 54, -90, -90 + tilt),
+        line: `M${pt(cx, cy, around + 40, 90 + tilt).join(" ")}L${top.join(" ")}`,
+        normal: `M${cx} ${cy + around + 40}L${cx} ${cy - around - 76}`,
+        arc: arcPath(cx, cy, around + 54, -90, -90 + tilt),
       },
       density: dA === null ? null : {
         value: density,
-        arc: arcPath(cx, cy, r + 46, 150, 215),
-        ticks: arcTicks(cx, cy, r + 46, 150, 215, 14, 2),
-        at: pt(cx, cy, r + 46, dA),
+        arc: arcPath(cx, cy, around + 46, 150, 215),
+        ticks: arcTicks(cx, cy, around + 46, 150, 215, 14, 2),
+        at: pt(cx, cy, around + 46, dA),
         angle: dA,
-        label: `translate(${pt(cx, cy, r + (flips(dA + 90) ? 29 : 20), dA).join(" ")}) rotate(${upright(dA + 90)})`,
+        label: `translate(${pt(cx, cy, around + (flips(dA + 90) ? 29 : 20), dA).join(" ")}) rotate(${upright(dA + 90)})`,
       },
       mass: mt === null ? null : {
         line,
@@ -296,7 +307,7 @@ export class FoundationFigure {
         at: [lerp(mx0, mx1, mt), lerp(my0, my1, mt)],
       },
       ends: [
-        ...(dA !== null && densitySpan ? arcEnds(cx, cy, r + 46, 150, 215, fmt(densitySpan.low, 2), `${fmt(densitySpan.high, 2)} kg/m³`) : []),
+        ...(dA !== null && densitySpan ? arcEnds(cx, cy, around + 46, 150, 215, fmt(densitySpan.low, 2), `${fmt(densitySpan.high, 2)} kg/m³`) : []),
         ...(mt !== null && massSpan ? lineEnds(line, fmt(massSpan.low, 2), `${fmt(massSpan.high, 2)} ${massUnit}`) : []),
       ],
       others: linked.map((other, i) => ({
@@ -327,7 +338,7 @@ export class FoundationFigure {
     }
     if (handle === "age") {
       const s = this.star();
-      if (s) this.set("current_age", clamp(((STAR.cy - s.r - 16 - y) / STAR_AGE_LENGTH) * s.ageHigh, 0, s.ageHigh));
+      if (s) this.set("current_age", clamp(((STAR.cy - s.around - 16 - y) / STAR_AGE_LENGTH) * s.ageHigh, 0, s.ageHigh));
     }
     if (handle === "wind") {
       const span = spanOf(e, "wind_velocity");
@@ -335,7 +346,7 @@ export class FoundationFigure {
       const gap = Math.hypot(x - STAR.cx, y - STAR.cy) - (s?.r ?? 0) - WIND_RADIUS;
       if (span && s) this.set("wind_velocity", valueAt(clamp((gap - WIND_GAP[0]) / (WIND_GAP[1] - WIND_GAP[0]), 0, 1), span));
     }
-    if (handle === "tilt") this.set("axial_tilt", clamp((Math.atan2(x - BODY.cx, BODY.cy - y) * 180) / Math.PI, 0, 90));
+    if (handle === "tilt") this.set("axial_tilt", fromNorth(x - BODY.cx, BODY.cy - y));
     if (handle === "density") {
       const span = spanOf(e, "density");
       const angle = (Math.atan2(y - BODY.cy, x - BODY.cx) * 180) / Math.PI;
@@ -344,7 +355,7 @@ export class FoundationFigure {
   }
 
   private set(name: string, value: number): void {
-    editNumber(this.world, this.entity(), name, value);
+    dragNumbers(this.world, this.entity(), { [name]: value });
   }
 }
 

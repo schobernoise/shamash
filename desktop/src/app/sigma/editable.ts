@@ -21,6 +21,6 @@ export class Editable {
 
   protected commit(text: string | null): void {
     const value = (text ?? "").trim();
-    if (value !== this.value()) this.world.edit(this.entityId(), this.field(), value);
+    if (value !== this.value()) this.world.edit(this.entityId(), { [this.field()]: value });
   }
 }

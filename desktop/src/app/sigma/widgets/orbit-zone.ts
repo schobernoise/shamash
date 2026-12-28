@@ -1,9 +1,9 @@
-import { Component, computed, inject, input } from "@angular/core";
+import { Component, computed, inject, input, viewChild } from "@angular/core";
 import { formatNumber, unitOf } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { Pin } from "../handles";
 import { clamp, live, numberOf } from "../drawing";
-import { FigureDrag, editNumber, type Drag } from "../figures/frame";
+import { FigureDrag, dragNumbers, held, type Drag } from "../figures/frame";
 import { numbersOf } from "../rows";
 
 const FOCUS = { x: 112, y: 70 };
@@ -25,8 +25,8 @@ const niceCeil = (value: number) => {
         <ellipse class="ln" [attr.cx]="o.centre" [attr.cy]="FOCUS.y" [attr.rx]="o.rx" [attr.ry]="o.ry" />
         <circle class="star" [attr.cx]="FOCUS.x" [attr.cy]="FOCUS.y" r="4" />
         <path class="dim" [attr.d]="'M' + (FOCUS.x - REACH) + ' ' + FOCUS.y + 'H' + (FOCUS.x + REACH)" />
-        <g shPin [x]="o.peri" [y]="FOCUS.y" [normal]="90" (pointerdown)="fig.grab($event, 'peri')" />
-        <g shPin [x]="o.aph" [y]="FOCUS.y" [normal]="90" (pointerdown)="fig.grab($event, 'aph')" />
+        <g shPin [x]="o.peri" [y]="FOCUS.y" [normal]="90" (pointerdown)="fig.grab($event, 'peri', [o.peri, FOCUS.y])" />
+        <g shPin [x]="o.aph" [y]="FOCUS.y" [normal]="90" (pointerdown)="fig.grab($event, 'aph', [o.aph, FOCUS.y])" />
         <text x="2" y="136">{{ fmt(o.extent) }} {{ o.unit }}</text>
       </svg>
       <ul>
@@ -61,6 +61,14 @@ export class OrbitZone {
 
   private readonly entity = computed(() => this.world.byId().get(this.orbitId()));
 
+  private readonly fig = viewChild(FigureDrag);
+  private readonly extent = held(this.fig, () => {
+    const entity = this.entity();
+    const e = entity && live(this.world, entity);
+    const Q = e ? (numberOf(e, "semi_major_axis") ?? 1) * (1 + (numberOf(e, "eccentricity") ?? 0)) : 1;
+    return niceCeil(Math.max(Q, numbersOf(this.world.byId().get(this.starId())?.["habitable_zone"])[1] ?? 0) * 1.15);
+  });
+
   protected readonly orbit = computed(() => {
     const entity = this.entity();
     if (!entity) return null;
@@ -69,7 +77,7 @@ export class OrbitZone {
     const ecc = numberOf(e, "eccentricity") ?? 0;
     const [q, Q] = [a * (1 - ecc), a * (1 + ecc)];
     const [inner, outer] = numbersOf(this.world.byId().get(this.starId())?.["habitable_zone"]);
-    const extent = niceCeil(Math.max(Q, outer ?? 0) * 1.15);
+    const extent = this.extent();
     const scale = REACH / extent;
     const ring = (r: number) => `M${FOCUS.x + r * scale} ${FOCUS.y}A${r * scale} ${r * scale} 0 1 0 ${FOCUS.x - r * scale} ${FOCUS.y}A${r * scale} ${r * scale} 0 1 0 ${FOCUS.x + r * scale} ${FOCUS.y}Z`;
     return {
@@ -97,7 +105,6 @@ export class OrbitZone {
     const smallest = o.extent * SMALLEST_SHARE;
     const q = handle === "peri" ? clamp((x - FOCUS.x) / o.scale, smallest, o.Q) : o.q;
     const Q = handle === "aph" ? clamp((FOCUS.x - x) / o.scale, o.q, o.extent) : o.Q;
-    editNumber(this.world, entity, "semi_major_axis", Number(((q + Q) / 2).toPrecision(4)));
-    editNumber(this.world, entity, "eccentricity", Number(((Q - q) / (Q + q)).toPrecision(4)));
+    dragNumbers(this.world, entity, { semi_major_axis: (q + Q) / 2, eccentricity: (Q - q) / (Q + q) });
   }
 }

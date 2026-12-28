@@ -4,7 +4,7 @@ tags:
 title:
 cover:
 draft:
-updated: 2026-12-18T11:52:54
+updated: 2026-12-28T19:20:00
 ai-written: false
 ---
 - The logo menu: **Open world…**, **New world…**, the recent folders, **Save**, **Save world as…**, **Close world**, **Export…**, **Export .yml**, **Undo**, **Redo**, **Project…**, **Build…**, **Settings…**, **About**, and the theme (Day, Night, Auto).
@@ -12,7 +12,7 @@ ai-written: false
 - The solar system chooser, with **New solar system…**.
 - The bodies of the solar system ("Stellar objects"); hovering one unfolds its morphological objects; **+** adds a planet, a moon or an asteroid belt. In φ the star is hidden.
 - The system lenses (Σ only): Stellar neighborhood, Galaxy, Solar system, Matrix.
-- **History**: this session's parameter changes, newest first; a click returns the world to before a change.
+- **History**: this session's parameter changes, newest first, one entry per drag; a click returns the world to before a change.
 - The **[[Epoch]]** pill: the moment counted from the epoch, with an **S** beside it while φ's playhead is on a snapshot.
 - **[[import-own-world|Map Import]]** (Σ only, with a project open).
 - **[[Export]]**: the table, the map products, graphics and the video.

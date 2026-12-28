@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, signal } from "@angular/core";
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
-import { arcPath, clamp, pt, share, valueAt } from "../sigma/drawing";
+import { FINE, arcPath, clamp, normalized, pt, share, valueAt } from "../sigma/drawing";
 import { Select } from "../shell/select";
 import { Tip } from "../shell/tooltip";
 import type { SpanSpec } from "@src/api/generated/entities";
@@ -103,7 +103,7 @@ export class SettingControl {
   private readonly turning = signal<number | null>(null);
   protected readonly focused = signal(false);
   protected readonly formatNumber = formatNumber;
-  private dragging = false;
+  private held: { angle: number; share: number } | null = null;
 
   protected switchIcon(value: number): SafeHtml | null {
     return this.icons[`${this.name()}:${value}`] ?? null;
@@ -132,23 +132,29 @@ export class SettingControl {
   });
 
   protected grab(event: PointerEvent): void {
+    const range = this.range();
+    if (!range) return;
     (event.currentTarget as SVGElement).setPointerCapture(event.pointerId);
-    this.dragging = true;
-    this.turn(event);
+    this.held = { angle: this.pointerAngle(event), share: share(this.value(), range) };
+  }
+
+  private pointerAngle(event: PointerEvent): number {
+    const box = (event.currentTarget as SVGElement).getBoundingClientRect();
+    return (Math.atan2(event.clientX - (box.left + box.width / 2), box.top + box.height / 2 - event.clientY) * 180) / Math.PI;
   }
 
   protected turn(event: PointerEvent): void {
     const range = this.range();
-    if (!this.dragging || !range) return;
-    const box = (event.currentTarget as SVGElement).getBoundingClientRect();
-    const degrees = (Math.atan2(event.clientX - (box.left + box.width / 2), (box.top + box.height / 2) - event.clientY) * 180) / Math.PI;
-    const t = clamp((degrees - KNOB.from) / (KNOB.to - KNOB.from), 0, 1);
-    this.turning.set(Number(valueAt(t, range).toPrecision(3)));
+    if (!this.held || !range) return;
+    const angle = this.pointerAngle(event);
+    const turned = (normalized(angle - this.held.angle) * (event.shiftKey ? FINE : 1)) / (KNOB.to - KNOB.from);
+    this.held = { angle, share: clamp(this.held.share + turned, 0, 1) };
+    this.turning.set(Number(valueAt(this.held.share, range).toPrecision(3)));
   }
 
   protected release(): void {
-    if (!this.dragging) return;
-    this.dragging = false;
+    if (!this.held) return;
+    this.held = null;
     const value = this.turning();
     this.turning.set(null);
     if (value !== null && value !== this.value()) this.changed.emit(value);

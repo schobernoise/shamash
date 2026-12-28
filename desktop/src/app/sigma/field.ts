@@ -114,7 +114,7 @@ export class Field {
   }
 
   protected set(value: EntityValue): void {
-    this.world.edit(this.row().entityId, this.row().name, value);
+    this.world.edit(this.row().entityId, { [this.row().name]: value });
   }
 
   protected step(direction: number): void {

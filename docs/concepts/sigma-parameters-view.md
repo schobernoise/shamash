@@ -4,7 +4,7 @@ tags:
 title: Parametrical View
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-29T12:00:00
 ai-written: true
 ---
 
@@ -20,4 +20,6 @@ ai-written: true
 - The input and output cards are grouped per type, e.g. a Planet's inputs: Body, Surface, Rotation, Core, Relations; its outputs: Body, Core and field, Under the star, Tides, Habitability.
 - A body's first entry in the rail is **Foundation**: the body itself and its orbit.
 - Drawings exist for Foundation, Atmosphere, Magnetosphere, Tectonics, Biosphere and the asteroid belt; each has a save button (PNG, JPG, SVG) at its top right.
+- In a planet's Foundation drawing two pins set its core: the right one `core_mass_fraction`, the left one `core_liquid_fraction`. The dark part of the core is solid, the lighter part liquid. Without all three core values no core is drawn.
+- A moon's Foundation has a bar with its distance from the planet, on a logarithmic scale that starts where the two bodies touch. The pin above the bar sets `semi_major_axis`, the pin below the farthest point, and with it `eccentricity`. The bar marks the Roche limit, half the Hill radius, beyond which the star pulls the moon away, and the synchronous distance, where a month lasts as long as the planet's rotation.
 - The asteroid belt page draws the belt between the gas giant's 4:1 and 2:1 resonances, lists its asteroids and the star's comets, and marks an asteroid outside the belt's edges.

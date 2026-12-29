@@ -110,7 +110,7 @@ const COPIED_MS = 1500;
 
       @if (viewport.compact()) {
         <div class="bodies-anchor">
-          <button class="sh-chooser bodies-pick" aria-label="Stellar objects" [attr.aria-expanded]="menu() === 'bodies'" [disabled]="!world.draft()" (click)="toggle('bodies')">{{ chosenBody() ? chosenBody()!.name : star() ? nameOf(star()!) : "—" }}</button>
+          <button class="sh-chooser bodies-pick" aria-label="Stellar objects" [attr.aria-expanded]="menu() === 'bodies'" [disabled]="!world.draft()" (click)="toggle('bodies')"><span class="picked">{{ chosenBody() ? chosenBody()!.name : star() ? nameOf(star()!) : "—" }}</span></button>
           @if (menu() === "bodies") {
             <div class="sh-menu" role="menu">
               @for (o of objects(); track o.entity.id) {
@@ -231,7 +231,7 @@ const COPIED_MS = 1500;
               @for (unit of UNITS; track unit) {
                 <span class="unit" [shTip]="unitTip(unit)">{{ unit }}</span>
                 <button class="sh-cell" [attr.aria-label]="'− 1 ' + unit" (click)="stepUnit(unit, -1)">−</button>
-                <input type="text" inputmode="decimal" [attr.aria-label]="unit" [value]="offset().parts[unit]" (change)="setPart(unit, $any($event.target).value)" />
+                <input type="text" inputmode="decimal" [attr.aria-label]="unit" [value]="offset().parts[unit]" (change)="setPart(unit, $any($event.target))" />
                 <button class="sh-cell" [attr.aria-label]="'+ 1 ' + unit" (click)="stepUnit(unit, 1)">+</button>
               }
             </div>
@@ -362,14 +362,19 @@ const COPIED_MS = 1500;
     .add-body:hover { opacity: 1; color: var(--accent-ink); border-color: var(--accent); }
     .picto { display: contents; }
     .unsaved { color: var(--warn); margin-left: 8px; }
+    @media (max-width: 599px) {
+      .unsaved { position: absolute; top: calc(100% + 3px); left: 0; margin: 0; }
+    }
     .sh-chooser:disabled { cursor: default; opacity: 0.4; }
     .sh-menu button[aria-checked="true"] { color: var(--accent-ink); }
     .about { margin: 4px 10px; }
     .sh-menu button:disabled { opacity: 0.4; cursor: default; }
     .new-line { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0.04em; }
     .pill { font-size: 15px; }
-    .bodies-anchor { position: relative; justify-self: center; min-width: 0; }
-    .bodies-pick { max-width: 150px; overflow: hidden; white-space: nowrap; }
+    .bodies-anchor { position: relative; justify-self: center; min-width: 0; max-width: 100%; }
+    .bodies-pick { box-sizing: border-box; max-width: min(172px, 100%); }
+    .bodies-pick::after { flex: none; }
+    .picked { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bodies-anchor .sh-menu { top: calc(100% + 10px); left: 0; min-width: 200px; }
     .closing { display: grid; gap: 8px; padding: 6px 10px 8px; }
     .closing p { margin: 0; color: var(--warn); }
@@ -609,12 +614,14 @@ export class TopEdge {
     if (star) this.time.setMoment(star.id, step(this.time.moment(), unit, by, this.calendar()));
   }
 
-  protected setPart(unit: Unit, text: string): void {
+  protected setPart(unit: Unit, field: HTMLInputElement): void {
+    const text = field.value;
     const [star, value] = [this.star(), Number(text.trim().replace(",", "."))];
     if (!star) return;
     if (text.trim() === "" || !Number.isFinite(value) || value < 0) return this.world.failure.set(new Error(`${unit}: "${text}" is not a number of 0 or more`));
     const offset = this.offset();
     this.time.setMoment(star.id, momentOf(this.time.epoch(), { ...offset, parts: { ...offset.parts, [unit]: value } }, this.calendar()));
+    field.value = String(this.offset().parts[unit]);
   }
 
   protected setEpoch(text: string): void {

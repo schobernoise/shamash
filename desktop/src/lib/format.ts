@@ -73,3 +73,9 @@ export function labelOf(name: string): string {
 export function formatPercent(n: number): string {
   return `${(n * 100).toFixed(1)}%`;
 }
+
+export function showPlain(field: HTMLInputElement, text: string): void {
+  const selected = field.value !== "" && field.selectionStart === 0 && field.selectionEnd === field.value.length;
+  field.value = text;
+  if (selected) field.select();
+}

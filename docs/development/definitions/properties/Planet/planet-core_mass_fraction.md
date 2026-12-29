@@ -3,7 +3,7 @@ tags:
 title: Planet.core_mass_fraction
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-29T12:00:00
 ai-written: true
 ---
 The percentage of the planet's total mass held in its iron core. Earth ≈
@@ -22,6 +22,18 @@ other property works without them — only the magnetic chain
 surface field strengths, and the whole `Magnetosphere` entity) needs them.
 Leave them out and those properties report themselves as unavailable
 rather than failing the world.
+
+## In the drawing
+
+The right pin in the core of the planet's Foundation drawing sets this value.
+The core is drawn at its true share of the planet's radius, so its size also
+follows `core_density` and the planet's `density`:
+
+$$
+\frac{R_{\text{core}}}{R} = \left(\frac{f}{100} \cdot \frac{\rho_{\text{planet}}}{\rho_{\text{core}}}\right)^{1/3}
+$$
+
+with $f$ the core mass fraction in percent: 0.55 for Earth. The pin stops at 0.95 of the radius or 70 %.
 
 ## How it's used here
 

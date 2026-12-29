@@ -86,6 +86,14 @@ export function numberOf(entity: Entity, name: string): number | null {
   return typeof raw === "number" ? raw : null;
 }
 
+export const METRES: Record<string, number> = { m: 1, km: 1e3, ASol: 149_597_870_700 };
+
+export function metres(entity: Entity, name: string): number | null {
+  const value = entity[name];
+  return isQuantity(value) && typeof value.value === "number" && value.unit in METRES ? value.value * METRES[value.unit] : null;
+}
+
+export const EARTH_RADIUS_KM = 6371;
 const MOON_IN_EARTH_RADII = 0.2727;
 
 export function earthRadii(body: Entity): number {

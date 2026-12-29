@@ -2,7 +2,7 @@
 tags:
 title: Moon.tidal_force_on_planet (computed)
 cover:
-draft: true
+draft: false
 updated: 2026-12-28T21:00:00
 ai-written: true
 ---

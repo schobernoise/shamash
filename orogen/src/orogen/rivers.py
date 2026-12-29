@@ -1,6 +1,9 @@
+import math
+
 import numpy
 
 SECONDS_PER_YEAR = 365.25 * 86400
+POLE_GAP, POLE_LATITUDE = 90, 85
 
 
 # Stream order after Strahler 1957, https://doi.org/10.1029/TR038i006p00913
@@ -49,11 +52,20 @@ def segments(channel, receiver, order, discharge, grid) -> list:
 
 def parts(lon: numpy.ndarray, lat: numpy.ndarray) -> list:
     breaks = numpy.flatnonzero(numpy.abs(numpy.diff(lon)) > 180) + 1
-    return [
+    pieces = [
         list(zip(x.tolist(), y.tolist()))
         for x, y in zip(numpy.split(lon, breaks), numpy.split(lat, breaks))
-        if x.size > 1
     ]
+    for before, after in zip(pieces, pieces[1:]):
+        (x0, y0), (x1, y1) = before[-1], after[0]
+        gap = 360 - abs(x1 - x0)
+        over_pole = y0 == y1 and abs(y0) > POLE_LATITUDE and gap >= POLE_GAP
+        if gap > 0 and not over_pole:
+            edge = math.copysign(180, x0)
+            crossing = y0 + (180 - abs(x0)) / gap * (y1 - y0)
+            before.append((edge, crossing))
+            after.insert(0, (-edge, crossing))
+    return [piece for piece in pieces if len(piece) > 1]
 
 
 def geojson(lines: list) -> dict:

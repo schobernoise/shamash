@@ -12,5 +12,5 @@ export const CONTROLS: Record<string, Record<string, Control>> = {
   hydrology: { river_discharge: "knob", area: "dropdown" },
   deserts: { area: "dropdown" },
   networks: { cities: "stepper", largest: "knob", zipf: "knob", spacing: "knob", seed: "dice", navigable: "knob", sea_lanes: "switch", area: "dropdown" },
-  texture: { seed: "dice", noise: "knob", shading: "knob", azimuth: "knob", saturation: "knob" },
+  texture: { seed: "dice", noise: "knob", shading: "stepper", azimuth: "stepper", saturation: "knob" },
 };

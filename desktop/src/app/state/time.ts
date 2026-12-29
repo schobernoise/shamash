@@ -71,6 +71,7 @@ export function calendarOf(planet: Entity | undefined, entities: Entity[]): Cale
 
 export type Unit = "Ga" | "Ma" | "ka" | "a" | "d" | "h" | "min" | "s";
 export const UNITS: Unit[] = ["Ga", "Ma", "ka", "a", "d", "h", "min", "s"];
+const HALF_SHOWN = 0.0005;
 const WHOLE_YEARS: Partial<Record<Unit, number>> = { Ga: 1e9, Ma: 1e6, ka: 1e3 };
 
 export function unitSeconds(unit: Unit, calendar: Calendar): number {
@@ -94,8 +95,8 @@ export function offsetOf(moment: Instant, epoch: Instant, calendar: Calendar): O
   }
   let rest = years * YEAR + gap.seconds;
   for (const unit of ["a", "d", "h", "min"] as Unit[]) {
-    parts[unit] = Math.floor(rest / unitSeconds(unit, calendar));
-    rest -= parts[unit] * unitSeconds(unit, calendar);
+    parts[unit] = Math.floor((rest + HALF_SHOWN) / unitSeconds(unit, calendar));
+    rest = Math.max(0, rest - parts[unit] * unitSeconds(unit, calendar));
   }
   parts.s = Math.round(rest * 1000) / 1000;
   return { sign, parts };

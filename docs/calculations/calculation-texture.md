@@ -3,7 +3,7 @@ tags:
 title: Texture
 cover: "[[calculation-texture.webp]]"
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-29T12:00:00
 ai-written: true
 ---
 ![[calculation-texture.webp]]
@@ -22,11 +22,14 @@ ai-written: true
 3. Ramps on top: cold winters (coldest month 0 to −20 °C) pull wet ground to boreal and dry ground to cold desert; a cool summer (warmest 10 to 4 °C) to tundra; steep ground (0.03–0.10 m/m at 0.25°, scaled with resolution) to rock; a summer below freezing to snow.
 4. Sea: a depth ramp from a turquoise fringe (0 m) over the shelf (200 m) to deep navy (6000 m); deeper than the shelf the floor is smoothed so the crust's 1° blocks do not show.
 5. Sea ice from the climate's ice months, 3 to 6 months, its edge broken by noise.
-6. Relief shading: a Lambertian hillshade, the sun at `azimuth` and 45° altitude, vertical exaggeration 20.
+6. Relief shading: a Lambertian hillshade, the sun at `azimuth` and 45° altitude, vertical exaggeration 20. The sea floor takes half of `shading`.
 7. Noise: two pairs of seeded value-noise lattices (64 and 16 px) vary brightness and dryness.
 8. Lakes and rivers carrying at least 1000 m³/s are painted in.
 9. Saturation: mixed with its luma by `saturation` / 0.8.
 10. Without an ocean (boiled off), every cell is land and the basins get the ground colour.
+
+### The light disc
+In the Texture layer's panel a disc sets `azimuth` and `shading` with one pin, over a sample hill shaded by the same formula. The pin stands where the light comes from, north at the top; its distance from the centre is the shading, 0 in the centre and 1 at the rim. The setting is written once, when you let go. Real maps can look flatter or stronger than the hill: their slopes depend on the DEM's resolution. The light of the height lenses does not change, it always comes from 315°.
 
 ### Output
 - `texture.png` (opaque RGBA at the map's width) and `texture.json` (settings, seconds).

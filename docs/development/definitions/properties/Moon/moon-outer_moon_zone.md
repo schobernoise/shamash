@@ -3,7 +3,7 @@ tags:
 title: Moon.outer_moon_zone (computed)
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-29T12:00:00
 ai-written: true
 ---
 Farthest stable distance from the parent planet: half the
@@ -18,6 +18,8 @@ $$
 the region where the planet's gravity dominates over the star's tidal
 pull. Uses the planet's perihelion distance $d$ (the worst case, where
 the Hill sphere is smallest) and a 0.5 prograde-stability factor.
+
+The bar in the moon's Foundation marks it as *half the Hill radius*.
 
 This is the threshold `stable` compares the orbit's aphelion against. For
 multiple major moons, they should be spaced at least 10 planetary radii

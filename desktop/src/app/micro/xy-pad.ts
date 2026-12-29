@@ -43,6 +43,7 @@ const NARROWEST = 0.02;
 const WIDEST = 1;
 const LABEL_CHAR_W = 6.2;
 const LABEL_LINE = 12;
+const DOT_REACH = 5;
 const BAND_LABEL_W = 10;
 const GRAB_RADIUS = 12;
 const CLICK_SLOP = 3;
@@ -352,7 +353,7 @@ export class XyPad {
   });
   protected readonly placedReferences = computed(() => {
     const placed = this.references().map(this.placed).map((ref) => ({ ...ref, side: ref.px > LEFT + INNER_W - 110 ? -1 : 1, ly: ref.py - 12 }));
-    const taken: Box[] = [];
+    const taken: Box[] = placed.map((ref) => ({ x: ref.px - DOT_REACH, y: ref.py + DOT_REACH, width: 2 * DOT_REACH }));
     for (const ref of [...placed].sort((a, b) => b.py - a.py)) {
       const width = ref.name.length * LABEL_CHAR_W;
       const x = ref.side > 0 ? ref.px + 12 : ref.px - 12 - width;

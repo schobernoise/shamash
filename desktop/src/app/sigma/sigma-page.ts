@@ -155,7 +155,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           } @else {
             <div style="height: 22px"></div>
           }
-          @if (roche()) { <p class="hint roche">{{ INSIDE_ROCHE }}</p> }
+          @if (showsRoche()) { <p class="hint roche" [style.visibility]="roche() ? null : 'hidden'">{{ INSIDE_ROCHE }}</p> }
           @if (blocked(); as message) {
             <p class="hint blocked">{{ message }}</p>
             <div class="tools">
@@ -176,7 +176,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
                 } @else if (widgetOf(group.type) === "orbit" && lensStar(); as starId) {
                   <section class="sh-card"><span class="title sh-micro">Orbit</span><sh-orbit-zone [orbitId]="group.id" [starId]="starId" /></section>
                 } @else {
-                  <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" />
+                  <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" [distance]="o.kind === 'moon' && !lens()" />
                 }
               }
             </div>
@@ -240,9 +240,10 @@ export class SigmaPage {
   protected readonly blocked = signal<string | null>(null);
   protected readonly blockedId = signal("");
   protected readonly INSIDE_ROCHE = INSIDE_ROCHE;
+  protected readonly showsRoche = computed(() => this.object()?.kind === "moon" && !this.lens() && this.morph()?.key === "foundation");
   protected readonly roche = computed(() => {
     const o = this.object();
-    return o?.kind === "moon" && !this.lens() && this.morph()?.key === "foundation" && insideRoche(o.entity, this.world.byId().get(String(o.entity["parent_orbit"])));
+    return o !== null && o !== undefined && this.showsRoche() && insideRoche(o.entity, this.world.byId().get(String(o.entity["parent_orbit"])));
   });
   protected picture(o: StellarObject, key: string): string | null {
     const name = key === "foundation" && o.kind !== "planet" ? `${o.kind}-foundation` : key;

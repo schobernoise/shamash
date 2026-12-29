@@ -5,7 +5,7 @@ import { Select } from "../shell/select";
 import { Tip } from "../shell/tooltip";
 import type { SpanSpec } from "@src/api/generated/entities";
 import type { SettingSpec } from "../map/api";
-import { formatNumber, parseNumber } from "@src/lib/format";
+import { formatNumber, parseNumber, showPlain } from "@src/lib/format";
 
 export type Control = "stepper" | "knob" | "dropdown" | "switch" | "dice";
 
@@ -38,10 +38,10 @@ const angleAt = (t: number) => KNOB.from + (KNOB.to - KNOB.from) * t;
           <circle class="body" [attr.cx]="KNOB.c" [attr.cy]="KNOB.c" [attr.r]="KNOB.body" />
           <line class="pointer" [attr.x1]="KNOB.c" [attr.y1]="KNOB.c" [attr.x2]="knob().pointer[0]" [attr.y2]="knob().pointer[1]" />
         </svg>
-        <input class="sh-pill number" type="text" inputmode="decimal" [value]="focused() ? shown() : formatNumber(shown(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" />
+        <input class="sh-pill number" type="text" inputmode="decimal" [value]="focused() ? shown() : formatNumber(shown(), 7)" (focus)="focus($any($event.target))" (blur)="focused.set(false)" (change)="typed($event.target)" />
       }
       @case ("stepper") {
-        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="text" inputmode="decimal" [value]="focused() ? value() : formatNumber(value(), 7)" (focus)="focused.set(true)" (blur)="focused.set(false)" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
+        <output class="sh-pill"><button class="step" aria-label="decrease" (click)="step(-1)">‹</button><input class="number" type="text" inputmode="decimal" [value]="focused() ? value() : formatNumber(value(), 7)" (focus)="focus($any($event.target))" (blur)="focused.set(false)" (change)="typed($event.target)" /><button class="step" aria-label="increase" (click)="step(1)">›</button></output>
       }
       @case ("dice") {
         <button class="sh-cell dice" aria-label="random seed" shTip="random seed" (click)="roll()">
@@ -168,6 +168,11 @@ export class SettingControl {
     this.changed.emit(Number(valueAt(clamp(share(this.value(), range) + direction * 0.02, 0, 1), range).toPrecision(3)));
   }
 
+  protected focus(field: HTMLInputElement): void {
+    this.focused.set(true);
+    showPlain(field, String(this.shown()));
+  }
+
   protected step(direction: number): void {
     const presets = this.spec()?.presets;
     if (presets) {
@@ -175,8 +180,8 @@ export class SettingControl {
       if (next !== undefined) this.changed.emit(next);
       return;
     }
-    const decimals = (String(this.value()).split(".")[1] ?? "").length;
     const span = this.spec()?.span;
+    const decimals = Math.max((String(this.value()).split(".")[1] ?? "").length, span && span.high - span.low <= 1 ? 1 : 0);
     const next = Number((this.value() + direction * 10 ** -decimals).toFixed(decimals));
     this.changed.emit(span ? clamp(next, span.low, span.high) : next);
   }

@@ -64,6 +64,7 @@ import { clamp } from "../sigma/drawing";
 import { LONG_DAY, hasLongDay } from "../sigma/notices";
 import { SettingControl, type Control } from "./setting-control";
 import { CONTROLS, LABELS, TECHNICAL } from "./settings";
+import { LightDisc, type Light } from "./light-disc";
 
 const PREVIEWED = ["tectonics", "terrain", "climate", "hydrology", "deserts", "networks", "texture"];
 const PREVIEW_DEBOUNCE_MS = 800;
@@ -169,7 +170,7 @@ const WELL_ICONS = {
 
 @Component({
   selector: "sh-phi",
-  imports: [SaveGraphic, Tip, Grid, Info, MapWidth, SettingControl],
+  imports: [SaveGraphic, Tip, Grid, Info, LightDisc, MapWidth, SettingControl],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -474,9 +475,10 @@ const WELL_ICONS = {
         @for (card of settingCards(); track card.title) {
           <section class="sh-card">
             <span class="title sh-micro">{{ card.title }}</span>
+            @if (card.section === "texture" && card.title === "algorithmic" && light(); as l) { <sh-light-disc [azimuth]="l.azimuth" [shading]="l.shading" (turned)="turning.set($event)" (released)="saveLight()" /> }
             @for (entry of card.entries; track entry[0]) {
               <div class="setting"><span class="sh-micro">{{ LABELS[entry[0]] ?? entry[0] }}@if (settingHelp(entry[0], card.section); as help) {<sh-info [text]="help" [docs]="'development/definitions/layers/settings-' + card.section" />}</span>
-                <sh-setting-control [name]="entry[0]" [value]="entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areas()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
+                <sh-setting-control [name]="entry[0]" [value]="lit(entry[0], card.section) ?? entry[1]" [spec]="settingSpec(entry[0], card.section)" [control]="controlOf(entry[0], card.section)" [areas]="areas()" (changed)="setSetting(entry[0], $event, card.section)" /></div>
             }
           </section>
         }
@@ -1005,6 +1007,11 @@ export class PhiPage {
       { title: "algorithmic", section: layer, entries: entries.filter(([key]) => !TECHNICAL.includes(key)) },
       ...merged,
     ].filter((card) => card.entries.length);
+  });
+  protected readonly turning = linkedSignal<string, Light | null>({ source: () => `${this.body()?.id}/${this.layer()}`, computation: () => null });
+  protected readonly light = computed((): Light | null => {
+    const texture = this.settings()?.["texture"];
+    return this.turning() ?? (texture ? { azimuth: Number(texture["azimuth"]), shading: Number(texture["shading"]) } : null);
   });
   protected readonly NEUTRAL_VEGETATION = NEUTRAL_VEGETATION;
   protected readonly vegetation = computed(() => {
@@ -1725,11 +1732,25 @@ export class PhiPage {
     }, PREVIEW_DEBOUNCE_MS);
   }
 
+  protected lit(key: string, section: string): number | null {
+    const turning = this.turning();
+    return section === "texture" && turning && key in turning ? turning[key as keyof Light] : null;
+  }
+
+  protected saveLight(): void {
+    const turned = this.turning();
+    if (turned) this.setSettings({ ...turned }, "texture", () => this.turning.update((now) => (now === turned ? null : now)));
+  }
+
   protected setSetting(key: string, value: number, section = this.layer()): void {
+    this.setSettings({ [key]: value }, section);
+  }
+
+  private setSettings(values: Record<string, number>, section: string, settled = () => {}): void {
     const [project, body] = [this.project(), this.body()];
     if (!project || !body) return;
     this.run(
-      changeSettings(project.name, body.id, section, { [key]: value }).then((settings) => {
+      changeSettings(project.name, body.id, section, values).finally(settled).then((settings) => {
         this.settings.set(settings);
         const at = this.liveAt();
         if (at !== null && this.layer() !== "tectonics" && this.previewable()) this.requestPreview(body.id, this.layer(), at);

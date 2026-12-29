@@ -29,6 +29,11 @@ const WIND_RADIUS = 60;
 const WIND_GAP = [5, 34] as const;
 const WIND_ANGLE = -26;
 const END_GAP = 16;
+const CORE_ANGLE = 10;
+const LIQUID_ANGLE = 50;
+const LARGEST_CORE = 0.95;
+const LIQUID_GREY = 0.22;
+const SOLID_GREY = 0.45;
 
 const GLOW_EDGE = 0.72;
 const LUMINOSITY_LABEL_ANGLE = (196 + LUMINOSITY_END_ANGLE) / 2;
@@ -104,13 +109,16 @@ const fmt = (value: number | null, digits = 3) => (value === null ? "—" : form
           </g>
           <path [attr.d]="b.cut" class="ground" />
           <path [attr.d]="b.cut" fill="url(#xhatch)" class="ln" />
-          @if (b.core) { <path [attr.d]="b.core" fill="var(--m-foundation)" class="ln" /> }
+          @if (b.core) { <path [attr.d]="b.core" class="ln inkfill" [attr.fill-opacity]="LIQUID_GREY" /> }
+          @if (b.solid) { <path [attr.d]="b.solid" class="ln inkfill" [attr.fill-opacity]="SOLID_GREY" /> }
           <circle [attr.cx]="B.cx" [attr.cy]="B.cy" [attr.r]="b.r" class="ln15" />
         </g>
         @if (b.cmf !== null) {
           <path class="dim" [attr.d]="b.coreLeader" />
           <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy + b.r * 0.55 + 5"><tspan class="name">core</tspan> {{ fmt(b.cmf, 3) }} % of mass</text>
         }
+        @if (b.liquidPin; as pin) { <g shPin [x]="pin[0]" [y]="pin[1]" [normal]="LIQUID_ANGLE" shTip="core liquid fraction" (pointerdown)="fig.grab($event, 'liquid', pin)" /> }
+        @if (b.corePin; as pin) { <g shPin [x]="pin[0]" [y]="pin[1]" [normal]="CORE_ANGLE" shTip="core mass fraction" (pointerdown)="fig.grab($event, 'core', pin)" /> }
         @if (b.albedo !== null) {
           <path class="dim" [attr.d]="b.albedoLeader" />
           <text class="note" [attr.x]="B.cx + b.r + 46" [attr.y]="B.cy - b.r * 0.25 + 5"><tspan class="name">albedo</tspan> {{ fmt(b.albedo, 2) }}</text>
@@ -165,6 +173,10 @@ export class FoundationFigure {
   protected readonly nameOf = nameOf;
 
   protected readonly WIND_ANGLE = WIND_ANGLE;
+  protected readonly CORE_ANGLE = CORE_ANGLE;
+  protected readonly LIQUID_ANGLE = LIQUID_ANGLE;
+  protected readonly LIQUID_GREY = LIQUID_GREY;
+  protected readonly SOLID_GREY = SOLID_GREY;
   private readonly drawn = computed(() => {
     const e = this.entity();
     if (e.type === "Star") return drawnRadius(STAR.r, numberOf(e, "radius") ?? 1);
@@ -255,7 +267,11 @@ export class FoundationFigure {
     const r = this.drawn();
     const around = this.around();
     const cmf = numberOf(e, "core_mass_fraction");
-    const coreR = cmf === null ? 0 : r * Math.sqrt(cmf / 100);
+    const liquid = numberOf(e, "core_liquid_fraction");
+    const denser = coreToPlanetDensity(e);
+    const modelled = cmf !== null && liquid !== null && denser !== null;
+    const coreR = modelled ? r * Math.min(1, Math.cbrt(cmf / 100 / denser)) : 0;
+    const solidR = modelled ? coreR * Math.cbrt(1 - liquid / 100) : 0;
     const tilt = numberOf(e, "axial_tilt");
     const albedo = numberOf(e, "albedo_bond");
     const densitySpan = spanOf(e, "density");
@@ -280,7 +296,11 @@ export class FoundationFigure {
       cap: `M${cx - r} ${cy - r * 0.55}q${r * 0.5} ${-r * 0.25} ${r * 0.9} ${r * 0.05}t${r * 0.6} ${-r * 0.2}v${-r}h${-2 * r}z`,
       capOpacity: clamp((albedo ?? 0.3) * 1.6, 0.1, 1),
       cut: sector(cx, cy, r, -10, 70),
+      coreR,
       core: coreR > 1 ? sector(cx, cy, coreR, -10, 70) : null,
+      solid: solidR > 0 ? sector(cx, cy, solidR, -10, 70) : null,
+      corePin: modelled ? pt(cx, cy, coreR, CORE_ANGLE) : null,
+      liquidPin: coreR > 1 ? pt(cx, cy, solidR, LIQUID_ANGLE) : null,
       coreLeader: `M${pt(cx, cy, coreR * 0.6, 30).join(" ")}L${cx + r + 40} ${cy + r * 0.55}`,
       albedoLeader: `M${cx + r * 0.55} ${cy - r * 0.45}L${cx + r + 40} ${cy - r * 0.25}`,
       axis: tilt === null ? null : {
@@ -344,6 +364,16 @@ export class FoundationFigure {
       const gap = Math.hypot(x - STAR.cx, y - STAR.cy) - (s?.r ?? 0) - WIND_RADIUS;
       if (span && s) this.set("wind_velocity", valueAt(clamp((gap - WIND_GAP[0]) / (WIND_GAP[1] - WIND_GAP[0]), 0, 1), span));
     }
+    if (handle === "core") {
+      const denser = coreToPlanetDensity(live(this.world, e));
+      const b = this.body();
+      const largest = spanOf(e, "core_mass_fraction")?.high ?? 100;
+      if (b && denser) this.set("core_mass_fraction", Math.min(largest, 100 * denser * Math.min(LARGEST_CORE, outward(b.r, CORE_ANGLE, at)) ** 3));
+    }
+    if (handle === "liquid") {
+      const b = this.body();
+      if (b) this.set("core_liquid_fraction", 100 * (1 - outward(b.coreR, LIQUID_ANGLE, at) ** 3));
+    }
     if (handle === "tilt") this.set("axial_tilt", fromNorth(x - BODY.cx, BODY.cy - y));
     if (handle === "density") {
       const span = spanOf(e, "density");
@@ -355,6 +385,15 @@ export class FoundationFigure {
   private set(name: string, value: number): void {
     dragNumbers(this.world, this.entity(), { [name]: value });
   }
+}
+
+function coreToPlanetDensity(planet: Entity): number | null {
+  const [core, whole] = [numberOf(planet, "core_density"), numberOf(planet, "density")];
+  return core && whole ? core / whole : null;
+}
+
+function outward(r: number, angle: number, at: [number, number]): number {
+  return along(BODY.cx, BODY.cy, ...pt(BODY.cx, BODY.cy, r, angle), at);
 }
 
 function bodyMassLine(r: number): readonly [number, number, number, number] {

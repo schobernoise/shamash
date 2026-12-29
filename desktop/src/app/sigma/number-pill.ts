@@ -1,9 +1,9 @@
 import { Component, computed, input, linkedSignal, output, signal } from "@angular/core";
-import { formatNumber, parseNumber } from "@src/lib/format";
+import { formatNumber, parseNumber, showPlain } from "@src/lib/format";
 
 @Component({
   selector: "sh-number-pill",
-  template: `<output class="sh-pill" [class.locked]="locked()">@if (!locked()) {<button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button>}<input class="number" type="text" inputmode="decimal" placeholder="unset" [attr.id]="id() || null" [attr.aria-label]="label() || null" [readOnly]="locked()" [value]="focused() ? text() : number() === null ? '' : formatNumber(number()!, 7)" (focus)="focus()" (blur)="focused.set(false)" (input)="typed($event.target)" />@if (!locked()) {<button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button>}@if (unit()) {<small>{{ unit() }}</small>}</output>`,
+  template: `<output class="sh-pill" [class.locked]="locked()">@if (!locked()) {<button class="step" aria-label="decrease" [disabled]="number() === null" (click)="step(-1)">‹</button>}<input class="number" type="text" inputmode="decimal" placeholder="unset" [attr.id]="id() || null" [attr.aria-label]="label() || null" [readOnly]="locked()" [value]="focused() ? text() : number() === null ? '' : formatNumber(number()!, 7)" (focus)="focus($any($event.target))" (blur)="focused.set(false)" (input)="typed($event.target)" />@if (!locked()) {<button class="step" aria-label="increase" [disabled]="number() === null" (click)="step(1)">›</button>}@if (unit()) {<small>{{ unit() }}</small>}</output>`,
   styles: `
     output { white-space: nowrap; }
     output.sh-pill { color: var(--on-field); font-size: 13px; }
@@ -35,8 +35,9 @@ export class NumberPill {
     computation: (n, typed) => (typed && n !== null && Number(parseNumber(typed.value).toPrecision(7)) === n ? typed.value : String(n ?? "")),
   });
 
-  protected focus(): void {
+  protected focus(field: HTMLInputElement): void {
     this.text.set(String(this.number() ?? ""));
+    showPlain(field, this.text());
     this.focused.set(true);
   }
 

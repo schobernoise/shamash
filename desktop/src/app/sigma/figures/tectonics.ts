@@ -3,13 +3,12 @@ import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
-import { arcPath, clamp, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
+import { EARTH_RADIUS_KM, arcPath, clamp, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureFit, FigureDrag, dragNumbers, type Drag } from "./frame";
 
 const CX = 320;
 const BASE = 470;
 const R = 260;
-const EARTH_RADIUS_KM = 6371;
 const LABEL_GAP = 18;
 const LABEL_EDGE_PERCENT = 15;
 const WEDGE_HALF_DEG = 7;

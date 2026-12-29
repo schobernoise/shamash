@@ -3,7 +3,7 @@ tags:
 title: Planet.core_liquid_fraction
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-29T12:00:00
 ai-written: true
 ---
 The percentage of the core that is liquid and convecting. Earth ≈ **96%**.
@@ -20,6 +20,14 @@ out of any fudge factor.
 Like `core_mass_fraction` and `core_density`, this is optional: a planet
 that doesn't model a core is still valid, and only the magnetic chain
 needs it. See [[planet-core_mass_fraction|core_mass_fraction]].
+
+## In the drawing
+
+The left pin in the core of the planet's Foundation drawing sets this value:
+it moves the edge of the solid part. The drawing takes the percentage as a
+share of the core's volume with one density throughout, so the solid part
+reaches $(1 - f/100)^{1/3}$ of the core's radius: 0.34 for Earth, against a
+real 0.35.
 
 ## How it's used here
 

@@ -1437,7 +1437,7 @@ Functions:
 
 - `strahler()`: stream order (Strahler 1957, https://doi.org/10.1029/TR038i006p00913) of every channel cell, level by level from the sources.
 - `segments()`: (lon, lat, order, discharge) per stretch between a source or confluence and the next confluence, the sea or a lake, ending on the cell it joins so lines meet.
-- `parts()`: a polyline split where it jumps across the antimeridian or a pole.
+- `parts()`: a polyline split where it jumps across the antimeridian or a pole. At the antimeridian both sides get the crossing point at ±180° (0.4.10-rc.7, answer 455a), otherwise the cells next to it stay without a line and boats cannot pass; a jump along one latitude above `POLE_LATITUDE` (85°) that leaves `POLE_GAP` (90°) or more open is `Grid.neighbour`'s step over a pole and stays open. The gap alone is no sign of it: `networks.straightened` makes sea lanes with legs up to 180° long. Built Hydrology and Networks layers get it when rebuilt; **then the same seed gives other city sites, roads and lights wherever a river crosses the date line**, since `settlements.drawn` picks every city from the weights of all cells.
 - `geojson()`: segments as GeoJSON with `order` and `discharge` (m3/s).
 
 ### `hydrology.py`

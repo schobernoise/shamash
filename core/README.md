@@ -157,6 +157,19 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.16.0
+
+- [x] Stars from a table of real dwarfs, brightening with age; spectral
+  class L; the habitable zone after Kopparapu et al. 2014. Saved worlds get
+  the new values, built maps are not marked stale
+- [x] Habitability: gas giants score 0, oxygen by partial pressure, the mean
+  light of the orbit
+- [x] `Moon.tidal_range_on_planet`, `Moon.tidal_force_on_planet` and
+  `Planet.days_per_year`; backward spin and backward moons count as such
+- [x] The Climate lens without an atmosphere
+- [x] A gas typed `0_2` is refused with the reason
+- [x] Needs naturedynamics 1.13 and shamash-orogen 0.12.0
+
 ### 2026.15.1
 
 - [x] A whole `map build` needs no other program: the Inkscape export,

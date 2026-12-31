@@ -20,6 +20,7 @@ HARBOUR_REACH = 2
 GRAVITY_EXPONENT = 2.0
 CLASS_SHARES = (("highway", 0.15), ("road", 0.5))
 LANE_SHARE = 0.5
+DETOUR = 1.3
 SIMPLIFY = 0.1
 
 
@@ -212,6 +213,27 @@ def edges(dist, owner, parent, neighbours, costs, ground) -> list:
     return found
 
 
+def link(links: list, edge: dict, number: int) -> None:
+    links[edge["from"]].append((edge["to"], edge["hours"], number))
+    links[edge["to"]].append((edge["from"], edge["hours"], number))
+
+
+def reached(links: list, source: int, limit=math.inf) -> tuple:
+    hours = {source: 0.0}
+    via = {}
+    heap = [(0.0, source)]
+    while heap:
+        spent, city = heapq.heappop(heap)
+        if spent > hours[city]:
+            continue
+        for other, cost, number in links[city]:
+            arrival = spent + cost
+            if arrival <= limit and arrival < hours.get(other, math.inf):
+                hours[other], via[other] = arrival, (city, number)
+                heapq.heappush(heap, (arrival, other))
+    return hours, via
+
+
 # Gravity model of flows between places, after Zipf 1946's P1 P2 / D
 # (https://doi.org/10.2307/2087063): T_ij ~ P_i P_j / c_ij^GRAVITY_EXPONENT,
 # the exponent 2 a common later choice, not Zipf's 1. Each flow is routed
@@ -219,22 +241,10 @@ def edges(dist, owner, parent, neighbours, costs, ground) -> list:
 def traffic(found: list, populations: list) -> list:
     links = [[] for _ in populations]
     for number, edge in enumerate(found):
-        links[edge["from"]].append((edge["to"], number))
-        links[edge["to"]].append((edge["from"], number))
+        link(links, edge, number)
     load = [0.0] * len(found)
     for source in range(len(populations)):
-        hours = {source: 0.0}
-        via = {}
-        heap = [(0.0, source)]
-        while heap:
-            spent, city = heapq.heappop(heap)
-            if spent > hours[city]:
-                continue
-            for other, number in links[city]:
-                reached = spent + found[number]["hours"]
-                if reached < hours.get(other, math.inf):
-                    hours[other], via[other] = reached, (city, number)
-                    heapq.heappush(heap, (reached, other))
+        hours, via = reached(links, source)
         for target, spent in hours.items():
             if target <= source:
                 continue
@@ -263,6 +273,20 @@ def classified(found: list, load: list) -> list:
     for rank, edge in enumerate(by_sea):
         edge["class"] = "lane" if rank < LANE_SHARE * len(by_sea) else None
     return [edge for edge in found if edge["class"]]
+
+
+# The greedy spanner of Althöfer, Das, Dobkin, Joseph & Soares 1993
+# (https://doi.org/10.1007/BF02189308), highways and sea lanes always kept.
+def without_detours(drawn: list, cities: int) -> list:
+    links = [[] for _ in range(cities)]
+    kept = [edge for edge in drawn if edge["class"] == "lane"]
+    roads = [edge for edge in drawn if edge["class"] != "lane"]
+    for edge in sorted(roads, key=lambda e: (e["class"] != "highway", e["hours"])):
+        around = reached(links, edge["from"], DETOUR * edge["hours"])[0]
+        if edge["class"] == "highway" or edge["to"] not in around:
+            link(links, edge, len(kept))
+            kept.append(edge)
+    return kept[::-1]
 
 
 def in_sight(start, end, lon, lat, water, grid: Grid) -> bool:
@@ -351,7 +375,7 @@ def build(
     report(2, 3, "cities' reach flooded")
     found = edges(dist, owner, parent, neighbours, costs, ground)
     load = traffic(found, [city["properties"]["population"] for city in cities])
-    kept = classified(found, load)
+    kept = without_detours(classified(found, load), len(cities))
     report(3, 3, "roads classified")
     (out / "roads.geojson").write_text(
         json.dumps(geojson(kept, grid, ground["water"])), encoding="utf-8"

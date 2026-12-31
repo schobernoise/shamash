@@ -3,7 +3,7 @@ tags:
 title: Erosion
 cover: "[[calculation-terrain.webp]]"
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 
@@ -27,8 +27,9 @@ ai-written: true
 4. Routing: Priority-Flood every step, Rho8 receivers (Fairfield & Leymarie 1991) so channels branch, and linear hillslope diffusion at 25 m²/yr as a sub-grid proxy.
 5. Mass is guarded: deposition is capped at what arrives, stream power may only lower a cell, lakes take only positive sediment; sea level is the base level and land stays above `LOWEST_LAND`.
 6. Dry basins keep their depth: dryness from the climate's Köppen classes (1 for BWh and BWk, 0.5 for BSh and BSk) or the orographic rain shadow; a lake takes sediment only up to 150 m × dryness below its spill level, and a dry basin's outlet passes on less water.
-7. Volcanoes stay young: the cones are taken off before eroding and added back after.
-8. With an `area`, each step's change is weighted from 0 outside to 1 at 50 km inside the edge; drainage stays global.
+7. Where no water flows, as on a planet without rain, rivers cut nothing and only the slopes are smoothed.
+8. Volcanoes stay young: the cones are taken off before eroding and added back after.
+9. With an `area`, each step's change is weighted from 0 outside to 1 at 50 km inside the edge; drainage stays global.
 
 ### Output
 - The eroded `dem.png`, `dem_8bit.png`, `relief.png`, `dem.json`, `change.png` (the change in metres) and `erosion.json` with the mass balance.

@@ -139,5 +139,6 @@ The models cite these at the point of use:
 - Ramankutty et al. 2002, cultivable land: https://doi.org/10.1046/j.1466-822x.2002.00294.x
 - Gabaix 1999, Zipf's law for cities: https://doi.org/10.1162/003355399556133
 - Zipf 1946, the P1 P2 / D hypothesis: https://doi.org/10.2307/2087063
+- Althöfer et al. 1993, roads without detours: https://doi.org/10.1007/BF02189308
 - Dijkstra 1959, shortest paths: https://doi.org/10.1007/BF01386390
 - Tobler 1993, the hiking function: https://escholarship.org/uc/item/05r820mz

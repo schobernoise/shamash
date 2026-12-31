@@ -170,7 +170,7 @@ class Climate:
         1.0,
         "Grid cell size of the climate model; the Köppen classes are worked out "
         "per terrain cell from it. Earth's climate takes about 2 s at 5°, 20 s "
-        "at 1° and 27 min at 0.25°.",
+        "at 1° and 15 min at 0.25°.",
         unit="°/cell",
         plausible=sh.utils.span(0.25, 5),
         presets=(0.25, 0.5, 1.0, 2.0, 5.0),
@@ -430,6 +430,7 @@ SECTION_SOURCES = {
         sh.utils.sources.TOBLER_1993,
         sh.utils.sources.DIJKSTRA_1959,
         sh.utils.sources.ZIPF_1946,
+        sh.utils.sources.ALTHOFER_1993,
         sh.utils.sources.GABAIX_1999,
         sh.utils.sources.RAMANKUTTY_2002,
     ),

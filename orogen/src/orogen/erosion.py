@@ -98,7 +98,8 @@ def step(
     length = receiver_distance(receiver, grid, planet["radius"])
     k_fluvial = FLUVIAL_ERODIBILITY * settings["erodibility"]
     k_glacial = k_fluvial * settings["glacial"]
-    erodes = flat_land & ~lake & (receiver != numpy.arange(receiver.size))
+    drains = receiver != numpy.arange(receiver.size)
+    erodes = flat_land & ~lake & drains & (water > 0)
     with numpy.errstate(divide="ignore", invalid="ignore"):
         factor = numpy.where(
             erodes,

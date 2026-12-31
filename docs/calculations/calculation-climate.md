@@ -3,7 +3,7 @@ tags:
 title: Climate
 cover: "[[calculation-climate.webp]]"
 draft: false
-updated: 2026-12-28T21:00:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 ![[calculation-climate.webp]]
@@ -25,14 +25,14 @@ ai-written: true
 5. Ocean: wind-driven gyres from the Stommel 1948 model, solved by red-black SOR, for a planet slower than Earth at Earth's rotation rate; the mixed layer is carried along them semi-Lagrangian with a global energy fixer; Ekman upwelling cools coasts where the wind drives water offshore.
 6. Sea ice: an enthalpy state after Wagner & Eisenman 2015, its cover continuous in enthalpy after Hibler 1979's lead-closing thickness (1.0 m).
 7. Precipitation: wet at the ITCZ and along the storm tracks, dry where air descends, more in warm air (Clausius-Clapeyron), less the further air has come over land (`inland_scale`) and the more it has climbed (a semi-Lagrangian sweep upwind), more on windward slopes; scaled by `rainfall`.
-8. Spin-up: orbit after orbit until no cell's orbit mean moves more than the convergence limit, at most 60 orbits.
+8. Spin-up: orbit after orbit until the cells' orbit means move by less than 0.005 K on average (weighted by area), at most 60 orbits.
 9. Köppen-Geiger classes per DEM cell from the monthly fields interpolated to each cell and the temperature lowered to its own height ([[calculation-koeppen-geiger-climate|Köppen-Geiger climate]]).
 
 ### Output
 - Monthly-derived temperature (mean, warmest, coldest) and precipitation grids, sea-ice months, solstice wind arrows, ocean current arrows, `koppen.asc` on the DEM grid, and `climate.json` recording the settings used, the annual gradient and whether the planet is nearly uniform.
 
 ### Numbers
-- Earth's climate takes about 2 s at 5°, 20 s at 1° and 27 min at 0.25° (settings page); a climate that settles needs 32–43 orbits on Earth at 1°.
+- Earth's climate takes about 2 s at 5°, 20 s at 1° and 15 min at 0.25° (settings page); Earth at 1° settles after 23 orbits.
 - The default `rainfall` 3.7 mm/day gives Earth about 1000 mm a year (1003 mm measured).
 - Earth at 1° against Beck et al. 2018: 57.8 % of land by area in the right main class (A 59.1, B 47.4, C 57.2, D 49.5, E 89.7 %); 56.8 % on ETOPO heights with the classes per DEM cell.
 - Each setting alone on Earth at 1° (57.4 % at the defaults, before sea ice): `itcz_reach` 0.65 gives 55.9 %, `dry_damping` 1.0 53.1 %, `rainfall` 5.0 56.5 %, `inland_scale` 1500 54.4 %, `mixed_layer` 100 52.9 %, `humidity` 0.6 59.9 % (not adopted: it weakens the poleward transport).
@@ -49,6 +49,7 @@ ai-written: true
 - No equatorial cold tongue and no thermohaline overturning; the currents are solved on the lon/lat plane without the sphere's metric terms.
 - The 6.5 K/km lapse rate (0.65 of the dry adiabat) freezes high plateaus: Tibet comes out −10.7 °C in July against Lhasa's +16 °C.
 - Above an axial tilt of about 54° the poles run warmer than the tropics; the climate then uses one cell per hemisphere and may not converge within its orbit budget.
+- Settled is an average: single cells at the ice edge may still change from orbit to orbit, and sea ice can be up to a fifth thinner than after 60 orbits. Very cold worlds at 5° and years of about 60 days or less are not settled after 60.
 - Rain is interpolated, not downscaled, so rain shadows are as coarse as the climate grid.
 
 Settings: [[settings-climate|Climate settings]]

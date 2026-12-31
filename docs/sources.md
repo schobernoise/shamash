@@ -124,6 +124,7 @@ ai-written: true
 - [Tobler (1993), *Three presentations on geographical analysis and modeling*](https://escholarship.org/uc/item/05r820mz)
 - [Dijkstra (1959)](https://doi.org/10.1007/BF01386390)
 - [Zipf (1946)](https://doi.org/10.2307/2087063)
+- [Althöfer, Das, Dobkin, Joseph & Soares (1993), *On sparse spanners of weighted graphs*](https://doi.org/10.1007/BF02189308)
 - [Gabaix (1999)](https://doi.org/10.1162/003355399556133)
 - [Ramankutty, Foley, Norman & McSweeney (2002)](https://doi.org/10.1046/j.1466-822x.2002.00294.x)
 

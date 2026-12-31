@@ -48,6 +48,15 @@ Answers 459a, 460a, 461a and 467a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 pl
 - **Not taken**: `networks.flood` with scipy's dijkstra (1.5 s a build, harder to read), `rain.shadow` (0.5 s per Terrain).
 - **Checked**: 10 341 random grids with ties and `EPSILON`-sized steps against the old flood, receivers, levels and wetness, none differ; the climate's files after 6 orbits on eight worlds; the whole chain from Terrain to Texture on `rc5final` and Terrain on `jungletest11`. An odd number of columns (only the `orogen` command allows it, e.g. 1.6°) floods a little differently from before: across a pole the neighbour relation is not symmetric there. The graph's row starts are cast to int32 because scipy 1.17's `minimum_spanning_tree` takes nothing else. Not checked on Windows or macOS.
 
+## A mean stop for the climate, roads without detours, erosion without rain (2026-12-31, shamash 0.4.10 rc.8)
+
+Answers 462a, 463a, 464a and 472a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 plan". These change maps.
+
+- **`climate.CONVERGED` is 0.005 K of the area-weighted mean change**, not 0.05 K of the largest one. A few cells at the ice edge flip from orbit to orbit forever, so about half the builds in Fabian's test folder ran all 60 orbits and reported not settled. At 1°: Earth 46 → 23 orbits, `rc5final` 60 → 24, `rc406` 60 → 16, `eatest3` 31 → 21, with 0.3–0.6 % of land in another Köppen class; Earth's agreement with Beck et al. stays at 58.1 %. Sea ice can come out up to a fifth thinner, since it still grows at the new stop. **Rebuilt worlds get other cities**: one shifted draw moves all later ones. Not cured: a colder Earth (90 % sunlight) at 5° and years of about 50 days or less are unfinished at 60 orbits under either rule; 60 days is the edge (at 5° one world settled after 50 orbits before and does not now, Earth settles under neither). 0.003 K (462b) needs 1–5 orbits more.
+- **No start from a coarse climate**: it saved 8–10 s at 1° for about 80 lines, and the sea ice then depended on the coarse grid.
+- **`networks.without_detours`**, after `classified`: the greedy spanner of Althöfer et al. 1993. Lanes and highways stay; the other roads, cheapest first, are kept only if the way over the roads kept so far takes more than `DETOUR` 1.3 times as long. Length −15 to −40 % on six worlds, travel weighted by traffic 0.3–0.9 % longer, no city loses its connection. The classes come from the traffic before it (464a), so it changes no highway and no night lights, but 1–3 of a world's busiest roads are not highways. At 1.0 only roads that save nobody any time would go (−10 to −24 %). The list is returned reversed, so QGIS draws highways over tracks.
+- **Erosion without rain**: where no water flows, `area / water` was infinite and `inf / inf` gave NaN, which the PNG wrote as the lowest height: 99.99 % of the land of a boiled-dry world sank to −11 200 m while the step reported success (in 0.12.0 too). `step()` erodes only where `water > 0`; hillslope diffusion still smooths the slopes. `rc5final`'s files are the same with and without it.
+
 ## Threads for noise and nearest lookups (2026-12-16, shamash 0.4.8 rc.1)
 
 Answers 357, 360 and 369 in Obsidian "2026-12-16 shamash 0.4.8": a full build of the seed Earth at 0.1° was profiled step by step (cProfile, on Windows; the table is in that note). Terrain took 939 of 1367 s, of it Perlin noise 367 s, shapely's `STRtree.query_nearest` 228 s and `depressions.flood` 144 s. No compiled kernels and no GPU for now (358); the stdlib's threads instead, since numpy and shapely release the GIL in their array work.
@@ -526,7 +535,7 @@ Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by
 
 Every slow build takes `progress=None`, a callable `(done, total)` or `(done, total, label)`, so a caller can show how far it is; shamash-core logs each call as `(n/N) label`, which shamash-server turns into a `progress` event for the desktop's build bar. Nothing here prints them.
 
-- `climate.build`: after each orbit of the spin-up, `(orbit, MAX_ORBITS)`. A climate that settles ends before 60 (Earth at 1°: 32–43 orbits), so the bar jumps to the end there.
+- `climate.build`: after each orbit of the spin-up, `(orbit, MAX_ORBITS)`. A climate that settles ends before 60 (Earth at 1°: 23 orbits), so the bar jumps to the end there.
 - `erosion.build`: after each erosion step, `(step, steps)`.
 - `dem.build`: five stages of the base with labels (crust sampled, plate boundaries classified, coasts measured, uplift found, uplands raised), then the growth steps as before, without a label.
 - `hydrology.build`: the six `lap` names of `STAGES`, each with its label (the optional area lap is not counted).
@@ -1003,8 +1012,9 @@ each edge's traffic and class (exponent 2 on cost, a later convention; Zipf 1946
   lanes, 41 edges mostly along rivers, 6 island cities unconnected. No lane
   in the Mediterranean: placement put only one city on its sea coast
   (Valencia); the "Algiers" is 150 km inland and a port on a modelled lake.
-  Long tracks cross empty interiors between distant neighbours, as region
-  adjacency gives; they stay the lowest class.
+  Long tracks cross empty interiors between distant neighbours where the way
+  round takes more than 1.3 times as long or does not exist; they stay the
+  lowest class. The counts here are from before `without_detours`.
 - **Timing**: ea 5.6 s, Earth 4.6 s, on top of the settlements.
 
 ## Objects and night lights (2026-10-19, M6c)
@@ -1276,7 +1286,7 @@ Constants:
 - `ICE_ALBEDO`: Albedo of ice and snow, on land by `frozen()` and at sea by `ice_cover()`; `LAND_ICE` the temperatures (deg C) over which ground goes from open to frozen (heuristic).
 - `SEA_FREEZING`: K, the sea's freezing point and the zero of its enthalpy; `ICE_CONDUCTIVITY` W/m/K, `ICE_LATENT_HEAT` J/m3, `OCEAN_UNDER_ICE_FLUX` W/m2 (Wagner & Eisenman 2015's values); `ICE_THINNEST` m, the thinnest ice conduction is computed for; `ICE_CLOSING` m, the thickness at which a cell's cover is complete (see *Sea ice*).
 - `LAPSE_SHARE`: The environmental lapse rate as a share of the dry adiabat g / c_p: Earth's 6.5 K/km of 9.8.
-- `CONVERGED`: The spin-up ends when no cell's orbit mean moves more than this (K).
+- `CONVERGED`: The spin-up ends when the cells' orbit means move less than this (K) on average, weighted by area.
 - `ITCZ_SMOOTHING`: The width (deg of longitude) the temperature is smoothed over before the ITCZ is found; how far the ITCZ may stray is the `itcz_reach` setting.
 - `SURFACE_WIND`: Surface winds: speed at the middle of a cell (m/s) and the angle they cross the isobars at, towards low pressure (heuristic).
 - `BELT_BASE`: Precipitation is the `rainfall` setting (mm per Earth day) times the belt, moisture and inland factors; the belt's floor, ITCZ peak and width, and the storm tracks' peak and width, are these (heuristic, calibrated on Earth's ~1000 mm a year).
@@ -1583,6 +1593,7 @@ Constants:
 - `GRAVITY_EXPONENT`: 2, on the travel cost between cities.
 - `CLASS_SHARES`: the top shares of land edges by traffic that are highways and roads; the rest are tracks.
 - `LANE_SHARE`: the top share of sea edges by traffic that are kept as lanes.
+- `DETOUR`: how many times as long the way over the other roads may take before a road is kept.
 - `SIMPLIFY`: degrees of Douglas-Peucker simplification of the drawn lines.
 
 Functions:
@@ -1594,7 +1605,9 @@ Functions:
 - `cell_of()`, `harbour()`, `seeds()`: the cell of a point, a port's nearest water cell, every city's starts.
 - `flood()`: (cost, owning city, back-pointer) per cell.
 - `borders()`, `traced()`, `edges()`: the cheapest crossing between each pair of touching regions, the path back to a city, the edges with their cells and kind (land, river, sea).
+- `link()`, `reached()`: an edge entered both ways, and Dijkstra from one city, up to a limit: (hours per city, the edge each was reached by).
 - `traffic()`: gravity flow per edge.
+- `without_detours()`: the roads left after the greedy spanner.
 - `classified()`, `in_sight()`, `straightened()`, `geojson()`: classes, line-of-sight straightening of lanes, roads.geojson.
 - `build()`: roads.geojson and networks.json into out, reading cities.geojson there.
 

@@ -135,6 +135,12 @@ ALDUCHOV_ESKRIDGE_1996 = source(
     "",
     "https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2",
 )
+ALTHOFER_1993 = source(
+    "Althöfer, Das, Dobkin, Joseph & Soares",
+    1993,
+    "On sparse spanners of weighted graphs",
+    "https://doi.org/10.1007/BF02189308",
+)
 BARNES_2021 = source(
     "Barnes, Callaghan & Wickert", 2021, "", "https://doi.org/10.5194/esurf-9-105-2021"
 )

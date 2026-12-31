@@ -50,7 +50,7 @@ ICE_CLOSING = 1.0
 
 LAPSE_SHARE = 0.65
 
-CONVERGED = 0.05
+CONVERGED = 0.005
 MAX_ORBITS = 60
 
 ITCZ_SMOOTHING = 30.0
@@ -362,7 +362,7 @@ def spin_up(
         if progress:
             progress(orbit, MAX_ORBITS)
         if previous is not None:
-            change = float(numpy.abs(mean - previous).max())
+            change = float((numpy.abs(mean - previous) * weights).sum() / weights.sum())
             if change < CONVERGED:
                 return {
                     "months": months.copy(),
@@ -380,7 +380,7 @@ def spin_up(
                 }
         previous = mean
     print(
-        "warning: the climate did not settle in {} orbits (last change {:.2f} K)".format(
+        "warning: the climate did not settle in {} orbits (mean change {:.4f} K)".format(
             MAX_ORBITS, change
         )
     )

@@ -4,6 +4,7 @@ import { LineString } from "ol/geom";
 import ImageCanvasSource from "ol/source/ImageCanvas";
 
 const MAX_SOURCE_WIDTH = 4096;
+const SMOOTH_SOURCE_WIDTH = 2000;
 const DEG = Math.PI / 180;
 
 export function globeRaster(url: string, radius: number, centre: () => [number, number], projection: string): ImageCanvasSource {
@@ -15,20 +16,29 @@ export function globeRaster(url: string, radius: number, centre: () => [number, 
   });
   const image = new Image();
   image.onload = () => {
-    pixels = downscaled(image);
+    pixels = resized(image);
     source.changed();
   };
   image.src = url;
   return source;
 }
 
-function downscaled(image: HTMLImageElement): ImageData {
-  const scale = Math.min(1, MAX_SOURCE_WIDTH / image.naturalWidth);
+function resized(image: HTMLImageElement): ImageData {
+  const scale = Math.min(Math.max(1, SMOOTH_SOURCE_WIDTH / image.naturalWidth), MAX_SOURCE_WIDTH / image.naturalWidth);
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale)];
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (scale > 1) context.drawImage(wrapped(image), -scale, 0, canvas.width + 2 * scale, canvas.height);
+  else context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+function wrapped(image: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.naturalWidth + 2, image.naturalHeight];
+  const context = canvas.getContext("2d")!;
+  for (const x of [1 - image.naturalWidth, 1, 1 + image.naturalWidth]) context.drawImage(image, x, 0);
+  return canvas;
 }
 
 function drawGlobe(pixels: ImageData | null, extent: Extent, size: number[], radius: number, [lon0, lat0]: [number, number]): HTMLCanvasElement {

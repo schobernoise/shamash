@@ -3,7 +3,7 @@ tags:
 title: Hydrology
 cover: "[[calculation-hydrology.webp]]"
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 
@@ -17,7 +17,7 @@ ai-written: true
 - Rain and temperature through the year from climate.
 
 ### Algorithmic Steps ([[shamash-orogen]] `hydrology.build`, five modules, one algorithm each)
-1. Depressions: Priority-Flood (Barnes et al.) fills every pit just enough that water can leave it; flooding starts at the coast and covers land only.
+1. Depressions: Priority-Flood (Barnes et al.) fills every pit just enough that water can leave it; only cells below the lowest pass on their way to the sea are visited, found over the graph of the basins and the passes between them (Cordonnier et al. 2019).
 2. Drainage: D8, every cell drains to its lowest neighbour; neighbours wrap in longitude and cross each pole; flow is summed level by level upstream to downstream.
 3. Runoff: potential evaporation from temperature (Thornthwaite); evaporation and runoff split by the Budyko curve in Fu's form.
 4. Lakes: a single-level Fill-Spill-Merge water balance: a lake fills until it spills into the next basin or until evaporation from its surface balances the inflow; a lake that never spills is terminal; dry terminal basins become salt flats.
@@ -41,6 +41,7 @@ Settings in [[settings-hydrology|Hydrology settings]]
 
 > [!info] Sources
 > - [Lehman & Mulla (2014)](https://doi.org/10.1016/j.cageo.2013.04.024)
+> - [Cordonnier, Bovy & Braun (2019), *A versatile, linear complexity algorithm for flow routing in topographies with depressions*](https://doi.org/10.5194/esurf-7-549-2019)
 > - [Mark (1984)](https://doi.org/10.1016/S0734-189X(84)80011-0)
 > - [Fairfield & Leymarie (1991)](https://doi.org/10.1029/90WR02658)
 > - [Barnes, Callaghan & Wickert (2021)](https://doi.org/10.5194/esurf-9-105-2021)

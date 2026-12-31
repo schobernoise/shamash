@@ -3,7 +3,7 @@ tags:
 title: general-desktop-guide
 cover:
 draft: false
-updated: 2026-12-28T20:00:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 
@@ -109,6 +109,7 @@ objects:
 The models cite these at the point of use:
 
 - Barnes, Lehman & Mulla 2014, Priority-Flood: https://doi.org/10.1016/j.cageo.2013.04.024
+- Cordonnier, Bovy & Braun 2019, the passes between basins: https://doi.org/10.5194/esurf-7-549-2019
 - Barnes, Callaghan & Wickert 2021, Fill-Spill-Merge: https://doi.org/10.5194/esurf-9-105-2021
 - O'Callaghan & Mark 1984, D8 flow: https://doi.org/10.1016/S0734-189X(84)80011-0
 - Fairfield & Leymarie 1991, Rho8: https://doi.org/10.1029/90WR02658

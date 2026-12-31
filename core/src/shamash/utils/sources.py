@@ -170,6 +170,12 @@ CORDONNIER_2018 = source(
     "Sculpting mountains: interactive terrain modeling based on subsurface geology",
     "https://doi.org/10.1109/TVCG.2017.2689022",
 )
+CORDONNIER_2019 = source(
+    "Cordonnier, Bovy & Braun",
+    2019,
+    "A versatile, linear complexity algorithm for flow routing in topographies with depressions",
+    "https://doi.org/10.5194/esurf-7-549-2019",
+)
 CORTIAL_2019 = source(
     "Cortial, Peytavie, Galin & Guérin",
     2019,

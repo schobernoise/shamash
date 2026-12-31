@@ -25,15 +25,10 @@ GRADIENTS = numpy.array(
 CHUNK = 25_000
 
 
-def lattice_hash(corner: numpy.ndarray, seed: int) -> numpy.ndarray:
-    c = corner.astype(numpy.int64).view(numpy.uint64)
-    salt = numpy.uint64((seed * 0x27D4EB2F165667C5) & 0xFFFFFFFFFFFFFFFF)
-    h = (
-        c[..., 0] * numpy.uint64(0x9E3779B97F4A7C15)
-        ^ c[..., 1] * numpy.uint64(0xC2B2AE3D27D4EB4F)
-        ^ c[..., 2] * numpy.uint64(0x165667B19E3779F9)
-        ^ salt
-    )
+PRIMES = (0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9)
+
+
+def mixed(h: numpy.ndarray) -> numpy.ndarray:
     h ^= h >> numpy.uint64(31)
     h *= numpy.uint64(0x94D049BB133111EB)
     return h ^ (h >> numpy.uint64(29))
@@ -41,15 +36,24 @@ def lattice_hash(corner: numpy.ndarray, seed: int) -> numpy.ndarray:
 
 # Perlin 2002, https://doi.org/10.1145/566654.566636
 def perlin(points: numpy.ndarray, seed: int) -> numpy.ndarray:
-    base = numpy.floor(points)
-    f = points - base
-    fade = f * f * f * (f * (f * 6 - 15) + 10)
+    salt = numpy.uint64((seed * 0x27D4EB2F165667C5) & 0xFFFFFFFFFFFFFFFF)
+    lattice, offset, weight = [], [], []
+    for axis, prime in zip(points.T, PRIMES):
+        base = numpy.floor(axis)
+        f = axis - base
+        fade = f * f * f * (f * (f * 6 - 15) + 10)
+        whole = base.astype(numpy.int64).view(numpy.uint64) * numpy.uint64(prime)
+        lattice.append((whole, whole + numpy.uint64(prime)))
+        offset.append((f, f - 1))
+        weight.append((1 - fade, fade))
     total = numpy.zeros(len(points))
     for corner in itertools.product((0, 1), repeat=3):
-        offset = numpy.array(corner)
-        gradient = GRADIENTS[lattice_hash(base + offset, seed) % numpy.uint64(12)]
-        weight = numpy.prod(numpy.where(offset, fade, 1 - fade), axis=1)
-        total += weight * numpy.einsum("ij,ij->i", gradient, f - offset)
+        x, y, z = (side[c] for side, c in zip(lattice, corner))
+        slope = mixed(x ^ y ^ z ^ salt) % numpy.uint64(12)
+        x, y, z = (side[c] for side, c in zip(weight, corner))
+        total += (x * y * z) * sum(
+            GRADIENTS[:, axis][slope] * offset[axis][c] for axis, c in enumerate(corner)
+        )
     return total
 
 

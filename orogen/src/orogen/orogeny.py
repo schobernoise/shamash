@@ -61,9 +61,11 @@ def falloff(x, peak, front, back):
 
 # Folds as Cordonnier et al. 2018: the uplift varies sinusoidally along lines
 # parallel to the boundary, a wavelength apart.
-def folds(x, grid, radius_km, seed) -> numpy.ndarray:
-    cell_km = radius_km * numpy.radians(grid.resolution)
-    wavelength = max(FOLD_WAVELENGTH, FOLD_CELLS * cell_km)
+def fold_wavelength(grid, radius_km) -> float:
+    return max(FOLD_WAVELENGTH, FOLD_CELLS * radius_km * numpy.radians(grid.resolution))
+
+
+def fold_fields(grid, wavelength, seed) -> tuple:
     wander = FOLD_WANDER * wavelength * noise.on_sphere(
         grid, seed + 6000, octaves=4, frequency=FOLD_FREQUENCY
     )
@@ -74,6 +76,10 @@ def folds(x, grid, radius_km, seed) -> numpy.ndarray:
         0,
         1,
     )
+    return wander, patches
+
+
+def folds(x, wander, patches, wavelength) -> numpy.ndarray:
     return 1 + FOLD_AMPLITUDE * patches * numpy.cos(
         2 * numpy.pi * (x + wander) / wavelength
     )
@@ -88,6 +94,8 @@ def segments(grid, seed) -> numpy.ndarray:
 
 def uplift(samples, grid, radius_km, duration, seed) -> numpy.ndarray:
     rate = numpy.zeros((grid.height, grid.width))
+    wavelength = fold_wavelength(grid, radius_km)
+    wander, patches = fold_fields(grid, wavelength, seed)
     for kind, (fastest, peak, front, back) in UPLIFTS.items():
         x, shortening = nearest([s for s in samples if s.kind == kind], grid, radius_km)
         closing = numpy.minimum(shortening / duration / FASTEST_CLOSING, 1)
@@ -95,7 +103,7 @@ def uplift(samples, grid, radius_km, duration, seed) -> numpy.ndarray:
         if kind != "collision":
             across = numpy.where(across > 0, across, -numpy.inf)
         shaped = fastest * closing * falloff(across, peak, front, back)
-        shaped *= folds(numpy.nan_to_num(x), grid, radius_km, seed)
+        shaped *= folds(numpy.nan_to_num(x), wander, patches, wavelength)
         if kind == "arc":
             shaped *= islands(grid, seed)
         rate = numpy.maximum(rate, shaped)

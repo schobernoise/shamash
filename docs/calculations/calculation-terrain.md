@@ -3,7 +3,7 @@ tags:
 title: Terrain
 cover: "[[calculation-terrain.webp]]"
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 
@@ -37,8 +37,8 @@ ai-written: true
 - `dem.png` (16-bit), `dem_8bit.png` (rounded away from sea level, for Inkscape), `relief.png` (hypsometric colours, 15 stops, hillshaded at azimuth 315°), `dem.json`, and `volcanoes.png` (the cones, so erosion can leave them young).
 
 ### Numbers
-- Earth's DEM takes about 5 s at 1° and 7.5 min at 0.1° (settings page); 0.05° has four times the cells of 0.1°.
-- On a test world at 0.1°: Terrain 490–516 s, about 125 s of base and ~9 s per growth step.
+- Earth's DEM takes about 5 s at 1° and 3.5 min at 0.1° (settings page); 0.05° has four times the cells of 0.1°.
+- On two test worlds at 0.1° Terrain takes 140 and 212 s.
 - Heights scale with resolution as res^−0.24 (p99 of land); the erodibility is scaled by (0.5° / res)^0.25 so p99 stays 2942–2976 m from 1° to 0.1°.
 - Share of land above 3, 5 and 7 km on a test world at 1°: 3.2 %, 0.57 %, 0.14 %; Earth's ETOPO sample (without Antarctica): 3.1 %, 0.52 %, 0.
 - Land in height bands 0–0.2 / 0.2–0.5 / 0.5–1 / 1–2 / 2–3 / 3–5 / above 5 km on a test world at 0.1° with the dry plateaus (eroded DEM, 60° S – 60° N): 29.2 / 32.0 / 16.9 / 13.0 / 3.0 / 5.1 / 0.7 %; Earth 27.5 / 30.5 / 20.4 / 15.3 / 2.9 / 2.9 / 0.6 %.
@@ -64,6 +64,7 @@ Settings in [[settings-terrain|Terrain settings]].
 > - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
 > - [Cordonnier et al. (2016), *Large scale terrain generation from tectonic uplift and fluvial erosion*](https://doi.org/10.1111/cgf.12820)
 > - [Cordonnier, Cani, Benes, Braun & Galin (2018), *Sculpting mountains: interactive terrain modeling based on subsurface geology*](https://doi.org/10.1109/TVCG.2017.2689022)
+> - [Cordonnier, Bovy & Braun (2019), *A versatile, linear complexity algorithm for flow routing in topographies with depressions*](https://doi.org/10.5194/esurf-7-549-2019)
 > - [Braun & Yamato (2010), *Structural evolution of a three-dimensional, finite-width crustal wedge*](https://doi.org/10.1016/j.tecto.2009.08.032)
 > - [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
 > - [Crosby, Fishwick & White (2010), *Structure and evolution of the intracratonic Congo Basin*](https://doi.org/10.1029/2009GC003014)

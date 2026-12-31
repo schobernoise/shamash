@@ -2,6 +2,7 @@ import colorsys
 import json
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy
@@ -9,7 +10,7 @@ import shapely
 from PIL import Image
 
 from orogen import climate, hydrology, runoff
-from orogen.grid import Grid, box_mean, read_asc, read_rgba, write_rgba
+from orogen.grid import WORKERS, Grid, box_mean, read_asc, read_rgba, write_rgba
 
 LARGEST_IMPORT = (21600, 10800)
 Image.MAX_IMAGE_PIXELS = LARGEST_IMPORT[0] * LARGEST_IMPORT[1]
@@ -70,7 +71,7 @@ NOISE_BRIGHTNESS = 0.2
 NOISE_DRYNESS = 0.25
 DEFAULT_SATURATION = 0.8
 GROUND_ROWS = 256
-CHUNK = 256
+CHUNK = 32
 
 
 def ramp(values, stops) -> numpy.ndarray:
@@ -372,11 +373,19 @@ def build(
     }
     image = numpy.empty((height, width, 4), numpy.uint8)
     image[..., 3] = 255
-    for start in range(0, height, CHUNK):
-        rows = numpy.arange(start, min(start + CHUNK, height))
-        image[rows, :, :3] = painted(layers, rows, width, height, chosen)
-        if progress:
-            progress(rows[-1] + 1, height)
+    chunks = [
+        numpy.arange(start, min(start + CHUNK, height))
+        for start in range(0, height, CHUNK)
+    ]
+
+    def paint(rows):
+        return painted(layers, rows, width, height, chosen)
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for rows, colours in zip(chunks, pool.map(paint, chunks)):
+            image[rows, :, :3] = colours
+            if progress:
+                progress(rows[-1] + 1, height)
     out.mkdir(parents=True, exist_ok=True)
     write_rgba(out / "texture.png", image)
     summary = {

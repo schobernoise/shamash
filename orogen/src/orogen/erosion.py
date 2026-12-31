@@ -29,7 +29,11 @@ SECONDS_PER_YEAR = 365.25 * 86400
 
 def receiver_distance(receiver: numpy.ndarray, grid: Grid, radius: float):
     lon, lat = (axis.ravel() for axis in grid.centres())
-    return 1000 * great_circle(lon, lat, lon[receiver], lat[receiver], radius / 1000)
+    cells = numpy.flatnonzero(receiver != numpy.arange(receiver.size))
+    to = receiver[cells]
+    length = numpy.zeros(receiver.size)
+    length[cells] = 1000 * great_circle(lon[cells], lat[cells], lon[to], lat[to], radius / 1000)
+    return length
 
 
 # Erosion and deposition after Yuan et al. 2019,

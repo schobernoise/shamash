@@ -58,10 +58,11 @@ def grown(
     )
     levels = plateau_levels(grid, seed)
     cell_km = radius / 1000 * numpy.radians(grid.resolution)
+    regional = averaged(uplift, PLATEAU_SMOOTHING, cell_km)
     z = base.copy()
     root = root.ravel().copy()
     for done in range(1, steps + 1):
-        z = z + levelled(z, uplift, plateau * levels, cell_km) * dt
+        z = z + levelled(z, uplift, regional, plateau * levels, cell_km) * dt
         if (done - 1) % RAIN_EVERY == 0:
             wetness = rain.wetness(z, grid).ravel()
             wet = area * wetness
@@ -109,14 +110,16 @@ def plateau_levels(grid, seed) -> numpy.ndarray:
     return PLATEAU_LOWEST + (1 - PLATEAU_LOWEST) * share
 
 
-def levelled(z, uplift, plateau, cell_km) -> numpy.ndarray:
-    smooth = max(1, round(PLATEAU_SMOOTHING / cell_km / 2))
-    mean = box_mean(box_mean(z, smooth), smooth)
+def averaged(values, width_km, cell_km) -> numpy.ndarray:
+    half = max(1, round(width_km / cell_km / 2))
+    return box_mean(box_mean(values, half), half)
+
+
+def levelled(z, uplift, regional, plateau, cell_km) -> numpy.ndarray:
+    mean = averaged(z, PLATEAU_SMOOTHING, cell_km)
     room = numpy.clip((plateau - mean) / PLATEAU_RAMP, 0, 1)
-    spread = max(1, round(PLATEAU_SPREAD / cell_km / 2))
-    regional = box_mean(box_mean(uplift, smooth), smooth)
     kept = regional * room + (uplift - regional) * (room + PLATEAU_RELIEF * (1 - room))
-    moved = box_mean(box_mean(regional * (1 - room), spread), spread)
+    moved = averaged(regional * (1 - room), PLATEAU_SPREAD, cell_km)
     return kept + moved * (mean < plateau)
 
 

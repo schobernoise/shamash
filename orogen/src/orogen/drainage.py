@@ -11,18 +11,24 @@ from orogen.depressions import OFFSETS
 def receivers(
     filled: numpy.ndarray, land: numpy.ndarray, grid, random=None
 ) -> numpy.ndarray:
-    flat, drains = filled.ravel(), land.ravel()
-    steepest = numpy.zeros(flat.size)
-    receiver = numpy.arange(flat.size)
-    for dr, dc in OFFSETS:
-        neighbour = grid.neighbour(dr, dc)
-        length = numpy.broadcast_to(grid.step_length(dr, dc), filled.shape).ravel()
+    ringed = grid.ringed(filled)
+    steepest = numpy.zeros(filled.shape)
+    way = numpy.full(filled.shape, -1, numpy.int8)
+    for number, (dr, dc) in enumerate(OFFSETS):
+        length = grid.step_length(dr, dc)
         if random is not None and dr and dc:
-            length = length * (2 - random.random(flat.size)) / numpy.sqrt(2)
-        slope = (flat - flat[neighbour]) / length
-        steeper = drains & (slope > steepest)
-        steepest[steeper] = slope[steeper]
-        receiver[steeper] = neighbour[steeper]
+            length = length * (2 - random.random(filled.shape)) / numpy.sqrt(2)
+        slope = (
+            filled - ringed[1 + dr : grid.height + 1 + dr, 1 + dc : grid.width + 1 + dc]
+        )
+        slope /= length
+        steeper = land & (slope > steepest)
+        numpy.copyto(steepest, slope, where=steeper)
+        way[steeper] = number
+    receiver = numpy.arange(filled.size)
+    for number, (dr, dc) in enumerate(OFFSETS):
+        cells = numpy.flatnonzero(way == number)
+        receiver[cells] = grid.neighbour(dr, dc, cells)
     return receiver
 
 
@@ -31,8 +37,8 @@ def levels(receiver: numpy.ndarray) -> list:
     root = receiver == cells
     draining = cells[~root]
     donors = draining[numpy.argsort(receiver[draining], kind="stable")]
-    first = numpy.searchsorted(receiver[donors], cells)
     count = numpy.bincount(receiver[draining], minlength=receiver.size)
+    first = numpy.cumsum(count) - count
     frontier, found = cells[root], []
     while frontier.size:
         found.append(frontier)

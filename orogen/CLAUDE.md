@@ -15,7 +15,7 @@ Answer 152a in Obsidian "2026-12-10 shamash 0.4.4": `reconstruction.build` write
 
 ## PNGs through Pillow (2026-12-11, shamash 0.4.4-rc.5, 0.9.0)
 
-Answer 136a in Obsidian "2026-12-10 shamash 0.4.4": `grid.write_png` and `read_png_rows` go through Pillow instead of writing and reading unfiltered rows by hand. The pixels are the same, the files are not: Pillow picks a filter per row and compresses at `compress_level` 6. On the 10000 × 5000 ETOPO DEM, dem.png is 62.9 MB against 86.4 MB unfiltered, written in 7.2 s against 2.3 s (level 9: 62.7 MB in 13.1 s); reading takes 0.8 s.
+Answer 136a in Obsidian "2026-12-10 shamash 0.4.4": `grid.write_png` and `read_png_rows` go through Pillow instead of writing and reading unfiltered rows by hand. The pixels are the same, the files are not: Pillow picks a filter per row and compresses at `compress_level` 6 (3 since 0.4.10 rc.8). On the 10000 × 5000 ETOPO DEM, dem.png is 62.9 MB against 86.4 MB unfiltered, written in 7.2 s against 2.3 s (level 9: 62.7 MB in 13.1 s); reading takes 0.8 s.
 
 - **`PNG_MODES`** maps (bit depth, colour type) to the Pillow modes it may read as: 8-bit grey `L`, 16-bit grey `I;16B` or `I;16`, RGBA. A file of another mode is refused naming the file, as before.
 - **Read with `PngImagePlugin.PngImageFile`, not `Image.open`** (`opened_without_size_limit`): `Image.open` refuses anything above `Image.MAX_IMAGE_PIXELS` with a `DecompressionBombError`, which a 20000 × 10000 8-bit file (200 M px) exceeds; the plugin class skips that check. Imported textures still go through `Image.open` and its limit (*Imported textures*).
@@ -33,6 +33,21 @@ Answers 419b, 444b and 445a in Obsidian "2026-12-28 shamash 0.4.10 plan".
 - **`climate.diffusion`**: no more transport below Earth's rotation rate (Kaspi & Showman 2015, section 3.1). Williams & Kasting's 1/Ω² made a slow planet uniform: at 240 h the tropics were 0.6 K warmer than the poles, now 44.3 K. Earth stays byte-identical.
 - **`ocean.capped_rotation`** (rc.6, answer 452a) keeps the gyres and the upwelling at Earth's rotation rate for slower planets, with the planet's sign: without inertia Stommel's gyres grew with the length of the day (838 Sv and 12 m/s at 5832 h, now 4.1 Sv and 0.06 m/s; that planet's contrast 21.8 → 45.7 K). Earth stays byte-identical. The cap has no source of its own.
 
+## The same maps, faster (2026-12-31, shamash 0.4.10 rc.8)
+
+Answers 459a, 460a, 461a and 467a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 plan". scipy's compiled routines (minimum spanning tree, breadth-first order, sparse product) are in use since then, which extends 358; own compiled kernels are still out. Terrain at 0.1° went from 331 to 140 s (`jungletest11`), every output byte for byte the same.
+
+- **`depressions.flood` visits only what can be raised**: 2–26 % of the land in the 0.1° DEMs tested. `below_passes` finds those cells first, after Cordonnier, Bovy & Braun 2019: `steepest_descent` and `basins` label every cell with the pit it drains to (pointer jumping), the sea being the last pit; `basin_passes` is the graph of the lowest passes between basins; `lowest_passes` takes its minimum spanning tree and, by pointer jumping again, the highest pass on each basin's way to the sea. A cell below that level is raised. Then the old loop runs from the rims around those cells. Parallel edges between two basins stay in the matrix, so it is built as CSR by hand: from coordinates scipy would sum them.
+- **Why the result is the same, ties included**: the old loop took cells off its heap exactly in the order (height, index), since everything it pushed was higher than the current level. So a cell that is not raised only matters where it borders a raised one, and starting from the rims in the same order gives the same labels and spill cells. A cell exactly at its level counts as low only when no neighbour reaches it from below. What is left is a cell just above the pass that the `EPSILON` gradient climbs over: `reached(cell, now)` says whether the old loop had already closed it when the heap was at `now`. Without that case one flood changed 8846 cells by up to 2.3 m.
+- **It refuses a land mask that is not `heights > 0`** (460a): with land at or below 0 m, or NaN, the graph would silently give another map. All three callers mean exactly that by land.
+- **`noise.perlin`** hashes each axis' two lattice lines once instead of each of the eight corners; `orogeny` finds the folds' two noise fields once instead of once per kind; `growth` averages the constant uplift once.
+- **`grid.ringed`** is a field with one row and column of neighbours around it, so `drainage.receivers` compares slices instead of index arrays; `box_mean` uses slices too. `Grid.neighbour(dr, dc, cells)` takes only some cells.
+- **`climate.interpolator`** is a sparse matrix with four weights per row, in the order the sum had before: bit-identical, the last rain step at 0.25° 20 instead of 75 s. A climate that turns NaN stops with an error in that orbit: the sparse interpolator passes NaN on, where the old one failed on it.
+- **`texture.build`** paints its chunks in threads, `CHUNK` 32 rows instead of 256: with eight threads 256 rows took 4 GB, 32 stay at 1 GB. Progress still counts in order.
+- **PNGs at `compress_level` 3** (467a): the 10 000 px DEM is written in 5.4 instead of 12.6 s and 4 % larger, the relief 15 %, the generated texture 20 %, `water.png` and `night.png` about twice, under 2 MB. The pixels are the same.
+- **Not taken**: `networks.flood` with scipy's dijkstra (1.5 s a build, harder to read), `rain.shadow` (0.5 s per Terrain).
+- **Checked**: 10 341 random grids with ties and `EPSILON`-sized steps against the old flood, receivers, levels and wetness, none differ; the climate's files after 6 orbits on eight worlds; the whole chain from Terrain to Texture on `rc5final` and Terrain on `jungletest11`. An odd number of columns (only the `orogen` command allows it, e.g. 1.6°) floods a little differently from before: across a pole the neighbour relation is not symmetric there. The graph's row starts are cast to int32 because scipy 1.17's `minimum_spanning_tree` takes nothing else. Not checked on Windows or macOS.
+
 ## Threads for noise and nearest lookups (2026-12-16, shamash 0.4.8 rc.1)
 
 Answers 357, 360 and 369 in Obsidian "2026-12-16 shamash 0.4.8": a full build of the seed Earth at 0.1° was profiled step by step (cProfile, on Windows; the table is in that note). Terrain took 939 of 1367 s, of it Perlin noise 367 s, shapely's `STRtree.query_nearest` 228 s and `depressions.flood` 144 s. No compiled kernels and no GPU for now (358); the stdlib's threads instead, since numpy and shapely release the GIL in their array work.
@@ -41,7 +56,7 @@ Answers 357, 360 and 369 in Obsidian "2026-12-16 shamash 0.4.8": a full build of
 - **`noise.on_sphere`** runs `fbm` per `CHUNK` of 25 000 points (was 500 000) in threads. Most of the gain is the chunk size itself: at 0.1°, fbm over the globe took 43 s in 500 000-point chunks, 19 s in 25 000 serially (the temporaries stay in cache) and 11 s in threads.
 - **`Grid.nearest`** and **`crust.nearest_index`** queried the STRtree per 100 000 cells in threads (12.1 → 3.7 s on 6.5 M cells against 200 000 points); replaced in 0.4.10 rc.5.
 - **Checked**: two fresh projects (`D:\Dev\shamashtest\rc481a` old code, `rc481b` new; seed Earth, Terrain 0.1°, the rest default) built through every step from Plates to Networks: all 143 files hash the same except the JSON's `seconds` and step timings and the project's own path. Terrain 907 → 428 s, the other steps unchanged (Erosion 204 / 205, Climate 63 / 64, Networks 18 / 14). 20 cores.
-- `flood` stays a single-threaded Python loop: a priority queue is sequential.
+- `flood` stays a single-threaded Python loop, since a priority queue is sequential; since 0.4.10 rc.8 it visits only the cells that can be raised (*The same maps, faster*).
 
 ## Phases and snapshots
 
@@ -65,7 +80,7 @@ phase, `<body>/snapshots/<body>-<years>`, written by `reconstruction.moment`.
   don't add a utils module. Algorithm modules may use each other
   (`reconstruction` uses `rotation`, `tiling` and `ridges`; `tiling.parts` and
   `surface_fraction` are used throughout).
-- **numpy and shapely, nothing else.** No GDAL, QGIS or pygplates. shamash-core
+- **numpy, scipy, shapely and Pillow, nothing else.** No GDAL, QGIS or pygplates. shamash-core
   depends on it and imports it: `orogen.reconstruction.build` from
   `map tectonics`, `orogen.dem.build` from `map terrain`,
   `orogen.plates.generate` from `map plates`, `orogen.hydrology.build` from
@@ -515,7 +530,7 @@ Every slow build takes `progress=None`, a callable `(done, total)` or `(done, to
 - `erosion.build`: after each erosion step, `(step, steps)`.
 - `dem.build`: five stages of the base with labels (crust sampled, plate boundaries classified, coasts measured, uplift found, uplands raised), then the growth steps as before, without a label.
 - `hydrology.build`: the six `lap` names of `STAGES`, each with its label (the optional area lap is not counted).
-- `deserts.build` four stages, `settlements.build` two, `networks.build` three, all labelled; `texture.build` the rows painted after each chunk of 256.
+- `deserts.build` four stages, `settlements.build` two, `networks.build` three, all labelled; `texture.build` the rows painted after each chunk of `texture.CHUNK`.
 
 ## Köppen per DEM cell (2026-12-08, desktop 0.4.0-rc.5)
 
@@ -960,7 +975,7 @@ between every pair of cities, routed along the cheapest chain of edges, set
 each edge's traffic and class (exponent 2 on cost, a later convention; Zipf 1946 used 1). What running it on ea and Earth established:
 
 - **One flood, not one per city**: all land and sea at 0.25 deg (1 M cells)
-  floods in 2.0-2.5 s with `array` buffers, the `depressions.flood` idiom;
+  floods in 2.0-2.5 s with `array` buffers;
   a search per city would have taken minutes.
 - **Cell-averaged slopes do not stop roads at mountains.** 1000 m over a
   28 km cell is a 3.6% grade, which Tobler barely penalises, and the
@@ -1290,7 +1305,7 @@ Functions:
 - `convergence_line()`: (12, cols): the ITCZ, the temperature-weighted mean latitude of the warmest air within `itcz_reach` of the Hadley cell, after smoothing the temperature over ITCZ_SMOOTHING of longitude.
 - `precipitation()`: (12, rows, cols) mm per Earth day.
 - `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.
-- `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once: a function of the field alone.
+- `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once as a sparse matrix: a function of the field alone.
 - `sample()`: Bilinear values of a whole-globe grid at lon/lat points, wrapping in longitude.
 - `downscaled_classes()`: Köppen classes per DEM cell (see *Köppen per DEM cell*), in chunks of `DOWNSCALE_ROWS` rows.
 - `arrows()`: Arrows of a velocity field (2, rows, cols) every ARROW_SPACING degrees, as GeoJSON lines from each point a third of the spacing per `typical` m/s downstream, or, compressed, with the square root of that length and at most 0.9 of the spacing, so slow flow stays visible beside fast; still points are left out.
@@ -1367,14 +1382,15 @@ Functions:
 - `cell_areas()`: m2 of a cell in each row on a sphere of the radius, as a column to broadcast; they sum to 4 pi r^2.
 - `cell_boxes()`: shapely boxes of the cells at flat indices, every edge computed from integer indices so neighbours share theirs exactly and `coverage_union_all` joins them.
 - `box_mean()`: one box-filter pass, `half` cells to each side, wrapping in longitude and held at the poles; `orogeny.blurred` is two of them.
-- `neighbour()`: flat index of every cell's neighbour one step (dr, dc) away, wrapping in longitude and crossing a pole into the column half way round.
+- `neighbour()`: flat index of every cell's neighbour one step (dr, dc) away, wrapping in longitude and crossing a pole into the column half way round; only of `cells` when given.
+- `ringed()`: the values with those neighbours as one more row and column on every side.
 - `step_length()`: length of that step per row in cells, the east-west part shortened by cos(latitude).
 - `write_png()`, `write_rgba()`: a PNG of grey, 16-bit grey or RGBA, filtered and compressed by Pillow; RGBA from (rows, cols, 4) bytes.
 - `read_asc()`: (values with NODATA as NaN, cell size) of an ESRI ASCII grid.
 
 ### `depressions.py`
 
-Depression filling and labelling by Priority-Flood+epsilon (Barnes, Lehman & Mulla 2014, https://doi.org/10.1016/j.cageo.2013.04.024), with the plain queue of their improved variant for the cells it raises. Seeded with the sea cells along the coast (`coast`); the sea itself is never flooded.
+Depression filling and labelling by Priority-Flood+epsilon (Barnes, Lehman & Mulla 2014, https://doi.org/10.1016/j.cageo.2013.04.024), with the plain queue of their improved variant for the cells it raises. Only cells below the lowest pass on their way to the sea and the rims around them are visited, found over the graph of basins (Cordonnier, Bovy & Braun 2019, https://doi.org/10.5194/esurf-7-549-2019; see *The same maps, faster*).
 
 Constants:
 
@@ -1383,8 +1399,13 @@ Constants:
 
 Functions:
 
-- `coast()`: indices of sea cells with a land neighbour.
-- `flood()`: (filled heights, depression label per cell, -1 where not raised, spill cell per depression). A depression is everything flooded from one spill point, so nested ones count as one.
+- `coast()`: indices of sea cells with a land neighbour (used by suitability.py).
+- `steepest_descent()`: each land cell's lowest neighbour, itself in a pit. Here `heights` are the land cells' with the sea as one last entry at −inf, and `near` the eight neighbours of each land cell in that numbering.
+- `basins()`: (basin number per cell, how many), the sea's the last one.
+- `basin_passes()`: the sparse graph of the passes between touching basins, each edge the height to cross at one pair of cells.
+- `lowest_passes()`: per basin the highest pass on the best way to the sea, −inf for the sea.
+- `below_passes()`: whether the flood raises each cell.
+- `flood()`: (filled heights, depression label per cell, -1 where not raised, spill cell per depression). A depression is everything flooded from one spill point, so nested ones count as one. Refuses land that is not exactly the cells above 0 m.
 
 ### `drainage.py`
 
@@ -1471,7 +1492,7 @@ Constants:
 
 Functions:
 
-- `receiver_distance()`: m from each cell to its receiver, on the sphere.
+- `receiver_distance()`: m from each cell to its receiver, on the sphere; 0 where it is its own.
 - `hillslope()`: linear diffusion, implicit across latitude then cyclic along longitude, with climate.py's `factored` and `cyclic`; the sea held at 0 m.
 - `step()`: one time step: flood, Rho8 receivers, discharge and ice flux as areas (A_w: runoff over the body's mean; A_i: ice production p min(-T_warmest / (lapse GLACIER_BAND), 1) accumulated with `drainage.accumulate_clamped`), the Gauss-Seidel solve, lake deposition, diffusion. Returns the heights, sediment exported, lake overflow, the last pass's largest move and the glaciated share.
 - `erode()`: `steps` steps over `duration` Myr, each step's change weighted by `Grid.area_weight` when an `aoi` is given; returns the heights and the mass balance (km3) with the deepest incision and thickest deposit (with an aoi: no exported or overflow volumes, and `aoi_share_of_land`).
@@ -1630,7 +1651,7 @@ Constants:
 
 Functions:
 
-- `lattice_hash()`: A well-mixed unsigned hash of integer lattice points (..., 3).
+- `mixed()`: the last rounds of a well-mixed unsigned hash; `PRIMES` the factors that turn a lattice point's three coordinates into its first.
 - `perlin()`: Gradient noise, about -1..1, at points of shape (n, 3).
 - `fbm()`: Octaves of noise summed and normalised: about -1..1, or 0..1 ridged.
 - `on_sphere()`: fbm at every cell of the grid, through its 3D unit vector, scaled to mean 0 and standard deviation 1 over the globe: raw fbm spreads only about 0.15, and ridged noise centres near 0.64, not 0.5.
@@ -1696,7 +1717,7 @@ Functions:
 
 - `uplift()`: m/yr per cell, the highest any kind gives.
 - `falloff()`: (1 − ((x − peak)/width)²)², the front width before the peak and the back width behind it; `uplift` passes only the overriding side for subduction and arcs.
-- `folds()`, `segments()`: the multipliers of *Mountain ranges refined*.
+- `folds()`, `segments()`: the multipliers of *Mountain ranges refined*; `fold_wavelength()` and `fold_fields()` (the wander and patches noise) are found once for all kinds.
 - `islands()`: the arcs' multiplier, 1.6 × max(noise, 0).
 - `depression()`: metres, the deepest of the trench, rift and transform profiles, blurred.
 - `trench()`, `rift()`, `transform()`: the profiles across x.
@@ -1749,6 +1770,7 @@ Constants:
 Functions:
 
 - `grown()`: the heights after `GROWTH` Myr, from the base, the uplift (m/yr), the grid, the radius (m), a seed for Rho8, the floor no cell is eroded below, the root (m of crust beyond normal) and its growth (m/yr), the share of cut rock the root replaces, the plateau height (m, gravity-scaled by the caller) and `thick` (0..1, where dry ground is not smoothed); `progress(done, total)` after each step.
+- `averaged()`: two box means over a width in km.
 - `levelled()`, `strength()`, `plateau_levels()`: the plateau levelling, the rock strength and the plateau height per cell (a share of `PLATEAU_HEIGHT`) of *Mountain ranges refined*.
 - `eroded()`: one implicit step on land (z > 0), sea as base level 0 and left as it is, no cell below the floor; `dryness` fills closed basins that share of their depth down to `rain.BASIN_KEPT` × dryness below their spill level (see *Dry plateaus*, *Plateau interiors*).
 - `smoothed()`, `RAIN_EVERY`, `DRY_SMOOTHING`: the dry-ground diffusion and how often the rain is found.

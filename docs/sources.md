@@ -3,7 +3,7 @@ tags:
 title: Sources
 cover:
 draft: false
-updated: 2026-12-28T21:00:00
+updated: 2026-12-31T12:00:00
 ai-written: true
 ---
 
@@ -70,6 +70,7 @@ ai-written: true
 - [Cortial, Peytavie, Galin & Guérin (2019), *Procedural tectonic planets*](https://doi.org/10.1111/cgf.13614)
 - [Cordonnier et al. (2016), *Large scale terrain generation from tectonic uplift and fluvial erosion*](https://doi.org/10.1111/cgf.12820)
 - [Cordonnier, Cani, Benes, Braun & Galin (2018), *Sculpting mountains: interactive terrain modeling based on subsurface geology*](https://doi.org/10.1109/TVCG.2017.2689022)
+- [Cordonnier, Bovy & Braun (2019), *A versatile, linear complexity algorithm for flow routing in topographies with depressions*](https://doi.org/10.5194/esurf-7-549-2019)
 - [Braun & Yamato (2010), *Structural evolution of a three-dimensional, finite-width crustal wedge*](https://doi.org/10.1016/j.tecto.2009.08.032)
 - [Glišović & Forte (2019), *Two deep-mantle sources for Paleocene doming and volcanism in the North Atlantic*](https://doi.org/10.1073/pnas.1816188116)
 - [Crosby, Fishwick & White (2010), *Structure and evolution of the intracratonic Congo Basin*](https://doi.org/10.1029/2009GC003014)
@@ -98,6 +99,7 @@ ai-written: true
 ### Hydrology
 
 - [Lehman & Mulla (2014)](https://doi.org/10.1016/j.cageo.2013.04.024)
+- [Cordonnier, Bovy & Braun (2019), *A versatile, linear complexity algorithm for flow routing in topographies with depressions*](https://doi.org/10.5194/esurf-7-549-2019)
 - [Mark (1984)](https://doi.org/10.1016/S0734-189X(84)80011-0)
 - [Fairfield & Leymarie (1991)](https://doi.org/10.1029/90WR02658)
 - [Barnes, Callaghan & Wickert (2021)](https://doi.org/10.5194/esurf-9-105-2021)

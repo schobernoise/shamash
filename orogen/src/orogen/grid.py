@@ -107,8 +107,16 @@ class Grid:
         band = numpy.sin(edges[:-1]) - numpy.sin(edges[1:])
         return (radius**2 * numpy.radians(self.resolution) * band)[:, None]
 
-    def neighbour(self, dr: int, dc: int) -> numpy.ndarray:
-        rows, cols = numpy.divmod(numpy.arange(self.width * self.height), self.width)
+    def ringed(self, values: numpy.ndarray) -> numpy.ndarray:
+        half = self.width // 2
+        north, south = (
+            numpy.roll(values[r : r + 1], -half, 1) for r in (0, self.height - 1)
+        )
+        return numpy.pad(numpy.vstack([north, values, south]), ((0, 0), (1, 1)), "wrap")
+
+    def neighbour(self, dr: int, dc: int, cells=None) -> numpy.ndarray:
+        cells = numpy.arange(self.width * self.height) if cells is None else cells
+        rows, cols = numpy.divmod(cells, self.width)
         rows, cols = rows + dr, cols + dc
         over = (rows < 0) | (rows >= self.height)
         rows = numpy.clip(rows, 0, self.height - 1)
@@ -142,7 +150,7 @@ def write_png(path: Path, rows: numpy.ndarray, width: int, depth: int, colour: i
     image = Image.frombytes(
         mode, (width, len(rows)), numpy.ascontiguousarray(rows).tobytes()
     )
-    image.save(path, "PNG", compress_level=6)
+    image.save(path, "PNG", compress_level=3)
     print("wrote", path)
 
 
@@ -250,16 +258,11 @@ def previous_features(path: Path) -> list:
 
 
 def box_mean(values: numpy.ndarray, half: int) -> numpy.ndarray:
-    for axis, mode in ((1, "wrap"), (0, "edge")):
-        pad = [(0, 0), (0, 0)]
-        pad[axis] = (half + 1, half)
-        summed = numpy.cumsum(numpy.pad(values, pad, mode=mode), axis=axis)
-        ahead = numpy.take(summed, numpy.arange(2 * half + 1, summed.shape[axis]), axis)
-        behind = numpy.take(
-            summed, numpy.arange(0, summed.shape[axis] - 2 * half - 1), axis
-        )
-        values = (ahead - behind) / (2 * half + 1)
-    return values
+    span = 2 * half + 1
+    summed = numpy.cumsum(numpy.pad(values, ((0, 0), (half + 1, half)), "wrap"), axis=1)
+    values = (summed[:, span:] - summed[:, :-span]) / span
+    summed = numpy.cumsum(numpy.pad(values, ((half + 1, half), (0, 0)), "edge"), axis=0)
+    return (summed[span:] - summed[:-span]) / span
 
 
 def great_circle(lon1, lat1, lon2, lat2, radius_km):

@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import numpy
+import scipy.sparse
 
 from orogen import koppen, ocean
 from orogen.grid import Grid
@@ -320,6 +321,8 @@ def spin_up(
                 "open ground and sea at {:.2f}".format(albedo, LOWEST_OPEN_ALBEDO)
             )
             open_albedo = LOWEST_OPEN_ALBEDO
+        if not numpy.isfinite(months).all():
+            raise ValueError("the climate is not finite after orbit {}".format(orbit))
         winds, circulation = circulate(months, planet, grid, settings["itcz_reach"])
         if planet["ocean"]:
             wetness = numpy.where(
@@ -738,13 +741,17 @@ def interpolator(lon, lat):
     fx, fy = x - x0, y - y0
     y1 = numpy.minimum(y0 + 1, rows - 1)
     x0, x1 = x0 % cols, (x0 + 1) % cols
-    corners = [
-        (y0, x0, (1 - fx) * (1 - fy)),
-        (y0, x1, fx * (1 - fy)),
-        (y1, x0, (1 - fx) * fy),
-        (y1, x1, fx * fy),
-    ]
-    return lambda field: sum(field[i, j] * w for i, j, w in corners)
+    corners = numpy.stack(
+        [y0 * cols + x0, y0 * cols + x1, y1 * cols + x0, y1 * cols + x1], axis=-1
+    )
+    shares = numpy.stack(
+        [(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], axis=-1
+    )
+    gather = scipy.sparse.csr_array(
+        (shares.ravel(), corners.ravel(), numpy.arange(0, corners.size + 1, 4)),
+        shape=(lon.size, rows * cols),
+    )
+    return lambda field: (gather @ field.ravel()).reshape(lon.shape)
 
 
 def sample(field, lon, lat) -> numpy.ndarray:

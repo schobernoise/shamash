@@ -71,6 +71,16 @@ def chosen_folder(directory: Path, body_id: str) -> Path:
     return folder if folder.is_dir() else working_folder(directory, body_id)
 
 
+def changed_land(directory: Path, body_id: str, entry: dict) -> str | None:
+    found = tectonic_folders(directory, body_id)
+    if len(found) > 1:
+        return None
+    generated = plate_source(directory, body_id, found[0])[0] / "plates.json"
+    if not generated.is_file():
+        return None
+    return sh.services.terrain.newer_land(directory, body_id, entry, generated)
+
+
 def frames_folder(directory: Path, body_id: str) -> Path:
     preview = sh.services.previews.folder(directory, body_id, "tectonics") / TEMP
     if reconstruction(directory, body_id) is None and (preview / "reconstructed").is_dir():
@@ -389,13 +399,28 @@ class TectonicsService:
         self, directory, body_id, entry, tectonics, overwrite, following=False
     ) -> None:
         found = snapshot_folders(directory, body_id)
-        if found and not following:
+        first = tectonics_directory(directory, body_id) / TEMP
+        replaced = (
+            found[0]
+            if len(found) == 1 and not following and not first.exists()
+            else None
+        )
+        if found and not following and not replaced:
             raise sh.core.exceptions.MapProjectError(
                 str(found[-1]),
                 "plates are generated for the first snapshot only, and snapshots exist",
             )
-        first = tectonics_directory(directory, body_id) / TEMP
-        drawn, seed = first / "plates.gpkg", first / "seed"
+        settings = sh.services.cartography.placement(
+            entry, "tectonics", sh.services.cartography.TECTONICS
+        )
+        if replaced:
+            duration = built_timeline(replaced)["duration"]
+            settings = {**settings, "duration": duration}
+            start = sh.services.snapshots.start_again(
+                directory, body_id, replaced, duration
+            )
+        folder = replaced or first
+        drawn, seed = folder / "plates.gpkg", folder / "seed"
         carried = seed / "crust.npz"
         crust = carried.read_bytes() if carried.is_file() else None
         is_drawn = drawn.is_file() and any(
@@ -404,13 +429,10 @@ class TectonicsService:
         )
         if (is_drawn or seed.exists()) and not overwrite:
             raise sh.core.exceptions.MapProjectError(
-                str(first),
+                str(folder),
                 "the first snapshot is drawn or seeded already; pass --overwrite to replace "
                 "it (a drawn plates.gpkg is kept as plates.gpkg.bak)",
             )
-        settings = sh.services.cartography.placement(
-            entry, "tectonics", sh.services.cartography.TECTONICS
-        )
         planet = planet_of(body_id, tectonics, settings)
         if planet["regime"] != "mobile lid":
             sh.logger.warning(
@@ -443,6 +465,14 @@ class TectonicsService:
             result = orogen.plates.generate(
                 planet, grid, int(settings["seed"]), wells_of(entry)
             )
+        if replaced:
+            replaced.rename(first)
+            sh.services.snapshots.set_age(directory, body_id, start)
+            sh.services.cartography.set_body_settings(
+                directory, body_id, "tectonics", {"duration": duration}
+            )
+            drawn, seed = first / "plates.gpkg", first / "seed"
+            carried = seed / "crust.npz"
         if drawn.is_file():
             if is_drawn:
                 shutil.move(drawn, drawn.with_name("plates.gpkg.bak"))
@@ -520,7 +550,7 @@ class TectonicsService:
     def start_next(self, directory: Path, body_id: str) -> Path | None:
         latest = working_folder(directory, body_id)
         present = latest / "next"
-        if not (present / "plates.geojson").is_file():
+        if latest.name == TEMP or not (present / "plates.geojson").is_file():
             return None
         following = latest.with_name(TEMP)
         following.mkdir()

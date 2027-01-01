@@ -29,6 +29,10 @@ export class JobState {
   readonly log = signal<JobLog[]>([]);
   readonly running = computed(() => this.job()?.state === "running");
   readonly locked = computed(() => this.running() && this.job()?.steps?.[0] !== "export");
+  readonly movesPlates = computed(() => {
+    const steps = this.job()?.steps;
+    return this.locked() && !steps?.every((name) => name !== "tectonics" && this.steps().some((step) => step.name === name));
+  });
   readonly fraction = computed(() => {
     const [step, part] = [this.step(), this.part()];
     if (!step) return null;

@@ -118,6 +118,7 @@ export class MapEditor {
   private oceanShown = false;
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
   private frame: VectorLayer<VectorSource<FeatureLike>, FeatureLike>[] = [];
+  private frameKey = "";
   private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
 
   constructor(target: HTMLElement, private readonly events: EditorEvents) {
@@ -220,6 +221,8 @@ export class MapEditor {
     this.map.getLayers().clear();
     this.drawings.clear();
     this.generated.clear();
+    this.frame = [];
+    this.frameKey = "";
     this.basemap = null;
     const code = this.viewCode();
     const extent = getProjection(code)!.getExtent();
@@ -270,19 +273,18 @@ export class MapEditor {
 
   private rasterLayer(name: string, zIndex: number, opacity: number): ImageLayer<ImageSource> {
     const [url, body] = [this.layerUrl("raster", name), this.body!];
-    return new ImageLayer({
-      source:
-        this.view === "globe"
-          ? globeRaster(url, body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode(), () => this.events.failed(new Error(`the picture of ${name} could not be loaded`)))
-          : new ImageStatic({
-              url,
-              projection: this.view === "equirectangular" ? this.geographic() : codesFor(body).raster,
-              imageExtent: WHOLE_GLOBE,
-              interpolate: true,
-            }),
-      zIndex,
-      opacity,
+    const failed = () => this.events.failed(new Error(`the picture of ${name} could not be loaded`));
+    if (this.view === "globe") {
+      return new ImageLayer({ source: globeRaster(url, body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode(), failed), zIndex, opacity });
+    }
+    const source = new ImageStatic({
+      url,
+      projection: this.view === "equirectangular" ? this.geographic() : codesFor(body).raster,
+      imageExtent: WHOLE_GLOBE,
+      interpolate: true,
     });
+    source.on("imageloaderror", failed);
+    return new ImageLayer({ source, zIndex, opacity });
   }
 
   private layerUrl(kind: "raster" | "vector", name: string): string {
@@ -321,11 +323,7 @@ export class MapEditor {
     }
     if (this.generated.has(name) || !this.project || !this.body) return;
     const layer = new VectorLayer({
-      source: new VectorSource({
-        url: this.layerUrl("vector", name),
-        format: new GeoJSON({ dataProjection: this.geographic() }),
-        wrapX: this.view === "equirectangular",
-      }),
+      source: this.vectorSource(this.layerUrl("vector", name), name),
       style: generatedStyle(() => this.tokens, name),
       zIndex: 2,
       opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
@@ -334,14 +332,23 @@ export class MapEditor {
     this.map.addLayer(layer);
   }
 
+  private vectorSource(url: string, name: string) {
+    const source = new VectorSource({ url, format: new GeoJSON({ dataProjection: this.geographic() }), wrapX: this.view === "equirectangular" });
+    source.on("featuresloaderror", () => this.events.failed(new Error(`${name} could not be loaded`)));
+    return source;
+  }
+
   setFrame(urls: { plates: string | null; continents: string | null; merged: boolean } | null): void {
+    const key = JSON.stringify(urls);
+    if (key === this.frameKey) return;
+    this.frameKey = key;
     this.frame.forEach((layer) => this.map.removeLayer(layer));
     this.frame = [];
     if (!urls) return;
     for (const [url, colour] of [[urls.continents, "foundation"], [urls.plates, "tectonics"]] as const) {
       if (!url) continue;
       const layer = new VectorLayer({
-        source: new VectorSource({ url, format: new GeoJSON({ dataProjection: this.geographic() }), wrapX: this.view === "equirectangular" }),
+        source: this.vectorSource(url, colour === "foundation" ? "continents" : "plates"),
         style: frameStyle(() => this.tokens, colour, urls.merged && colour === "foundation"),
         zIndex: 2,
       });

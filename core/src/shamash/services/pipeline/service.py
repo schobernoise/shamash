@@ -17,6 +17,7 @@ class Step:
     inputs: tuple
     off: Callable | None = None
     imported: Callable | None = None
+    changed: Callable | None = None
 
 
 @dataclass(frozen=True)
@@ -78,13 +79,20 @@ def _steps() -> tuple:
     services = sh.services
     tectonics, terrain, climate = services.tectonics, services.terrain, services.climate
     return (
-        Step("tectonics", tectonics.missing, tectonics.output, (drawing,)),
+        Step(
+            "tectonics",
+            tectonics.missing,
+            tectonics.output,
+            (drawing,),
+            changed=tectonics.changed_land,
+        ),
         Step(
             "terrain",
             terrain.missing,
             terrain.output,
             (tectonics.moment_output,),
             imported=terrain.imported_from,
+            changed=terrain.changed_land,
         ),
         Step("climate", climate.missing, climate.output, (terrain.output,)),
         Step(
@@ -115,6 +123,7 @@ def _steps() -> tuple:
                 services.hydrology.output,
                 services.networks.fixed_cities_path,
             ),
+            changed=services.networks.removed_cities,
         ),
         Step(
             "texture",
@@ -166,7 +175,8 @@ def _state(directory: Path, body_id: str, entry: dict, step: Step) -> State:
             "{} is newer".format(newer[0].relative_to(directory).as_posix()),
             built,
         )
-    return State(step, BUILT, None, built)
+    reason = step.changed(directory, body_id, entry) if step.changed else None
+    return State(step, STALE if reason else BUILT, reason, built)
 
 
 def states(directory: Path, body_id: str, entry: dict) -> list:

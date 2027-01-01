@@ -153,6 +153,8 @@ def render_moments(
 
 
 def rendered(directory: Path, body_id: str, step: str) -> list:
+    if not sh.services.tectonics.snapshot_folders(directory, body_id):
+        return []
     entry = sh.services.cartography.read_manifest(directory)["bodies"][body_id]
     present = sh.services.snapshots.years_of(moment_id(directory, body_id, 0))
     found = []
@@ -257,6 +259,9 @@ def _fingerprint(directory: Path, body_id: str, phase: Path) -> str:
         json.dumps(settings, sort_keys=True, default=str),
         (directory / sh.services.cartography.WORLD_FILE).read_text(encoding="utf-8"),
     ]
+    if sh.services.terrain.uses_drawing(settings):
+        land = sh.services.terrain.continents_path(directory, body_id)
+        parts.append(str(sh.services.pipeline.modified(land)))
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -276,7 +281,9 @@ def _built(directory: Path, body_id: str, entry: dict, step: str) -> bool:
     if step == "networks" and output.is_file():
         cities = sh.services.networks.fixed_cities_path(directory, body_id)
         modified = sh.services.pipeline.modified
-        return modified(output) >= (modified(cities) or 0)
+        return modified(output) >= (
+            modified(cities) or 0
+        ) and not sh.services.networks.removed_cities(directory, body_id, entry)
     return output.is_file()
 
 

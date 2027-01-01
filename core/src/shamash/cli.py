@@ -386,8 +386,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "the mantle's convection (shamash-orogen), into <id>/tectonics/temp/seed/; "
         "`map qgis` and <id>/qgis/build_project.py then turn them into plates.gpkg to "
         "edit. tectonics.seed and tectonics.resolution in <id>/map.yml choose the "
-        "layout and its grid. Refuses once a snapshot exists, or where temp/ is "
-        "drawn or seeded already.",
+        "layout and its grid. Refuses where temp/ is drawn or seeded already or a "
+        "snapshot exists, unless --overwrite; never once a second snapshot exists.",
     )
     generate.add_argument(
         "directory",
@@ -400,7 +400,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     generate.add_argument(
         "--overwrite",
         action="store_true",
-        help="replace the first snapshot's drawing (kept as plates.gpkg.bak) or seed",
+        help="replace the first snapshot's drawing (kept as plates.gpkg.bak) or seed; "
+        "a built one goes back to temp/, and `map tectonics` builds it again",
     )
     add_common_args(generate, suppress=True)
 

@@ -108,6 +108,19 @@ def end_of(directory: Path, body_id: str, duration: float) -> int:
     return end
 
 
+def start_again(directory: Path, body_id: str, phase: Path, duration: float) -> int:
+    end_of(directory, body_id, duration)
+    start, star = start_years(phase), star_of(body_id)
+    others = newest_of_star(directory, star._id, without=body_id)
+    if others is not None and start != others:
+        raise sh.core.exceptions.MapProjectError(
+            str(phase),
+            "starts at {} years, but another body of {} has its newest snapshot at {}; "
+            "its plates cannot be generated again".format(start, star._id, others),
+        )
+    return start
+
+
 def settle(directory: Path, body_id: str, folder: Path, end: int) -> str:
     snapshot = snapshot_id(body_id, end)
     if folder.name != snapshot:

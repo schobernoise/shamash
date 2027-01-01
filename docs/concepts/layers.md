@@ -20,7 +20,7 @@ Layers in shamash are a way to manage a set of hierarchically dependent geograph
 - **blocked** (grey: an input is missing; hover for the reason)
 - half orange for a preview.
 
-A changed setting does not make a layer stale. States are always per moment. An imported DEM or texture is set to *built*, "imported from …".
+Changed drawings count as inputs: `cities.gpkg` for Networks, also when it is deleted, and `continents.gpkg` for Terrain and for generated plates while `terrain.continents` is 1. A changed setting does not make a layer stale. States are always per moment. An imported DEM or texture is set to *built*, "imported from …".
 
 ### Layers
 

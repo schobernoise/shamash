@@ -7,6 +7,7 @@ _SERVICE = "shamash.services.snapshots.service"
 
 _EXPORTS = {
     "STEPS": _SERVICE,
+    "start_again": _SERVICE,
     "start_years": _SERVICE,
     "remove": _SERVICE,
     "refresh_marks": _SERVICE,
@@ -58,6 +59,7 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:
     from shamash.services.snapshots.service import (
         STEPS,
+        start_again,
         start_years,
         remove,
         refresh_marks,

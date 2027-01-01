@@ -745,6 +745,7 @@ export class PhiPage {
     return { phase: nearest.phase, time: nearest.time };
   });
   private viewedBefore: string | null = null;
+  private framesHeld = false;
   private grabbed: { pointer: number; track: DOMRect } | null = null;
   private zoomingOut = 0;
   private readonly heldSpan = signal<number | null>(null);
@@ -1196,6 +1197,7 @@ export class PhiPage {
     });
     effect(() => {
       const running = this.jobs.running();
+      if (this.jobs.movesPlates()) this.framesHeld = true;
       if (this.wasRunning && !running) untracked(() => this.afterJob());
       this.wasRunning = running;
     });
@@ -1224,6 +1226,7 @@ export class PhiPage {
       const [project, body, frame, tectonic, ready] = [this.project(), this.body(), this.shownFrame(), this.layer() === "tectonics", this.ready()];
       this.merged();
       if (!ready || !project || !body) return;
+      if (tectonic && this.framesHeld) return;
       untracked(() => this.editor?.setFrame(tectonic && frame ? this.frameOf(project.name, body.id, frame) : null));
     });
     effect(() => {
@@ -1643,7 +1646,7 @@ export class PhiPage {
     const refusal = this.jobs.refusal();
     if (refusal) return this.notes.fail(refusal);
     this.lastJob = "plates";
-    this.jobs.start(null, null, true);
+    this.jobs.start(null, null, true, false, null, null, false, () => this.jobs.start(["tectonics"]));
   }
 
 
@@ -1667,6 +1670,7 @@ export class PhiPage {
     const [span, body] = [this.appliedSpan(), this.body()?.id ?? ""];
     const same = this.framesOf === body;
     this.framesOf = body;
+    this.framesHeld = this.jobs.movesPlates();
     this.frames.set(frames);
     this.framesVersion.set(Date.now());
     if (same && span && this.appliedSpan() !== span) this.goAge(0, true);
@@ -1674,12 +1678,6 @@ export class PhiPage {
   }
 
   private afterJob(): void {
-    const succeeded = this.jobs.job()?.state === "succeeded";
-    if (this.lastJob === "plates" && succeeded) {
-      this.lastJob = "other";
-      this.jobs.start(["tectonics"]);
-      return;
-    }
     this.lastJob = "other";
     this.load();
   }
@@ -1848,7 +1846,7 @@ export class PhiPage {
     if (this.layer() === "tectonics") {
       this.drawWells();
       const frame = this.shownFrame();
-      if (frame) editor.setFrame(this.frameOf(project.name, body.id, frame));
+      if (frame && !this.framesHeld) editor.setFrame(this.frameOf(project.name, body.id, frame));
     }
   }
 }

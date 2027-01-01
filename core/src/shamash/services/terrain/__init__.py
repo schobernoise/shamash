@@ -10,6 +10,7 @@ _EXPORTS = {
     "IMAGE_ID": _SERVICE,
     "RECONSTRUCTED": _SERVICE,
     "TerrainService": _SERVICE,
+    "changed_land": _SERVICE,
     "continents_path": _SERVICE,
     "current_dem": _SERVICE,
     "dem_grid": _SERVICE,
@@ -17,8 +18,10 @@ _EXPORTS = {
     "holds_continents": _SERVICE,
     "imported_from": _SERVICE,
     "missing": _SERVICE,
+    "newer_land": _SERVICE,
     "output": _SERVICE,
     "terrain_directory": _SERVICE,
+    "uses_drawing": _SERVICE,
 }
 
 
@@ -40,6 +43,7 @@ if TYPE_CHECKING:
         IMAGE_ID,
         RECONSTRUCTED,
         TerrainService,
+        changed_land,
         continents_path,
         current_dem,
         dem_grid,
@@ -47,8 +51,10 @@ if TYPE_CHECKING:
         holds_continents,
         imported_from,
         missing,
+        newer_land,
         output,
         terrain_directory,
+        uses_drawing,
     )
 
 __all__ = sorted(_EXPORTS)

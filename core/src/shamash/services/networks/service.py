@@ -27,6 +27,14 @@ def fixed_cities_path(directory: Path, body_id: str) -> Path:
     return directory / body_id / "networks" / "cities.gpkg"
 
 
+def removed_cities(directory: Path, body_id: str, entry: dict) -> str | None:
+    drawing = fixed_cities_path(directory, body_id)
+    summary = json.loads(output(directory, body_id).read_text(encoding="utf-8"))
+    if drawing.is_file() or not summary["fixed"]:
+        return None
+    return "{} is missing".format(drawing.relative_to(directory).as_posix())
+
+
 def fixed_cities(directory: Path, body_id: str) -> list:
     path = fixed_cities_path(directory, body_id)
     if not path.is_file():

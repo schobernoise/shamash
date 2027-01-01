@@ -51,6 +51,25 @@ def drawn_continents(directory: Path, body_id: str) -> list:
     return polygons
 
 
+def uses_drawing(entry: dict) -> bool:
+    settings = sh.services.cartography.placement(
+        entry, "terrain", sh.services.cartography.TERRAIN
+    )
+    return settings["continents"] != RECONSTRUCTED
+
+
+def newer_land(directory: Path, body_id: str, entry: dict, built: Path) -> str | None:
+    modified = sh.services.pipeline.modified
+    land = continents_path(directory, body_id)
+    if not uses_drawing(entry) or (modified(land) or 0) <= modified(built):
+        return None
+    return "{} is newer".format(land.relative_to(directory).as_posix())
+
+
+def changed_land(directory: Path, body_id: str, entry: dict) -> str | None:
+    return newer_land(directory, body_id, entry, output(directory, body_id))
+
+
 def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
     terrain = terrain_directory(directory, body_id) / "dem.png"
     eroded = sh.services.erosion.erosion_directory(directory, body_id) / "dem.png"
@@ -59,6 +78,7 @@ def current_dem(directory: Path, body_id: str, entry: dict) -> Path:
     )
     if (
         not sh.services.previews.previewed("terrain")
+        and not sh.services.previews.moment_of(body_id)
         and erosion["duration"] > 0
         and eroded.is_file()
         and (not terrain.is_file() or eroded.stat().st_mtime > terrain.stat().st_mtime)

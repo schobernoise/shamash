@@ -24,6 +24,10 @@ export class LogState {
   private next = 0;
 
   fail(text: string): void {
+    if (this.shown().some((entry) => entry.text === text)) {
+      this.add("major", "ERROR", text);
+      return;
+    }
     this.notify(text, "major", "ERROR");
     this.system(text);
   }

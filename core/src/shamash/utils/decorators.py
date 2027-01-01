@@ -19,6 +19,7 @@ BAND_KEY = "band"
 STORED_UNIT_KEY = "stored_unit"
 CHOICES_KEY = "choices"
 PRESETS_KEY = "presets"
+KEYS_KEY = "keys"
 SOURCES_KEY = "sources"
 DOCS_KEY = "docs"
 LOWERCASE_KEYS_KEY = "lowercase_keys"
@@ -93,6 +94,10 @@ def field_choices(field) -> tuple | None:
 
 def field_presets(field) -> tuple | None:
     return field.metadata.get(PRESETS_KEY)
+
+
+def field_keys(field) -> tuple | None:
+    return field.metadata.get(KEYS_KEY)
 
 
 def field_bounds(field) -> tuple:

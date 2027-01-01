@@ -3,8 +3,9 @@ import { Field } from "./field";
 import { cardsOf, INPUT_GROUPS, OUTPUT_GROUPS } from "./groups";
 import { Readout } from "./readout";
 import type { Row } from "./rows";
-import { AtmosphereRing } from "./widgets/atmosphere-ring";
+import { Info } from "../shell/info";
 import { CometOrbit } from "./widgets/comet-orbit";
+import { GasList } from "./widgets/gas-list";
 import { GalaxyPlace } from "./widgets/galaxy-place";
 import { MoonDistance } from "./widgets/moon-distance";
 
@@ -12,7 +13,7 @@ const GALACTIC_PLACE = ["galactic_radius", "galactic_azimuth", "galactic_height"
 
 @Component({
   selector: "sh-cards",
-  imports: [AtmosphereRing, CometOrbit, Field, GalaxyPlace, MoonDistance, Readout],
+  imports: [CometOrbit, Field, GalaxyPlace, GasList, Info, MoonDistance, Readout],
   template: `
     @for (card of cards(); track card.title) {
       <section class="sh-card">
@@ -23,8 +24,11 @@ const GALACTIC_PLACE = ["galactic_radius", "galactic_azimuth", "galactic_height"
         @for (row of card.rows; track row.entityId + row.name) {
           @if (dependent()) {
             <sh-readout [row]="row" [lead]="row === lead()" />
-          } @else if (ring() && row.name === "atm_composition") {
-            <sh-atmosphere-ring [row]="row" />
+          } @else if (row.name === "atm_composition") {
+            <div class="sh-field" [class.invalid]="row.invalid">
+              <header><span class="sh-micro">{{ row.label }}@if (row.description) {<sh-info [text]="row.description" [docs]="row.docs" />}</span></header>
+              <sh-gas-list [atmosphereId]="row.entityId" />
+            </div>
           } @else if (!GALACTIC_PLACE.includes(row.name)) {
             <sh-field [row]="row" />
           }
@@ -32,13 +36,12 @@ const GALACTIC_PLACE = ["galactic_radius", "galactic_azimuth", "galactic_height"
       </section>
     }
   `,
-  styles: `:host { display: grid; }`,
+  styles: `:host { display: grid; } .invalid header .sh-micro { color: var(--bad); }`,
 })
 export class Cards {
   readonly rows = input.required<Row[]>();
   readonly type = input.required<string>();
   readonly dependent = input(false);
-  readonly ring = input(false);
   readonly distance = input(false);
   readonly lead = input<Row | undefined>(undefined);
   protected readonly GALACTIC_PLACE = GALACTIC_PLACE;

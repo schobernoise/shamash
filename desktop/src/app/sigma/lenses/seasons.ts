@@ -1,7 +1,10 @@
-import { Component, computed, input } from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
-import { FIGURE_HOST, FigureDefs, FigureFit } from "../figures/frame";
+import { WorldState } from "../../state/world";
+import { clamp, live, numberOf, perihelionTime, periapsisLongitude } from "../drawing";
+import { FIGURE_HOST, FigureDefs, FigureDrag, FigureFit, dragNumbers, type Drag } from "../figures/frame";
+import { Pin } from "../handles";
 import { lensData, type Seasons } from "./lens-data";
 
 const [X0, X1, Y0, Y1] = [90, 600, 70, 430];
@@ -35,10 +38,10 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
 
 @Component({
   selector: "sh-seasons-figure",
-  imports: [FigureDefs, FigureFit],
+  imports: [FigureDefs, FigureDrag, FigureFit, Pin],
   styles: FIGURE_HOST,
   template: `
-    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Seasons drawing">
+    <svg class="fig" viewBox="0 0 640 640" shFit role="img" aria-label="Seasons drawing" shFigure #fig="figure" (dragged)="drag($event)">
       <defs shFigureDefs></defs>
       @if (view(); as v) {
         <image [attr.href]="v.url" [attr.x]="X0" [attr.y]="Y0" [attr.width]="X1 - X0" [attr.height]="Y1 - Y0" preserveAspectRatio="none" style="image-rendering: pixelated" />
@@ -61,6 +64,12 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         <text [attr.x]="X0" y="520">{{ v.polarNight ? "polar night" : "0 W/m²" }}</text>
         <text [attr.x]="X0 + LEGEND_W" y="520" text-anchor="end">{{ fmt(v.max) }} W/m²</text>
         @if (v.tilt === null) { <text class="note" [attr.x]="X0" y="552">no axial tilt in the world, drawn with 0°</text> }
+        @if (perihelion(); as x) {
+          <path class="acc dash" [attr.d]="'M' + x + ' ' + Y0 + 'V' + (Y1 + 30)" />
+          <text [attr.x]="x" [attr.y]="Y1 + 44" text-anchor="middle">perihelion</text>
+          <g shPin [x]="x" [y]="Y0" [normal]="-90" (pointerdown)="fig.grab($event, 'perihelion', [x, Y0])" />
+        }
+        <g shPin [x]="X1" [y]="yOf(tropic())" [normal]="0" (pointerdown)="turned = tilt() > 90; fig.grab($event, 'tropic', [X1, yOf(tropic())])" />
       } @else {
         <text class="note" x="320" y="320" text-anchor="middle">computing the year…</text>
       }
@@ -68,13 +77,26 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
   `,
 })
 export class SeasonsFigure {
+  private readonly world = inject(WorldState);
   readonly planet = input.required<Entity>();
+  readonly orbit = input.required<Entity | null>();
   protected readonly X0 = X0;
   protected readonly X1 = X1;
   protected readonly Y0 = Y0;
   protected readonly Y1 = Y1;
   protected readonly LEGEND_W = 240;
   protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);
+  protected readonly yOf = yOf;
+  protected turned = false;
+  protected readonly tilt = computed(() => numberOf(live(this.world, this.planet()), "axial_tilt") ?? 0);
+  protected readonly tropic = computed(() => Math.min(this.tilt(), 180 - this.tilt()));
+  private readonly eccentricity = computed(() => numberOf(live(this.world, this.orbit()!), "eccentricity") ?? 0);
+  protected readonly perihelion = computed(() => {
+    const [seasons, orbit] = [this.data(), this.orbit()];
+    const longitude = orbit && numberOf(live(this.world, orbit), "longitude_of_periapsis");
+    if (!seasons || longitude === null) return null;
+    return X0 + ((perihelionTime(longitude, this.eccentricity()) + 0.5 / seasons.steps) % 1) * (X1 - X0);
+  });
   private readonly data = lensData<Seasons>("seasons", computed(() => this.planet().id));
 
   protected readonly view = computed(() => {
@@ -106,4 +128,13 @@ export class SeasonsFigure {
       polarNight: seasons.insolation.some((row) => row.some((v) => v <= 0)),
     };
   });
+
+  protected drag({ handle, at: [x, y] }: Drag): void {
+    if (handle === "tropic") {
+      const latitude = clamp(90 - ((y - Y0) / (Y1 - Y0)) * 180, 0, 90);
+      return dragNumbers(this.world, this.planet(), { axial_tilt: this.turned ? 180 - latitude : latitude });
+    }
+    const time = (x - X0) / (X1 - X0) - 0.5 / this.data()!.steps;
+    dragNumbers(this.world, this.orbit()!, { longitude_of_periapsis: periapsisLongitude(time, this.eccentricity()) });
+  }
 }

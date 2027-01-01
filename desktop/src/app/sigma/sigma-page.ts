@@ -39,6 +39,8 @@ import { BeltFigure } from "./figures/belt";
 import { BeltList } from "./belt-list";
 
 const WORDS = { star: "Star", planet: "Planet", moon: "Moon", belt: "Asteroid belt" };
+const GREENHOUSE = ["co_2", "water_vapor"];
+const LEAF = [...GREENHOUSE, "o_2"];
 const RAIL_SWIPE = 24;
 const RAIL_STAYS = 80;
 const SCROLL_SLACK = 4;
@@ -100,7 +102,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           @if (lens()?.key === "main-sequence") {
             <sh-hr-diagram class="hr" [mass]="starNumber('mass')" [age]="starNumber('current_age')" (massChange)="setStarMass($event)" />
           } @else if (lens()?.key === "seasons") {
-            <sh-seasons-figure [planet]="o.entity" />
+            <sh-seasons-figure [planet]="o.entity" [orbit]="lens()!.entities[1] ?? null" />
           } @else if (lens()?.key === "climate") {
             <sh-climate-figure [planet]="o.entity" />
           } @else if (lens()?.key === "plant-colour") {
@@ -172,11 +174,11 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
                 @if (widgetOf(group.type) === "star") {
                   <section class="sh-card"><sh-star-glyph [starId]="group.id" /></section>
                 } @else if (widgetOf(group.type) === "atmosphere") {
-                  <section class="sh-card"><span class="title sh-micro">Pressure and greenhouse gases</span><sh-atmosphere-sliders [atmosphereId]="group.id" /></section>
+                  <section class="sh-card"><span class="title sh-micro">{{ lens()!.key === "climate" ? "Pressure and greenhouse gases" : "Pressure and gases" }}</span><sh-atmosphere-sliders [atmosphereId]="group.id" [gases]="lens()!.key === 'climate' ? GREENHOUSE : LEAF" /></section>
                 } @else if (widgetOf(group.type) === "orbit" && lensStar(); as starId) {
                   <section class="sh-card"><span class="title sh-micro">Orbit</span><sh-orbit-zone [orbitId]="group.id" [starId]="starId" /></section>
                 } @else {
-                  <sh-cards [rows]="group.rows" [type]="group.type" [ring]="lens()?.key === 'plant-colour'" [distance]="o.kind === 'moon' && !lens()" />
+                  <sh-cards [rows]="group.rows" [type]="group.type" [distance]="o.kind === 'moon' && !lens()" />
                 }
               }
             </div>
@@ -240,6 +242,8 @@ export class SigmaPage {
   protected readonly blocked = signal<string | null>(null);
   protected readonly blockedId = signal("");
   protected readonly INSIDE_ROCHE = INSIDE_ROCHE;
+  protected readonly GREENHOUSE = GREENHOUSE;
+  protected readonly LEAF = LEAF;
   protected readonly showsRoche = computed(() => this.object()?.kind === "moon" && !this.lens() && this.morph()?.key === "foundation");
   protected readonly roche = computed(() => {
     const o = this.object();
@@ -311,8 +315,8 @@ export class SigmaPage {
   protected widgetOf(type: string): string | null {
     const key = this.lens()?.key;
     if (type === "Star" && (key === "plant-colour" || key === "climate")) return "star";
-    if (key !== "climate") return null;
-    return { Atmosphere: "atmosphere", Orbit: "orbit" }[type] ?? null;
+    if (type === "Atmosphere" && (key === "plant-colour" || key === "climate")) return "atmosphere";
+    return type === "Orbit" && key === "climate" ? "orbit" : null;
   }
   protected readonly lensStar = computed(() => this.lens()?.entities.find((e) => e.type === "Star")?.id ?? null);
   protected readonly lead = computed(() => {

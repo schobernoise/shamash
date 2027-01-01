@@ -27,6 +27,11 @@ export interface Change {
   after: Fields;
 }
 
+export interface Lock {
+  entityId: string;
+  field: "radius" | "surface_gravity";
+}
+
 export type Fields = Record<string, EntityValue | undefined>;
 
 export function toDraft(envelope: Envelope): Envelope {
@@ -47,6 +52,7 @@ export class WorldState {
   readonly selectedId = signal<string | null>(null);
   readonly systemId = signal<string | null>(null);
   readonly failure = signal<Error | null>(null);
+  readonly lock = signal<Lock | null>(null);
 
   /** Oldest first. */
   readonly history = signal<Change[]>([]);
@@ -110,7 +116,12 @@ export class WorldState {
   }
 
   loadYaml(text: string): Promise<void> {
-    return this.load(yamlToEnvelope(text));
+    return this.load(
+      yamlToEnvelope(text).then((envelope) => {
+        this.lock.set(null);
+        return envelope;
+      }),
+    );
   }
 
   saveAsYaml(): Promise<string> {

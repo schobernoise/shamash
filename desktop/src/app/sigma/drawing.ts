@@ -28,6 +28,20 @@ export function upright(angle: number): number {
   return flips(a) ? a - Math.sign(a) * 180 : a;
 }
 
+export function perihelionTime(longitude: number, e: number): number {
+  const half = (Math.PI - longitude * DEG) / 2;
+  const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(half), Math.sqrt(1 + e) * Math.cos(half));
+  return (((-(E - e * Math.sin(E)) / (2 * Math.PI)) % 1) + 1) % 1;
+}
+
+export function periapsisLongitude(time: number, e: number): number {
+  const M = -normalized(time * 360) * DEG;
+  let E = e < 0.8 ? M : Math.sign(M) * Math.PI;
+  for (let i = 0; i < 50; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
+  return (((180 - nu / DEG) % 360) + 360) % 360;
+}
+
 export function arcPath(cx: number, cy: number, r: number, a0: number, a1: number): string {
   const [x0, y0] = pt(cx, cy, r, a0);
   const [x1, y1] = pt(cx, cy, r, a1);

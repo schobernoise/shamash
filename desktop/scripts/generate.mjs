@@ -112,6 +112,7 @@ export interface FieldSpec extends UnitSpec {
   span: SpanSpec | null;
   choices: [string, string][] | null;
   presets: number[] | null;
+  keys: string[] | null;
   parents: string[] | null;
 }
 export interface ReferenceBody {

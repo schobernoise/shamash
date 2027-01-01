@@ -22,6 +22,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -36,6 +37,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -50,6 +52,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "AsteroidBelt"
         ]
@@ -77,6 +80,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -96,6 +100,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -126,6 +131,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -148,6 +154,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -224,6 +231,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -238,6 +246,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -252,6 +261,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Star"
         ]
@@ -297,6 +307,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -311,6 +322,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -325,6 +337,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Planet"
         ]
@@ -341,6 +354,23 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": [
+          "o_2",
+          "co_2",
+          "ar",
+          "water_vapor",
+          "ch_4",
+          "nh_3",
+          "so_2",
+          "co",
+          "o_3",
+          "no_2",
+          "h_2",
+          "he",
+          "ne",
+          "kr",
+          "xe"
+        ],
         "parents": null
       },
       {
@@ -367,6 +397,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -529,6 +560,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -543,6 +575,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -557,6 +590,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "AsteroidBelt",
           "Comet",
@@ -584,6 +618,7 @@ export const ENTITY_SCHEMA = {
           ]
         ],
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -695,6 +730,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -709,6 +745,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -723,6 +760,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Star"
         ]
@@ -755,6 +793,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -774,6 +813,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -796,6 +836,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -819,6 +860,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -849,6 +891,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -914,6 +957,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -928,6 +972,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -942,6 +987,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1025,6 +1071,7 @@ export const ENTITY_SCHEMA = {
           ]
         ],
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1044,6 +1091,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1074,6 +1122,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1104,6 +1153,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1134,6 +1184,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1164,6 +1215,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -1207,6 +1259,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1221,6 +1274,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1235,6 +1289,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Planet"
         ]
@@ -1259,6 +1314,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1281,6 +1337,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -1430,6 +1487,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1444,6 +1502,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1458,6 +1517,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1472,6 +1532,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1494,6 +1555,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1513,6 +1575,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1532,6 +1595,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1557,6 +1621,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1571,6 +1636,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Asteroid",
           "Comet",
@@ -1589,6 +1655,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Planet"
         ]
@@ -1870,6 +1937,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1884,6 +1952,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1910,6 +1979,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1929,6 +1999,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1951,6 +2022,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1973,6 +2045,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -1995,6 +2068,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2009,6 +2083,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Asteroid",
           "Galaxy",
@@ -2126,6 +2201,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2140,6 +2216,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2154,6 +2231,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2168,6 +2246,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2190,6 +2269,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2209,6 +2289,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2234,6 +2315,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2262,6 +2344,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2284,6 +2367,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2306,6 +2390,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2325,6 +2410,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2347,6 +2433,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2366,6 +2453,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2380,6 +2468,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Star"
         ]
@@ -2396,6 +2485,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Asteroid",
           "Comet",
@@ -2414,6 +2504,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2428,6 +2519,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -2812,6 +2904,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2826,6 +2919,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2840,6 +2934,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2854,6 +2949,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2882,6 +2978,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2901,6 +2998,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2925,6 +3023,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2939,6 +3038,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Galaxy"
         ]
@@ -2971,6 +3071,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -2993,6 +3094,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3023,6 +3125,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3037,6 +3140,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3051,6 +3155,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -3342,6 +3447,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3356,6 +3462,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3370,6 +3477,7 @@ export const ENTITY_SCHEMA = {
         "span": null,
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": [
           "Planet"
         ]
@@ -3393,6 +3501,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3412,6 +3521,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3438,6 +3548,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       },
       {
@@ -3457,6 +3568,7 @@ export const ENTITY_SCHEMA = {
         },
         "choices": null,
         "presets": null,
+        "keys": null,
         "parents": null
       }
     ],
@@ -3689,6 +3801,7 @@ export interface FieldSpec extends UnitSpec {
   span: SpanSpec | null;
   choices: [string, string][] | null;
   presets: number[] | null;
+  keys: string[] | null;
   parents: string[] | null;
 }
 export interface ReferenceBody {

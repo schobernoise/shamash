@@ -1,9 +1,9 @@
 import { computedOf, fieldsOf, type Source, type SpanSpec } from "@src/api/generated/entities";
 import type { Entity, EntityValue } from "@src/api/types";
-import { isPlainRecord, isQuantity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
 import { formatValue, labelOf, unitOf } from "@src/lib/format";
 
-export type Editor = "quantity" | "number" | "text" | "flag" | "choice" | "record" | "fixed";
+export type Editor = "quantity" | "number" | "text" | "flag" | "choice" | "fixed";
 
 export interface Row {
   entityId: string;
@@ -30,7 +30,6 @@ function editorFor(value: EntityValue | undefined, dimension: string | null, cho
   if ((value === null || value === undefined) && dimension) return "quantity";
   if (typeof value === "string" || value === null || value === undefined) return "text";
   if (typeof value === "boolean") return "flag";
-  if (isPlainRecord(value)) return "record";
   return "fixed";
 }
 

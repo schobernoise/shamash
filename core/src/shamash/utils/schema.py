@@ -71,6 +71,7 @@ def field_form(field) -> Dict[str, Any]:
     units = sh.utils.field_units(field)
     choices = sh.utils.decorators.field_choices(field)
     presets = sh.utils.decorators.field_presets(field)
+    keys = sh.utils.decorators.field_keys(field)
     return {
         "span": (
             None
@@ -79,6 +80,7 @@ def field_form(field) -> Dict[str, Any]:
         ),
         "choices": None if choices is None else [list(c) for c in choices],
         "presets": None if presets is None else list(presets),
+        "keys": None if keys is None else list(keys),
         "parents": (
             sh.services.legal_parent_types(field)
             if sh.utils.field_parent_needs(field)

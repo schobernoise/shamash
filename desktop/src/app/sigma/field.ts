@@ -1,13 +1,14 @@
 import { Info } from "../shell/info";
 import { Tip } from "../shell/tooltip";
-import { Component, computed, inject, input, signal } from "@angular/core";
+import { Component, Injector, afterNextRender, computed, inject, input } from "@angular/core";
 import type { EntityValue } from "@src/api/types";
-import { isPlainRecord, isQuantity } from "@src/api/types";
+import { isQuantity } from "@src/api/types";
 import { Gauge, toneOf } from "../micro/gauge";
 import { Select } from "../shell/select";
 import { WatchState, ageLocked, newestSnapshot } from "../state/watch";
 import { WorldState } from "../state/world";
 import { share, valueAt } from "./drawing";
+import { editNumbers } from "./figures/frame";
 import { NumberPill } from "./number-pill";
 import type { Row } from "./rows";
 
@@ -45,17 +46,6 @@ const STEPS = 1000;
         @case ("flag") {
           <input type="checkbox" class="switch" [id]="key()" [checked]="r.value" (change)="set($any($event.target).checked)" />
         }
-        @case ("record") {
-          <div class="record">
-            @for (entry of entries(); track entry[0]) {
-              <span class="sh-micro">{{ entry[0] }}</span>
-              <input type="number" step="any" [value]="entry[1]" (input)="editEntry(entry[0], $event.target)" />
-              <button class="remove" shTip="remove" (click)="removeEntry(entry[0])">×</button>
-            }
-            <input class="species" type="text" placeholder="species" [value]="species()" (input)="species.set($any($event.target).value)" (keydown.enter)="addEntry()" />
-            <button class="remove" shTip="add" (click)="addEntry()">+</button>
-          </div>
-        }
         @default {
           <span class="sh-pill">{{ r.shown }}</span>
         }
@@ -69,18 +59,14 @@ const STEPS = 1000;
     header label { flex: 1; }
     .text { font: inherit; font-size: 13px; color: var(--on-field); background: var(--field); border: none; border-radius: 3px; padding: 5px 12px; box-shadow: var(--shadow-press); }
     .invalid .sh-micro { color: var(--bad); }
-    .record { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
-    .record input { font: inherit; color: var(--ink); background: none; border: none; border-bottom: var(--hairline) solid var(--hair-strong); width: 100%; }
-    .remove { all: unset; cursor: pointer; color: var(--ink-dim); padding: 0 4px; }
-    .remove:hover { color: var(--accent-ink); }
   `,
 })
 export class Field {
   private readonly world = inject(WorldState);
   private readonly watch = inject(WatchState);
+  private readonly injector = inject(Injector);
   readonly row = input.required<Row>();
   protected readonly STEPS = STEPS;
-  protected readonly species = signal("");
   protected readonly ageLocked = ageLocked;
 
   protected readonly key = computed(() => `${this.row().entityId}-${this.row().name}`);
@@ -96,36 +82,20 @@ export class Field {
     return span && n !== null && (span.scale !== "log" || span.low > 0) ? Math.round(share(n, span) * STEPS) : null;
   });
   protected readonly tone = computed(() => toneOf(this.row().numbers, this.row().span));
-  protected readonly entries = computed(() => (isPlainRecord(this.row().value) ? Object.entries(this.row().value as object) : []));
 
   protected slid(target: EventTarget | null): void {
+    const slider = target as HTMLInputElement;
     const span = this.row().span;
-    if (span) this.setNumber(valueAt((target as HTMLInputElement).valueAsNumber / STEPS, span));
+    if (span) this.setNumber(valueAt(slider.valueAsNumber / STEPS, span), true);
+    afterNextRender(() => (slider.value = String(this.slider())), { injector: this.injector });
   }
 
   protected set(value: EntityValue): void {
     this.world.edit(this.row().entityId, { [this.row().name]: value });
   }
 
-  protected setNumber(n: number): void {
-    const { editor, unit } = this.row();
-    this.set(editor === "quantity" ? { value: n, unit } : n);
-  }
-
-  protected editEntry(key: string, target: EventTarget | null): void {
-    const n = (target as HTMLInputElement).valueAsNumber;
-    if (!Number.isNaN(n)) this.set({ ...(this.row().value as object), [key]: n } as EntityValue);
-  }
-
-  protected removeEntry(key: string): void {
-    const { [key]: _, ...rest } = this.row().value as Record<string, unknown>;
-    this.set(rest as EntityValue);
-  }
-
-  protected addEntry(): void {
-    const key = this.species().trim();
-    if (!key) return;
-    this.set({ ...(this.row().value as object), [key]: 0 } as EntityValue);
-    this.species.set("");
+  protected setNumber(n: number, stops = false): void {
+    const { entityId, name } = this.row();
+    editNumbers(this.world, this.world.byId().get(entityId)!, { [name]: n }, stops);
   }
 }

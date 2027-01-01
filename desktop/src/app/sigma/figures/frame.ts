@@ -1,8 +1,9 @@
 import { Component, DestroyRef, Directive, ElementRef, type Signal, afterEveryRender, inject, linkedSignal, output, signal } from "@angular/core";
 import type { Entity } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
-import type { WorldState } from "../../state/world";
-import { FINE } from "../drawing";
+import { fieldsOf } from "@src/api/generated/entities";
+import type { Lock, WorldState } from "../../state/world";
+import { clamp, FINE, live, numberOf, spanOf } from "../drawing";
 
 export interface Drag {
   handle: string;
@@ -135,14 +136,39 @@ export class FigureDefs {}
 
 export const FIGURE_HOST = ":host { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }";
 
-export function editNumbers(world: WorldState, entity: Entity, values: Record<string, number>): void {
-  const withUnits = Object.entries(values).map(([name, value]) => {
+const PARTNERS: Record<Lock["field"], Record<string, [partner: string, power: number]>> = {
+  radius: { mass: ["density", 1], density: ["mass", 1] },
+  surface_gravity: { mass: ["density", -1 / 2], density: ["mass", -2] },
+};
+
+function withPartner(world: WorldState, entity: Entity, values: Record<string, number>, stops: boolean): Record<string, number> | null {
+  const lock = world.lock();
+  const names = Object.keys(values).filter((name) => name === "mass" || name === "density");
+  if (lock?.entityId !== entity.id || names.length !== 1) return values;
+  const [name] = names;
+  const [partner, power] = PARTNERS[lock.field][name];
+  const now = live(world, entity);
+  const [before, partnerBefore] = [numberOf(now, name), numberOf(now, partner)];
+  if (!before || !partnerBefore) return values;
+  if (!(values[name] > 0)) return null;
+  const wanted = partnerBefore * (values[name] / before) ** power;
+  const span = spanOf(entity, partner);
+  const kept = stops && span ? clamp(wanted, Math.min(span.low, partnerBefore), Math.max(span.high, partnerBefore)) : wanted;
+  const own = kept === wanted ? values[name] : before * (kept / partnerBefore) ** (1 / power);
+  return { ...values, [name]: Number(own.toPrecision(10)), [partner]: Number(kept.toPrecision(10)) };
+}
+
+export function editNumbers(world: WorldState, entity: Entity, values: Record<string, number>, stops = false): void {
+  const all = withPartner(world, entity, values, stops);
+  if (!all) return;
+  const withUnits = Object.entries(all).map(([name, value]) => {
     const current = entity[name];
-    return [name, isQuantity(current) ? { value, unit: current.unit } : value];
+    const unit = isQuantity(current) ? current.unit : fieldsOf(entity.type).find((field) => field.name === name)?.export_unit;
+    return [name, unit ? { value, unit } : value];
   });
   world.edit(entity.id, Object.fromEntries(withUnits));
 }
 
 export function dragNumbers(world: WorldState, entity: Entity, values: Record<string, number>): void {
-  editNumbers(world, entity, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Number(value.toPrecision(4))])));
+  editNumbers(world, entity, Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Number(value.toPrecision(4))])), true);
 }

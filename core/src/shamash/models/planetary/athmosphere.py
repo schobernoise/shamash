@@ -30,6 +30,7 @@ class Atmosphere(sh.models.Metaphysical):
             "over (see nitrogen). Keys must be known to "
             "naturedynamics.constants.MOLAR_MASSES, in any case.",
             "lowercase_keys": True,
+            "keys": tuple(gas for gas in nd_constants.MOLAR_MASSES if gas != "n_2"),
         }
     )
     atmospheric_pressure: float = field(

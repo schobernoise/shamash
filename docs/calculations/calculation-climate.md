@@ -3,7 +3,7 @@ tags:
 title: Climate
 cover: "[[calculation-climate.webp]]"
 draft: false
-updated: 2026-12-31T12:00:00
+updated: 2027-01-01T21:30:00
 ai-written: true
 ---
 ![[calculation-climate.webp]]
@@ -24,7 +24,7 @@ ai-written: true
 4. Circulation: the Hadley cell's width from Held & Hou 1980, anchored to Earth's 30°; cells alternate thermally direct and indirect to the pole and follow the ITCZ, the warmest air within `itcz_reach` of the Hadley width; winds turn with Coriolis per hemisphere.
 5. Ocean: wind-driven gyres from the Stommel 1948 model, solved by red-black SOR, for a planet slower than Earth at Earth's rotation rate; the mixed layer is carried along them semi-Lagrangian with a global energy fixer; Ekman upwelling cools coasts where the wind drives water offshore.
 6. Sea ice: an enthalpy state after Wagner & Eisenman 2015, its cover continuous in enthalpy after Hibler 1979's lead-closing thickness (1.0 m).
-7. Precipitation: wet at the ITCZ and along the storm tracks, dry where air descends, more in warm air (Clausius-Clapeyron), less the further air has come over land (`inland_scale`) and the more it has climbed (a semi-Lagrangian sweep upwind), more on windward slopes; scaled by `rainfall`.
+7. Precipitation: wet at the ITCZ and along the storm tracks, dry where air descends, more in warm air (Clausius-Clapeyron), less the further air has come over land (`inland_scale`) and the more it has climbed (a semi-Lagrangian sweep upwind), more on windward slopes; scaled by `rainfall`. The storm track nearest each pole fades towards it over 1.5 instead of 0.4 of its cell's width, and poleward of the Hadley cell the moisture always comes from the equator's side. Both are fitted to measured polar snow (Palerme et al. 2014, Behrangi et al. 2016), not derived.
 8. Spin-up: orbit after orbit until the cells' orbit means move by less than 0.005 K on average (weighted by area), at most 60 orbits.
 9. Köppen-Geiger classes per DEM cell from the monthly fields interpolated to each cell and the temperature lowered to its own height ([[calculation-koeppen-geiger-climate|Köppen-Geiger climate]]).
 
@@ -33,8 +33,9 @@ ai-written: true
 
 ### Numbers
 - Earth's climate takes about 2 s at 5°, 20 s at 1° and 15 min at 0.25° (settings page); Earth at 1° settles after 23 orbits.
-- The default `rainfall` 3.7 mm/day gives Earth about 1000 mm a year (1003 mm measured).
-- Earth at 1° against Beck et al. 2018: 57.8 % of land by area in the right main class (A 59.1, B 47.4, C 57.2, D 49.5, E 89.7 %); 56.8 % on ETOPO heights with the classes per DEM cell.
+- The default `rainfall` 3.7 mm/day gives Earth about 1100 mm a year (1086 mm measured).
+- Earth at 1° against Beck et al. 2018: 61.7 % of land by area in the right main class (A 62.2, B 47.6, C 57.1, D 64.0, E 89.8 %).
+- Polar snow on Earth at 1°, a year: Antarctica north of 82° S 74 mm (real 171), its plateau above 2250 m 31 mm (real 36), 55–80° N 453 mm (real 596).
 - Each setting alone on Earth at 1° (57.4 % at the defaults, before sea ice): `itcz_reach` 0.65 gives 55.9 %, `dry_damping` 1.0 53.1 %, `rainfall` 5.0 56.5 %, `inland_scale` 1500 54.4 %, `mixed_layer` 100 52.9 %, `humidity` 0.6 59.9 % (not adopted: it weakens the poleward transport).
 - Ocean currents on Earth: gyres of 21 Sv, the fastest current 0.79 m/s, every boundary current in the right direction, western ones 4–7 times faster than eastern; London 6/13/0 °C, Cfc.
 - Sea ice on Earth: 20.7 / 4.6 M km² in the north at most / least (real 15.6 / ~6.3), 30.4 / 7.9 in the south (real ~19 / ~4.3).
@@ -44,6 +45,7 @@ ai-written: true
 - A planet whose day lasts as long as its year or longer (days per year ≤ 1) is computed as if every place had day and night: no permanent day side. The layer and the log say so.
 - Oceans boil off: a body whose mean surface temperature reaches water's boiling point at its surface pressure, or 374 °C, has no sea and no rain; map.yml keeps `ocean: true`, so the oceans return when it cools.
 - No Indian monsoon wet season of the right length: Kolkata comes out Csa with a 2-month wet season against the real 5.
+- Some cold interiors too wet: Yakutsk gets 614 mm a year, about 240 in reality. Coastal Antarctica still gets less than half its snow.
 - Arctic land summers too cold, interior winters too cold (Irkutsk −44 °C, Norilsk −52 °C), the Amazon and Congo half as wet as they are.
 - Southern sea ice is 1.6× too large in winter and 1.8× in summer: there is no Antarctic Circumpolar Current; the northern winter ice reaches the North Sea (no North Atlantic Drift beyond the gyres).
 - No equatorial cold tongue and no thermohaline overturning; the currents are solved on the lon/lat plane without the sphere's metric terms.
@@ -66,6 +68,8 @@ Settings: [[settings-climate|Climate settings]]
 > - [Wagner & Eisenman (2015)](https://doi.org/10.1175/JCLI-D-14-00654.1)
 > - [Ferreira et al. (2014), *Climate at high-obliquity*](https://doi.org/10.1016/j.icarus.2014.09.015)
 > - [Stommel (1948)](https://doi.org/10.1029/TR029i002p00202)
+> - [Palerme et al. (2014), *How much snow falls on the Antarctic ice sheet?*](https://doi.org/10.5194/tc-8-1577-2014)
+> - [Behrangi et al. (2016), *Status of high-latitude precipitation estimates from observations and reanalyses*](https://doi.org/10.1002/2015JD024546)
 > - [Beck et al. (2018)](https://doi.org/10.1038/sdata.2018.214)
 > - [Kottek et al. (2006)](https://doi.org/10.1127/0941-2948/2006/0130)
 > - [Peel et al. (2007)](https://doi.org/10.5194/hess-11-1633-2007)

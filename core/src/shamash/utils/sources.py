@@ -145,6 +145,12 @@ BARNES_2021 = source(
     "Barnes, Callaghan & Wickert", 2021, "", "https://doi.org/10.5194/esurf-9-105-2021"
 )
 BECK_2018 = source("Beck et al.", 2018, "", "https://doi.org/10.1038/sdata.2018.214")
+BEHRANGI_2016 = source(
+    "Behrangi et al.",
+    2016,
+    "Status of high-latitude precipitation estimates from observations and reanalyses",
+    "https://doi.org/10.1002/2015JD024546",
+)
 BIRD_2003 = source("Bird", 2003, "", "https://doi.org/10.1029/2001GC000252")
 BRAUN_YAMATO_2010 = source(
     "Braun & Yamato",
@@ -259,6 +265,12 @@ LEHMAN_MULLA_2014 = source(
     "Lehman & Mulla", 2014, "", "https://doi.org/10.1016/j.cageo.2013.04.024"
 )
 MARK_1984 = source("Mark", 1984, "", "https://doi.org/10.1016/S0734-189X(84)80011-0")
+PALERME_2014 = source(
+    "Palerme et al.",
+    2014,
+    "How much snow falls on the Antarctic ice sheet?",
+    "https://doi.org/10.5194/tc-8-1577-2014",
+)
 PEEL_2007 = source("Peel et al.", 2007, "", "https://doi.org/10.5194/hess-11-1633-2007")
 FIELDING_1994 = source(
     "Fielding, Isacks, Barazangi & Duncan",

@@ -48,6 +48,17 @@ Answers 459a, 460a, 461a and 467a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 pl
 - **Not taken**: `networks.flood` with scipy's dijkstra (1.5 s a build, harder to read), `rain.shadow` (0.5 s per Terrain).
 - **Checked**: 10 341 random grids with ties and `EPSILON`-sized steps against the old flood, receivers, levels and wetness, none differ; the climate's files after 6 orbits on eight worlds; the whole chain from Terrain to Texture on `rc5final` and Terrain on `jungletest11`. An odd number of columns (only the `orogen` command allows it, e.g. 1.6°) floods a little differently from before: across a pole the neighbour relation is not symmetric there. The graph's row starts are cast to int32 because scipy 1.17's `minimum_spanning_tree` takes nothing else. Checked on Windows before the 0.4.10 release: one Terrain build gave the same files as on Linux (Fabian). Not checked on macOS.
 
+## Polar snow (2027-01-01, shamash 0.4.11 rc.2)
+
+Answers 486a and 487a in Obsidian "2027-01-01 shamash 0.4.11". Changes maps: rain only, the temperatures are byte-identical.
+
+- **`STORM_TAIL` 1.5**: the last storm track of each hemisphere fades towards the pole over 1.5 of its cell's width; towards the equator, and for every other track, `STORM_WIDTH` 0.4 stays. Fitted to measured snow, not taken from a paper.
+- **`inflow`**, returned by `circulate()` and read by `precipitation()` instead of the winds: the surface winds, but in thermally direct cells poleward of the Hadley cell with the north–south part turned, so the moisture comes from the equator's side. The surface wind there blows out of the dry polar interior.
+- **Earth at 1°** (the Earth template, before → after; real): Antarctica north of 82° S 7 → 74 mm (171, Palerme et al. 2014, https://doi.org/10.5194/tc-8-1577-2014), its plateau above 2250 m 3 → 31 (36, same), 55–80° N 172 → 453 (596, Behrangi et al. 2016, https://doi.org/10.1002/2015JD024546), the globe 1024 → 1086 (983). Beck et al. 58.1 → **61.7 %** by area, D 47.5 → 64.0, the others within half a point.
+- **The price**: Yakutsk 136 → 614 mm (about 240, recalled). Rebuilt worlds get most of their generated cities in new places.
+- **Set aside**: a higher floor for `MOISTURE_LIMITS` (0.15). It added 0.1 point on Earth and gave a world at -54 °C almost four times its rain; without it 37 → 47 mm at 5°. `rainfall` stays 3.7 (487a).
+- A world with one cell per hemisphere, or without an ocean, is byte-identical.
+
 ## A mean stop for the climate, roads without detours, erosion without rain (2026-12-31, shamash 0.4.10 rc.8)
 
 Answers 462a, 463a, 464a and 472a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 plan". These change maps.
@@ -1311,7 +1322,7 @@ Functions:
 - `moist()`: 1 + (L / c_p) RH dq_s/dT of each cell, from the saturation vapour pressure by the Magnus formula (Alduchov & Eskridge 1996, https://doi.org/10.1175/1520-0450(1996)035%3C0601:IMFAOS%3E2.0.CO;2); 1 on a body without an ocean.
 - `factored()`: A solver for tridiagonal systems along axis 0, one per column: the Thomas algorithm's forward sweep done once, its substitution per call.
 - `cyclic()`: factored() for cyclic systems (row 0 and n-1 coupled, as longitude wraps), by Sherman-Morrison: one ordinary solve plus a correction.
-- `circulate()`: Surface winds (12, 2, rows, cols), (east, north) in m/s, and {"hadley": deg, "edges": each cell's poleward edge in the coordinate stretched from the ITCZ (0) to the pole (90), "itcz": (12, cols), "storms": per month (latitudes (1, cols), width in deg) of the storm tracks, the middle of each thermally indirect cell}.
+- `circulate()`: Surface winds (12, 2, rows, cols), (east, north) in m/s, and {"hadley": deg, "edges": each cell's poleward edge in the coordinate stretched from the ITCZ (0) to the pole (90), "itcz": (12, cols), "storms": per month (latitudes (1, cols), side 1 north or -1 south, width in deg, tail: the share of the width it fades over towards the pole) of the storm tracks, the middle of each thermally indirect cell, "inflow": the winds precipitation() carries moisture along}.
 - `convergence_line()`: (12, cols): the ITCZ, the temperature-weighted mean latitude of the warmest air within `itcz_reach` of the Hadley cell, after smoothing the temperature over ITCZ_SMOOTHING of longitude.
 - `precipitation()`: (12, rows, cols) mm per Earth day.
 - `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.

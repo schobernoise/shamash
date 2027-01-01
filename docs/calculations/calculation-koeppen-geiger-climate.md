@@ -31,7 +31,7 @@ ai-written: true
 - `koppen.asc` on the DEM's grid, `koppen.json` (classes, colours, descriptions) and `koppen.png`.
 
 ### Numbers
-- Earth at 1° against Beck et al. 2018: 57.8 % of land by area in the right main class; on ETOPO heights (0.2°) 56.6 % before the classes moved to DEM cells and 56.8 % after.
+- Earth at 1° against Beck et al. 2018: 61.7 % of land by area in the right main class.
 - Shares of land by main class on a test world at 0.1°, before → after the move to DEM cells: A 13 → 15 %, B 27 → 27 %, C 18 → 21 %, D 15 → 15 %, E 19 → 21 %; before, 8 % of the 0.1° land lay in climate cells counted as sea and had no class.
 - Cost: 2.7 s at 0.1°; `koppen.asc` is 32 MB at 0.1°, `koppen.png` 190 kB.
 - The vectorised classifier agreed with the earlier per-cell version on 20 000 random cells across 30 classes.

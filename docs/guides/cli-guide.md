@@ -181,7 +181,7 @@ shamash-orogen's climate model runs on the DEM and the world, in under a minute 
 
 It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
 
-It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 65% of land in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by more than 0.005 K per orbit on average; the result is usable.
+It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 61.7% of land by area in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by more than 0.005 K per orbit on average; the result is usable.
 
 ## 7. Erosion, rivers, deserts and cities
 

@@ -189,7 +189,7 @@ class Climate:
     rainfall: float = setting(
         3.7,
         "Global rainfall scale in mm per Earth day. The default 3.7 gives Earth "
-        "about 1000 mm a year.",
+        "about 1100 mm a year.",
         unit="mm/day",
         plausible=sh.utils.span(1, 10),
     )
@@ -402,6 +402,8 @@ SECTION_SOURCES = {
         sh.utils.sources.WAGNER_EISENMAN_2015,
         sh.utils.sources.FERREIRA_2014,
         sh.utils.sources.STOMMEL_1948,
+        sh.utils.sources.PALERME_2014,
+        sh.utils.sources.BEHRANGI_2016,
         sh.utils.sources.BECK_2018,
         sh.utils.sources.KOTTEK_2006,
         sh.utils.sources.PEEL_2007,

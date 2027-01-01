@@ -92,6 +92,8 @@ ai-written: true
 - [Wagner & Eisenman (2015)](https://doi.org/10.1175/JCLI-D-14-00654.1)
 - [Ferreira et al. (2014), *Climate at high-obliquity*](https://doi.org/10.1016/j.icarus.2014.09.015)
 - [Stommel (1948)](https://doi.org/10.1029/TR029i002p00202)
+- [Palerme et al. (2014), *How much snow falls on the Antarctic ice sheet?*](https://doi.org/10.5194/tc-8-1577-2014)
+- [Behrangi et al. (2016), *Status of high-latitude precipitation estimates from observations and reanalyses*](https://doi.org/10.1002/2015JD024546)
 - [Beck et al. (2018)](https://doi.org/10.1038/sdata.2018.214)
 - [Kottek et al. (2006)](https://doi.org/10.1127/0941-2948/2006/0130)
 - [Peel et al. (2007)](https://doi.org/10.5194/hess-11-1633-2007)

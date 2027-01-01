@@ -88,8 +88,8 @@ but `reconstruct`, which writes into the phase:
   with `--set` (`itcz_reach`, `dry_damping`, `rainfall`, `humidity`,
   `inland_scale`, `mixed_layer`); shamash-core carries them in map.yml and
   shamash-gui puts them on its climate page, and `climate.json` records
-  what a run used. Earth at 1 deg: 20 s, 57.4% of land by area and 67.2%
-  of cells in the right main class.
+  what a run used. Earth at 1 deg: 20 s, 61.7% of land by area in
+  the right main class.
 
 `--crs` takes the body's geographic CRS as WKT (shamash-core's
 `qgis/project.json` holds it) and writes it beside each grid as a `.prj`.

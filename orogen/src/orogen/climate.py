@@ -63,6 +63,7 @@ ITCZ_PEAK = 1.6
 ITCZ_WIDTH = 7.0
 STORM_PEAK = 1.2
 STORM_WIDTH = 0.4
+STORM_TAIL = 1.5
 CLAUSIUS_CLAPEYRON = 0.07
 MOISTURE_LIMITS = (0.05, 4.0)
 
@@ -122,7 +123,7 @@ def build(
             "pole".format(circulation["contrast"])
         )
     rain = precipitation(
-        model["months"], winds, circulation, land, height, grid, planet, settings
+        model["months"], circulation, land, height, grid, planet, settings
     )
     out.mkdir(parents=True, exist_ok=True)
     write(out, grid, surface, rain, winds, model["currents"], planet, crs)
@@ -611,6 +612,7 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
     itcz = convergence_line(months, lats, hadley, grid, itcz_reach)
 
     winds = numpy.zeros((12, 2) + lat.shape)
+    inflow = numpy.zeros(winds.shape)
     storms = []
     for month in range(12):
         line = itcz[month][None, :]
@@ -632,17 +634,24 @@ def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
             * north_going
             * math.cos(CROSS_ISOBAR)
         )
+        inflow[month, 0] = winds[month, 0]
+        inflow[month, 1] = winds[month, 1] * numpy.where(direct & (cell > 0), -1, 1)
         middles = [(edges[k - 1] + edges[k]) / 2 for k in range(1, len(edges), 2)]
         widths = [edges[k] - edges[k - 1] for k in range(1, len(edges), 2)]
+        tails = [STORM_WIDTH] * (len(widths) - 1) + [STORM_TAIL]
         storms.append(
-            [(line + m / 90 * (90 - line), w) for m, w in zip(middles, widths)]
-            + [(line - m / 90 * (90 + line), w) for m, w in zip(middles, widths)]
+            [
+                (line + side * m / 90 * (90 - side * line), side, w, tail)
+                for side in (1, -1)
+                for m, w, tail in zip(middles, widths, tails)
+            ]
         )
     return winds, {
         "hadley": hadley,
         "edges": edges,
         "itcz": itcz,
         "storms": storms,
+        "inflow": inflow,
         "gradient": float(gradient),
         "uniform": bool(uniform),
         "contrast": float(tropics - poles),
@@ -668,7 +677,7 @@ def convergence_line(months, lats, hadley, grid: Grid, itcz_reach) -> numpy.ndar
 
 
 def precipitation(
-    months, winds, circulation, land, height, grid: Grid, planet, settings: dict
+    months, circulation, land, height, grid: Grid, planet, settings: dict
 ) -> numpy.ndarray:
     lon, lat = grid.centres()
     rain = numpy.zeros(months.shape)
@@ -677,16 +686,15 @@ def precipitation(
     for month in range(12):
         line = circulation["itcz"][month][None, :]
         belt = BELT_BASE + ITCZ_PEAK * numpy.exp(-(((lat - line) / ITCZ_WIDTH) ** 2))
-        for track, width in circulation["storms"][month]:
-            belt = belt + STORM_PEAK * numpy.exp(
-                -(((lat - track) / (STORM_WIDTH * width)) ** 2)
-            )
+        for track, side, width, tail in circulation["storms"][month]:
+            reach = numpy.where(side * (lat - track) > 0, tail, STORM_WIDTH) * width
+            belt = belt + STORM_PEAK * numpy.exp(-(((lat - track) / reach) ** 2))
         moisture = numpy.clip(
             numpy.exp(CLAUSIUS_CLAPEYRON * (months[month] - 273.15 - 15)),
             *MOISTURE_LIMITS,
         )
         humidity, windward = carried(
-            winds[month],
+            circulation["inflow"][month],
             land,
             height,
             lon,

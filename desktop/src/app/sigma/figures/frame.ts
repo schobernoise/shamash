@@ -17,6 +17,7 @@ export interface Drag {
 })
 export class FigureDrag {
   readonly dragged = output<Drag>();
+  readonly released = output<string>();
   readonly active = signal<string | null>(null);
   private readonly svg = inject<ElementRef<SVGSVGElement>>(ElementRef);
   private at: [number, number] = [0, 0];
@@ -49,7 +50,9 @@ export class FigureDrag {
   }
 
   protected release(): void {
+    const handle = this.active();
     this.active.set(null);
+    if (handle) this.released.emit(handle);
   }
 }
 

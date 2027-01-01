@@ -20,7 +20,7 @@ class Solving(unittest.TestCase):
                 mean = sh.services.SolveService.mean_temperature(
                     sh.god.summons("earth")
                 )
-                self.assertAlmostEqual(mean, FIFTEEN_C, delta=1e-4)
+                self.assertAlmostEqual(mean, FIFTEEN_C, delta=0.05)
 
     def test_the_free_field_moves_on_the_entity_it_belongs_to(self):
         owners = {
@@ -36,13 +36,12 @@ class Solving(unittest.TestCase):
                 self.assertEqual((entity_id, field), (owner, free))
                 self.assertEqual(getattr(sh.god.summons(owner), free), value)
 
-    def test_an_unreachable_target_names_the_reachable_range(self):
+    def test_an_unreachable_target_names_the_nearest_means(self):
         with computed():
             with self.assertRaises(sh.core.exceptions.TargetUnreachableError) as caught:
                 sh.services.SolveService().solve("earth", 773.15, "albedo_bond")
-        low, high = caught.exception.details["reachable"]
-        self.assertLess(high, 773.15)
-        self.assertLess(low, high)
+        (nearest,) = caught.exception.details["nearest"].values()
+        self.assertLess(nearest, 773.15)
 
     def test_warmer_needs_a_darker_surface(self):
         with computed():
@@ -92,7 +91,7 @@ class Verb(unittest.TestCase):
         with sh.god.scope():
             sh.services.Worldloader().load(self.path)
             mean = sh.services.SolveService.mean_temperature(sh.god.summons("earth"))
-        self.assertAlmostEqual(mean, FIFTEEN_C, delta=1e-3)
+        self.assertAlmostEqual(mean, FIFTEEN_C, delta=0.05)
 
     def test_a_dry_run_writes_nothing(self):
         self.assertEqual(self.run_solve("--dry-run"), 0)

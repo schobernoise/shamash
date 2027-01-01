@@ -69,9 +69,10 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   ];
   const star = entities.find((e) => e.type === "Star" && e.id === body["parent_star"]);
   const climate: [Entity | undefined, string[], string[]][] = [
-    [body, ["albedo_bond"], ["surface_temperature", "greenhouse_effect", "habitable_zone_orbit"]],
+    [body, ["albedo_bond", "axial_tilt", "rotation_period"], ["surface_temperature", "greenhouse_effect", "habitable_zone_orbit"]],
     [star, ["mass", "current_age"], ["habitable_zone"]],
     [companion("Atmosphere"), ["atmospheric_pressure", "atm_composition"], ["infrared_optical_depth"]],
+    [companion("Tectonics"), ["continental_fraction"], []],
     [orbit, ["semi_major_axis", "eccentricity"], []],
   ];
   const climatePresent = climate.filter((entry): entry is [Entity, string[], string[]] => entry[0] !== undefined);

@@ -5,6 +5,7 @@ import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
 import { ApiError } from "@src/api/client";
+import type { Entity } from "@src/api/types";
 import { formatNumber, unitOf } from "@src/lib/format";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
@@ -25,6 +26,7 @@ import { PlantColourFigure } from "./lenses/plant-colour";
 import { SeasonsFigure } from "./lenses/seasons";
 import { ClimateFigure } from "./lenses/climate";
 import { AtmosphereSliders } from "./widgets/atmosphere-sliders";
+import { MeanTarget } from "./widgets/mean-target";
 import { OrbitZone } from "./widgets/orbit-zone";
 import { TidesFigure } from "./lenses/tides";
 import { StarGlyph } from "./widgets/star-glyph";
@@ -49,7 +51,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
 
 @Component({
   selector: "sh-sigma",
-  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
+  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, MeanTarget, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -104,7 +106,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           } @else if (lens()?.key === "seasons") {
             <sh-seasons-figure [planet]="o.entity" [orbit]="lens()!.entities[1] ?? null" />
           } @else if (lens()?.key === "climate") {
-            <sh-climate-figure [planet]="o.entity" />
+            <sh-climate-figure [planet]="o.entity" [tectonics]="lensEntity('Tectonics')" />
           } @else if (lens()?.key === "plant-colour") {
             <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
           } @else if (lens()?.key === "tides") {
@@ -169,6 +171,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           <div class="cols">
             <div class="col">
               <h2>Descriptive</h2>
+              @if (lens()?.key === "climate") { <section class="sh-card"><span class="title sh-micro">Target</span><sh-mean-target /></section> }
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
                 @if (widgetOf(group.type) === "star") {
@@ -317,6 +320,9 @@ export class SigmaPage {
     if (type === "Star" && (key === "plant-colour" || key === "climate")) return "star";
     if (type === "Atmosphere" && (key === "plant-colour" || key === "climate")) return "atmosphere";
     return type === "Orbit" && key === "climate" ? "orbit" : null;
+  }
+  protected lensEntity(type: string): Entity | null {
+    return this.lens()?.entities.find((e) => e.type === type) ?? null;
   }
   protected readonly lensStar = computed(() => this.lens()?.entities.find((e) => e.type === "Star")?.id ?? null);
   protected readonly lead = computed(() => {

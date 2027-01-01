@@ -138,27 +138,32 @@ export class WorldState {
     this.press = null;
   }
 
-  edit(entityId: string, after: Fields): void {
+  edit(entityId: string, after: Fields, into?: number | null): number | null {
     const entity = this.draftEntity(entityId);
     const before = Object.fromEntries(Object.keys(after).map((key) => [key, entity?.[key]]));
     const at = new Date();
+    let changed: number | null = null;
     this.history.update((list) => {
       const last = list.at(-1);
-      if (last && this.continues(last, entityId, after, at)) {
+      if (last && this.continues(last, entityId, after, at, into)) {
+        changed = last.id;
         const merged = { ...last, at, after };
         return same(merged.before, after) ? list.slice(0, -1) : [...list.slice(0, -1), merged];
       }
       if (same(before, after)) return list;
       const change = { id: this.nextChange++, at, entityId, before, after };
-      if (this.press) this.press.change = change.id;
+      changed = change.id;
+      if (this.press && into === undefined) this.press.change = change.id;
       return [...list, change];
     });
     this.undone.set([]);
     this.apply(entityId, after);
+    return changed;
   }
 
-  private continues(last: Change, entityId: string, fields: Fields, at: Date): boolean {
+  private continues(last: Change, entityId: string, fields: Fields, at: Date, into?: number | null): boolean {
     if (last.entityId !== entityId || !same(Object.keys(last.after), Object.keys(fields))) return false;
+    if (into !== undefined) return last.id === into;
     return this.press ? last.id === this.press.change : at.getTime() - last.at.getTime() < MERGE_MS;
   }
 

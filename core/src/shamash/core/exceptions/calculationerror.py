@@ -201,19 +201,24 @@ class TargetUnreachableError(sh.core.exceptions.AppError):
     def __init__(
         self,
         field: str,
-        bounds: tuple,
-        reachable: tuple,
+        means: Dict[float, float],
         target: float,
         details: Optional[Dict[str, Any]] = None,
     ) -> None:
-        message = (
-            "{} between {:.6g} and {:.6g} gives a mean of {:.1f} to {:.1f} C, "
-            "not {:.1f} C; widen --between or free another field.".format(
-                field,
-                *bounds,
-                *(t - 273.15 for t in sorted(reachable)),
-                target - 273.15,
+        nearest = [
+            pick(side, key=means.get)
+            for pick, side in (
+                (max, [v for v in means if means[v] < target]),
+                (min, [v for v in means if means[v] >= target]),
             )
+            if side
+        ]
+        message = "No {} found for a mean of {:.1f} C; the nearest: {}.".format(
+            field,
+            target - 273.15,
+            " and ".join(
+                "{:.1f} C".format(means[v] - 273.15) for v in nearest
+            ),
         )
         super().__init__(
             message=message,
@@ -221,8 +226,7 @@ class TargetUnreachableError(sh.core.exceptions.AppError):
             status_code=sh.utils.enums.ErrorCategory.CALCULATION + 6,
             details={
                 "field": field,
-                "bounds": list(bounds),
-                "reachable": sorted(reachable),
+                "nearest": {value: means[value] for value in nearest},
                 "target": target,
                 **(details or {}),
             },

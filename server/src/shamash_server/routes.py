@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import enum
 import importlib.metadata
 import math
 from typing import Any, Dict
@@ -17,6 +18,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 DEFAULT_MAP_WIDTH = 10000
+SolvedField = enum.Enum("SolvedField", {f: f for f in sh.services.SolveService.FREE})
 
 router = APIRouter()
 v1 = APIRouter(prefix="/v1", tags=["world"])
@@ -552,6 +554,74 @@ async def world_lens(
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
     body = await run_in_threadpool(_lens, data, entity_id, lens)
+    return Response(content=srv.payload.render(body, media_out), media_type=media_out)
+
+
+def _solve(data: Dict[str, Any], entity_id: str, free: str, mean: float, runs: int) -> Dict[str, Any]:
+    with sh.god.scope():
+        loader = sh.services.Worldloader()
+        loader.load_data(data)
+        entity = sh.god.summons(entity_id)
+        if not isinstance(entity, sh.models.Planet):
+            raise srv.errors.InvalidLensError(
+                "climate",
+                entity_id,
+                "only a Planet has a mean to solve for; {} is a {}".format(
+                    entity_id, type(entity).__name__
+                ),
+            )
+        zero = sh.utils.units.convert(
+            0.0, sh.utils.units.TemperatureUnit.C, sh.utils.units.TemperatureUnit.K
+        )
+        solved_id, value, means = sh.services.SolveService().nearest(
+            entity_id, mean + zero, free, runs=runs
+        )
+        solved = next(
+            e for e in loader.to_dict()["world"]["entities"] if e["id"] == solved_id
+        )
+        return {
+            "entity_id": solved_id,
+            "field": free,
+            "value": solved[free],
+            "global_mean": means[value] - zero,
+        }
+
+
+@v1.post(
+    "/world:solve",
+    summary="One field moved until a planet has a mean temperature",
+    response_class=Response,
+    responses={200: {"content": _WORLD_CONTENT}, **_ERRORS},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+                "application/yaml": {
+                    "schema": {"$ref": "#/components/schemas/WorldEnvelope"}
+                },
+            },
+        }
+    },
+)
+async def world_solve(
+    request: Request,
+    entity_id: str = Query(..., description="A Planet in the submitted world."),
+    free: SolvedField = Query(..., description="The field that moves."),
+    mean: float = Query(
+        ..., gt=-273.15, le=5000, description="The Climate lens's mean to reach, in °C."
+    ),
+    runs: int = Query(
+        12, ge=1, le=30, description="How often the lens may be computed."
+    ),
+) -> Response:
+    """Send a world, get back the field's value and the mean it gives: the nearest one found."""
+    media_in = srv.payload.media_type_in(request.headers.get("content-type"))
+    media_out = srv.payload.media_type_out(request.headers.get("accept"))
+    data = srv.payload.parse(await request.body(), media_in)
+    body = await run_in_threadpool(_solve, data, entity_id, free.value, mean, runs)
     return Response(content=srv.payload.render(body, media_out), media_type=media_out)
 
 

@@ -154,9 +154,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     solve_verb = verbs.add_parser(
         "solve",
         help="Solve one field so a planet reaches a mean temperature.",
-        description="Move one field until PLANET's mean surface temperature (the "
-        "mean of its perihelion and aphelion values, at sea level) is the "
-        "target, by bisection, and write the result into -w in place.",
+        description="Move one field until PLANET's mean surface temperature (over "
+        "the globe and the year, the Climate lens's mean) is the target "
+        "within 0.05 C, and write the result into -w in place.",
     )
     solve_verb.add_argument(
         "entity_id", metavar="PLANET", help="the planet to solve for"

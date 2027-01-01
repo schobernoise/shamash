@@ -3,7 +3,7 @@ tags:
 title: CLI Guide
 cover:
 draft: false
-updated: 2026-12-31T12:00:00
+updated: 2027-01-01T23:30:00
 ai-written: true
 ---
 This tutorial builds one planet end to end with the `shamash` command line. shamash generates or reads its tectonic plates and turns them into mountains, ocean floor, a climate, rivers, deserts and cities. You paint the surface over that, and get:
@@ -69,7 +69,7 @@ shamash delete earth_moon_1 -w my-world.yml
 Four things matter most for what follows:
 
 - **`axial_tilt`** of the planet: places the tropics and polar circles on the map, tilts the globe in Blender, and gives the climate its seasons. Without one, shamash warns and draws no circles, an upright globe and a climate without seasons.
-- **The atmosphere**: its pressure and its water vapour, CO₂ and methane set the greenhouse effect, and with it the planet's temperature. The climate model keeps that global mean. `shamash solve earth --mean-temperature 15:C --free semi_major_axis -w my-world.yml` moves one input (`albedo_bond`, `mass` or `semi_major_axis`) until the planet reaches a temperature.
+- **The atmosphere**: its pressure and its water vapour, CO₂ and methane set the greenhouse effect, and with it the planet's temperature. `shamash solve earth --mean-temperature 15:C --free semi_major_axis -w my-world.yml` moves one input (`albedo_bond`, `mass` or `semi_major_axis`) until the Climate lens's mean, over the globe and the year, is within 0.05 °C of the target; if no value gets there, it fails and names the nearest means. `map climate` keeps the mean of the planet's `surface_temperature` instead, at sea level; the two differ (the seed Earth: 12.4 and 13.7 °C).
 - **`albedo_bond`**: how much starlight the planet reflects (Earth 0.306).
 - **A `Tectonics` companion** on the planet (the seed world's Earth has one): its mantle is what `map plates` breaks into plates. `shamash create Tectonics earth -w my-world.yml` adds one, with Earth's mantle as the default.
 

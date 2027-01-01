@@ -3,6 +3,7 @@ const SHADOWS = "shamash-desktop.shadows";
 const VERBOSE = "shamash-desktop.verbose-log";
 const NOTIFY = "shamash-desktop.system-notifications";
 const UPDATE_CHECK = "shamash-desktop.update-check";
+const FOLLOWS_MEAN = "shamash-desktop.follows-mean";
 const LOG_FILTER = "shamash-desktop.log-filter";
 
 function read(key: string): string | null {
@@ -29,6 +30,9 @@ export function applyShadows(on: boolean): void {
   write(SHADOWS, on ? "on" : "off");
   document.documentElement.classList.toggle("flat", !on);
 }
+
+export const followsMean = () => read(FOLLOWS_MEAN);
+export const rememberFollowsMean = (field: string) => write(FOLLOWS_MEAN, field);
 
 export type LogFilter = "all" | "warnings" | "errors";
 export const verboseLog = () => read(VERBOSE) === "on";

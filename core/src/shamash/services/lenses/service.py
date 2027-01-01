@@ -4,6 +4,7 @@ import dataclasses
 import math
 
 import numpy
+import orogen.climate
 from naturedynamics import constants as nd_constants
 from naturedynamics.astrophysics import insolation, orbital, photometry
 from naturedynamics.geophysics import energy_balance
@@ -11,8 +12,10 @@ from naturedynamics.thermodynamics import laws
 
 import shamash as sh
 
+MOIST_PASSES = 4
 
-def seasons(body_id: str) -> dict:
+
+def sunlight(body_id: str) -> list:
     body = sh.god.summons(body_id)
     orbit = sh.god.summons(body.parent_orbit)
     tilt = body.axial_tilt if body.axial_tilt is not None else 0.0
@@ -22,8 +25,8 @@ def seasons(body_id: str) -> dict:
     equinox = orbital.mean_from_eccentric_anomaly(
         orbital.eccentric_from_true_anomaly(math.pi - periapsis, e), e
     )
-    steps, latitudes = sh.services.climate.STEPS, sh.services.climate.LATITUDES
-    table, longitudes = [], []
+    steps = sh.services.climate.STEPS
+    light = []
     for step in range(steps):
         anomaly = orbital.true_from_eccentric_anomaly(
             orbital.eccentric_anomaly(equinox + 2 * math.pi * step / steps, e), e
@@ -32,19 +35,25 @@ def seasons(body_id: str) -> dict:
             perihelion_flux * (a * (1 - e) / orbital.conic_radius(a, e, anomaly)) ** 2
         )
         solar = insolation.solar_longitude(anomaly, periapsis)
-        declination = insolation.solar_declination(tilt, solar)
-        table.append(
+        light.append((flux, solar, insolation.solar_declination(tilt, solar)))
+    return light
+
+
+def seasons(body_id: str) -> dict:
+    body = sh.god.summons(body_id)
+    latitudes = sh.services.climate.LATITUDES
+    light = sunlight(body_id)
+    return {
+        "steps": len(light),
+        "latitudes": latitudes,
+        "solar_longitude": [math.degrees(solar) for _, solar, _ in light],
+        "insolation": [
             [
                 insolation.daily_mean_insolation(flux, math.radians(lat), declination)
                 for lat in latitudes
             ]
-        )
-        longitudes.append(math.degrees(solar))
-    return {
-        "steps": steps,
-        "latitudes": latitudes,
-        "solar_longitude": longitudes,
-        "insolation": table,
+            for flux, _, declination in light
+        ],
         "tilt": None if body.axial_tilt is None else math.degrees(body.axial_tilt),
     }
 
@@ -64,9 +73,14 @@ def climate(body_id: str) -> dict:
     body = sh.god.summons(body_id)
     atmosphere = sh.god.summons_companion(body_id, sh.models.Atmosphere)
     tectonics = sh.god.summons_companion(body_id, sh.models.Tectonics)
-    year = seasons(body_id)
-    centres = numpy.degrees(numpy.arcsin(energy_balance.band_centres()))
-    table = [numpy.interp(centres, year["latitudes"], row) for row in year["insolation"]]
+    locked = body.always_faces_star()
+    bands = energy_balance.band_centres()
+    centres = numpy.degrees(numpy.arcsin(bands))
+    if locked:
+        table = [flux * numpy.maximum(bands, 0.0) for flux, _, _ in sunlight(body_id)]
+    else:
+        year = seasons(body_id)
+        table = [numpy.interp(centres, year["latitudes"], row) for row in year["insolation"]]
     land_fraction = (
         tectonics.continental_fraction
         if tectonics
@@ -80,19 +94,34 @@ def climate(body_id: str) -> dict:
         gamma = nd_constants.ADIABATIC_INDEX_DIATOMIC
         heat_capacity = gamma / (gamma - 1) * laws.specific_gas_constant(molar_mass)
         pressure = atmosphere.atmospheric_pressure
-        diffusion = energy_balance.zonal_diffusion(pressure, heat_capacity, molar_mass, 2 * math.pi / body.rotation_period)
+        rotation = 0.0 if locked else 2 * math.pi / body.rotation_period
+        diffusion = energy_balance.zonal_diffusion(pressure, heat_capacity, molar_mass, rotation)
         land_capacity = max(land_capacity, energy_balance.land_heat_capacity(pressure, heat_capacity, body.surface_gravity))
-    result = energy_balance.seasonal_energy_balance(
-        table,
-        body.greenhouse_effect,
-        body.albedo_bond,
-        land_fraction,
-        ocean,
-        diffusion,
-        land_capacity,
-        orbital_period,
-        freezes=atmosphere is not None,
-    )
+
+    def balance(light, transport) -> dict:
+        return energy_balance.seasonal_energy_balance(
+            light,
+            body.greenhouse_effect,
+            body.albedo_bond,
+            land_fraction,
+            ocean,
+            transport,
+            land_capacity,
+            orbital_period,
+            freezes=atmosphere is not None,
+        )
+
+    if locked:
+        diffusion *= orogen.climate.LOCKED_DIFFUSION / energy_balance.EARTH_ZONAL_DIFFUSION
+    if locked and ocean:
+        air = {"ocean": True, "heat_capacity": heat_capacity, "pressure": pressure}
+        steady_light = numpy.tile(numpy.mean(table, axis=0), (energy_balance.MONTHS, 1))
+        dry_diffusion = diffusion
+        for _ in range(MOIST_PASSES):
+            annual = balance(steady_light, diffusion)["temperature"].mean(axis=0)
+            edges = (annual[1:] + annual[:-1]) / 2
+            diffusion = dry_diffusion * orogen.climate.moist(edges, air, orogen.climate.TUNING["humidity"])
+    result = balance(table, diffusion)
     zero = sh.utils.units.convert(0.0, sh.utils.units.TemperatureUnit.C, sh.utils.units.TemperatureUnit.K)
     months = energy_balance.monthly(result["temperature"]) - zero
     annual = result["temperature"].mean(axis=0) - zero
@@ -107,7 +136,8 @@ def climate(body_id: str) -> dict:
         "ocean": ocean,
         "open_albedo": result["open_albedo"],
         "converged": bool(result["converged"]),
-        "tilt": year["tilt"],
+        "tilt": None if body.axial_tilt is None else math.degrees(body.axial_tilt),
+        "locked": locked,
     }
 
 

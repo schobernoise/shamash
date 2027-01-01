@@ -12,6 +12,7 @@ import {
 } from "@src/api/client";
 import type { Entity, EntityValue, Envelope } from "@src/api/types";
 import { fieldsOf } from "@src/api/generated/entities";
+import { carriedRotations } from "./locked";
 
 // Edits of the same fields closer together than this are one history step
 // (typing a number); a press of the pointer is one step however long it lasts.
@@ -22,6 +23,13 @@ const MERGE_MS = 1000;
 export interface Change {
   id: number;
   at: Date;
+  entityId: string;
+  before: Fields;
+  after: Fields;
+  carried: Carried[];
+}
+
+export interface Carried {
   entityId: string;
   before: Fields;
   after: Fields;
@@ -139,26 +147,28 @@ export class WorldState {
   }
 
   edit(entityId: string, after: Fields, into?: number | null): number | null {
-    const entity = this.draftEntity(entityId);
-    const before = Object.fromEntries(Object.keys(after).map((key) => [key, entity?.[key]]));
     const at = new Date();
-    let changed: number | null = null;
-    this.history.update((list) => {
-      const last = list.at(-1);
-      if (last && this.continues(last, entityId, after, at, into)) {
-        changed = last.id;
-        const merged = { ...last, at, after };
-        return same(merged.before, after) ? list.slice(0, -1) : [...list.slice(0, -1), merged];
-      }
-      if (same(before, after)) return list;
-      const change = { id: this.nextChange++, at, entityId, before, after };
-      changed = change.id;
-      if (this.press && into === undefined) this.press.change = change.id;
-      return [...list, change];
-    });
+    const list = this.history();
+    const last = list.at(-1);
+    const merging = last && this.continues(last, entityId, after, at, into) ? last : null;
+    const entities = this.draft()?.world.entities ?? [];
+    const start = merging ? withChanges(entities, [merging, ...merging.carried].map((c) => ({ entityId: c.entityId, fields: c.before }))) : entities;
+    const entity = start.find((e) => e.id === entityId);
+    const before = Object.fromEntries(Object.keys(after).map((key) => [key, entity?.[key]]));
+    const carried = carriedRotations(start, withChanges(start, [{ entityId, fields: after }])).map(({ entityId, value }) => ({
+      entityId,
+      before: { rotation_period: start.find((e) => e.id === entityId)?.["rotation_period"] },
+      after: { rotation_period: value },
+    }));
+    const unchanged = same(before, after);
+    const id = merging?.id ?? this.nextChange++;
+    const kept = merging ? list.slice(0, -1) : list;
+    this.history.set(unchanged ? kept : [...kept, { id, at, entityId, before, after, carried }]);
+    if (!unchanged && !merging && this.press && into === undefined) this.press.change = id;
     this.undone.set([]);
-    this.apply(entityId, after);
-    return changed;
+    for (const each of merging?.carried ?? []) this.apply(each.entityId, each.before);
+    for (const each of [{ entityId, after }, ...carried]) this.apply(each.entityId, each.after);
+    return unchanged && !merging ? null : id;
   }
 
   private continues(last: Change, entityId: string, fields: Fields, at: Date, into?: number | null): boolean {
@@ -179,7 +189,7 @@ export class WorldState {
     if (!next) return;
     this.undone.update((list) => list.slice(0, -1));
     this.history.update((list) => [...list, next]);
-    this.apply(next.entityId, next.after);
+    for (const { entityId, after } of [next, ...next.carried]) this.apply(entityId, after);
   }
 
   /** Back to just before change `id`: it and every later change are undone. */
@@ -190,16 +200,13 @@ export class WorldState {
     const undoing = list.slice(from).reverse();
     this.history.set(list.slice(0, from));
     this.undone.update((stack) => [...stack, ...undoing]);
-    for (const change of undoing) this.apply(change.entityId, change.before);
+    for (const change of undoing) {
+      for (const { entityId, before } of [change, ...change.carried]) this.apply(entityId, before);
+    }
   }
 
   private apply(entityId: string, fields: Fields): void {
-    this.draft.update((draft) => draft && {
-      world: {
-        ...draft.world,
-        entities: draft.world.entities.map((e) => (e.id === entityId ? withFields(e, fields) : e)),
-      },
-    });
+    this.draft.update((draft) => draft && { world: { ...draft.world, entities: withChanges(draft.world.entities, [{ entityId, fields }]) } });
   }
 
   async create(params: CreateEntityParams): Promise<void> {
@@ -237,8 +244,10 @@ export class WorldState {
     this.draft.set(toDraft(envelope));
     this.settled.set(this.draft());
     const alive = new Set(envelope.world.entities.map((e) => e.id));
-    this.history.update((list) => list.filter((change) => alive.has(change.entityId)));
-    this.undone.update((list) => list.filter((change) => alive.has(change.entityId)));
+    const living = (list: Change[]) =>
+      list.filter((change) => alive.has(change.entityId)).map((change) => ({ ...change, carried: change.carried.filter((each) => alive.has(each.entityId)) }));
+    this.history.update(living);
+    this.undone.update(living);
   }
 
   load(loading: Promise<Envelope>): Promise<void> {
@@ -254,6 +263,10 @@ export class WorldState {
       (error: Error) => this.failure.set(error),
     );
   }
+}
+
+function withChanges(entities: Entity[], changes: { entityId: string; fields: Fields }[]): Entity[] {
+  return changes.reduce((list, { entityId, fields }) => list.map((e) => (e.id === entityId ? withFields(e, fields) : e)), entities);
 }
 
 function withFields(entity: Entity, fields: Fields): Entity {

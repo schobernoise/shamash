@@ -3,6 +3,7 @@ import type { Entity } from "@src/api/types";
 import { formatNumber } from "@src/lib/format";
 import { Tip } from "../../shell/tooltip";
 import { WorldState } from "../../state/world";
+import { seconds } from "../time";
 import { arcPath, arcTicks, clamp, fromNorth, live, numberOf, pt, share, spanOf, valueAt } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, FigureFit, dragNumbers, held, type Drag } from "../figures/frame";
 import { Pin } from "../handles";
@@ -27,6 +28,7 @@ const TEMPERATURE_STOPS: [number, string][] = [
   [60, "#560a1a"],
 ];
 const LATITUDE_TICKS = [90, 60, 30, 0, -30, -60, -90];
+const SNAP = 5;
 
 const yOf = (lat: number) => DISC.cy - DISC.r * Math.sin((lat * Math.PI) / 180);
 
@@ -71,12 +73,13 @@ function iceLines(climate: Climate): number[] {
         <circle class="ln" [attr.cx]="DISC.cx" [attr.cy]="DISC.cy" [attr.r]="DISC.r" />
         @for (lat of v.ice; track $index) {
           <path class="ln dash" [attr.d]="'M' + (DISC.cx - v.half(lat)) + ' ' + y(lat) + 'H' + (DISC.cx + v.half(lat)) + 'M' + X0 + ' ' + y(lat) + 'H' + X1" />
-          <text class="masked" [attr.x]="DISC.cx" [attr.y]="y(lat) + (lat > 0 ? -6 : 16)" text-anchor="middle"><tspan class="name">ice line</tspan> {{ fmt(lat, 2) }}°</text>
+          <text class="masked" [attr.x]="DISC.cx" [attr.y]="y(lat) + (lat > 0 ? -6 : 16)" text-anchor="middle"><tspan class="name">ice line</tspan> {{ fmt(v.locked ? 90 - lat : lat, v.locked ? 3 : 2) }}°</text>
         }
         @for (lat of LATITUDE_TICKS; track lat) {
           <path class="dim" [attr.d]="'M' + X0 + ' ' + y(lat) + 'h-6'" />
-          <text [attr.x]="X0 - 10" [attr.y]="y(lat) + 4" text-anchor="end">{{ lat === 0 ? "0°" : lat > 0 ? lat + "° N" : -lat + "° S" }}</text>
+          <text [attr.x]="X0 - 10" [attr.y]="y(lat) + 4" text-anchor="end">{{ v.locked ? 90 - lat + "°" : lat === 0 ? "0°" : lat > 0 ? lat + "° N" : -lat + "° S" }}</text>
         }
+        @if (v.locked) { <text [attr.x]="X0 - 10" y="132" text-anchor="end">from the point under the star</text> }
         <path class="ln" [attr.d]="'M' + X0 + ' ' + y(90) + 'V' + y(-90) + 'H' + X1" />
         @for (tick of v.ticks; track tick.c) {
           <path class="dim" [attr.d]="'M' + tick.x + ' ' + y(-90) + 'v6'" />
@@ -91,13 +94,15 @@ function iceLines(climate: Climate): number[] {
         <path class="acc dash" [attr.d]="'M' + v.meanX + ' ' + y(90) + 'V' + y(-90)" />
         <text [attr.x]="v.meanX + (v.meanX > 560 ? -12 : 12)" y="140" [attr.text-anchor]="v.meanX > 560 ? 'end' : null"><tspan class="name">mean</tspan> {{ fmt(v.mean) }} °C</text>
         <g shPin [x]="v.meanX" [y]="y(90)" [normal]="-90" (pointerdown)="aiming = { change: null }; fig.grab($event, 'mean', [v.meanX, y(90)])" />
-        <path class="dim" [attr.d]="TILT_ARC" />
-        @for (tick of TILT_TICKS; track tick.d) { <path class="dim" [attr.d]="tick.d" /> }
-        <text [attr.x]="DISC.cx - 6" [attr.y]="DISC.cy - TILT.r - 12" text-anchor="end">0°</text>
-        <text [attr.x]="DISC.cx - TILT.r - 14" [attr.y]="DISC.cy + 4" text-anchor="end">90°</text>
-        <text [attr.x]="DISC.cx - 6" [attr.y]="DISC.cy + TILT.r + 20" text-anchor="end">180°</text>
-        <text [attr.x]="TILT.label.x" [attr.y]="TILT.label.y" text-anchor="end"><tspan class="name">axial tilt</tspan> {{ fmt(tilt().value) }}°</text>
-        <g shPin [x]="tilt().x" [y]="tilt().y" [normal]="tilt().normal" (pointerdown)="fig.grab($event, 'tilt', [tilt().x, tilt().y])" />
+        @if (!v.locked) {
+          <path class="dim" [attr.d]="TILT_ARC" />
+          @for (tick of TILT_TICKS; track tick.d) { <path class="dim" [attr.d]="tick.d" /> }
+          <text [attr.x]="DISC.cx - 6" [attr.y]="DISC.cy - TILT.r - 12" text-anchor="end">0°</text>
+          <text [attr.x]="DISC.cx - TILT.r - 14" [attr.y]="DISC.cy + 4" text-anchor="end">90°</text>
+          <text [attr.x]="DISC.cx - 6" [attr.y]="DISC.cy + TILT.r + 20" text-anchor="end">180°</text>
+          <text [attr.x]="TILT.label.x" [attr.y]="TILT.label.y" text-anchor="end"><tspan class="name">axial tilt</tspan> {{ fmt(tilt().value) }}°</text>
+          <g shPin [x]="tilt().x" [y]="tilt().y" [normal]="tilt().normal" (pointerdown)="fig.grab($event, 'tilt', [tilt().x, tilt().y])" />
+        }
         @if (v.ocean) {
           <text class="masked" [attr.x]="land().x + (land().share > 0.65 ? -12 : 20)" [attr.y]="DISC.cy - 8" [attr.text-anchor]="land().share > 0.65 ? 'end' : null"><tspan class="name">land</tspan> {{ fmt(land().share * 100) }} %</text>
           <g shPin [x]="land().x" [y]="DISC.cy" [normal]="0" [class.locked]="!tectonics()" [shTip]="tectonics() ? null : 'Add Tectonics to set the land share'"
@@ -178,12 +183,20 @@ export class ClimateFigure {
   protected drag({ handle, at: [x, y] }: Drag): void {
     if (handle === "tilt") dragNumbers(this.world, this.planet(), { axial_tilt: fromNorth(DISC.cx - x, DISC.cy - y) });
     else if (handle === "land") dragNumbers(this.world, this.tectonics()!, { continental_fraction: clamp((x - DISC.cx + DISC.r) / (2 * DISC.r), 0, 1) });
-    else if (handle === "rotation") dragNumbers(this.world, this.planet(), { rotation_period: valueAt(clamp((x - LEGEND.x) / LEGEND.w, 0, 1), this.rotation()!.span) });
+    else if (handle === "rotation") dragNumbers(this.world, this.planet(), { rotation_period: this.rotationAt(x) });
     else this.target.aim(this.aiming, this.meanAt(x), true);
   }
 
   protected release(handle: string): void {
     if (handle === "mean" && this.target.moving) this.target.aim(this.aiming, this.target.mean()!);
+  }
+
+  private rotationAt(x: number): number {
+    const span = this.rotation()!.span;
+    const year = seconds(this.world.byId().get(String(this.planet()["parent_orbit"]))?.["orbital_period"]);
+    const hours = (year ?? 0) / 3600;
+    const snaps = hours >= span.low && hours <= span.high && Math.abs(x - LEGEND.x - share(hours, span) * LEGEND.w) < SNAP;
+    return snaps ? hours : valueAt(clamp((x - LEGEND.x) / LEGEND.w, 0, 1), span);
   }
 
   private meanAt(x: number): number {
@@ -213,6 +226,7 @@ export class ClimateFigure {
       mean: this.target.mean()!,
       meanX: xOf(this.target.mean()!),
       ocean: climate.ocean,
+      locked: climate.locked,
       converged: climate.converged,
       surface: climate.ocean ? `${Math.round(climate.land_fraction * 100)} % land in every band, the rest ocean` : "no ocean: every band is land",
     };

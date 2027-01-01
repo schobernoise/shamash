@@ -23,7 +23,7 @@ const STEPS = 1000;
       <header>
         <label class="sh-micro" [for]="key()">{{ r.label }}@if (r.description) {<sh-info [text]="r.description" [docs]="r.docs" />}</label>
         @if (r.editor === "quantity" || r.editor === "number") {
-          <sh-number-pill [id]="key()" [value]="number()" [unit]="r.unit" [locked]="!!newest()" [shTip]="newest() ? ageLocked(newest()!) : ''" (changed)="setNumber($event)" />
+          <sh-number-pill [id]="key()" [value]="number()" [unit]="r.unit" [locked]="!!newest()" [above]="above()" [shTip]="newest() ? ageLocked(newest()!) : ''" (changed)="setNumber($event)" />
         }
       </header>
       @switch (r.editor) {
@@ -75,6 +75,7 @@ export class Field {
     const raw = isQuantity(value) ? value.value : value;
     return typeof raw === "number" ? raw : null;
   });
+  protected readonly above = computed(() => (["mass", "semi_major_axis"].includes(this.row().name) ? 0 : -Infinity));
   protected readonly newest = computed(() => (this.row().name === "current_age" ? newestSnapshot(this.watch.fingerprint(), this.world.entities(), this.row().entityId) : null));
   protected readonly slider = computed(() => {
     const { span } = this.row();

@@ -3,10 +3,10 @@ tags:
 title: Climate
 cover:
 draft: false
-updated: 2027-01-01T21:30:00
+updated: 2027-01-02T00:30:00
 ai-written: true
 ---
-The settings of the climate layer, kept per body in its map.yml. A body whose mean surface temperature reaches water's boiling point at its surface pressure, or water's critical point (374 °C) at any pressure, has its oceans boiled off: the climate runs dry, with no sea and no rain, the basins stay dry land, and φ greys out the ocean toggle. Its map.yml keeps `ocean: true`, so the oceans come back when the world cools.
+The settings of the climate layer, kept per body in its map.yml. A body whose mean surface temperature reaches water's boiling point at its surface pressure, or water's critical point (374 °C) at any pressure, has its oceans boiled off: the climate runs dry, with no sea and no rain, the basins stay dry land, and φ greys out the ocean toggle. Its map.yml keeps `ocean: true`, so the oceans come back when the world cools. On a planet that always shows its star the same face `itcz_reach` changes nothing, since the rain lies around the point under the star, and `humidity` carries heat to the night side.
 
 | setting | default | unit | range | what it does |
 |---|---|---|---|---|

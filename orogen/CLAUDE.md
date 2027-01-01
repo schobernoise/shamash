@@ -48,6 +48,18 @@ Answers 459a, 460a, 461a and 467a in Obsidian "2026-12-29 shamash 0.4.10-rc.8 pl
 - **Not taken**: `networks.flood` with scipy's dijkstra (1.5 s a build, harder to read), `rain.shadow` (0.5 s per Terrain).
 - **Checked**: 10 341 random grids with ties and `EPSILON`-sized steps against the old flood, receivers, levels and wetness, none differ; the climate's files after 6 orbits on eight worlds; the whole chain from Terrain to Texture on `rc5final` and Terrain on `jungletest11`. An odd number of columns (only the `orogen` command allows it, e.g. 1.6°) floods a little differently from before: across a pole the neighbour relation is not symmetric there. The graph's row starts are cast to int32 because scipy 1.17's `minimum_spanning_tree` takes nothing else. Checked on Windows before the 0.4.10 release: one Terrain build gave the same files as on Linux (Fabian). Not checked on macOS.
 
+## Locked planets, dry worlds (2027-01-02, shamash 0.4.11 rc.7)
+
+Answers 510a, 511a, 512a and 514c in Obsidian "2027-01-01 shamash 0.4.11". Changes the maps of every world without a sea; with a sea and without `subsolar` the files are byte-identical, except frozen worlds with a Bond albedo above 0.6: `HIGHEST_OPEN_ALBEDO` 0.99 caps their open albedo, which ran to 188 or ended the run.
+
+- **`subsolar` in planet.json makes a planet locked**: [latitude, longitude, flux] per step, written by core below 0.01 days a year. `spin_up` then lights each cell by `facing()`, the cosine of its distance from that point, and nothing on the night side.
+- **`LOCKED_DIFFUSION` 1.5** W/m2/K instead of `EARTH_DIFFUSION`, times `moist`, without the rotation term and without `ZONAL_SHARE`. Fitted to TRAPPIST-1 e in Haqq-Misra 2026 (https://doi.org/10.33232/001c.165290), on both sides; ours gives 197 to 301 K at 4°. The paper's own number belongs to a model without moisture and gave 83 °C under the star on the test Earth (510b).
+- **Wind and rain**: `towards_star()` replaces the cells, ITCZ and storm tracks: the surface wind blows to `mean_star_point()`, `rain_belt()` is a bell around it, `LOCKED_RAIN_WIDTH` 40°, a guess without a source (511a; at 4°, 20, 40 and 60° give the land 569, 1057 and 1406 mm). climate.json has no Hadley width, gradient, contrast or cells, and `itcz_reach` does nothing.
+- **Spin-up**: starts at `LOCKED_START` 300 K, or at the body's own mean when that is warmer (thick air never got there in 200 orbits), since with `ICE_ALBEDO` 0.6 the same planet can end warm or frozen (512a). Years shorter than Earth's take Earth-year steps (`STEADY_YEAR`) until settled, then their own. A step is at most `LONGEST_STEP` (0.3 s per J/m2/K, fitted) times the air's heat capacity: with longer ones, air of 0.1 bar and less over sea ice swung for all 200 orbits and the map came out up to 17 K too warm. At most `LOCKED_MAX_ORBITS` 200; the test worlds with a sea needed 47 to 140.
+- **Without a sea, locked or not, heat is lost by e sigma T^4** (514c): `radiated()` solves each step by Newton's method. The global mean is then no longer the body's own. Earth without its sea at 4°, at sea level: 13.7 → 9.3 °C, with a hundredth of its air 13.7 → 1.2; a Venus-like 92 bar world stays the same. Locked in that thin air the hottest ground is 161 °C, 246 with the linear law.
+- **Test Earth, 30 day year, locked, 1°**: mean 12.8 °C, 52 under the star, −72 at the coldest place of the night side, 1100 mm, 71 orbits, 41 s.
+- **Known**: no clouds under the star, no loss of air to frost. A sea under 0.02 bar or less, or a locked year as long as Earth's in thin air, still doesn't settle (the log says so). Without a sea, radiation and transport are solved one after the other, so locked dry worlds with long years run too cold: 2.5 K at 365 days and 1 bar, 0.3 K at 30 days.
+
 ## Polar snow (2027-01-01, shamash 0.4.11 rc.2)
 
 Answers 486a and 487a in Obsidian "2027-01-01 shamash 0.4.11". Changes maps: rain only, the temperatures are byte-identical.
@@ -205,7 +217,7 @@ calibrating it on Earth established (sample Earth heights, the seed world's
 parameters, against Beck et al. 2018's 0.5 deg map regridded to 1 deg by
 majority; the scratch scripts are not kept):
 
-- **Outgoing radiation must be linear, not e sigma T^4.** The blackbody slope
+- **Outgoing radiation must be linear, not e sigma T^4.** (Only with a sea: since 2027-01-02 worlds without one use e sigma T^4, see *Locked planets, dry worlds*.) The blackbody slope
   (3.35 W/m2/K for Earth) is too stiff: seasons and the equator-to-pole
   gradient came out far too small. Linearised about the body's own
   equilibrium T0 with `WATER_VAPOUR_FEEDBACK` 0.62 (North et al.'s 2.09) on
@@ -549,7 +561,7 @@ Fabian's request, for shamash-desktop's φ: place upwellings and downwellings by
 
 Every slow build takes `progress=None`, a callable `(done, total)` or `(done, total, label)`, so a caller can show how far it is; shamash-core logs each call as `(n/N) label`, which shamash-server turns into a `progress` event for the desktop's build bar. Nothing here prints them.
 
-- `climate.build`: after each orbit of the spin-up, `(orbit, MAX_ORBITS)`. A climate that settles ends before 60 (Earth at 1°: 23 orbits), so the bar jumps to the end there.
+- `climate.build`: after each orbit of the spin-up, `(orbit, MAX_ORBITS)`, on a locked planet `(orbit, LOCKED_MAX_ORBITS)` (200). A climate that settles ends before 60 (Earth at 1°: 23 orbits), so the bar jumps to the end there.
 - `erosion.build`: after each erosion step, `(step, steps)`.
 - `dem.build`: five stages of the base with labels (crust sampled, plate boundaries classified, coasts measured, uplift found, uplands raised), then the growth steps as before, without a label.
 - `hydrology.build`: the six `lap` names of `STAGES`, each with its label (the optional area lap is not counted).
@@ -1292,10 +1304,11 @@ Constants:
 
 - `EARTH_PRESSURE`: Earth, the anchor of every scaling here.
 - `EARTH_DIFFUSION`: W/m2/K, the heat transport of Earth's atmosphere and ocean as diffusion of dry static energy on the unit sphere (moist transport multiplies it), calibrated on Earth's zonal mean temperatures (heuristic).
+- `LOCKED_DIFFUSION`, `LOCKED_RAIN_WIDTH`, `LOCKED_START`, `LOCKED_MAX_ORBITS`, `STEADY_YEAR`, `LONGEST_STEP`: the locked planets' transport, rain width, start, orbit budget, first year and longest step, see *Locked planets, dry worlds*.
 - `TUNING`: The six constants that are a choice about the world rather than physics, settable per body through shamash-core's map.yml and shamash-gui, and recorded in climate.json; see *Climate tuning as settings* above.
 - `LATENT_HEAT`: Moist transport (Hwang & Frierson 2010, https://doi.org/10.1029/2010GL045440): diffusing moist static energy c_p T + L q rather than c_p T multiplies D by 1 + (L / c_p) RH dq_s/dT, with q at the `humidity` setting's relative humidity over a body with an ocean. Zonal mixing is weaker than meridional by ZONAL_SHARE, or continents could not keep seasons of their own (heuristic).
 - `EARTH_GRADIENT`: Earth's equator-to-pole difference of the model's sea-level temperature over its global mean, the Held & Hou scaling's reference: what gives Earth its 30 deg.
-- `WATER_VAPOUR_FEEDBACK`: Outgoing radiation is linearised about the body's equilibrium temperature T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share on a body with an ocean, where warmer air holds more water vapour, a greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K).
+- `WATER_VAPOUR_FEEDBACK`: Outgoing radiation is linearised about the body's equilibrium temperature T0, e sigma T0^4 + B (T - T0), as in Budyko's A + B T, so the global mean is the body's own: B is the blackbody slope 4 e sigma T0^3 times this share on a body with an ocean, where warmer air holds more water vapour, a greenhouse gas (Earth: 0.62 x 3.35 = North et al.'s 2.09 W/m2/K). Without an ocean the exact law holds, see `radiated()`.
 - `WATER_HEAT_CAPACITY`: J/m3/K of water, times the `mixed_layer` setting's metres; and `LAND_AIR_SHARE`, the share of the air column's heat capacity that takes part in the seasonal cycle over land (heuristic; Siberia's seasons hardly depend on it).
 - `ICE_ALBEDO`: Albedo of ice and snow, on land by `frozen()` and at sea by `ice_cover()`; `LAND_ICE` the temperatures (deg C) over which ground goes from open to frozen (heuristic).
 - `SEA_FREEZING`: K, the sea's freezing point and the zero of its enthalpy; `ICE_CONDUCTIVITY` W/m/K, `ICE_LATENT_HEAT` J/m3, `OCEAN_UNDER_ICE_FLUX` W/m2 (Wagner & Eisenman 2015's values); `ICE_THINNEST` m, the thinnest ice conduction is computed for; `ICE_CLOSING` m, the thickness at which a cell's cover is complete (see *Sea ice*).
@@ -1313,6 +1326,10 @@ Functions:
 - `build()`: The climate of a body written into out; returns the summary, which records the `settings` it ran with. heights is any whole-globe lon/lat array of metres (rows north first); planet is the mapping shamash-core writes to climate/planet.json; settings overrides `TUNING` key by key, and keys it does not name keep their default.
 - `regrid()`: (land share, mean height of the land part) of each grid cell, from a finer whole-globe array, every fine cell weighted by its area.
 - `spin_up()`: The energy balance model run orbit after orbit to a repeating year: {"months": (12, rows, cols) sea-level temperature in K, "open_albedo", "orbits", "converged", "change"}; change is the area-weighted mean move of the cells' orbit means in the last orbit, K. cooling is the lapse-rate drop to the ground (K) that decides where it is frozen.
+- `radiated()`: one implicit step of heat loss by e sigma T^4, by Newton's method, for bodies without an ocean.
+- `facing()`: the cosine of each cell's distance from the point under the star, negative on the night side; `mean_star_point()` its mean place over the year.
+- `towards_star()`: `circulate()` for a locked planet: winds to that point and {"away": each cell's distance from it in deg, "inflow"}.
+- `rain_belt()`: the belt factor of `precipitation()`, by ITCZ and storm tracks or by `away`.
 - `departure()`: (lon, lat) each cell centre's air or water was at dt seconds ago, traced backwards along a velocity field (2, rows, cols), (east, north) in m/s, in substeps of at most ADVECTION_STEP_CELLS cells.
 - `drifted()`: t with `share` of each sea cell replaced by the sea's value at its departure point (semi-Lagrangian advection, `at_departure` an interpolator; land is left out of the interpolation, and a cell whose departure point is mostly land keeps its own), then fixed to the heat content it had (`conserved`).
 - `upwelled()`: t relaxed by `fraction` (per step) towards the deep water's temperature where water wells up, the heat it takes spread back over the globe, as the upwelled water warms again elsewhere (`conserved`).

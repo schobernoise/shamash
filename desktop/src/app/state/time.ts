@@ -3,6 +3,7 @@ import type { Entity, EntityValue } from "@src/api/types";
 import { isQuantity } from "@src/api/types";
 import { request } from "../map/api";
 import { seconds } from "../sigma/time";
+import { facesStar } from "./locked";
 import { ProjectState } from "./project";
 import { WorldState } from "./world";
 
@@ -57,15 +58,13 @@ export interface Calendar {
 
 export const JULIAN: Calendar = { year: YEAR, day: 86400 };
 
-const LOCKED_BELOW = 0.01;
-
 export function calendarOf(planet: Entity | undefined, entities: Entity[]): Calendar {
   if (!planet) return JULIAN;
   const orbit = entities.find((e) => e.id === planet["parent_orbit"]);
   const year = seconds(orbit?.["orbital_period"]) ?? YEAR;
   const rotation = seconds(planet["rotation_period"]);
   const days = planet["days_per_year"];
-  const day = typeof days === "number" && days > LOCKED_BELOW ? year / days : (rotation ?? 86400);
+  const day = typeof days === "number" && !facesStar(planet) ? year / days : (rotation ?? 86400);
   return { year, day };
 }
 

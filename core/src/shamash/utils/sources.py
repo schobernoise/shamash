@@ -26,6 +26,12 @@ GOUGH_1981 = source(
     "Solar interior structure and luminosity variations",
     "https://doi.org/10.1007/BF00151270",
 )
+HAQQ_MISRA_2026 = source(
+    "Haqq-Misra",
+    2026,
+    "Exploring TRAPPIST-1 Climate States with an Energy Balance Model",
+    "https://doi.org/10.33232/001c.165290",
+)
 HAYASHI_1981 = source(
     "Hayashi",
     1981,

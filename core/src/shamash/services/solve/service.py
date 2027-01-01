@@ -70,12 +70,20 @@ class SolveService:
         planet = sh.god.summons(planet_id)
         entity = self.free_entity(planet_id, free)
         low, high = sorted(bounds or self.default_bounds(planet_id, free))
+        present, rotation = getattr(entity, free), planet.rotation_period
+        locked = planet.always_faces_star()
+
+        def place(value: float) -> None:
+            setattr(entity, free, value)
+            if locked:
+                year = sh.god.summons(planet.parent_orbit).orbital_period
+                planet.rotation_period = rotation if value == present else year
 
         def miss(value: float) -> float:
-            setattr(entity, free, value)
+            place(value)
             return self.mean_temperature(planet) - target
 
-        start = before = min(max(getattr(entity, free), low), high)
+        start = before = min(max(present, low), high)
         misses = {start: miss(start)}
         value = self.first_guess(free, start, misses[start] + target, target)
         width = float("inf")
@@ -108,7 +116,7 @@ class SolveService:
         gained = abs(misses[start]) - abs(misses[best])
         if abs(misses[best]) > tolerance >= gained:
             best = start
-        setattr(entity, free, best)
+        place(best)
         return entity._id, best, {v: m + target for v, m in misses.items()}
 
     def solve(

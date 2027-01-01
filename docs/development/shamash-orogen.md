@@ -3,7 +3,7 @@ tags:
 title: shamash-orogen
 cover:
 draft: false
-updated: 2026-12-17T12:36:00
+updated: 2027-01-02T00:30:00
 ai-written: true
 ---
 > shamash-orogen is an experimental python package and cli-tool for heuristic DEM-generation and tectonic movement.
@@ -74,13 +74,13 @@ but `reconstruct`, which writes into the phase:
   HIGH [--set KEY=VALUE]`): a body's climate from its heights and the parameters shamash-core
   writes to `climate/planet.json`. A seasonal energy balance model on the
   lon/lat grid (outgoing radiation linearised about the body's own
-  equilibrium, moist and anisotropic heat transport, ice that brightens the
+  equilibrium with a sea, by the exact T⁴ law without one, moist and anisotropic heat transport, ice that brightens the
   albedo while its global mean stays the body's Bond albedo), Hadley cells
   from Held & Hou scaled to Earth's 30 deg, an ITCZ that follows the warmest
   air, rain at the ITCZ and along storm tracks, carried upwind over land by a
   semi-Lagrangian sweep, and the sea's heat carried by wind-driven gyres
   (`ocean.py`, the Stommel model: western boundary currents, coastal
-  upwelling). Writes monthly-derived temperatures, precipitation,
+  upwelling). With `subsolar` in planet.json (a planet that always shows its star the same face) there is a day side and a night side: wind and rain go to the point under the star instead of Hadley cells and an ITCZ, and heat spreads equally in both directions. Writes monthly-derived temperatures, precipitation,
   Köppen-Geiger classes (`koppen.py`, Kottek et al. 2006, coloured as Beck et
   al. 2018) per DEM cell, from the monthly fields interpolated to it and the
   temperature lowered to the cell's own height, solstice winds, ocean currents, the twelve months

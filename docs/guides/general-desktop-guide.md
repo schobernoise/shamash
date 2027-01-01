@@ -3,7 +3,7 @@ tags:
 title: general-desktop-guide
 cover:
 draft: false
-updated: 2027-01-01T22:00:00
+updated: 2027-01-02T00:30:00
 ai-written: true
 ---
 
@@ -98,7 +98,7 @@ objects:
 
 - **Layer dots**: orange built, black stale, hollow not built yet, grey off or blocked (hover for the reason), half orange a preview.
 - **unsaved**: the world in the window differs from `world.yml`.
-- **History** (the clock button before the Log) lists the parameter changes of this session, newest first, with old and new values. One drag is one change, also when it sets two values. A click on a change returns the world to before it. **ctrl+z** and **ctrl+shift+z** undo and redo, also as Undo and Redo in the logo menu. Maps are not part of the history.
+- **History** (the clock button before the Log) lists the parameter changes of this session, newest first, with old and new values. One drag is one change, also when it sets two values. If a planet always shows its star the same face, a change of its orbit or star lists the planet's new rotation period in the same entry. A click on a change returns the world to before it. **ctrl+z** and **ctrl+shift+z** undo and redo, also as Undo and Redo in the logo menu. Maps are not part of the history.
 - **Log** (the button beside the docs) lists every notification and everything a build reports, in time order. Lines with `!` are warnings and red lines are errors; **All**, **Warnings** and **Errors** filter them.
 - Failures also show at the bottom right for 7 seconds, other news for 4. After a build, a green or red dot on the Log button shows how it ended until the Log is opened.
 

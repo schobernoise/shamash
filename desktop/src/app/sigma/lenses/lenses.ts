@@ -33,6 +33,13 @@ const KASPI_SHOWMAN_2015: Source = {
   link: "https://arxiv.org/abs/1407.6349",
 };
 
+const HAQQ_MISRA_2026: Source = {
+  authors: "Haqq-Misra",
+  year: 2026,
+  title: "Exploring TRAPPIST-1 Climate States with an Energy Balance Model",
+  link: "https://doi.org/10.33232/001c.165290",
+};
+
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
@@ -82,7 +89,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
     glyph: "climate",
     entities: climatePresent.map(([entity]) => entity),
     fields: { inputs: climatePresent.map(([, inputs]) => inputs), outputs: climatePresent.map(([, , outputs]) => outputs) },
-    sources: [NORTH_COAKLEY_1979, KASPI_SHOWMAN_2015],
+    sources: [NORTH_COAKLEY_1979, KASPI_SHOWMAN_2015, HAQQ_MISRA_2026],
   });
   const biosphere = companion("Biosphere");
   if (biosphere) {

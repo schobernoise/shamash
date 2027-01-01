@@ -31,6 +31,7 @@ export interface Climate {
   open_albedo: number;
   converged: boolean;
   tilt: number | null;
+  locked: boolean;
 }
 
 interface Asked {

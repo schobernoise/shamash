@@ -3,7 +3,7 @@ tags:
 title: CLI Guide
 cover:
 draft: false
-updated: 2027-01-01T23:30:00
+updated: 2027-01-02T00:30:00
 ai-written: true
 ---
 This tutorial builds one planet end to end with the `shamash` command line. shamash generates or reads its tectonic plates and turns them into mountains, ocean floor, a climate, rivers, deserts and cities. You paint the surface over that, and get:
@@ -69,7 +69,7 @@ shamash delete earth_moon_1 -w my-world.yml
 Four things matter most for what follows:
 
 - **`axial_tilt`** of the planet: places the tropics and polar circles on the map, tilts the globe in Blender, and gives the climate its seasons. Without one, shamash warns and draws no circles, an upright globe and a climate without seasons.
-- **The atmosphere**: its pressure and its water vapour, CO₂ and methane set the greenhouse effect, and with it the planet's temperature. `shamash solve earth --mean-temperature 15:C --free semi_major_axis -w my-world.yml` moves one input (`albedo_bond`, `mass` or `semi_major_axis`) until the Climate lens's mean, over the globe and the year, is within 0.05 °C of the target; if no value gets there, it fails and names the nearest means. `map climate` keeps the mean of the planet's `surface_temperature` instead, at sea level; the two differ (the seed Earth: 12.4 and 13.7 °C).
+- **The atmosphere**: its pressure and its water vapour, CO₂ and methane set the greenhouse effect, and with it the planet's temperature. `shamash solve earth --mean-temperature 15:C --free semi_major_axis -w my-world.yml` moves one input (`albedo_bond`, `mass` or `semi_major_axis`) until the Climate lens's mean, over the globe and the year, is within 0.05 °C of the target; if no value gets there, it fails and names the nearest means. If the planet always shows its star the same face, its `rotation_period` is set to the length of the new year too. `map climate` keeps the mean of the planet's `surface_temperature` instead, at sea level; the two differ (the seed Earth: 12.4 and 13.7 °C).
 - **`albedo_bond`**: how much starlight the planet reflects (Earth 0.306).
 - **A `Tectonics` companion** on the planet (the seed world's Earth has one): its mantle is what `map plates` breaks into plates. `shamash create Tectonics earth -w my-world.yml` adds one, with Earth's mantle as the default.
 
@@ -176,12 +176,12 @@ shamash-orogen's climate model runs on the DEM and the world, in under a minute 
 2. It warms land and sea at their own pace and spreads heat towards the poles, moister air carrying more.
 3. The winds drive ocean gyres: warm currents run poleward along the western side of each ocean (a Gulf Stream, a Kuroshio), cold water wells up along coasts where the wind pushes the sea offshore, which makes the coastal deserts.
 4. Ice and snow brighten the albedo.
-5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
+5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring. A planet that always shows its star the same face (`days_per_year` below 0.01) gets a day side and a night side instead, with wind and rain towards the point under the star; the log says so.
 6. It classifies every land cell by Köppen–Geiger.
 
-It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices, the ocean currents, and `monthly.npz`, the twelve months of temperature and rain. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
+It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices, the ocean currents, and `monthly.npz`, the twelve months of temperature and rain. With a sea, the global mean stays near the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here. Without a sea it is lower, the more so the thinner the air: Earth without its sea has 9 instead of 14 °C.
 
-It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 61.7% of land by area in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by more than 0.005 K per orbit on average; the result is usable.
+It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 61.7% of land by area in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits (200 on a planet that always shows its star the same face) while still changing by more than 0.005 K per orbit on average; the result is usable.
 
 ## 7. Erosion, rivers, deserts and cities
 

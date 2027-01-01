@@ -26,6 +26,7 @@ MIN_HADLEY = 1.0
 UNIFORM_CONTRAST = 5.0
 
 EARTH_DIFFUSION = 0.2
+LOCKED_DIFFUSION = 1.5
 
 LATENT_HEAT = 2.5e6
 ZONAL_SHARE = 0.1
@@ -40,6 +41,7 @@ LAND_AIR_SHARE = 0.5
 ICE_ALBEDO = 0.6
 LAND_ICE = (0.0, -10.0)
 LOWEST_OPEN_ALBEDO = 0.05
+HIGHEST_OPEN_ALBEDO = 0.99
 
 SEA_FREEZING = 271.35
 ICE_CONDUCTIVITY = 2.0
@@ -52,6 +54,11 @@ LAPSE_SHARE = 0.65
 
 CONVERGED = 0.005
 MAX_ORBITS = 60
+LOCKED_MAX_ORBITS = 200
+LOCKED_START = 300.0
+LONGEST_STEP = 0.3
+STEADY_YEAR = 365.25 * 86400
+NEWTON_STEPS = 40
 
 ITCZ_SMOOTHING = 30.0
 
@@ -61,6 +68,7 @@ CROSS_ISOBAR = math.radians(30)
 BELT_BASE = 0.12
 ITCZ_PEAK = 1.6
 ITCZ_WIDTH = 7.0
+LOCKED_RAIN_WIDTH = 40.0
 STORM_PEAK = 1.2
 STORM_WIDTH = 0.4
 STORM_TAIL = 1.5
@@ -111,7 +119,9 @@ def build(
     model = spin_up(planet, grid, land, lapse * height, height, settings, progress)
     surface = model["months"] - lapse * height
     winds, circulation = model["winds"], model["circulation"]
-    if circulation["gradient"] <= 0:
+    if "away" in circulation:
+        print("the planet always shows its star the same face: a day and a night side")
+    elif circulation["gradient"] <= 0:
         print(
             "warning: the poles are as warm as the tropics over a year (gradient {:.3f}); "
             "Hadley cells reach the poles".format(circulation["gradient"])
@@ -151,11 +161,7 @@ def build(
         "orbits": model["orbits"],
         "converged": model["converged"],
         "change_k": round(model["change"], 4),
-        "hadley_width": circulation["hadley"],
-        "annual_gradient": round(circulation["gradient"], 3),
-        "nearly_uniform": circulation["uniform"],
-        "equator_pole_contrast_k": round(circulation["contrast"], 4),
-        "cells_per_hemisphere": len(circulation["edges"]),
+        **zonal_cells(circulation),
         "gyre_transport_sv": round(model["gyre_sv"], 1),
         "fastest_current": round(float(numpy.hypot(*model["currents"]).max()), 2),
         "sea_ice": sea_ice_extent(
@@ -167,6 +173,18 @@ def build(
     (out / "climate.json").write_text(json.dumps(summary, indent=2) + "\n")
     print("wrote", out / "climate.json")
     return summary
+
+
+def zonal_cells(circulation) -> dict:
+    if "away" in circulation:
+        return {}
+    return {
+        "hadley_width": circulation["hadley"],
+        "annual_gradient": round(circulation["gradient"], 3),
+        "nearly_uniform": circulation["uniform"],
+        "equator_pole_contrast_k": round(circulation["contrast"], 4),
+        "cells_per_hemisphere": len(circulation["edges"]),
+    }
 
 
 def sea_ice_extent(ice, thickest, grid: Grid, radius) -> dict:
@@ -220,7 +238,10 @@ def spin_up(
     planet: dict, grid: Grid, land, cooling, height, settings: dict, progress=None
 ) -> dict:
     steps = len(planet["insolation"])
-    dt = planet["year"] / steps
+    locked = "subsolar" in planet
+    year_step = planet["year"] / steps
+    dt = max(year_step, STEADY_YEAR / steps) if locked else year_step
+    most_orbits = LOCKED_MAX_ORBITS if locked else MAX_ORBITS
     lat = numpy.radians(grid.centres()[1][:, 0])
     insolation = numpy.array(
         [
@@ -228,6 +249,13 @@ def spin_up(
             for row in planet["insolation"]
         ]
     )[:, :, None] * numpy.ones(grid.width)
+    if locked:
+        insolation = numpy.array(
+            [
+                flux * numpy.maximum(facing(grid, *place), 0.0)
+                for *place, flux in planet["subsolar"]
+            ]
+        )
     capacity = numpy.where(
         land,
         LAND_AIR_SHARE
@@ -238,6 +266,8 @@ def spin_up(
     )
     if not planet["ocean"]:
         capacity = numpy.full(land.shape, capacity.min())
+    if locked:
+        dt = max(year_step, min(dt, LONGEST_STEP * capacity.min()))
     sea = ~land if planet["ocean"] else numpy.zeros_like(land)
     water_share = numpy.where(
         sea,
@@ -265,13 +295,17 @@ def spin_up(
     if planet["ocean"]:
         slope *= WATER_VAPOUR_FEEDBACK
     baseline = emissivity * STEFAN_BOLTZMANN * t0**4
-    t = numpy.full(land.shape, t0)
+    t = numpy.full(land.shape, max(LOCKED_START, t0) if locked else t0)
     open_capacity, air_capacity = capacity, capacity.min()
     enthalpy = numpy.where(sea, open_capacity * (t - SEA_FREEZING), 0.0)
     open_albedo, previous, change = albedo, None, float("inf")
     months = numpy.zeros((12,) + land.shape)
     ice_months = numpy.zeros((12,) + land.shape)
-    for orbit in range(1, MAX_ORBITS + 1):
+    for orbit in range(1, most_orbits + 1):
+        if psi is not None:
+            drift = interpolator(
+                *departure(flow / GYRE_DEPTH, dt, grid, planet["radius"])
+            )
         damping = damped(slope, wetness, weights, settings["dry_damping"])
         forcing = damping * t0 - baseline + imbalance(damping, previous, t0, weights)
         mixing = t if previous is None else previous
@@ -296,7 +330,11 @@ def spin_up(
             local = open_albedo + (ICE_ALBEDO - open_albedo) * ice
             q = insolation[step]
             before = t
-            t = (factored_for / dt * t + q * (1 - local) + forcing) / inertia
+            gained = factored_for / dt * t + q * (1 - local)
+            if planet["ocean"]:
+                t = (gained + forcing) / inertia
+            else:
+                t = radiated(t, factored_for / dt, gained, emissivity)
             t = across(factored_for / dt * t)
             t = along(factored_for / dt * t)
             if drift is not None:
@@ -324,6 +362,7 @@ def spin_up(
                 "open ground and sea at {:.2f}".format(albedo, LOWEST_OPEN_ALBEDO)
             )
             open_albedo = LOWEST_OPEN_ALBEDO
+        open_albedo = min(open_albedo, HIGHEST_OPEN_ALBEDO)
         if not numpy.isfinite(months).all():
             raise ValueError("the climate is not finite after orbit {}".format(orbit))
         winds, circulation = circulate(months, planet, grid, settings["itcz_reach"])
@@ -347,9 +386,6 @@ def spin_up(
         if sea.any():
             annual = winds.mean(axis=0)
             flow, psi = ocean.currents(annual, sea, grid, planet, psi, open_water)
-            drift = interpolator(
-                *departure(flow / GYRE_DEPTH, dt, grid, planet["radius"])
-            )
             cooling_rate = (
                 UPWELLING_RATE
                 * ocean.upwelling(annual, sea, grid, planet)
@@ -363,10 +399,12 @@ def spin_up(
             )
         mean = months.mean(axis=0)
         if progress:
-            progress(orbit, MAX_ORBITS)
+            progress(orbit, most_orbits)
         if previous is not None:
             change = float((numpy.abs(mean - previous) * weights).sum() / weights.sum())
-            if change < CONVERGED:
+            if change < CONVERGED and dt > year_step:
+                dt = year_step
+            elif change < CONVERGED:
                 return {
                     "months": months.copy(),
                     "currents": flow / GYRE_DEPTH,
@@ -385,7 +423,7 @@ def spin_up(
         previous = mean
     print(
         "warning: the climate did not settle in {} orbits (mean change {:.4f} K)".format(
-            MAX_ORBITS, change
+            most_orbits, change
         )
     )
     return {
@@ -397,10 +435,40 @@ def spin_up(
         "open_albedo": open_albedo,
         "ice": ice_months.copy(),
         "thickest": thickest,
-        "orbits": MAX_ORBITS,
+        "orbits": most_orbits,
         "converged": False,
         "change": change,
     }
+
+
+def radiated(t, inertia, gained, emissivity) -> numpy.ndarray:
+    for _ in range(NEWTON_STEPS):
+        before, slope = t, 4 * emissivity * STEFAN_BOLTZMANN * t**3
+        t = (gained + 0.75 * slope * t) / (inertia + slope)
+        if numpy.abs(t - before).max() < CONVERGED:
+            break
+    return t
+
+
+def facing(grid: Grid, star_lat, star_lon) -> numpy.ndarray:
+    lon, lat = (numpy.radians(v) for v in grid.centres())
+    star_lat, star_lon = math.radians(star_lat), math.radians(star_lon)
+    return numpy.sin(lat) * math.sin(star_lat) + numpy.cos(lat) * math.cos(
+        star_lat
+    ) * numpy.cos(lon - star_lon)
+
+
+def mean_star_point(subsolar) -> tuple:
+    lat, lon = numpy.radians(numpy.array(subsolar)[:, :2]).T
+    x, y, z = (
+        float(v.mean())
+        for v in (
+            numpy.cos(lat) * numpy.cos(lon),
+            numpy.cos(lat) * numpy.sin(lon),
+            numpy.sin(lat),
+        )
+    )
+    return math.degrees(math.atan2(z, math.hypot(x, y))), math.degrees(math.atan2(y, x))
 
 
 def departure(velocity, dt, grid: Grid, radius) -> tuple:
@@ -480,15 +548,18 @@ def sea_ice(before, t, enthalpy, covered, sea, capacity, water, dt) -> tuple:
 # Williams & Kasting 1997, https://doi.org/10.1006/icar.1997.5759; no more
 # transport below Earth's rotation rate: Kaspi & Showman 2015, section 3.1,
 # https://arxiv.org/abs/1407.6349
+# LOCKED_DIFFUSION fitted to TRAPPIST-1 e in Haqq-Misra 2026,
+# https://doi.org/10.33232/001c.165290
 def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple:
+    locked = "subsolar" in planet
     d = moist(temperature, planet, humidity) * (
-        EARTH_DIFFUSION
+        (LOCKED_DIFFUSION if locked else EARTH_DIFFUSION)
         * planet["pressure"]
         / EARTH_PRESSURE
         * planet["heat_capacity"]
         / EARTH_HEAT_CAPACITY
         * (EARTH_MOLAR_MASS / planet["molar_mass"]) ** 2
-        * (EARTH_ROTATION_RATE / ocean.capped_rotation(planet)) ** 2
+        * (1 if locked else EARTH_ROTATION_RATE / ocean.capped_rotation(planet)) ** 2
     )
     step = math.radians(grid.resolution)
     centres = numpy.radians(grid.centres()[1][:, 0])[:, None]
@@ -499,7 +570,7 @@ def diffusion(planet: dict, grid: Grid, inertia, temperature, humidity) -> tuple
     to_north = north_face / (numpy.cos(centres) * step**2)
     to_south = south_face / (numpy.cos(centres) * step**2)
     across = factored(-to_north, inertia + to_north + to_south, -to_south)
-    east_face = ZONAL_SHARE * (d + numpy.roll(d, -1, axis=1)) / 2
+    east_face = (1 if locked else ZONAL_SHARE) * (d + numpy.roll(d, -1, axis=1)) / 2
     east_face /= numpy.cos(centres) ** 2 * step**2
     west_face = numpy.roll(east_face, 1, axis=1)
     along = cyclic(-west_face.T, (inertia + west_face + east_face).T, -east_face.T)
@@ -572,9 +643,24 @@ def cyclic(lower, diagonal, upper):
     return solve_cyclic
 
 
+def towards_star(planet: dict, grid: Grid) -> tuple:
+    lon, lat = (numpy.radians(v) for v in grid.centres())
+    star = mean_star_point(planet["subsolar"])
+    star_lat, star_lon = (math.radians(v) for v in star)
+    east = math.cos(star_lat) * numpy.sin(star_lon - lon)
+    north = math.sin(star_lat) * numpy.cos(lat) - math.cos(star_lat) * numpy.sin(
+        lat
+    ) * numpy.cos(star_lon - lon)
+    winds = numpy.repeat(SURFACE_WIND * numpy.stack([east, north])[None], 12, axis=0)
+    away = numpy.degrees(numpy.arccos(numpy.clip(facing(grid, *star), -1, 1)))
+    return winds, {"away": away, "inflow": winds}
+
+
 # Held & Hou 1980,
 # https://doi.org/10.1175/1520-0469(1980)037%3C0515:NASCIA%3E2.0.CO;2
 def circulate(months, planet: dict, grid: Grid, itcz_reach) -> tuple:
+    if "subsolar" in planet:
+        return towards_star(planet, grid)
     lon, lat = grid.centres()
     annual = months.mean(axis=0).mean(axis=1)
     lats = lat[:, 0]
@@ -680,6 +766,18 @@ def convergence_line(months, lats, hadley, grid: Grid, itcz_reach) -> numpy.ndar
     return out
 
 
+def rain_belt(circulation, month, lat) -> numpy.ndarray:
+    if "away" in circulation:
+        distance = circulation["away"] / LOCKED_RAIN_WIDTH
+        return BELT_BASE + ITCZ_PEAK * numpy.exp(-(distance**2))
+    line = circulation["itcz"][month][None, :]
+    belt = BELT_BASE + ITCZ_PEAK * numpy.exp(-(((lat - line) / ITCZ_WIDTH) ** 2))
+    for track, side, width, tail in circulation["storms"][month]:
+        reach = numpy.where(side * (lat - track) > 0, tail, STORM_WIDTH) * width
+        belt = belt + STORM_PEAK * numpy.exp(-(((lat - track) / reach) ** 2))
+    return belt
+
+
 def precipitation(
     months, circulation, land, height, grid: Grid, planet, settings: dict
 ) -> numpy.ndarray:
@@ -688,11 +786,7 @@ def precipitation(
     km = math.radians(grid.resolution) * planet["radius"] / 1000 * 0.75
     sweeps = math.ceil(UPWIND_REACH / km)
     for month in range(12):
-        line = circulation["itcz"][month][None, :]
-        belt = BELT_BASE + ITCZ_PEAK * numpy.exp(-(((lat - line) / ITCZ_WIDTH) ** 2))
-        for track, side, width, tail in circulation["storms"][month]:
-            reach = numpy.where(side * (lat - track) > 0, tail, STORM_WIDTH) * width
-            belt = belt + STORM_PEAK * numpy.exp(-(((lat - track) / reach) ** 2))
+        belt = rain_belt(circulation, month, lat)
         moisture = numpy.clip(
             numpy.exp(CLAUSIUS_CLAPEYRON * (months[month] - 273.15 - 15)),
             *MOISTURE_LIMITS,

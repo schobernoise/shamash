@@ -3,7 +3,7 @@ tags:
 title: shamash-server
 cover:
 draft: false
-updated: 2027-01-01T23:30:00
+updated: 2027-01-02T00:30:00
 ai-written: true
 ---
 
@@ -18,7 +18,7 @@ The routes [shamash-server](https://codeberg.org/schobernoise/shamash/src/branch
 | `POST /v1/world:create-orbit` | world in, one orbit added, world out |
 | `POST /v1/world:crs` | world in, a WKT2 coordinate reference system for one body's surface out |
 | `POST /v1/world:lens` | world in, one object lens's tables out (`entity_id`, `lens`) |
-| `POST /v1/world:solve` | world in, out the value of `free` (`albedo_bond`, `semi_major_axis` or `mass`) that brings the planet `entity_id` nearest to `mean` (°C, the Climate lens's mean), and the mean it gives |
+| `POST /v1/world:solve` | world in, out the value of `free` (`albedo_bond`, `semi_major_axis` or `mass`) that brings the planet `entity_id` nearest to `mean` (°C, the Climate lens's mean), and the mean it gives. If the planet always shows its star the same face, the mean holds only while it stays so: the client has to change `rotation_period` by the same factor as the year, which the answer does not name |
 | `GET /v1/schema/entities` | every field and computed property per entity type, with units and descriptions |
 | `GET /v1/schema/config` | the same for the simulation settings |
 | `GET /v1/schema/map-ramps` | the unit and the colour stops of every map painted from values |

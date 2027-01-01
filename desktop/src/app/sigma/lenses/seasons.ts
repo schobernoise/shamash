@@ -4,7 +4,9 @@ import { formatNumber } from "@src/lib/format";
 import { WorldState } from "../../state/world";
 import { clamp, live, numberOf, perihelionTime, periapsisLongitude } from "../drawing";
 import { FIGURE_HOST, FigureDefs, FigureDrag, FigureFit, dragNumbers, type Drag } from "../figures/frame";
+import { facesStar } from "../../state/locked";
 import { Pin } from "../handles";
+import { SAME_FACE } from "../notices";
 import { lensData, type Seasons } from "./lens-data";
 
 const [X0, X1, Y0, Y1] = [90, 600, 70, 430];
@@ -64,6 +66,9 @@ function ramp(seasons: Seasons, star: string): { url: string; max: number } {
         <text [attr.x]="X0" y="520">{{ v.polarNight ? "polar night" : "0 W/m²" }}</text>
         <text [attr.x]="X0 + LEGEND_W" y="520" text-anchor="end">{{ fmt(v.max) }} W/m²</text>
         @if (v.tilt === null) { <text class="note" [attr.x]="X0" y="552">no axial tilt in the world, drawn with 0°</text> }
+        @if (sameFace()) {
+          @for (line of SAME_FACE; track line; let i = $index) { <text class="note" [attr.x]="X0" y="552" [attr.dy]="(v.tilt === null ? i + 1 : i) * 1.7 + 'em'">{{ line }}</text> }
+        }
         @if (perihelion(); as x) {
           <path class="acc dash" [attr.d]="'M' + x + ' ' + Y0 + 'V' + (Y1 + 30)" />
           <text [attr.x]="x" [attr.y]="Y1 + 44" text-anchor="middle">perihelion</text>
@@ -85,6 +90,8 @@ export class SeasonsFigure {
   protected readonly Y0 = Y0;
   protected readonly Y1 = Y1;
   protected readonly LEGEND_W = 240;
+  protected readonly SAME_FACE = SAME_FACE;
+  protected readonly sameFace = computed(() => facesStar(this.planet()));
   protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);
   protected readonly yOf = yOf;
   protected turned = false;

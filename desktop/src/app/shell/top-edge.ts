@@ -193,7 +193,7 @@ const COPIED_MS = 1500;
             @for (change of changes(); track change.id) {
               <button class="row change" role="menuitem" shTip="Undo back to before this change" (click)="world.revert(change.id)">
                 <span class="at">{{ change.at.toTimeString().slice(0, 5) }}</span>
-                <span>@for (field of change.fields; track field.name) {<span class="line"><span class="what">{{ change.body }} · {{ field.name }}</span><span class="values">{{ field.before }} → {{ field.after }}</span></span>}</span>
+                <span>@for (field of change.fields; track field.body + field.name) {<span class="line"><span class="what">{{ field.body }} · {{ field.name }}</span><span class="values">{{ field.before }} → {{ field.after }}</span></span>}</span>
               </button>
             } @empty {
               <p class="none">No changes yet</p>
@@ -403,13 +403,14 @@ export class TopEdge {
   protected readonly latestNotes = computed(() => this.log.entries().filter((e) => e.weight !== "build").slice(-LATEST_NOTES));
   protected readonly changes = computed(() =>
     this.world.history().map((change) => {
-      const entity = this.world.draftEntity(change.entityId);
-      const name = entity?.["name"];
       return {
         id: change.id,
         at: change.at,
-        body: typeof name === "string" && name ? name : change.entityId,
-        fields: Object.keys(change.after).map((key) => ({ name: labelOf(key), before: withUnit(change.before[key]), after: withUnit(change.after[key]) })),
+        fields: [change, ...change.carried].flatMap(({ entityId, before, after }) => {
+          const name = this.world.draftEntity(entityId)?.["name"];
+          const body = typeof name === "string" && name ? name : entityId;
+          return Object.keys(after).map((key) => ({ body, name: labelOf(key), before: withUnit(before[key]), after: withUnit(after[key]) }));
+        }),
       };
     }).reverse(),
   );

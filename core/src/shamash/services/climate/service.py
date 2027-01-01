@@ -82,7 +82,14 @@ class ClimateService:
                 boiled_reason(boiled),
             )
         days = sh.god.summons(body_id).days_per_year
-        if days <= 1:
+        locked = "subsolar" in planet
+        if locked:
+            sh.logger.info(
+                "%s: always shows its star the same face; the climate has a day side "
+                "and a night side",
+                body_id,
+            )
+        elif days <= 1:
             sh.logger.warning(
                 "%s: a day lasts as long as the year or longer (%.3g days a year); "
                 "the climate is computed as if every place had day and night",
@@ -106,16 +113,23 @@ class ClimateService:
         modelled = sum(sh.god.summons(body_id).surface_temperature) / 2 - 273.15
         sh.logger.info(
             "%s: global mean %.1f C (the body's own surface temperature: %.1f C), "
-            "%.0f mm a year, %d Hadley-to-pole cells of %.0f deg, %d orbits%s",
+            "%.0f mm a year, %s%d orbits%s",
             body_id,
             summary["global_mean_temperature_c"],
             modelled,
             summary["global_mean_precipitation_mm"],
-            summary["cells_per_hemisphere"],
-            summary["hadley_width"],
+            (
+                ""
+                if locked
+                else "{} Hadley-to-pole cells of {:.0f} deg, ".format(
+                    summary["cells_per_hemisphere"], summary["hadley_width"]
+                )
+            ),
             summary["orbits"],
             "" if summary["converged"] else ", NOT settled",
         )
+        if locked:
+            return
         if summary["annual_gradient"] <= 0:
             sh.logger.warning(
                 "%s: the poles are as warm as the tropics over a year (gradient "
@@ -183,4 +197,18 @@ def planet_parameters(body_id: str, ocean: bool) -> dict:
         "year": orbit.orbital_period,
         "ocean": bool(ocean),
         "obliquity_deg": math.degrees(tilt),
+        **({"subsolar": subsolar_points(body_id)} if body.always_faces_star() else {}),
     }
+
+
+def subsolar_points(body_id: str) -> list:
+    body = sh.god.summons(body_id)
+    tilt = body.axial_tilt or 0.0
+    light = sh.services.lenses.sunlight(body_id)
+    points = []
+    for step, (flux, solar, declination) in enumerate(light):
+        ascension = math.atan2(math.cos(tilt) * math.sin(solar), math.cos(solar))
+        longitude = math.degrees(body.subsolar_longitude + ascension)
+        turned = longitude - 360 * step / len(light)
+        points.append([math.degrees(declination), (turned + 180) % 360 - 180, flux])
+    return points

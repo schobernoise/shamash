@@ -11,6 +11,8 @@ from naturedynamics.astrophysics import (
 )
 from naturedynamics.electromagnetism import magnetostatics
 
+LOCKED_BELOW = 0.01
+
 
 @dataclass(kw_only=True, repr=False)
 class Planet(sh.models.Object, sh.models.Habitable):
@@ -265,6 +267,9 @@ class Planet(sh.models.Object, sh.models.Habitable):
     def days_per_year(self) -> float:
         year = sh.god.summons(self.parent_orbit).orbital_period
         return abs(year / self.signed_rotation() - 1)
+
+    def always_faces_star(self) -> bool:
+        return self.days_per_year < LOCKED_BELOW
 
     def habitability_star(self):
         return sh.god.summons(self.parent_star)

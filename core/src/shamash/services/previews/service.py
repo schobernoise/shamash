@@ -307,9 +307,9 @@ def _tectonics(directory: Path, body_id: str, entry: dict) -> None:
         entry, "tectonics", sh.services.cartography.TECTONICS
     )
     tectonics._prepare_body(directory, body_id, source, read, timeline)
-    orogen.reconstruction.build(
-        sh.services.tectonics.working_folder(directory, body_id), overwrite=True
-    )
+    working = sh.services.tectonics.working_folder(directory, body_id)
+    orogen.reconstruction.build(working, overwrite=True)
+    sh.services.cartography.draw(working / "crust")
 
 
 def _terrain(directory: Path, body_id: str, entry: dict) -> None:

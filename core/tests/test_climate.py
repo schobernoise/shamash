@@ -176,7 +176,7 @@ class Maps(unittest.TestCase):
             )
         )
         (self.folder / "temperature_mean_c.asc").write_text(
-            header + "-40 0 30 99\n15 -9999 -10 -60\n"
+            header + "-40 0 30 99\n15 -9999 -10 -90\n"
         )
 
     def rgba(self, name: str):
@@ -197,8 +197,8 @@ class Maps(unittest.TestCase):
             ((0, 0), "#2c1a6b"),
             ((0, 1), "#e8f4ff"),
             ((0, 2), "#c0272d"),
-            ((0, 3), "#c0272d"),
-            ((1, 3), "#2c1a6b"),
+            ((0, 3), "#560a1a"),
+            ((1, 3), "#120833"),
         ):
             with self.subTest(cell=(row, col)):
                 self.assertEqual(

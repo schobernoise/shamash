@@ -29,6 +29,7 @@ _EXPORTS = {
     "tectonic_folders": _SERVICE,
     "working_folder": _SERVICE,
     "changed_land": _SERVICE,
+    "crust_folder": _SERVICE,
     "chosen_folder": _SERVICE,
     "plate_ids": _SERVICE,
     "plate_motions": _SERVICE,

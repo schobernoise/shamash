@@ -287,6 +287,7 @@ def moment_into(phase: Path, years: int, target: Path) -> None:
         staging,
         progress=sh.services.tectonics.moved,
     )
+    sh.services.cartography.draw(staging / "crust")
     if target.exists():
         shutil.rmtree(target)
     staging.rename(target)
@@ -315,6 +316,7 @@ def mark_present(directory: Path, body_id: str, phase: Path) -> Path:
     shutil.copytree(phase / "next", staging / "next")
     if (phase / "crust").is_dir():
         shutil.copytree(phase / "crust", staging / "crust")
+        sh.services.cartography.draw(staging / "crust")
     if target.exists():
         shutil.rmtree(target)
     staging.rename(target)

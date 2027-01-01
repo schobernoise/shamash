@@ -8,12 +8,10 @@ export interface Tokens {
   inkDim: string;
   hair: string;
   hairStrong: string;
-  accent: string;
   ground: string;
   tectonics: string;
   atmosphere: string;
   hydrosphere: string;
-  hydrosphereLight: string;
   foundation: string;
 }
 
@@ -22,13 +20,42 @@ export const GENERATED_COLOUR: Record<string, keyof Tokens> = {
   currents: "hydrosphere",
   "winds-summer": "atmosphere",
   "winds-winter": "atmosphere",
-  rivers: "hydrosphere",
-  lakes: "hydrosphereLight",
-  ergs: "foundation",
-  crests: "foundation",
-  roads: "ink",
-  cities: "accent",
 };
+
+export const PX_PER_MM = 96 / 25.4;
+
+export interface Kind {
+  name: string;
+  colour: string;
+  mm?: number;
+  dashed?: boolean;
+}
+
+export const KINDS: Record<string, Kind[]> = {
+  rivers: [{ name: "rivers", colour: "#2e5ca0", mm: 0.12 }],
+  lakes: [
+    { name: "lake", colour: "#2e5ca0" },
+    { name: "terminal lake", colour: "#568cbe" },
+    { name: "salt flat", colour: "#ece2c8" },
+  ],
+  ergs: [
+    { name: "transverse", colour: "rgba(224, 184, 96, 0.43)" },
+    { name: "linear", colour: "rgba(214, 150, 70, 0.43)" },
+    { name: "star", colour: "rgba(190, 110, 60, 0.43)" },
+  ],
+  crests: [{ name: "crests", colour: "#78501e", mm: 0.2 }],
+  roads: [
+    { name: "highway", colour: "#8a2a1a", mm: 1 },
+    { name: "road", colour: "#a0522d", mm: 0.6 },
+    { name: "track", colour: "#8a6a4a", mm: 0.3 },
+    { name: "lane", colour: "#2a5a9a", mm: 0.4, dashed: true },
+  ],
+  cities: [{ name: "cities", colour: "#f0e0c0" }],
+};
+const KIND_PROPERTY: Record<string, string> = { lakes: "kind", ergs: "dune_type", roads: "class" };
+const ERG_OUTLINE = new Stroke({ color: "#8c6428", width: 0.3 * PX_PER_MM });
+const CITY_INK = "#402010";
+const CITY_MM = { least: 1, grown: 6 };
 
 const ARROWS = ["flow", "currents", "winds-summer", "winds-winter"];
 const BARB_PX = 5;
@@ -45,12 +72,10 @@ export function readTokens(): Tokens {
     inkDim: token("--ink-dim"),
     hair: token("--hair"),
     hairStrong: token("--hair-strong"),
-    accent: token("--accent"),
     ground: token("--ground"),
     tectonics: token("--m-tectonics"),
     atmosphere: token("--m-atmosphere"),
     hydrosphere: token("--m-hydrosphere"),
-    hydrosphereLight: token("--m-hydrosphere-light"),
     foundation: token("--m-foundation"),
   };
 }
@@ -110,7 +135,39 @@ export function drawingStyle(tokens: () => Tokens, layer: string) {
   };
 }
 
-export function generatedStyle(tokens: () => Tokens, layer: string) {
+function kindStyle(layer: string, { colour, mm, dashed }: Kind, times: number): Style {
+  if (!mm) return new Style({ fill: new Fill({ color: colour }), stroke: layer === "ergs" ? ERG_OUTLINE : undefined });
+  const width = mm * times * PX_PER_MM;
+  return new Style({ stroke: new Stroke({ color: colour, width, lineDash: dashed ? [4 * width, 2 * width] : undefined, lineCap: dashed ? "butt" : "round" }) });
+}
+
+function cityStyle(city: FeatureLike, largest: number): Style {
+  const radius = ((CITY_MM.least + CITY_MM.grown * Math.sqrt(city.get("population") / largest)) * PX_PER_MM) / 2;
+  const colour = KINDS["cities"][0].colour;
+  return new Style({
+    image: new Circle({ radius, fill: new Fill({ color: colour }), stroke: new Stroke({ color: CITY_INK, width: 1 }), declutterMode: "none" }),
+    text: new Text({
+      text: city.get("name") ?? `city ${city.get("rank")}`,
+      font: MICRO_FONT,
+      fill: new Fill({ color: CITY_INK }),
+      stroke: new Stroke({ color: colour, width: 3 }),
+      textAlign: "left",
+      offsetX: radius + 3,
+    }),
+  });
+}
+
+export function generatedStyle(tokens: () => Tokens, layer: string, largestCity: () => number) {
+  const kinds = KINDS[layer];
+  const styles = new Map<string, Style>();
+  const styleOf = (feature: FeatureLike): Style => {
+    const [name, order] = [feature.get(KIND_PROPERTY[layer]), feature.get("order") ?? 1];
+    const key = `${name}/${order}`;
+    if (!styles.has(key)) styles.set(key, kindStyle(layer, kinds.find((kind) => kind.name === name) ?? kinds[0], order));
+    return styles.get(key)!;
+  };
+  if (layer === "cities") return (feature: FeatureLike): Style[] => [cityStyle(feature, largestCity())];
+  if (kinds) return (feature: FeatureLike): Style[] => [styleOf(feature)];
   return (feature: FeatureLike, resolution: number): Style[] => {
     const t = tokens();
     const colour = t[GENERATED_COLOUR[layer] ?? "hairStrong"];
@@ -134,12 +191,12 @@ function arrowhead(line: LineString, resolution: number): MultiLineString {
 
 const GOLDEN_ANGLE = 137.508;
 
-export function frameStyle(tokens: () => Tokens, colour: keyof Tokens, filled = false) {
+export function frameStyle(tokens: () => Tokens, colour: keyof Tokens, filled: boolean) {
   return (feature: FeatureLike): Style => {
     const t = tokens();
     const plate = feature.get("PLATEID1");
     const [r, g, b] = asArray(t[colour]);
-    const fill = colour === "tectonics" && typeof plate === "number" ? `hsla(${(plate * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : filled ? `rgba(${r}, ${g}, ${b}, 0.45)` : "rgba(0,0,0,0)";
+    const fill = !filled || (colour === "tectonics" && typeof plate !== "number") ? "rgba(0,0,0,0)" : colour === "tectonics" ? `hsla(${(plate * GOLDEN_ANGLE) % 360}, 55%, 55%, 0.22)` : `rgba(${r}, ${g}, ${b}, 0.45)`;
     return new Style({ stroke: new Stroke({ color: t[colour], width: 1.2 }), fill: new Fill({ color: fill }) });
   };
 }

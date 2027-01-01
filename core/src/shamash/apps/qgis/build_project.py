@@ -325,11 +325,13 @@ def add_climate(project, body, crs):
                 folder / "temperature_mean_c.asc", "mean temperature, °C", crs
             ),
             (
+                (-80, "#120833"),
                 (-40, "#2c1a6b"),
                 (-10, "#4f8fd0"),
                 (0, "#e8f4ff"),
                 (15, "#f7d26a"),
                 (30, "#c0272d"),
+                (60, "#560a1a"),
             ),
         )
     )

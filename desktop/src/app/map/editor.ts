@@ -322,9 +322,13 @@ export class MapEditor {
       return;
     }
     if (this.generated.has(name) || !this.project || !this.body) return;
+    const source = this.vectorSource(this.layerUrl("vector", name), name);
+    let largest = 1;
+    if (name === "cities") source.on("featuresloadend", () => (largest = Math.max(...source.getFeatures().map((city) => city.get("population")))));
     const layer = new VectorLayer({
-      source: this.vectorSource(this.layerUrl("vector", name), name),
-      style: generatedStyle(() => this.tokens, name),
+      source,
+      declutter: name === "cities",
+      style: generatedStyle(() => this.tokens, name, () => largest),
       zIndex: 2,
       opacity: this.isPreview(name) ? PREVIEW_OPACITY : 1,
     });
@@ -338,7 +342,7 @@ export class MapEditor {
     return source;
   }
 
-  setFrame(urls: { plates: string | null; continents: string | null; merged: boolean } | null): void {
+  setFrame(urls: { plates: string | null; continents: string | null; merged: boolean; outlines?: boolean } | null): void {
     const key = JSON.stringify(urls);
     if (key === this.frameKey) return;
     this.frameKey = key;
@@ -349,7 +353,7 @@ export class MapEditor {
       if (!url) continue;
       const layer = new VectorLayer({
         source: this.vectorSource(url, colour === "foundation" ? "continents" : "plates"),
-        style: frameStyle(() => this.tokens, colour, urls.merged && colour === "foundation"),
+        style: frameStyle(() => this.tokens, colour, !urls.outlines && (urls.merged || colour === "tectonics")),
         zIndex: 2,
       });
       this.frame.push(layer);

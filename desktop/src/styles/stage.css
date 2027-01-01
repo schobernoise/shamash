@@ -187,6 +187,11 @@ sh-root {
 .legend { display: grid; gap: 7px; }
 .legend div { display: flex; gap: 10px; align-items: center; font-size: 13px; }
 .legend i { width: 22px; height: 10px; border-radius: 2px; }
+.legend .line { height: 0; border-radius: 0; }
+.legend .ticks { display: block; position: relative; height: 14px; font-size: 10px; }
+.legend .ticks span { position: absolute; transform: translateX(-50%); }
+.legend .ticks span:first-child { transform: none; }
+.legend .ticks span:last-child { transform: translateX(-100%); }
 .legend .ramp { height: 10px; width: 100%; border-radius: 2px; }
 .exports { display: grid; gap: 8px; }
 .exports .sh-button { justify-content: space-between; }

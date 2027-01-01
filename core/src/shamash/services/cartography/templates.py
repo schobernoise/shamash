@@ -133,6 +133,7 @@ def create(template: str, target: Path, progress=None) -> None:
     sh.services.snapshots.mark_present(
         target, template, sh.services.tectonics.snapshot_folders(target, template)[-1]
     )
+    sh.services.cartography.draw_built(target, template)
     sh.logger.info("Wrote %s from the %s template", target, template)
 
 

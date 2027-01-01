@@ -8,8 +8,6 @@ _MAPS = "shamash.services.climate.maps"
 
 _EXPORTS = {
     "ClimateService": _SERVICE,
-    "PRECIPITATION_STOPS": _MAPS,
-    "TEMPERATURE_STOPS": _MAPS,
     "koppen_legend": _MAPS,
     "write_maps": _MAPS,
     "LATITUDES": _SERVICE,
@@ -36,8 +34,6 @@ def __dir__() -> list[str]:
 
 if TYPE_CHECKING:
     from shamash.services.climate.maps import (
-        PRECIPITATION_STOPS,
-        TEMPERATURE_STOPS,
         koppen_legend,
         write_maps,
     )

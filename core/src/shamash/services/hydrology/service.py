@@ -72,6 +72,7 @@ class HydrologyService:
             polygons,
             sh.utils.reporter(),
         )
+        sh.services.cartography.draw(out)
         sh.logger.info(
             "%s: %d river stretches up to Strahler order %d, the largest %.0f m3/s "
             "at its mouth; %d lakes, %d terminal lakes, %d salt flats",

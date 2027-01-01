@@ -19,6 +19,7 @@ The routes [shamash-server](https://codeberg.org/schobernoise/shamash/src/branch
 | `POST /v1/world:crs` | world in, a WKT2 coordinate reference system for one body's surface out |
 | `GET /v1/schema/entities` | every field and computed property per entity type, with units and descriptions |
 | `GET /v1/schema/config` | the same for the simulation settings |
+| `GET /v1/schema/map-ramps` | the unit and the colour stops of every map painted from values |
 | `GET`/`PUT /v1/settings` | read and persist the simulation settings |
 | `GET /v1/docs/properties/<page>.md` | the long-form doc page for a property, `<page>` being its `docs` in the schema |
 | `POST /v1/worlds` | store a new world as revision 1 |

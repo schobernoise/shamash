@@ -128,6 +128,7 @@ class ErosionService:
         sh.services.cartography.georeference(
             out / "change.png", body.radius, crs, summary["change_range"]
         )
+        sh.services.cartography.draw(out)
         sh.logger.info(
             "%s: %.0f km3 eroded, %.0f km3 deposited, %s; deepest valley %.0f m, "
             "%.0f%% of the land under ice, %.0f s",

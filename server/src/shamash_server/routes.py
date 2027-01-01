@@ -1666,6 +1666,17 @@ def map_sources_schema() -> dict:
 
 
 @v1.get(
+    "/schema/map-ramps",
+    tags=["meta"],
+    summary="The colour ramps of the map layers",
+    response_model=dict,
+)
+def map_ramps_schema() -> dict:
+    """Per raster layer painted from values: the unit and the stops, each a value and its colour."""
+    return srv.projects.layer_ramps()
+
+
+@v1.get(
     "/schema/map-settings",
     tags=["meta"],
     summary="What each map.yml setting means",

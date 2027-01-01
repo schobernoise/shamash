@@ -23,10 +23,18 @@ GENERATED = (
     ("texture", "texture", "texture.png", "raster"),
     ("koppen", "climate", "koppen.png", "raster"),
     ("temperature", "climate", "temperature_mean_c.png", "raster"),
+    ("warmest-month", "climate", "temperature_warmest_c.png", "raster"),
+    ("coldest-month", "climate", "temperature_coldest_c.png", "raster"),
     ("precipitation", "climate", "precipitation_mm.png", "raster"),
+    ("sea-ice", "climate", "sea_ice_months.png", "raster"),
+    ("runoff", "hydrology", "runoff_mm.png", "raster"),
     ("currents", "climate", "currents.geojson", "vector"),
     ("winds-summer", "climate", "winds_northern_summer.geojson", "vector"),
     ("winds-winter", "climate", "winds_northern_winter.geojson", "vector"),
+)
+CRUST = (
+    ("seafloor-age", "ocean_age_myr.png"),
+    ("crust-thickness", "thickness_km.png"),
 )
 NAMED = (("name", "TEXT"),)
 PLATE_COLUMNS = (
@@ -112,6 +120,14 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
     raw = sh.services.terrain.terrain_directory(directory, body_id) / "relief.png"
     if dem.parent != raw.parent:
         found.append(Layer("terrain-dem", raw, "raster", step="terrain"))
+        found.append(
+            Layer(
+                "erosion-change",
+                dem.with_name("change_map.png"),
+                "raster",
+                step="erosion",
+            )
+        )
     found += [
         Layer(
             name,
@@ -131,7 +147,11 @@ def map_layers(directory: Path, body_id: str, entry: dict) -> list:
             step="tectonics",
         )
     )
-    shown = (_or_preview(directory, body_id, layer) for layer in found)
+    crust, previewed = sh.services.tectonics.crust_folder(directory, body_id)
+    shown = [_or_preview(directory, body_id, layer) for layer in found] + [
+        Layer(name, crust / file, "raster", step="tectonics", preview=previewed)
+        for name, file in CRUST
+    ]
     return [layer for layer in shown if layer.path.is_file()] + drawn
 
 
@@ -139,7 +159,13 @@ def _or_preview(directory: Path, body_id: str, layer: Layer) -> Layer:
     if layer.step not in sh.services.previews.STEPS:
         return layer
     moment = sh.services.previews.moment_of(body_id)
-    if (layer.path.is_file() and not moment) or (moment and layer.step == "tectonics"):
+    built = (
+        layer.step != "tectonics"
+        and getattr(sh.services, layer.step).output(directory, body_id).is_file()
+    )
+    if (not moment and (built or layer.path.is_file())) or (
+        moment and layer.step == "tectonics"
+    ):
         return layer
     base = (
         sh.services.tectonics.tectonics_directory(directory, body_id)

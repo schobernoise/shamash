@@ -727,6 +727,13 @@ def layer_sources() -> dict:
     }
 
 
+def layer_ramps() -> dict:
+    return {
+        layer: {"unit": unit, "stops": [list(stop) for stop in stops]}
+        for layer, (unit, stops) in sh.services.cartography.RAMPS.items()
+    }
+
+
 def setting_specs() -> dict:
     return {
         section: {

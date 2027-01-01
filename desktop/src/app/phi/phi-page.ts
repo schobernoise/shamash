@@ -16,6 +16,7 @@ import {
   readSettings,
   readSettingSpecs,
   readMapSources,
+  readMapRamps,
   readVector,
   bodyUrl,
   type SettingSpec,
@@ -44,7 +45,7 @@ import {
   type Well,
 } from "../map/api";
 import { MapEditor, VIEWS, type ViewName } from "../map/editor";
-import { GENERATED_COLOUR } from "../map/styles";
+import { GENERATED_COLOUR, KINDS, PX_PER_MM, type Kind } from "../map/styles";
 import { Grid } from "../shell/grid";
 import { MODE_GLYPH } from "../shell/glyphs";
 import { MapWidth } from "../shell/new-world-sheet";
@@ -59,7 +60,7 @@ import { LogState } from "../state/log";
 import { desktop } from "../state/project";
 import { SheetState } from "../state/sheets";
 import { ViewportState } from "../state/viewport";
-import { BASEMAP_PREFERENCE, MERGED_INTO, STACK, lensesOf, stackIdOf, worded, type StackLayer } from "./layers";
+import { BASEMAP_PREFERENCE, MERGED_INTO, NOT_ON_PLANES, STACK, lensesOf, stackIdOf, worded, type StackLayer } from "./layers";
 import { clamp } from "../sigma/drawing";
 import { LONG_DAY, hasLongDay } from "../sigma/notices";
 import { SettingControl, type Control } from "./setting-control";
@@ -82,11 +83,8 @@ const COLOUR_TOKEN: Record<string, string> = {
   tectonics: "--m-tectonics",
   atmosphere: "--m-atmosphere",
   hydrosphere: "--m-hydrosphere",
-  hydrosphereLight: "--m-hydrosphere-light",
-  accent: "--accent",
-  foundation: "--m-foundation",
-  ink: "--ink",
 };
+const RAMP_NUMBERS = 6;
 
 function obliquePlane() {
   const [side, depth, skew, step] = [200, 52, 60, 40];
@@ -516,10 +514,20 @@ const WELL_ICONS = {
           </section>
         }
 
-        @if (legend().length) {
+        @if (legend().length || ramp()) {
           <section class="sh-card legend">
             <span class="title sh-micro">Legend</span>
-            @for (item of legend(); track item.name) { <div><i [style.background]="item.colour"></i>{{ item.name }}</div> }
+            @if (ramp(); as r) {
+              <span>{{ r.name }}, {{ r.unit }}</span>
+              <i class="ramp" [style.background]="r.gradient"></i>
+              <div class="ticks sh-micro">@for (tick of r.ticks; track tick.at) {<span [style.left.%]="tick.at">{{ tick.value }}</span>}</div>
+            }
+            @for (item of legend(); track item.name) {
+              <div>
+                @if (item.mm) { <i class="line" [style.border-top]="lineOf(item)"></i> } @else { <i [style.background]="item.colour"></i> }
+                {{ item.name }}
+              </div>
+            }
           </section>
         }
 
@@ -584,6 +592,8 @@ const WELL_ICONS = {
     .build .sh-cell.due:not(:disabled) { background: var(--accent); color: var(--on-accent); }
     .bottombar .sh-cell { min-width: 40px; padding: 0 9px; font: 600 11px var(--font-ui); }
     .views .sh-cell, .lens { min-width: 34px; }
+    @container (max-width: 910px) { .bottombar .sh-cell { padding: 0; } }
+    @container (max-width: 660px) { .bottombar .sh-cell { min-width: 27px; } }
     .lens ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .lens ::ng-deep .fill { fill: currentColor; stroke: none; }
     .views ::ng-deep svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; }
@@ -718,9 +728,10 @@ export class PhiPage {
   private readonly chosen = signal<Record<string, Chosen>>(JSON.parse(sessionStorage.getItem(CHOSEN_LENSES) ?? "{}"));
   protected readonly basemap = computed(() => this.chosen()[this.layer()]?.basemap ?? null);
   protected readonly underlay = computed(() => {
-    if (this.layer() === "tectonics") return null;
-    const own = this.basemap();
-    if (own && this.lenses().some((l) => l.name === own)) return own;
+    const [own, tectonics] = [this.basemap(), this.layer() === "tectonics"];
+    const between = tectonics && this.viewedSnapshot() === null && this.age() !== 0 && this.liveAt() !== Math.round(this.age());
+    if (own && !between && this.lenses().some((l) => l.name === own)) return own;
+    if (tectonics) return null;
     return this.body()?.layers.some((l) => l.name === UNDERLAY) ? UNDERLAY : null;
   });
   private shownUnderlay: string | null | undefined;
@@ -937,7 +948,7 @@ export class PhiPage {
 
   private loadPlaneImages(project: ProjectInfo, body: BodyInfo): void {
     for (const stack of STACK) {
-      const rasters = lensesOf(stack, body.layers).filter((l) => l.kind === "raster");
+      const rasters = lensesOf(stack, body.layers).filter((l) => l.kind === "raster" && !NOT_ON_PLANES.includes(l.name));
       const raster = rasters.find((l) => BASEMAP_PREFERENCE.includes(l.name)) ?? rasters[0];
       if (!raster) {
         this.planeImages.update((images) => ({ ...images, [stack.id]: "" }));
@@ -1083,8 +1094,24 @@ export class PhiPage {
   protected readonly legend = computed(() =>
     this.lenses()
       .filter((l) => l.kind === "vector" && !l.editable && this.shown().has(l.name))
-      .map((l) => ({ name: l.name, colour: `var(${COLOUR_TOKEN[GENERATED_COLOUR[l.name] ?? "ink"]})` })),
+      .flatMap((l): Kind[] => KINDS[l.name] ?? [{ name: l.name, colour: `var(${COLOUR_TOKEN[GENERATED_COLOUR[l.name]]})` }]),
   );
+  protected readonly lineOf = (kind: Kind) => `${Math.max(1, kind.mm! * PX_PER_MM)}px ${kind.dashed ? "dashed" : "solid"} ${kind.colour}`;
+  private readonly mapRamps = resource({ loader: readMapRamps });
+  protected readonly ramp = computed(() => {
+    const own = this.lenses().find((l) => l.name === this.underlay());
+    const found = own && this.mapRamps.hasValue() ? this.mapRamps.value()[own.name] : undefined;
+    if (!own || !found) return null;
+    const last = found.stops.length - 1;
+    const every = last > RAMP_NUMBERS ? Math.ceil(last / RAMP_NUMBERS) : 1;
+    const at = (i: number) => (100 * i) / last;
+    return {
+      name: LENS_HELP[own.name].split(" · ")[0],
+      unit: found.unit,
+      gradient: `linear-gradient(to right, ${found.stops.map(([, colour], i) => `${colour} ${at(i)}%`).join(", ")})`,
+      ticks: found.stops.map(([value], i) => ({ value, at: at(i) })).filter(({ at: x }, i) => every === 1 || i === 0 || i === last || (i % every === 0 && x > 25 && x < 80)),
+    };
+  });
   protected readonly koppen = signal<KoppenClass[]>([]);
   protected readonly allZones = signal(false);
   protected readonly LONG_DAY = LONG_DAY;
@@ -1225,6 +1252,7 @@ export class PhiPage {
     effect(() => {
       const [project, body, frame, tectonic, ready] = [this.project(), this.body(), this.shownFrame(), this.layer() === "tectonics", this.ready()];
       this.merged();
+      this.underlay();
       if (!ready || !project || !body) return;
       if (tectonic && this.framesHeld) return;
       untracked(() => this.editor?.setFrame(tectonic && frame ? this.frameOf(project.name, body.id, frame) : null));
@@ -1663,6 +1691,7 @@ export class PhiPage {
       plates: frameUrl(project, body, frame.phase, frame.time, "plates", this.framesVersion()),
       continents: frameUrl(project, body, frame.phase, frame.time, "continents", this.framesVersion(), this.merged()),
       merged: this.merged(),
+      outlines: this.underlay() !== null,
     };
   }
 

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 _SERVICE = "shamash.services.cartography.service"
 _PLACEMENTS = "shamash.services.cartography.placements"
 _LAYERS = "shamash.services.cartography.layers"
+_RAMPS = "shamash.services.cartography.ramps"
 
 _EXPORTS = {
     "APPS": _SERVICE,
@@ -64,6 +65,10 @@ _EXPORTS = {
     "create_file": _LAYERS,
     "map_layers": _LAYERS,
     "read_features": _LAYERS,
+    "RAMPS": _RAMPS,
+    "draw": _RAMPS,
+    "draw_built": _RAMPS,
+    "outdated": _RAMPS,
     "snapped_elevation": _SERVICE,
     "surface_types": _SERVICE,
     "world_digest": _SERVICE,

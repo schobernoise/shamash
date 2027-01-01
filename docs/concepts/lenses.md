@@ -28,14 +28,16 @@ Lenses are ways of looking at reality from different perspectives. Existing data
 - Each object lens shows its own input and output fields beside the drawing.
 
 ### Layer lenses (φ)
-- Tectonics: flow, plates, plate continents.
-- Terrain: height, height before erosion, continents, areas.
-- Climate: Köppen, temperature, precipitation, currents, winds in summer, winds in winter.
-- Hydrology: rivers, lakes.
+- Tectonics: flow, plates, plate continents, seafloor age, crust thickness. The last two show at snapshots, at moments with a preview and at the present; the plates are then outlines only.
+- Terrain: height, height before erosion, erosion change, continents, areas.
+- Climate: Köppen, temperature, warmest month, coldest month, precipitation, sea ice, currents, winds in summer, winds in winter.
+- Hydrology: rivers, lakes, runoff.
 - Deserts: ergs, crests.
 - Networks: roads, cities, suitability, fixed cities.
 - Texture: texture.
 - Several layer lenses can be on at once; hovering a lens button names what it shows.
+- Rivers are as wide as their stream order, roads as their class; lakes and dunes are coloured by kind; a city's circle grows with its population compared to the world's largest city.
+- The Legend shows the colours of the map with their numbers and unit, and a line for every kind of river, lake, dune and road. Colours and widths are the same in the QGIS project, except for erosion change, which QGIS stretches to the world's largest change.
 
 ### How it relates
 - Σ: [[sigma-parameters-view|Parameters View]]; φ: [[phi-mapping-view|Mapping View]]; [[layers|Layers]].

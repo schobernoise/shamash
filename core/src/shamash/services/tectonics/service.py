@@ -81,6 +81,14 @@ def changed_land(directory: Path, body_id: str, entry: dict) -> str | None:
     return sh.services.terrain.newer_land(directory, body_id, entry, generated)
 
 
+def crust_folder(directory: Path, body_id: str) -> tuple:
+    built = reconstruction(directory, body_id)
+    if built is None or sh.services.previews.moment_of(body_id):
+        preview = sh.services.previews.folder(directory, body_id, "tectonics") / TEMP
+        return preview / "crust", True
+    return built / "crust", False
+
+
 def frames_folder(directory: Path, body_id: str) -> Path:
     preview = sh.services.previews.folder(directory, body_id, "tectonics") / TEMP
     if reconstruction(directory, body_id) is None and (preview / "reconstructed").is_dir():

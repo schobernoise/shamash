@@ -32,7 +32,7 @@ ai-written: true
 9. With an `area`, each step's change is weighted from 0 outside to 1 at 50 km inside the edge; drainage stays global.
 
 ### Output
-- The eroded `dem.png`, `dem_8bit.png`, `relief.png`, `dem.json`, `change.png` (the change in metres) and `erosion.json` with the mass balance.
+- The eroded `dem.png`, `dem_8bit.png`, `relief.png`, `dem.json`, `change.png` (the change in metres), its picture `change_map.png` and `erosion.json` with the mass balance.
 
 ### Numbers
 - Calibrated on a test world at 0.1° over 2 Myr in 10 steps: lowering above 1500 m median 31, p90 180, p99 736 m; the deepest valley 3.5 km; 22.5 % of land glaciated; 73 s.

@@ -8,15 +8,16 @@ export interface StackLayer {
 }
 
 export const STACK: StackLayer[] = [
-  { id: "tectonics", name: "Tectonics", lenses: ["flow", "plates", "plate-continents"], perSnapshot: false },
-  { id: "terrain", name: "Terrain", lenses: ["dem", "terrain-dem", "continents", "areas"], perSnapshot: true },
-  { id: "climate", name: "Climate", lenses: ["koppen", "temperature", "precipitation", "currents", "winds-summer", "winds-winter"], perSnapshot: true },
-  { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes"], perSnapshot: true },
+  { id: "tectonics", name: "Tectonics", lenses: ["flow", "plates", "plate-continents", "seafloor-age", "crust-thickness"], perSnapshot: false },
+  { id: "terrain", name: "Terrain", lenses: ["dem", "terrain-dem", "erosion-change", "continents", "areas"], perSnapshot: true },
+  { id: "climate", name: "Climate", lenses: ["koppen", "temperature", "warmest-month", "coldest-month", "precipitation", "sea-ice", "currents", "winds-summer", "winds-winter"], perSnapshot: true },
+  { id: "hydrology", name: "Hydrology", lenses: ["rivers", "lakes", "runoff"], perSnapshot: true },
   { id: "deserts", name: "Deserts", lenses: ["ergs", "crests"], perSnapshot: true },
   { id: "networks", name: "Networks", lenses: ["roads", "cities", "suitability", "fixed-cities"], perSnapshot: true },
   { id: "texture", name: "Texture", lenses: ["texture"], perSnapshot: true },
 ];
 
+export const NOT_ON_PLANES = ["seafloor-age", "crust-thickness", "runoff"];
 export const BASEMAP_PREFERENCE = ["dem", "height", "map"];
 
 export function stackOf(layer: LayerInfo): string {

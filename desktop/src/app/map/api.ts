@@ -243,6 +243,15 @@ export async function readMapSources(): Promise<Record<string, Source[]>> {
   return (await request<Record<string, Source[]>>("/v1/schema/map-sources")).body;
 }
 
+export interface Ramp {
+  unit: string;
+  stops: [number, string][];
+}
+
+export async function readMapRamps(): Promise<Record<string, Ramp>> {
+  return (await request<Record<string, Ramp>>("/v1/schema/map-ramps")).body;
+}
+
 export async function readSettingSpecs(): Promise<Record<string, Record<string, SettingSpec>>> {
   return (await request<Record<string, Record<string, SettingSpec>>>("/v1/schema/map-settings")).body;
 }

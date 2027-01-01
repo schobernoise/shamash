@@ -9,11 +9,13 @@ const DISC = { cx: 170, cy: 300, r: 150 };
 const [X0, X1] = [370, 610];
 const LEGEND = { x: 40, y: 510, w: 260 };
 const TEMPERATURE_STOPS: [number, string][] = [
+  [-80, "#120833"],
   [-40, "#2c1a6b"],
   [-10, "#4f8fd0"],
   [0, "#e8f4ff"],
   [15, "#f7d26a"],
   [30, "#c0272d"],
+  [60, "#560a1a"],
 ];
 const LATITUDE_TICKS = [90, 60, 30, 0, -30, -60, -90];
 
@@ -78,8 +80,8 @@ function iceLines(climate: Climate): number[] {
         <text [attr.x]="X0" y="112"><tspan class="name">annual mean</tspan> in the accent, warmest month solid, coldest dashed</text>
         <text [attr.x]="DISC.cx" y="132" text-anchor="middle"><tspan class="name">mean</tspan> {{ fmt(v.mean) }} °C</text>
         <rect class="ln" [attr.x]="LEGEND.x" [attr.y]="LEGEND.y" [attr.width]="LEGEND.w" height="12" style="fill: url(#climate-legend)" />
-        <text [attr.x]="LEGEND.x" [attr.y]="LEGEND.y + 30">−40 °C</text>
-        <text [attr.x]="LEGEND.x + LEGEND.w" [attr.y]="LEGEND.y + 30" text-anchor="end">30 °C</text>
+        <text [attr.x]="LEGEND.x" [attr.y]="LEGEND.y + 30">−80 °C</text>
+        <text [attr.x]="LEGEND.x + LEGEND.w" [attr.y]="LEGEND.y + 30" text-anchor="end">60 °C</text>
         <text [attr.x]="X0" [attr.y]="LEGEND.y + 30">{{ v.surface }}</text>
         @if (!v.converged) { <text [attr.x]="X0" [attr.y]="LEGEND.y + 52">the year did not settle; shown as it ended</text> }
         @if (longDay()) {
@@ -101,7 +103,7 @@ export class ClimateFigure {
   protected readonly LONG_DAY = LONG_DAY;
   protected readonly longDay = computed(() => hasLongDay(this.planet()));
   protected readonly y = yOf;
-  protected readonly legendStops = TEMPERATURE_STOPS.map(([c, colour]) => ({ offset: (c + 40) / 70, colour }));
+  protected readonly legendStops = TEMPERATURE_STOPS.map(([c, colour]) => ({ offset: (c + 80) / 140, colour }));
   protected readonly fmt = (v: number, d = 3) => formatNumber(v, d);
   private readonly data = lensData<Climate>("climate", computed(() => this.planet().id));
 

@@ -21,7 +21,7 @@ updated: 2026-12-17T12:36:00
 - In development it is installed editable from the sibling checkout: `uv pip install --python venv/bin/python -e ../../naturedynamics` (from `core/`).
 
 ### How the packages depend on each other
-- core depends on `naturedynamics>=1.10` and `shamash-orogen>=0.9.0` (plus `pyyaml`, `ruamel.yaml>=0.18`, `rich`).
+- core depends on `naturedynamics>=1.10` and `shamash-orogen>=0.9.0` (plus `pyyaml`, `ruamel.yaml>=0.18`, `rich`, `scipy`).
 - orogen depends on `numpy`, `pillow`, `scipy` and `shapely>=2`; it does not import core.
 - server pins core exactly: `shamash-core==2026.12.0`; bumping core is a deliberate edit followed by `make test` and `make gen`.
 - desktop talks to the server over HTTP only; Electron starts `shamash-server` as a sidecar process on `127.0.0.1`.

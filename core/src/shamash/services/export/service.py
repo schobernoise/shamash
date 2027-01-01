@@ -7,7 +7,7 @@ from pathlib import Path
 
 import shamash as sh
 
-KINDS = ("qgis", "blender", "inkscape", "photoshop", "png")
+KINDS = ("qgis", "blender", "inkscape", "photoshop", "png", "netcdf")
 SIDECARS = (".pgw", ".png.aux.xml")
 HREF = re.compile(r'href="([^"#][^"]*)"')
 
@@ -73,6 +73,9 @@ def _collect(directory: Path, body_id: str, entry: dict, kind: str) -> list:
     if kind == "photoshop":
         sh.services.photoshop.template(directory, body_id, entry)
         return [sh.services.photoshop.psd_path(directory, body_id)]
+    if kind == "netcdf":
+        folder = sh.services.climate.climate_directory(directory, body_id)
+        return [sh.services.climate.write_netcdf(folder, body_id)]
     rasters = [
         layer.path
         for layer in sh.services.cartography.map_layers(directory, body_id, entry)

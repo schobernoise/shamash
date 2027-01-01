@@ -65,7 +65,7 @@ export async function recordVideo(project: string, body: string, frames: VideoFr
   Object.assign(host.style, { position: "fixed", left: "-100000px", top: "0", width: `${width / ratio}px`, height: `${height / ratio}px` });
   document.body.append(host);
   let failure: Error | null = null;
-  const editor = new MapEditor(host, { failed: (error) => (failure ??= error), cursor: () => undefined, recentred: () => undefined });
+  const editor = new MapEditor(host, { failed: (error) => (failure ??= error), cursor: () => undefined, recentred: () => undefined, picked: () => undefined });
   const shots: Blob[] = [];
   try {
     for (const [i, frame] of frames.entries()) {

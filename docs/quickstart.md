@@ -57,7 +57,7 @@ A project is started from the Earth template, a planet preset or an empty seed w
 - Each layer's hammer builds that layer for the snapshot under the playhead; **Build…** in the logo menu runs every step in order.
 - While a build runs, the map is locked, and the bar and the Log show the step and its progress.
 - A layer not built yet shows a preview.
-- Finished maps are exported through **Export** in the top bar: QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, PNG images and video.
+- Finished maps are exported through **Export** in the top bar: QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, PNG images, the climate's months as NetCDF, and video.
 
 ## See also
 

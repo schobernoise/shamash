@@ -127,6 +127,7 @@ def build(
     )
     out.mkdir(parents=True, exist_ok=True)
     write(out, grid, surface, rain, winds, model["currents"], planet, crs)
+    write_months(out / "monthly.npz", surface, rain, height, lapse, planet)
     fine = Grid(180 / heights.shape[0])
     on_land = heights > 0 if planet["ocean"] else numpy.ones(heights.shape, bool)
     classes = downscaled_classes(
@@ -149,6 +150,7 @@ def build(
         "open_albedo": model["open_albedo"],
         "orbits": model["orbits"],
         "converged": model["converged"],
+        "change_k": round(model["change"], 4),
         "hadley_width": circulation["hadley"],
         "annual_gradient": round(circulation["gradient"], 3),
         "nearly_uniform": circulation["uniform"],
@@ -378,6 +380,7 @@ def spin_up(
                     "thickest": thickest,
                     "orbits": orbit,
                     "converged": True,
+                    "change": change,
                 }
         previous = mean
     print(
@@ -396,6 +399,7 @@ def spin_up(
         "thickest": thickest,
         "orbits": MAX_ORBITS,
         "converged": False,
+        "change": change,
     }
 
 
@@ -814,6 +818,39 @@ def write(out, grid, surface, rain, winds, currents, planet, crs) -> None:
     (out / "currents.geojson").write_text(
         json.dumps(arrows(currents, grid, typical, compressed=True))
     )
+
+
+def write_months(path: Path, surface, rain, height, lapse, planet) -> None:
+    longitudes = numpy.array(planet["solar_longitude"])
+    numpy.savez_compressed(
+        path,
+        temperature_c=numpy.round(surface - 273.15, 2).astype(numpy.float32),
+        precipitation_mm_day=numpy.round(rain, 3).astype(numpy.float32),
+        height_m=numpy.round(height).astype(numpy.float32),
+        lapse_k_m=lapse,
+        solar_longitude=longitudes[len(longitudes) // 24 :: len(longitudes) // 12],
+        year_s=planet["year"],
+    )
+    print("wrote", path)
+
+
+def months_at(path: Path, lon: float, lat: float, height: float) -> dict:
+    with numpy.load(path) as months:
+        lapse = float(months["lapse_k_m"])
+        sea_level = months["temperature_c"] + lapse * months["height_m"]
+        rain = months["precipitation_mm_day"]
+        longitudes = months["solar_longitude"].tolist()
+    celsius = numpy.array([sample(month, lon, lat) for month in sea_level])
+    celsius = celsius - lapse * height
+    daily = numpy.array([sample(month, lon, lat) for month in rain])
+    code = int(koppen.classify(celsius[:, None], daily[:, None] * 30)[0])
+    name = next(name for number, name, _ in koppen.CLASSES if number == code)
+    return {
+        "temperature_c": celsius.tolist(),
+        "precipitation_mm": (daily * 365.25 / 12).tolist(),
+        "solar_longitude": longitudes,
+        "koppen": {"name": name, "description": koppen.DESCRIPTIONS[name]},
+    }
 
 
 def downscaled_classes(

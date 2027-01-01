@@ -1075,6 +1075,29 @@ async def project_raster(
 
 
 @v1.get(
+    "/projects/{project}/bodies/{body}/point",
+    tags=["projects"],
+    summary="The values at a point of the map",
+    response_model=dict,
+    responses=_PROJECT_ERRORS,
+)
+async def project_point(
+    project: str,
+    body: str,
+    lon: float = Query(ge=-180, le=180),
+    lat: float = Query(ge=-90, le=90),
+    snapshot: str | None = Query(
+        None, description="The snapshot, <body>-<years>, whose builds to read; left out: the latest."
+    ),
+    at: int | None = Query(
+        None, ge=1, description="A moment between snapshots, whole Myr before the present: its cached preview."
+    ),
+) -> dict:
+    """Height, the twelve months, plate, crust, and the nearest river and city within 500 km; null where nothing is built."""
+    return await run_in_threadpool(srv.projects.point, project, body, lon, lat, snapshot, at)
+
+
+@v1.get(
     "/projects/{project}/bodies/{body}/koppen",
     tags=["projects"],
     summary="The Köppen climate classes",

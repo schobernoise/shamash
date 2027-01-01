@@ -386,6 +386,9 @@ reproduces any tuned run from the CLI.
 - **`climate.json` records `settings`**, as erosion.json always has. These
   knobs invalidate hydrology, erosion, deserts and networks the way
   `erosion.duration` does, so a run has to say what it was built with.
+  Since 0.4.11-rc.4 it also holds `change_k`, how far the cells' orbit means
+  still moved in the last orbit (K, area-weighted); it understates what is left
+  to the settled climate.
 - **The default run is byte-identical**: koppen.asc, precipitation_mm.asc,
   the three temperature grids and the wind GeoJSON all hash the same as
   before the change, which is what says the threading changed no arithmetic.
@@ -1309,7 +1312,7 @@ Functions:
 
 - `build()`: The climate of a body written into out; returns the summary, which records the `settings` it ran with. heights is any whole-globe lon/lat array of metres (rows north first); planet is the mapping shamash-core writes to climate/planet.json; settings overrides `TUNING` key by key, and keys it does not name keep their default.
 - `regrid()`: (land share, mean height of the land part) of each grid cell, from a finer whole-globe array, every fine cell weighted by its area.
-- `spin_up()`: The energy balance model run orbit after orbit to a repeating year: {"months": (12, rows, cols) sea-level temperature in K, "open_albedo", "orbits", "converged"}. cooling is the lapse-rate drop to the ground (K) that decides where it is frozen.
+- `spin_up()`: The energy balance model run orbit after orbit to a repeating year: {"months": (12, rows, cols) sea-level temperature in K, "open_albedo", "orbits", "converged", "change"}; change is the area-weighted mean move of the cells' orbit means in the last orbit, K. cooling is the lapse-rate drop to the ground (K) that decides where it is frozen.
 - `departure()`: (lon, lat) each cell centre's air or water was at dt seconds ago, traced backwards along a velocity field (2, rows, cols), (east, north) in m/s, in substeps of at most ADVECTION_STEP_CELLS cells.
 - `drifted()`: t with `share` of each sea cell replaced by the sea's value at its departure point (semi-Lagrangian advection, `at_departure` an interpolator; land is left out of the interpolation, and a cell whose departure point is mostly land keeps its own), then fixed to the heat content it had (`conserved`).
 - `upwelled()`: t relaxed by `fraction` (per step) towards the deep water's temperature where water wells up, the heat it takes spread back over the globe, as the upwelled water warms again elsewhere (`conserved`).
@@ -1327,6 +1330,8 @@ Functions:
 - `precipitation()`: (12, rows, cols) mm per Earth day.
 - `carried()`: (humidity 0..1, windward slope) of each cell: air is saturated over the sea and loses moisture with every km it travels over land and every km it climbs, traced upwind by a semi-Lagrangian sweep.
 - `interpolator()`: sample() at fixed lon/lat points, its indices and weights worked out once as a sparse matrix: a function of the field alone.
+- `write_months()`: `monthly.npz`, the twelve months on the climate grid: temperature (deg C, at the ground), precipitation (mm/day), the grid's heights, the lapse rate, the solar longitude of each month's middle and the year in seconds; the first month starts at the March equinox.
+- `months_at()`: Those months at one lon/lat: the temperature taken to sea level, interpolated and lowered to the given height, rain in mm per twelfth of an Earth year, and the Köppen class.
 - `sample()`: Bilinear values of a whole-globe grid at lon/lat points, wrapping in longitude.
 - `downscaled_classes()`: Köppen classes per DEM cell (see *Köppen per DEM cell*), in chunks of `DOWNSCALE_ROWS` rows.
 - `arrows()`: Arrows of a velocity field (2, rows, cols) every ARROW_SPACING degrees, as GeoJSON lines from each point a third of the spacing per `typical` m/s downstream, or, compressed, with the square root of that length and at most 0.9 of the spacing, so slow flow stays visible beside fast; still points are left out.
@@ -1391,6 +1396,7 @@ Functions:
 - `write_png16()`: values as a 16-bit greyscale PNG, low as black and high as white.
 - `write_png8()`: `png8_grey()` written by `write_grey8()`: values as an 8-bit greyscale PNG, low as black and high as white, rounded away from sea level: up above 0 m, down at or below, so no land turns to sea or sea to land. The 8-bit form a drawing program reproduces exactly; Inkscape rounds a 16-bit one with a bias.
 - `write()`: values as an ESRI ASCII grid, NaN as NODATA, with the CRS beside it in a .prj when given.
+- `read_png16_at()`: One cell's value of a PNG written with write_png16.
 - `read_png16()`: The values a Grid wrote with write_png16, black as low and white as high. Only 16-bit grey is read.
 - `read_png_rows()`: the raw bytes of a PNG of one bit depth and colour type, read through Pillow (`PNG_MODES`), refusing any other; `read_png8()` and `read_rgba()` are it for 8-bit grey and RGBA.
 - `AREA_TAPER`: km (at the equator) over which an area ramps from nothing at its edge to everything inside (erosion, terrain).

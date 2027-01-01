@@ -179,7 +179,7 @@ shamash-orogen's climate model runs on the DEM and the world, in under a minute 
 5. It works out Hadley cells from how fast the planet turns, and the rain belts and winds they bring.
 6. It classifies every land cell by Köppen–Geiger.
 
-It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices and the ocean currents. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
+It writes grids and pictures into `earth/climate/earth-4800000000/`: the Köppen classes, mean, warmest and coldest temperature, precipitation, sea ice, the surface winds at both solstices, the ocean currents, and `monthly.npz`, the twelve months of temperature and rain. The global mean is the planet's own surface temperature at sea level, so a world that is temperate in the world file stays temperate here.
 
 It is a worldbuilding model, quick enough to rerun after every change, not a weather simulation. On Earth it gets 61.7% of land by area in the right main class (tropical, dry, temperate, cold, polar). It is weakest on monsoons and on Arctic summers, which come out too cold. A planet without `axial_tilt` gets no seasons. "the climate did not settle" means it stopped after 60 orbits while still changing by more than 0.005 K per orbit on average; the result is usable.
 
@@ -313,7 +313,7 @@ shamash map build --steps terrain climate
 
 **Previews.** `shamash map preview tectonics` (or `terrain`, `climate`, `hydrology`, `deserts`, `networks`, `texture`) runs that step and whatever it needs at a coarse resolution into a `preview/` folder, in seconds, without touching what is built.
 
-**Taking it elsewhere.** `shamash map export qgis --to ~/out` copies a body's QGIS project with every file it names, so the folder opens on its own; `blender`, `inkscape`, `photoshop` and `png` work the same way. `--body`, `--snapshot` and `--overwrite` as usual.
+**Taking it elsewhere.** `shamash map export qgis --to ~/out` copies a body's QGIS project with every file it names, so the folder opens on its own; `blender`, `inkscape`, `photoshop` and `png` work the same way. `netcdf` writes the climate's twelve months (temperature, rain and height) as one `monthly.nc` for Panoply, QGIS or Python; a climate built with an older version has to be built again first. `--body`, `--snapshot` and `--overwrite` as usual.
 
 ## When something looks wrong
 

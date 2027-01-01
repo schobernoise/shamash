@@ -19,6 +19,11 @@ import shamash_server as srv
 
 NO_FILE_ETAG = '"none"'
 TIME_FILE = "time.yml"
+RESULTS = {
+    "climate": ("climate.json", ("change_k", "converged")),
+    "erosion": ("erosion.json", ("eroded_km3", "deposited_km3")),
+    "networks": ("settlements.json", ("unplaced",)),
+}
 _writes = threading.Lock()
 
 
@@ -396,6 +401,21 @@ def koppen(name: str, body_id: str, snapshot: str | None = None, at: int | None 
     return sh.services.climate.koppen_legend(raster(name, body_id, "koppen", snapshot, at).parent)
 
 
+def point(
+    name: str,
+    body_id: str,
+    lon: float,
+    lat: float,
+    snapshot: str | None = None,
+    at: int | None = None,
+) -> Dict[str, Any]:
+    directory, entry = _body(name, body_id)
+    with _project_world(directory), sh.services.snapshots.chosen(
+        snapshot
+    ), sh.services.previews.moment(directory, at, [body_id]):
+        return sh.services.cartography.values_at(directory, body_id, entry, lon, lat)
+
+
 def vector(
     name: str, body_id: str, layer_name: str, snapshot: str | None = None, at: int | None = None
 ) -> tuple:
@@ -513,10 +533,22 @@ def states(name: str, body_id: str, snapshot: str | None = None) -> Dict[str, An
                 "state": state.state,
                 "reason": state.reason,
                 "imported": state.imported,
+                "results": _results(state),
             }
             for state in found
         ]
     }
+
+
+def _results(state) -> Dict[str, Any] | None:
+    if state.step.name not in RESULTS or state.built is None:
+        return None
+    file, names = RESULTS[state.step.name]
+    path = state.built.with_name(file)
+    if not path.is_file():
+        return None
+    found = json.loads(path.read_text(encoding="utf-8"))
+    return {name: found[name] for name in names if name in found}
 
 
 def snapshots(name: str, body_id: str) -> Dict[str, Any]:

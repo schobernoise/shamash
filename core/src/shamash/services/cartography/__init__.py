@@ -7,6 +7,7 @@ _SERVICE = "shamash.services.cartography.service"
 _PLACEMENTS = "shamash.services.cartography.placements"
 _LAYERS = "shamash.services.cartography.layers"
 _RAMPS = "shamash.services.cartography.ramps"
+_POINT = "shamash.services.cartography.point"
 
 _EXPORTS = {
     "APPS": _SERVICE,
@@ -66,6 +67,7 @@ _EXPORTS = {
     "map_layers": _LAYERS,
     "read_features": _LAYERS,
     "RAMPS": _RAMPS,
+    "values_at": _POINT,
     "draw": _RAMPS,
     "draw_built": _RAMPS,
     "outdated": _RAMPS,

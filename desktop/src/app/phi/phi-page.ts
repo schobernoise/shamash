@@ -5,7 +5,9 @@ import { Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, 
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { ApiError, fetchSettings, saveSettings } from "@src/api/client";
-import { formatSnapshotId, parseNumber } from "@src/lib/format";
+import { formatSnapshotId, grouped, parseNumber } from "@src/lib/format";
+import { NgTemplateOutlet } from "@angular/common";
+import { ClimateDiagram } from "./climate-diagram";
 import {
   changeSettings,
   describeProject,
@@ -33,6 +35,8 @@ import {
   type Render,
   type Preview,
   readWells,
+  readPoint,
+  type PointValues,
   writeWells,
   layerUrl,
   writeView,
@@ -45,7 +49,7 @@ import {
   type Well,
 } from "../map/api";
 import { MapEditor, VIEWS, type ViewName } from "../map/editor";
-import { GENERATED_COLOUR, KINDS, PX_PER_MM, type Kind } from "../map/styles";
+import { cityName, GENERATED_COLOUR, KINDS, PX_PER_MM, type Kind } from "../map/styles";
 import { Grid } from "../shell/grid";
 import { MODE_GLYPH } from "../shell/glyphs";
 import { MapWidth } from "../shell/new-world-sheet";
@@ -168,7 +172,7 @@ const WELL_ICONS = {
 
 @Component({
   selector: "sh-phi",
-  imports: [SaveGraphic, Tip, Grid, Info, LightDisc, MapWidth, SettingControl],
+  imports: [NgTemplateOutlet, ClimateDiagram, SaveGraphic, Tip, Grid, Info, LightDisc, MapWidth, SettingControl],
   host: { "(document:keydown)": "onKey($event)" },
   template: `
     @if (missing()) {
@@ -305,6 +309,7 @@ const WELL_ICONS = {
             }
           </div>
         </div>
+        @if (viewport.compact()) { <ng-container [ngTemplateOutlet]="pointCard" /> }
         @if (frames().phase) {
           <div class="timeline snapshots" tabindex="-1" [inert]="jobs.locked()" (keydown)="stepPlayhead($event)">
             <button class="sh-button play" [disabled]="!slots().length" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'">{{ playing() ? "❚❚" : "▶" }}</button>
@@ -415,6 +420,13 @@ const WELL_ICONS = {
           @if (longDay()) { <p class="hint">{{ LONG_DAY.join(" ") }}</p> }
         </div>
 
+        @if (!viewport.compact()) { <ng-container [ngTemplateOutlet]="pointCard" /> }
+        @if (results().length) {
+          <section class="sh-card">
+            <span class="title sh-micro">Build</span>
+            @for (row of results(); track row.label) { <div class="setting"><span class="sh-micro">{{ row.label }}</span><output class="sh-pill" [class.warn]="row.warn">{{ row.value }}</output></div> }
+          </section>
+        }
 
         @if (layer() === "tectonics") {
           <section class="sh-card">
@@ -534,7 +546,16 @@ const WELL_ICONS = {
 
       </aside>
     </div>
-
+    <ng-template #pointCard>
+      @if (pointRows().length) {
+        <section class="sh-card point">
+          <span class="title sh-micro">lon {{ point()!.lon.toFixed(2) }} · lat {{ point()!.lat.toFixed(2) }}<button class="remove-listed" aria-label="Close" (click)="picked.set(null)">×</button></span>
+          <div class="values">@for (row of pointRows(); track row.label) { <div class="setting"><span class="sh-micro">{{ row.label }}</span><output class="sh-pill" [shTip]="row.help">{{ row.value }}</output></div> }</div>
+          @if (point()!.climate; as climate) { <sh-climate-diagram [climate]="climate" /> }
+          @else if (climateWithoutMonths()) { <p class="hint">Build Climate again for its values here.</p> }
+        </section>
+      }
+    </ng-template>
   `,
   styles: `
     .sh-cell.boiled { cursor: default; opacity: 0.35; }
@@ -685,7 +706,13 @@ const WELL_ICONS = {
     :is(.layer-strip, .build) .dot.warn { background: var(--warn); border-color: var(--warn); }
     :is(.layer-strip, .build) .dot.off { background: var(--ground); border-color: var(--ink-faint); }
     :is(.layer-strip, .build) .dot.preview { background: linear-gradient(to right, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
+    .point .title { display: flex; justify-content: space-between; }
+    .point .values { display: grid; gap: 8px; }
     @media (max-width: 1023px) {
+      .point { padding: 12px 14px; }
+      .point .values { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+      .point .setting { display: grid; justify-content: start; justify-items: start; gap: 2px; }
+      .point sh-climate-diagram { max-width: 420px; }
       .mapbox { grid-column: 1 / -1; height: min(60vw, 55vh); }
         .bottombar { position: static; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
       .bottombar > * { flex: none; }
@@ -727,10 +754,10 @@ export class PhiPage {
   ) as Record<ViewName | "ocean", SafeHtml>;
   private readonly chosen = signal<Record<string, Chosen>>(JSON.parse(sessionStorage.getItem(CHOSEN_LENSES) ?? "{}"));
   protected readonly basemap = computed(() => this.chosen()[this.layer()]?.basemap ?? null);
+  private readonly between = computed(() => this.viewedSnapshot() === null && this.age() !== 0 && this.liveAt() !== Math.round(this.age()));
   protected readonly underlay = computed(() => {
     const [own, tectonics] = [this.basemap(), this.layer() === "tectonics"];
-    const between = tectonics && this.viewedSnapshot() === null && this.age() !== 0 && this.liveAt() !== Math.round(this.age());
-    if (own && !between && this.lenses().some((l) => l.name === own)) return own;
+    if (own && !(tectonics && this.between()) && this.lenses().some((l) => l.name === own)) return own;
     if (tectonics) return null;
     return this.body()?.layers.some((l) => l.name === UNDERLAY) ? UNDERLAY : null;
   });
@@ -754,6 +781,37 @@ export class PhiPage {
     if (!slots.length) return undefined;
     const nearest = slots.reduce((best, slot) => (Math.abs(slot.age - age) < Math.abs(best.age - age) ? slot : best));
     return { phase: nearest.phase, time: nearest.time };
+  });
+  protected readonly picked = linkedSignal<string, [number, number] | null>({ source: () => this.bodyParam(), computation: () => null });
+  protected readonly point = signal<PointValues | null>(null);
+  protected readonly pointRows = computed(() => {
+    const p = this.point();
+    if (!p) return [];
+    const whole = (value: number) => grouped(String(Math.round(value)));
+    const sum = (values: number[]) => values.reduce((a, b) => a + b);
+    const rows: { label: string; value: string; help?: string }[] = [];
+    if (p.height_m !== null) rows.push({ label: "Height", value: `${whole(p.height_m)} m` });
+    if (p.climate?.koppen) rows.push({ label: "Climate", value: p.climate.koppen.name, help: p.climate.koppen.description });
+    if (p.climate) rows.push({ label: "Temperature", value: `${(sum(p.climate.temperature_c) / 12).toFixed(1)} °C` }, { label: "Rain", value: `${whole(sum(p.climate.precipitation_mm))} mm a year` });
+    if (p.plate) rows.push({ label: "Plate", value: p.plate.name ?? String(p.plate.id) });
+    if (p.crust && p.crust.thickness_km !== null) rows.push({ label: "Crust", value: `continental · ${whole(p.crust.thickness_km)} km` });
+    else if (p.crust && p.crust.age_myr !== null) rows.push({ label: "Crust", value: `oceanic · ${whole(p.crust.age_myr)} Myr` });
+    if (p.river) rows.push({ label: "River", value: `${whole(p.river.discharge)} m³/s · ${whole(p.river.km)} km` });
+    if (p.city) rows.push({ label: "City", value: `${cityName(p.city)} · ${whole(p.city.km)} km` });
+    return rows;
+  });
+  protected readonly climateWithoutMonths = computed(() => !!this.body()?.layers.some((l) => l.name === "koppen" && !l.preview) && !this.point()?.climate);
+  private readonly ringed = computed(() => (this.between() || (this.point() && !this.pointRows().length) ? null : this.picked()));
+  protected readonly results = computed(() => {
+    if (this.viewedSnapshot() === null) return [];
+    const of = (step: string) => ([this.layer(), ...this.mergedSteps()].includes(step) ? this.states().find((s) => s.step === step)?.results : null);
+    const [climate, networks, erosion] = [of("climate"), of("networks"), of("erosion")];
+    const volume = (km3: number | boolean) => `${grouped(String(Math.round(Number(km3))))} km³`;
+    return [
+      ...(climate && "change_k" in climate ? [{ label: "Remaining", value: `${Number(climate["change_k"]).toFixed(3)} K`, warn: !climate["converged"] }] : []),
+      ...(networks ? [{ label: "Unplaced cities", value: String(networks["unplaced"]), warn: Number(networks["unplaced"]) > 0 }] : []),
+      ...(erosion ? [{ label: "Eroded", value: volume(erosion["eroded_km3"]), warn: false }, { label: "Deposited", value: volume(erosion["deposited_km3"]), warn: false }] : []),
+    ];
   });
   private viewedBefore: string | null = null;
   private framesHeld = false;
@@ -1148,6 +1206,7 @@ export class PhiPage {
         failed: (error) => this.notes.fail(error.message),
         cursor: (at) => this.cursor.set(at),
         recentred: (at) => this.globeCentre.set(at),
+        picked: (at) => this.picked.set(at),
       });
       const theme = new MutationObserver(() => this.editor?.themeChanged());
       theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -1243,6 +1302,20 @@ export class PhiPage {
     effect(() => {
       const [ready, body, shown, underlay] = [this.ready(), this.body(), this.shown(), this.underlay()];
       if (ready && body) untracked(() => this.applyLenses(body, shown, underlay));
+    });
+    effect(() => {
+      const [ready, ringed] = [this.ready(), this.ringed()];
+      if (ready) untracked(() => this.editor?.setPoint(ringed));
+    });
+    effect((onCleanup) => {
+      const [project, body, picked, snapshot, at, between, locked] = [this.project(), this.body(), this.picked(), this.viewedSnapshot(), this.liveAt(), this.between(), this.jobs.locked()];
+      if (!picked || between) return this.point.set(null);
+      if (!project || !body || locked) return;
+      let current = true;
+      onCleanup(() => (current = false));
+      readPoint(project.name, body.id, picked, snapshot, at)
+        .then((values) => current && this.point.set(values))
+        .catch((error: Error) => current && this.notes.fail(error.message));
     });
     effect(() => {
       const viewed = `${this.viewedSnapshot()}@${this.liveAt()}`;
@@ -1817,6 +1890,7 @@ export class PhiPage {
 
   protected onKey(event: KeyboardEvent): void {
     if (event.target instanceof HTMLInputElement) return;
+    if (event.key === "Escape" && !this.sheets.open()) this.picked.set(null);
   }
 
   protected load(): void {
@@ -1871,6 +1945,7 @@ export class PhiPage {
     this.loadPlaneImages(project, body);
     editor.show(project, body, view, this.globeCentre());
     this.shownUnderlay = undefined;
+    editor.setPoint(this.ringed());
     this.applyLenses(body, this.shown(), this.underlay());
     if (this.layer() === "tectonics") {
       this.drawWells();

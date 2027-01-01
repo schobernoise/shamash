@@ -63,6 +63,8 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 - Each layer's settings are in the panel and its lenses under the map; hovering a lens button shows what it displays.
 - The hammer at the left of the lenses builds the layer for the snapshot under the playhead.
 - A layer not built yet shows a preview at a coarse resolution.
+- A click on the map shows the values at that point with a climate diagram; × or Escape closes the card.
+- The **Build** card shows what the last build left: how far the climate still moved, cities without a place, rock eroded and deposited.
 - Erosion is part of Terrain: its settings are a card there and its duration a band on the timeline.
 - Terrain has two hammers: **DEM** builds the terrain, **E** erodes it once the snapshot's terrain and climate are built and the duration is above 0. The dashed height lens shows the terrain before erosion.
 - On Terrain, **fresh** chooses whether a build in an area reworks the existing topography or makes a new one; **clip** keeps a new one to the area, with sea level everywhere else.

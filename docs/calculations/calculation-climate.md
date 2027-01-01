@@ -29,7 +29,7 @@ ai-written: true
 9. Köppen-Geiger classes per DEM cell from the monthly fields interpolated to each cell and the temperature lowered to its own height ([[calculation-koeppen-geiger-climate|Köppen-Geiger climate]]).
 
 ### Output
-- Monthly-derived temperature (mean, warmest, coldest) and precipitation grids, sea-ice months, solstice wind arrows, ocean current arrows, `koppen.asc` on the DEM grid, and `climate.json` recording the settings used, the annual gradient and whether the planet is nearly uniform.
+- Monthly-derived temperature (mean, warmest, coldest) and precipitation grids, sea-ice months, solstice wind arrows, ocean current arrows, `koppen.asc` on the DEM grid, `monthly.npz` with the twelve months of temperature and precipitation on the climate grid (the first month starts at the March equinox), and `climate.json` recording the settings used, the annual gradient, whether the planet is nearly uniform, and `change_k`, how far the climate still moved in its last orbit.
 
 ### Numbers
 - Earth's climate takes about 2 s at 5°, 20 s at 1° and 15 min at 0.25° (settings page); Earth at 1° settles after 23 orbits.

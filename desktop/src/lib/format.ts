@@ -16,7 +16,7 @@ export function formatNumber(n: number, precision = 6): string {
   return magnitude >= GROUPED_FROM ? grouped(text) : text;
 }
 
-function grouped(text: string): string {
+export function grouped(text: string): string {
   const [whole, fraction] = text.split(".");
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, GROUP) + (fraction === undefined ? "" : `.${fraction}`);
 }

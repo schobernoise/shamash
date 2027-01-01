@@ -196,7 +196,7 @@ class JobRequest(BaseModel):
     export: str | None = Field(
         default=None,
         description="Run `shamash map export` of this kind (qgis, blender, inkscape, "
-        "photoshop or png) for body into <project>/exports/<body>-<kind>/ instead of "
+        "photoshop, png or netcdf) for body into <project>/exports/<body>-<kind>/ instead of "
         "a build; steps is ignored.",
     )
     body: str | None = Field(default=None, description="The body to export, snapshot or extend.")

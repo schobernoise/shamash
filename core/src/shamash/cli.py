@@ -765,7 +765,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
     export = actions.add_parser(
         "export",
-        help="Export one body's QGIS project, Blender scene, Inkscape SVG, Photoshop PSD or PNGs.",
+        help="Export one body's QGIS project, Blender scene, Inkscape SVG, Photoshop PSD, "
+        "PNGs or the climate's months as NetCDF.",
         description="Build the chosen kind for a snapshot and copy it, with every file "
         "it reads, into a folder outside the project, keeping their relative layout "
         "so it opens on its own.",

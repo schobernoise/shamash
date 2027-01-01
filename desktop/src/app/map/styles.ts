@@ -141,13 +141,15 @@ function kindStyle(layer: string, { colour, mm, dashed }: Kind, times: number): 
   return new Style({ stroke: new Stroke({ color: colour, width, lineDash: dashed ? [4 * width, 2 * width] : undefined, lineCap: dashed ? "butt" : "round" }) });
 }
 
+export const cityName = ({ name, rank }: { name: string | null; rank: number }) => name ?? `city ${rank}`;
+
 function cityStyle(city: FeatureLike, largest: number): Style {
   const radius = ((CITY_MM.least + CITY_MM.grown * Math.sqrt(city.get("population") / largest)) * PX_PER_MM) / 2;
   const colour = KINDS["cities"][0].colour;
   return new Style({
     image: new Circle({ radius, fill: new Fill({ color: colour }), stroke: new Stroke({ color: CITY_INK, width: 1 }), declutterMode: "none" }),
     text: new Text({
-      text: city.get("name") ?? `city ${city.get("rank")}`,
+      text: cityName({ name: city.get("name"), rank: city.get("rank") }),
       font: MICRO_FONT,
       fill: new Fill({ color: CITY_INK }),
       stroke: new Stroke({ color: colour, width: 3 }),
@@ -209,6 +211,10 @@ export function wellStyle(tokens: () => Tokens) {
       image: new Circle({ radius: 7, fill: new Fill({ color: colour }), stroke: new Stroke({ color: t.ground, width: 2 }) }),
     });
   };
+}
+
+export function pointStyle(tokens: Tokens): Style[] {
+  return [[tokens.ground, 4], [tokens.ink, 1.5]].map(([color, width]) => new Style({ image: new Circle({ radius: 6, stroke: new Stroke({ color: color as string, width: width as number }) }) }));
 }
 
 export function graticuleStroke(tokens: Tokens): Stroke {

@@ -109,6 +109,31 @@ export async function readKoppen(project: string, body: string, snapshot: string
   return (await request<KoppenClass[]>(`${bodyUrl(project, body)}/koppen${query}`)).body;
 }
 
+export interface PointClimate {
+  temperature_c: number[];
+  precipitation_mm: number[];
+  solar_longitude: number[];
+  koppen: { name: string; description: string } | null;
+}
+
+export interface PointValues {
+  lon: number;
+  lat: number;
+  height_m: number | null;
+  climate: PointClimate | null;
+  plate: { id: number; name: string | null } | null;
+  crust: { thickness_km: number | null; age_myr: number | null } | null;
+  river: { order: number; discharge: number; km: number } | null;
+  city: { name: string | null; population: number; rank: number; km: number } | null;
+}
+
+export async function readPoint(project: string, body: string, [lon, lat]: [number, number], snapshot: string | null, at: number | null): Promise<PointValues> {
+  const query = new URLSearchParams({ lon: String(lon), lat: String(lat) });
+  if (snapshot) query.set("snapshot", snapshot);
+  if (at) query.set("at", String(at));
+  return (await request<PointValues>(`${bodyUrl(project, body)}/point?${query}`)).body;
+}
+
 export type Settings = Record<string, Record<string, number>>;
 
 export interface Well {
@@ -137,6 +162,7 @@ export interface StepState {
   state: "built" | "stale" | "ready" | "blocked" | "off";
   reason: string | null;
   imported: string | null;
+  results: Record<string, number | boolean> | null;
 }
 
 export async function readStates(project: string, body: string, snapshot: string | null = null): Promise<StepState[]> {

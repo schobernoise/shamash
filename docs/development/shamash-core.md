@@ -13,7 +13,7 @@ ai-written: true
 - Lives in `core/` of the monorepo; distribution `shamash-core`, import name and command both `shamash`.
 - Speculative but grounded in real physics; Artifexian's *The WorldSmith 8.00* spreadsheet is the design reference being ported.
 - Version 2026.12.0; licence MIT; `requires-python >=3.12`, verified on Python 3.14.
-- Runtime dependencies are exactly what `src/` imports: `pyyaml`, `ruamel.yaml>=0.18`, `rich`, `naturedynamics>=1.10`, `shamash-orogen>=0.9.0`; `dev` extra: `black`, `pyproj` (test-only).
+- Runtime dependencies are exactly what `src/` imports: `pyyaml`, `ruamel.yaml>=0.18`, `rich`, `scipy`, `naturedynamics>=1.10`, `shamash-orogen>=0.9.0`; `dev` extra: `black`, `pyproj` (test-only).
 
 ### Install and run
 - User install: `pip install shamash-core`, then `shamash -p`.

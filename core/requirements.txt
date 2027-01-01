@@ -1,5 +1,6 @@
 pyyaml
 ruamel.yaml>=0.18
 rich
+scipy
 naturedynamics>=1.13
 shamash-orogen>=0.13.0

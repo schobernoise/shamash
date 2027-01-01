@@ -197,6 +197,14 @@ def read_png16(path: Path, low: float, high: float) -> numpy.ndarray:
     return low + grey / 65535 * (high - low)
 
 
+def read_png16_at(path: Path, low: float, high: float, lon: float, lat: float) -> float:
+    with opened_without_size_limit(path) as image:
+        cols, rows = image.size
+        col = min(int((lon + 180) / 360 * cols), cols - 1)
+        row = min(int((90 - lat) / 180 * rows), rows - 1)
+        return low + image.getpixel((col, row)) / 65535 * (high - low)
+
+
 def read_png8(path: Path) -> numpy.ndarray:
     return read_png_rows(path, 8, 0)
 

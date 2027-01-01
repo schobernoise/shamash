@@ -8,6 +8,7 @@ import { Point, type Geometry } from "ol/geom";
 import { DragPan, Modify } from "ol/interaction";
 import { defaults as defaultInteractions } from "ol/interaction/defaults";
 import { Graticule, Image as ImageLayer, Vector as VectorLayer } from "ol/layer";
+import { containsCoordinate } from "ol/extent";
 import { addProjection, get as getProjection, transform } from "ol/proj";
 import Projection from "ol/proj/Projection";
 import { register } from "ol/proj/proj4";
@@ -17,7 +18,7 @@ import { bodyUrl, layerUrl, readVector, type BodyInfo, type GeoFeature, type Lay
 import { globeGraticule, globeRaster } from "./globe";
 import { oceanSource } from "./ocean";
 import { unwrapped } from "./geometry";
-import { drawingStyle, frameStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
+import { drawingStyle, frameStyle, pointStyle, generatedStyle, graticuleLabel, graticuleStroke, readTokens, wellStyle, type Tokens } from "./styles";
 
 export const VIEWS = ["equirectangular", "north-polar", "south-polar", "globe"] as const;
 export type ViewName = (typeof VIEWS)[number];
@@ -28,6 +29,7 @@ export interface EditorEvents {
   failed(error: Error): void;
   cursor(lonLat: [number, number] | null): void;
   recentred(lonLat: [number, number]): void;
+  picked(lonLat: [number, number]): void;
 }
 
 const PREVIEW_OPACITY = 0.6;
@@ -119,6 +121,7 @@ export class MapEditor {
   private graticule: Graticule | VectorLayer<VectorSource> | null = null;
   private frame: VectorLayer<VectorSource<FeatureLike>, FeatureLike>[] = [];
   private frameKey = "";
+  private point: VectorLayer<VectorSource> | null = null;
   private wells: { layer: VectorLayer<VectorSource>; modify: Modify } | null = null;
 
   constructor(target: HTMLElement, private readonly events: EditorEvents) {
@@ -135,6 +138,12 @@ export class MapEditor {
     this.map.on("pointermove", (event) => {
       const [lon, lat] = transform(event.coordinate, this.viewCode(), this.geographic());
       this.events.cursor([((((lon + 180) % 360) + 360) % 360) - 180, lat]);
+    });
+    this.map.on("singleclick", (event) => {
+      if (!this.body || !this.onMap(event.coordinate)) return;
+      if (this.wells && this.map.hasFeatureAtPixel(event.pixel, { layerFilter: (layer) => layer === this.wells!.layer })) return;
+      const [lon, lat] = transform(event.coordinate, this.viewCode(), this.geographic());
+      if (Math.abs(lon) <= 180 && Math.abs(lat) <= 90) this.events.picked([lon, lat]);
     });
     target.addEventListener("pointerleave", () => this.events.cursor(null));
     this.map.on("moveend", () => this.reportCentre());
@@ -173,6 +182,7 @@ export class MapEditor {
     turning.frame = requestAnimationFrame(() => {
       turning.frame = 0;
       for (const layer of [...this.drawings.values(), ...this.generated.values()]) layer.setVisible(false);
+      this.point?.setVisible(false);
       this.basemap?.getSource()?.changed();
       this.addGraticule(turning.centre);
     });
@@ -379,6 +389,16 @@ export class MapEditor {
     this.wells = { layer, modify };
   }
 
+  setPoint(lonLat: [number, number] | null): void {
+    if (this.point) this.map.removeLayer(this.point);
+    this.point = null;
+    if (!lonLat) return;
+    const geometry = new Point(transform(lonLat, this.geographic(), this.viewCode()));
+    if (!this.onMap(geometry.getCoordinates())) return;
+    this.point = new VectorLayer({ source: new VectorSource({ features: [new Feature({ geometry })] }), style: pointStyle(this.tokens), zIndex: 5 });
+    this.map.addLayer(this.point);
+  }
+
   centre(): [number, number] {
     const [lon, lat] = transform(this.map.getView().getCenter() ?? [0, 0], this.viewCode(), this.geographic());
     return [((((lon + 180) % 360) + 360) % 360) - 180, lat];
@@ -473,9 +493,16 @@ export class MapEditor {
     if (this.ocean) this.map.removeLayer(this.ocean);
     this.ocean = null;
     if (!this.oceanShown || !this.body) return;
-    const disc = this.view === "equirectangular" ? null : this.view === "globe" ? this.body.radius_m : 2 * this.body.radius_m;
-    this.ocean = new ImageLayer({ source: oceanSource(this.viewCode(), disc, this.tokens.hydrosphere), zIndex: -1 });
+    this.ocean = new ImageLayer({ source: oceanSource(this.viewCode(), this.disc(), this.tokens.hydrosphere), zIndex: -1 });
     this.map.addLayer(this.ocean);
+  }
+
+  private onMap(coordinate: number[]): boolean {
+    return containsCoordinate(getProjection(this.viewCode())!.getExtent(), coordinate) && (this.view !== "globe" || Math.hypot(...coordinate) <= this.body!.radius_m);
+  }
+
+  private disc(): number | null {
+    return this.view === "equirectangular" ? null : this.view === "globe" ? this.body!.radius_m : 2 * this.body!.radius_m;
   }
 
   private redraw(): void {

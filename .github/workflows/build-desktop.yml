@@ -85,3 +85,5 @@ jobs:
     uses: ./.github/workflows/publish-github.yml
     with:
       tag: ${{ github.ref_name }}
+    secrets:
+      CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}

@@ -131,9 +131,15 @@ def _steps() -> tuple:
 
 def modified(path: Path) -> float | None:
     try:
-        return path.stat().st_mtime
+        written = path.stat().st_mtime
     except FileNotFoundError:
         return None
+    wal = path.with_name(path.name + "-wal")
+    try:
+        unmerged = wal.stat()
+    except FileNotFoundError:
+        return written
+    return max(written, unmerged.st_mtime) if unmerged.st_size else written
 
 
 def _state(directory: Path, body_id: str, entry: dict, step: Step) -> State:

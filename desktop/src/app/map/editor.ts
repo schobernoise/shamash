@@ -273,7 +273,7 @@ export class MapEditor {
     return new ImageLayer({
       source:
         this.view === "globe"
-          ? globeRaster(url, body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode())
+          ? globeRaster(url, body.radius_m, () => this.turning?.centre ?? this.globeCentre, this.viewCode(), () => this.events.failed(new Error(`the picture of ${name} could not be loaded`)))
           : new ImageStatic({
               url,
               projection: this.view === "equirectangular" ? this.geographic() : codesFor(body).raster,

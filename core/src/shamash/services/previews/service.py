@@ -272,7 +272,12 @@ def _built(directory: Path, body_id: str, entry: dict, step: str) -> bool:
         return sh.services.tectonics.reconstruction(directory, body_id) is not None
     if step == "terrain":
         return sh.services.terrain.current_dem(directory, body_id, entry).is_file()
-    return getattr(sh.services, step).output(directory, body_id).is_file()
+    output = getattr(sh.services, step).output(directory, body_id)
+    if step == "networks" and output.is_file():
+        cities = sh.services.networks.fixed_cities_path(directory, body_id)
+        modified = sh.services.pipeline.modified
+        return modified(output) >= (modified(cities) or 0)
+    return output.is_file()
 
 
 def _tectonics(directory: Path, body_id: str, entry: dict) -> None:

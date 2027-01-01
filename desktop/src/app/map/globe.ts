@@ -7,17 +7,26 @@ const MAX_SOURCE_WIDTH = 4096;
 const SMOOTH_SOURCE_WIDTH = 2000;
 const DEG = Math.PI / 180;
 
-export function globeRaster(url: string, radius: number, centre: () => [number, number], projection: string): ImageCanvasSource {
+export function globeRaster(url: string, radius: number, centre: () => [number, number], projection: string, failed: () => void): ImageCanvasSource {
   let pixels: ImageData | null = null;
   const source = new ImageCanvasSource({
     projection,
     ratio: 1,
     canvasFunction: (extent, _resolution, _pixelRatio, size) => drawGlobe(pixels, extent, size, radius, centre()),
   });
+  const settle = () => {
+    source.loading = false;
+    source.changed();
+  };
+  source.loading = true;
   const image = new Image();
   image.onload = () => {
     pixels = resized(image);
-    source.changed();
+    settle();
+  };
+  image.onerror = () => {
+    failed();
+    settle();
   };
   image.src = url;
   return source;

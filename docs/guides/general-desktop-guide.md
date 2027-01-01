@@ -53,7 +53,7 @@ shamash builds a world from physics: stars, planets and moons in a world file, a
 
 - In φ, **Tectonics** comes first. The first switch to φ shows the planet's Tectonics; later switches return to the layer last open.
 - The hammer at the left of the bar under the map generates the starting plates, their motion and continents from the planet's Tectonics, following the convection wells placed on the map.
-- Plates can also be drawn by hand in `tectonics/temp/plates.gpkg`; see [[drawings|Drawings]].
+- Plates can also be drawn by hand in `tectonics/temp/plates.gpkg`.
 - The timeline plays the reconstruction from snapshot to snapshot. **+** beside play plans the next snapshot after the latest, and **Apply** beside the hammer computes it.
 - Terrain, climate, erosion, rivers, sand seas, cities and the texture are all derived from the plates.
 

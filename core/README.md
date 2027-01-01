@@ -157,6 +157,14 @@ version in `pyproject.toml` is bumped in the commit the tag points at.
 `__version__.py` reads it from there — see the note in `CLAUDE.md` about why
 the checkout's `pyproject.toml` wins over `importlib.metadata`.
 
+### 2026.17.0
+
+- [x] Networks and Texture turn stale after new rivers, Networks after a
+  newer `cities.gpkg`
+- [x] Needs shamash-orogen 0.13.0: Terrain, Climate and Texture build faster,
+  the climate settles on its mean, fewer roads, Erosion works without rain.
+  Rebuilt worlds get a slightly different climate and other cities
+
 ### 2026.16.0
 
 - [x] Stars from a table of real dwarfs, brightening with age; spectral

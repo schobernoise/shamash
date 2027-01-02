@@ -9,6 +9,7 @@ _EXPORTS = {
     "LENSES": _SERVICE,
     "calendar": "shamash.services.lenses.year_calendar",
     "climate": _SERVICE,
+    "life": "shamash.services.lenses.life_table",
     "plant_colour": _SERVICE,
     "seasons": _SERVICE,
     "sunlight": _SERVICE,
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
         seasons,
         sunlight,
     )
+    from shamash.services.lenses.life_table import life
     from shamash.services.lenses.tide_chart import tides
     from shamash.services.lenses.year_calendar import calendar
 

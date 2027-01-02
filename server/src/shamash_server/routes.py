@@ -560,8 +560,10 @@ async def world_lens(
         "plant-colour (a Biosphere: its star's light at the top of the "
         "atmosphere and the surface, and the leaves' reflectance), climate (a "
         "Planet: its temperatures by latitude), tides (a Planet: the water's "
-        "height at a spot on the equator over a month) or calendar (a Planet: "
-        "one year of its calendar, with the seasons, moons and eclipses in it).",
+        "height at a spot on the equator over a month), calendar (a Planet: "
+        "one year of its calendar, with the seasons, moons and eclipses in it) "
+        "or life (a planet's Biosphere: which limits of cells, animals and "
+        "humans the planet keeps).",
         json_schema_extra={"enum": list(sh.services.lenses.LENSES)},
     ),
     moon: str | None = Query(

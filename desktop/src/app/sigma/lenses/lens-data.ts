@@ -71,6 +71,21 @@ export interface CalendarYear {
   moons: { id: string; name: string }[];
 }
 
+export interface GasLimit {
+  low: number | null;
+  high: number | null;
+  verdict: string | null;
+}
+
+export interface Life {
+  water: boolean;
+  converged: boolean;
+  temperature: number;
+  oxygen: number;
+  carbon_dioxide: number;
+  rows: { kind: string; water: string; temperature: { low: number; high: number; share: number }; oxygen: GasLimit; carbon_dioxide: GasLimit }[];
+}
+
 export function lastGood<T>(planet: Signal<string | null>, body: Signal<T | null>) {
   return linkedSignal<{ planet: string | null; body: T | null }, T | null>({
     source: () => ({ planet: planet(), body: body() }),

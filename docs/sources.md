@@ -3,7 +3,7 @@ tags:
 title: Sources
 cover:
 draft: false
-updated: 2027-01-02T12:30:00
+updated: 2027-01-02T14:00:00
 ai-written: true
 ---
 
@@ -21,6 +21,12 @@ ai-written: true
 ### Biosphere
 
 - [Kiang et al. (2007), *Spectral signatures of photosynthesis. II. Coevolution with other stars and the atmosphere on extrasolar worlds*](https://doi.org/10.1089/ast.2006.0108): photon_availability, photon_flux_peak, pigment_absorption_peak, plant_color, red_edge_wavelength
+- [Clarke (2014), *The thermal limits to life on Earth*](https://doi.org/10.1017/S1473550413000438): Life lens, temperatures of cells, and of humans from where mammals live
+- [Silva et al. (2017), *From climate models to planetary habitability: temperature constraints for complex life*](https://arxiv.org/abs/1604.08864): Life lens, temperatures of animals
+- [Mills et al. (2014), *Oxygen requirements of the earliest animals*](https://doi.org/10.1073/pnas.1400547111): Life lens, oxygen of animals (4 % of today's, the upper end of its range)
+- [NIOSH (2004), *NIOSH Respirator Selection Logic*](https://www.cdc.gov/niosh/docs/2005-100/): Life lens, least oxygen for humans
+- [NASA (2023), *Habitable Atmosphere, technical brief OCHMO-TB-003*](https://www.nasa.gov/wp-content/uploads/2023/12/ochmo-tb-003-habitable-atmosphere.pdf): Life lens, most oxygen for humans
+- [Schwieterman et al. (2019), *A Limited Habitable Zone for Complex Life*](https://arxiv.org/abs/1902.04720): Life lens, carbon dioxide
 
 ### Magnetosphere
 

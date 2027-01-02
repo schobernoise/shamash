@@ -3,7 +3,7 @@ tags:
 title: shamash-server
 cover:
 draft: false
-updated: 2027-01-02T13:00:00
+updated: 2027-01-02T14:00:00
 ai-written: true
 ---
 
@@ -17,7 +17,7 @@ The routes [shamash-server](https://codeberg.org/schobernoise/shamash/src/branch
 | `GET /v1/world/default` | the packaged seed world (our solar system), computed |
 | `POST /v1/world:create-orbit` | world in, one orbit added, world out |
 | `POST /v1/world:crs` | world in, a WKT2 coordinate reference system for one body's surface out |
-| `POST /v1/world:lens` | world in, one object lens's tables out (`entity_id`, `lens`: `seasons`, `climate`, `plant-colour`, `tides` or `calendar`). `tides` and `calendar` also take `moon` (default: the one that raises the largest tide) and `moment` (seconds after the epoch), `calendar` also `year` (1 to 9999), `kind` (`solar`; `lunar` and `lunisolar` only if the moon's month is between a day and a year) and `year_start` (solar: `winter_solstice`, `spring_equinox`, `summer_solstice`, `autumn_equinox`; the others: `nm_winter_solstice`, `nm_spring_equinox`). One of these for a lens that doesn't take it is 422 `INVALID_LENS`, a kind or year start that isn't possible `INVALID_CHOICE`, an unknown moon or a planet with a day as long as its year `MISSING_MODEL_DATA` |
+| `POST /v1/world:lens` | world in, one object lens's tables out (`entity_id`, `lens`: `seasons`, `climate`, `plant-colour`, `life`, `tides` or `calendar`). `tides` and `calendar` also take `moon` (default: the one that raises the largest tide) and `moment` (seconds after the epoch), `calendar` also `year` (1 to 9999), `kind` (`solar`; `lunar` and `lunisolar` only if the moon's month is between a day and a year) and `year_start` (solar: `winter_solstice`, `spring_equinox`, `summer_solstice`, `autumn_equinox`; the others: `nm_winter_solstice`, `nm_spring_equinox`). One of these for a lens that doesn't take it is 422 `INVALID_LENS`, a kind or year start that isn't possible `INVALID_CHOICE`, an unknown moon or a planet with a day as long as its year `MISSING_MODEL_DATA` |
 | `POST /v1/world:solve` | world in, out the value of `free` (`albedo_bond`, `semi_major_axis` or `mass`) that brings the planet `entity_id` nearest to `mean` (°C, the Climate lens's mean), and the mean it gives. If the planet always shows its star the same face, the mean holds only while it stays so: the client has to change `rotation_period` by the same factor as the year, which the answer does not name |
 | `GET /v1/schema/entities` | every field and computed property per entity type, with units and descriptions |
 | `GET /v1/schema/config` | the same for the simulation settings |

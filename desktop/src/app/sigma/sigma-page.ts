@@ -28,6 +28,7 @@ import { ClimateFigure } from "./lenses/climate";
 import { AtmosphereSliders } from "./widgets/atmosphere-sliders";
 import { MeanTarget } from "./widgets/mean-target";
 import { OrbitZone } from "./widgets/orbit-zone";
+import { LifeTable } from "./lenses/life";
 import { TidesFigure } from "./lenses/tides";
 import { TideChart, TideSettings, TideSummary, TideView } from "./lenses/tide-chart";
 import { CalendarSettings, CalendarSummary, CalendarView, CalendarWheel } from "./lenses/calendar";
@@ -53,7 +54,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
 
 @Component({
   selector: "sh-sigma",
-  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, MeanTarget, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, TideChart, TideSettings, TideSummary, CalendarWheel, CalendarSettings, CalendarSummary, BeltFigure, BeltList],
+  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, MeanTarget, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, LifeTable, TideChart, TideSettings, TideSummary, CalendarWheel, CalendarSettings, CalendarSummary, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -101,7 +102,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           </div>
         </div>
 
-        <div class="figure" [class.stacked]="lens()?.key === 'tides' && o.kind === 'moon'">
+        <div class="figure" [class.stacked]="lens()?.key === 'life' || (lens()?.key === 'tides' && o.kind === 'moon')">
           @if ((lens() || (morph() && hasDrawing(morph()!.key))) && !(lens()?.key === "tides" && o.kind === "moon")) { <sh-save-graphic [name]="o.entity.id + '-' + (lens()?.key ?? morph()!.key)" /> }
           @if (lens()?.key === "main-sequence") {
             <sh-hr-diagram class="hr" [mass]="starNumber('mass')" [age]="starNumber('current_age')" (massChange)="setStarMass($event)" />
@@ -111,6 +112,8 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
             <sh-climate-figure [planet]="o.entity" [tectonics]="lensEntity('Tectonics')" />
           } @else if (lens()?.key === "plant-colour") {
             <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
+          } @else if (lens()?.key === "life") {
+            <sh-life-table [biosphere]="lens()!.entities[0]" [planet]="o.name" />
           } @else if (lens()?.key === "calendar") {
             <sh-calendar-wheel />
           } @else if (lens()?.key === "tides" && o.kind === "planet") {
@@ -184,7 +187,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
               @if (lens()?.key === "calendar") { <sh-calendar-settings /> }
               @if (lens()?.key === "tides" && o.kind === "planet") { <sh-tide-settings /> }
               @for (group of inputs(); track group.id) {
-                @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
+                @if (inputs().length > 1 && group.rows.length) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
                 @if (widgetOf(group.type) === "star") {
                   <section class="sh-card"><sh-star-glyph [starId]="group.id" /></section>
                 } @else if (widgetOf(group.type) === "atmosphere") {
@@ -242,6 +245,8 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
     .moon-tides { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
     .moon-tides .drawing { position: relative; min-width: 0; min-height: 0; }
     .moon-tides sh-tides-figure { height: 100%; grid-template-rows: minmax(0, 1fr); }
+    .stacked > sh-life-table { padding-top: 38px; }
+    .params > .figure.stacked > sh-save-graphic { top: 8px; }
     @media (max-width: 1023px) {
       .params > .figure.stacked { display: block; height: auto; min-height: auto; }
       .moon-tides { position: static; grid-template-rows: min(80vw, 45vh) auto; }

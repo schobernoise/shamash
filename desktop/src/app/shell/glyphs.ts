@@ -48,6 +48,7 @@ export const TILE: Record<string, string> = {
   climate: tile('<path class="ink" d="M15 12v20a5 5 0 1 0 4 0V12a2 2 0 0 0-4 0zM17 22v12M23 16h5M23 22h5M23 28h5"/>'),
   tides: tile('<ellipse class="ink" cx="14" cy="28" rx="10" ry="7"/><circle class="ink" cx="14" cy="28" r="5"/><circle class="ink" cx="30" cy="28" r="2"/>'),
   calendar: tile('<circle class="ink" cx="17" cy="28" r="12"/><circle class="ink" cx="17" cy="28" r="8"/><path class="ink" d="M17 16v4M17 36v4M5 28h4M25 28h4M8.5 19.5l2.8 2.8M22.7 33.7l2.8 2.8M8.5 36.5l2.8-2.8M22.7 22.3l2.8-2.8"/>'),
+  life: tile('<path class="ink" d="M5 16h24v24H5zM5 24h24M5 32h24M13 16v24M21 16v24"/>'),
   spectrum: tile('<path class="ink" d="M3 40c5 0 7-26 12-26s9 22 16 24M3 42h28"/>'),
   biosphere: tile('<path class="ink" d="M17 40c-9-5-10-17 0-24 10 7 9 19 0 24zM17 40V19M17 27l-4-3M17 32l5-4"/>'),
 };

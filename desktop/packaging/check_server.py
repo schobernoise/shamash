@@ -10,7 +10,7 @@ from pathlib import Path
 
 EXE = ".exe" if sys.platform == "win32" else ""
 STARTUP_SECONDS = 120
-LENSES = {"seasons": "Planet", "climate": "Planet", "tides": "Planet", "calendar": "Planet", "plant-colour": "Biosphere"}
+LENSES = {"seasons": "Planet", "climate": "Planet", "tides": "Planet", "calendar": "Planet", "life": "Biosphere", "plant-colour": "Biosphere"}
 PREVIEWS = ("texture", "deserts", "networks")
 
 

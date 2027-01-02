@@ -54,6 +54,48 @@ const REINGOLD_DERSHOWITZ_2018: Source = {
   link: "https://doi.org/10.1017/9781107415058",
 };
 
+const CLARKE_2014: Source = {
+  authors: "Clarke",
+  year: 2014,
+  title: "The thermal limits to life on Earth",
+  link: "https://doi.org/10.1017/S1473550413000438",
+};
+
+const SILVA_2017: Source = {
+  authors: "Silva et al.",
+  year: 2017,
+  title: "From climate models to planetary habitability: temperature constraints for complex life",
+  link: "https://arxiv.org/abs/1604.08864",
+};
+
+const MILLS_2014: Source = {
+  authors: "Mills et al.",
+  year: 2014,
+  title: "Oxygen requirements of the earliest animals",
+  link: "https://doi.org/10.1073/pnas.1400547111",
+};
+
+const NIOSH_2004: Source = {
+  authors: "NIOSH",
+  year: 2004,
+  title: "NIOSH Respirator Selection Logic",
+  link: "https://www.cdc.gov/niosh/docs/2005-100/",
+};
+
+const NASA_2023: Source = {
+  authors: "NASA",
+  year: 2023,
+  title: "Habitable Atmosphere, technical brief OCHMO-TB-003",
+  link: "https://www.nasa.gov/wp-content/uploads/2023/12/ochmo-tb-003-habitable-atmosphere.pdf",
+};
+
+const SCHWIETERMAN_2019: Source = {
+  authors: "Schwieterman et al.",
+  year: 2019,
+  title: "A Limited Habitable Zone for Complex Life",
+  link: "https://arxiv.org/abs/1902.04720",
+};
+
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
@@ -121,6 +163,20 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
       glyph: "plant-colour",
       entities: present.map(([entity]) => entity),
       fields: { inputs: present.map(([, inputs]) => inputs), outputs: present.map(([, , outputs]) => outputs) },
+    });
+    const living: [Entity | undefined, string[], string[]][] = [
+      [body, ["albedo_bond"], ["habitability", "surface_temperature"]],
+      [atmosphere, ["atmospheric_pressure", "atm_composition"], []],
+      [orbit, ["semi_major_axis"], []],
+    ];
+    const livingPresent = living.filter((entry): entry is [Entity, string[], string[]] => entry[0] !== undefined);
+    lenses.push({
+      key: "life",
+      name: "Life",
+      glyph: "life",
+      entities: [biosphere, ...livingPresent.map(([entity]) => entity)],
+      fields: { inputs: [[], ...livingPresent.map(([, inputs]) => inputs)], outputs: [[], ...livingPresent.map(([, , outputs]) => outputs)] },
+      sources: [CLARKE_2014, SILVA_2017, MILLS_2014, NIOSH_2004, NASA_2023, SCHWIETERMAN_2019],
     });
   }
   lenses.push(

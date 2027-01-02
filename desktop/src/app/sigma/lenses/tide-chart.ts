@@ -34,11 +34,11 @@ export class TideView {
   readonly good = lastGood(this.planet, this.tides);
 }
 
-const NOTE_FONT = `italic 14px ${getComputedStyle(document.documentElement).getPropertyValue("--font-note")}`;
+export const noteFont = (px: number) => `italic ${px}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-note")}`;
 const pen = document.createElement("canvas").getContext("2d")!;
 
-function fitted(name: string, width: number): string {
-  pen.font = NOTE_FONT;
+export function fitted(name: string, width: number, px = 14): string {
+  pen.font = noteFont(px);
   if (pen.measureText(name).width <= width) return name;
   let length = name.length;
   while (length > 1 && pen.measureText(`${name.slice(0, length)}…`).width > width) length--;
@@ -145,7 +145,7 @@ export class TideChart {
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const resize = new ResizeObserver(() => this.width.set(host.clientWidth));
     resize.observe(host);
-    document.fonts.load(NOTE_FONT).then(() => this.fontLoaded.set(true));
+    document.fonts.load(noteFont(14)).then(() => this.fontLoaded.set(true));
     inject(DestroyRef).onDestroy(() => resize.disconnect());
   }
 

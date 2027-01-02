@@ -11,6 +11,7 @@ from naturedynamics.geophysics import energy_balance
 from naturedynamics.thermodynamics import laws
 
 import shamash as sh
+from shamash.services.lenses.life_table import life
 from shamash.services.lenses.tide_chart import tides
 from shamash.services.lenses.year_calendar import calendar
 
@@ -149,4 +150,5 @@ LENSES = {
     "climate": ("Planet", climate),
     "tides": ("Planet", tides),
     "calendar": ("Planet", calendar),
+    "life": ("Biosphere", life),
 }

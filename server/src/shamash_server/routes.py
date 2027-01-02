@@ -498,13 +498,26 @@ async def world_crs(
     return Response(content=srv.payload.render(body, media_out), media_type=media_out)
 
 
-def _lens(data: Dict[str, Any], entity_id: str, lens: str) -> Dict[str, Any]:
+_LENS_OPTIONS = {
+    "tides": {"moon", "moment"},
+    "calendar": {"moon", "moment", "kind", "year_start", "year"},
+}
+
+
+def _lens(
+    data: Dict[str, Any], entity_id: str, lens: str, options: Dict[str, Any]
+) -> Dict[str, Any]:
     known = sh.services.lenses.LENSES
     if lens not in known:
         raise srv.errors.InvalidLensError(
             lens, entity_id, "no lens {!r}; there are {}".format(lens, ", ".join(known))
         )
     wanted, compute = known[lens]
+    refused = sorted(options.keys() - _LENS_OPTIONS.get(lens, set()))
+    if refused:
+        raise srv.errors.InvalidLensError(
+            lens, entity_id, "the {} lens takes no {}".format(lens, ", ".join(refused))
+        )
     with sh.god.scope():
         sh.services.Worldloader().load_data(data)
         entity = sh.god.summons(entity_id)
@@ -516,7 +529,7 @@ def _lens(data: Dict[str, Any], entity_id: str, lens: str) -> Dict[str, Any]:
                     lens, wanted, entity_id, type(entity).__name__
                 ),
             )
-        return {"lens": lens, "entity_id": entity_id, **compute(entity_id)}
+        return {"lens": lens, "entity_id": entity_id, **compute(entity_id, **options)}
 
 
 @v1.post(
@@ -545,15 +558,53 @@ async def world_lens(
         ...,
         description="seasons (a Planet: insolation by latitude over the year) or "
         "plant-colour (a Biosphere: its star's light at the top of the "
-        "atmosphere and the surface, and the leaves' reflectance).",
+        "atmosphere and the surface, and the leaves' reflectance), climate (a "
+        "Planet: its temperatures by latitude), tides (a Planet: the water's "
+        "height at a spot on the equator over a month) or calendar (a Planet: "
+        "one year of its calendar, with the seasons, moons and eclipses in it).",
         json_schema_extra={"enum": list(sh.services.lenses.LENSES)},
+    ),
+    moon: str | None = Query(
+        None,
+        description="tides, calendar: the moon whose month counts; without it "
+        "the one raising the largest tide.",
+    ),
+    moment: float | None = Query(
+        None,
+        allow_inf_nan=False,
+        description="tides, calendar: seconds after the epoch, when it is "
+        "midnight, the spring equinox and every moon is new.",
+    ),
+    kind: str | None = Query(
+        None, description="calendar: solar (the default), lunar or lunisolar."
+    ),
+    year_start: str | None = Query(
+        None,
+        description="calendar: winter_solstice, spring_equinox, summer_solstice "
+        "or autumn_equinox; lunar and lunisolar take nm_winter_solstice or "
+        "nm_spring_equinox, the first new moon after it.",
+    ),
+    year: int | None = Query(
+        None,
+        ge=1,
+        le=9999,
+        description="calendar: the year, from 1; without it the one the moment "
+        "falls in, or 1 if that is not within 1 to 9999.",
     ),
 ) -> Response:
     """Send a world, get back the arrays a lens draws: too large to send with every compute."""
     media_in = srv.payload.media_type_in(request.headers.get("content-type"))
     media_out = srv.payload.media_type_out(request.headers.get("accept"))
     data = srv.payload.parse(await request.body(), media_in)
-    body = await run_in_threadpool(_lens, data, entity_id, lens)
+    given = {
+        "moon": moon,
+        "moment": moment,
+        "kind": kind,
+        "year_start": year_start,
+        "year": year,
+    }
+    options = {name: value for name, value in given.items() if value is not None}
+    body = await run_in_threadpool(_lens, data, entity_id, lens, options)
     return Response(content=srv.payload.render(body, media_out), media_type=media_out)
 
 

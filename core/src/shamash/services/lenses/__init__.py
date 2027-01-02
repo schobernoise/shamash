@@ -7,10 +7,12 @@ _SERVICE = "shamash.services.lenses.service"
 
 _EXPORTS = {
     "LENSES": _SERVICE,
+    "calendar": "shamash.services.lenses.year_calendar",
     "climate": _SERVICE,
     "plant_colour": _SERVICE,
     "seasons": _SERVICE,
     "sunlight": _SERVICE,
+    "tides": "shamash.services.lenses.tide_chart",
 }
 
 
@@ -34,5 +36,7 @@ if TYPE_CHECKING:
         seasons,
         sunlight,
     )
+    from shamash.services.lenses.tide_chart import tides
+    from shamash.services.lenses.year_calendar import calendar
 
 __all__ = sorted(_EXPORTS)

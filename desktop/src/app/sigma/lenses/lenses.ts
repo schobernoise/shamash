@@ -40,6 +40,20 @@ const HAQQ_MISRA_2026: Source = {
   link: "https://doi.org/10.33232/001c.165290",
 };
 
+const WORLDBUILDING_PASTA_2024: Source = {
+  authors: "Worldbuilding Pasta",
+  year: 2024,
+  title: "Hurried thoughts: multiple moon tides",
+  link: "https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html",
+};
+
+const REINGOLD_DERSHOWITZ_2018: Source = {
+  authors: "Reingold & Dershowitz",
+  year: 2018,
+  title: "Calendrical Calculations",
+  link: "https://doi.org/10.1017/9781107415058",
+};
+
 export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
   const body = o.entity;
   const orbit = entities.find((e) => e.type === "Orbit" && e.id === body["parent_orbit"]);
@@ -58,6 +72,7 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
           inputs: [["mass"], ["semi_major_axis", "eccentricity"]],
           outputs: [["tidal_range_on_planet", "main_planet_tidal_period", "main_planet_tidal_forces", "tidal_force_on_planet", "months_per_year"], []],
         },
+        sources: [WORLDBUILDING_PASTA_2024],
       },
     ];
   }
@@ -108,5 +123,23 @@ export function lensesOf(o: StellarObject, entities: Entity[]): Lens[] {
       fields: { inputs: present.map(([, inputs]) => inputs), outputs: present.map(([, , outputs]) => outputs) },
     });
   }
+  lenses.push(
+    {
+      key: "tides",
+      name: "Tides",
+      glyph: "tides",
+      entities: [body],
+      fields: { inputs: [["rotation_period"]], outputs: [[]] },
+      sources: [WORLDBUILDING_PASTA_2024],
+    },
+    {
+      key: "calendar",
+      name: "Calendar",
+      glyph: "calendar",
+      entities: [body],
+      fields: { inputs: [["rotation_period"]], outputs: [["days_per_year"]] },
+      sources: [REINGOLD_DERSHOWITZ_2018],
+    },
+  );
   return lenses;
 }

@@ -1,6 +1,6 @@
 import { SaveGraphic } from "../shell/save-graphic";
 import { Tip } from "../shell/tooltip";
-import { Component, ElementRef, computed, effect, inject, input, signal, untracked } from "@angular/core";
+import { DestroyRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from "@angular/core";
 import { DomSanitizer } from "@angular/platform-browser";
 import { Router } from "@angular/router";
 import { Grid } from "../shell/grid";
@@ -10,7 +10,7 @@ import { formatNumber, unitOf } from "@src/lib/format";
 import { CreateForm } from "../pages/create-form";
 import { TILE } from "../shell/glyphs";
 
-const PICTURES = new Set(["atmosphere", "biosphere", "foundation", "magnetosphere", "main-sequence", "moon-foundation", "plant-colour", "seasons", "star-foundation", "tectonics", "tides"]);
+const PICTURES = new Set(["atmosphere", "biosphere", "calendar", "foundation", "magnetosphere", "main-sequence", "moon-foundation", "plant-colour", "seasons", "star-foundation", "tectonics", "tides"]);
 import { ViewportState } from "../state/viewport";
 import { WorldState } from "../state/world";
 import { numberOf } from "./drawing";
@@ -29,6 +29,8 @@ import { AtmosphereSliders } from "./widgets/atmosphere-sliders";
 import { MeanTarget } from "./widgets/mean-target";
 import { OrbitZone } from "./widgets/orbit-zone";
 import { TidesFigure } from "./lenses/tides";
+import { TideChart, TideSettings, TideSummary, TideView } from "./lenses/tide-chart";
+import { CalendarSettings, CalendarSummary, CalendarView, CalendarWheel } from "./lenses/calendar";
 import { StarGlyph } from "./widgets/star-glyph";
 import { Cards } from "./cards";
 import { Editable } from "./editable";
@@ -51,7 +53,7 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
 
 @Component({
   selector: "sh-sigma",
-  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, MeanTarget, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, BeltFigure, BeltList],
+  imports: [SaveGraphic, Tip, Grid, Cards, Editable, AtmosphereFigure, BiosphereFigure, CreateForm, FoundationFigure, HrDiagram, MagnetosphereFigure, MassStrip, PlantColourFigure, SeasonsFigure, ClimateFigure, AtmosphereSliders, MeanTarget, OrbitZone, StarGlyph, TectonicsFigure, TidesFigure, TideChart, TideSettings, TideSummary, CalendarWheel, CalendarSettings, CalendarSummary, BeltFigure, BeltList],
   host: { "(document:pointerdown)": "outside($event)" },
   template: `
     @if (object(); as o) {
@@ -99,8 +101,8 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
           </div>
         </div>
 
-        <div class="figure">
-          @if (lens() || (morph() && hasDrawing(morph()!.key))) { <sh-save-graphic [name]="o.entity.id + '-' + (lens()?.key ?? morph()!.key)" /> }
+        <div class="figure" [class.stacked]="lens()?.key === 'tides' && o.kind === 'moon'">
+          @if ((lens() || (morph() && hasDrawing(morph()!.key))) && !(lens()?.key === "tides" && o.kind === "moon")) { <sh-save-graphic [name]="o.entity.id + '-' + (lens()?.key ?? morph()!.key)" /> }
           @if (lens()?.key === "main-sequence") {
             <sh-hr-diagram class="hr" [mass]="starNumber('mass')" [age]="starNumber('current_age')" (massChange)="setStarMass($event)" />
           } @else if (lens()?.key === "seasons") {
@@ -109,8 +111,15 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
             <sh-climate-figure [planet]="o.entity" [tectonics]="lensEntity('Tectonics')" />
           } @else if (lens()?.key === "plant-colour") {
             <sh-plant-colour-figure [biosphere]="lens()!.entities[0]" />
+          } @else if (lens()?.key === "calendar") {
+            <sh-calendar-wheel />
+          } @else if (lens()?.key === "tides" && o.kind === "planet") {
+            <sh-tide-chart />
           } @else if (lens()?.key === "tides") {
-            <sh-tides-figure [moon]="o.entity" />
+            <div class="moon-tides">
+              <div class="drawing"><sh-save-graphic [name]="o.entity.id + '-tides'" /><sh-tides-figure [moon]="o.entity" /></div>
+              <div class="drawing"><sh-save-graphic [name]="o.entity.id + '-tide-chart'" /><sh-tide-chart /></div>
+            </div>
           } @else if (morph()?.key === "foundation" && o.kind === "belt") {
             <sh-belt-figure [belt]="o.entity" />
           } @else if (morph()?.key === "foundation") {
@@ -172,6 +181,8 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
             <div class="col">
               <h2>Descriptive</h2>
               @if (lens()?.key === "climate") { <section class="sh-card"><span class="title sh-micro">Target</span><sh-mean-target /></section> }
+              @if (lens()?.key === "calendar") { <sh-calendar-settings /> }
+              @if (lens()?.key === "tides" && o.kind === "planet") { <sh-tide-settings /> }
               @for (group of inputs(); track group.id) {
                 @if (inputs().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
                 @if (widgetOf(group.type) === "star") {
@@ -187,11 +198,13 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
             </div>
             <div class="col dep">
               <h2>Dependent</h2>
+              @if (lens()?.key === "calendar") { <sh-calendar-summary /> }
+              @if (lens()?.key === "tides") { <sh-tide-summary /> }
               @for (group of outputGroups(); track group.id) {
                 @if (outputGroups().length > 1) { <span class="sh-micro group">{{ group.type }} · {{ group.id }}</span> }
                 <sh-cards [rows]="group.rows" [type]="group.type" [dependent]="true" [lead]="lead()" />
               }
-              @if (!outputs().length) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
+              @if (!outputs().length && !lens()) { <p class="hint">Nothing derives from {{ morph()?.name }} yet.</p> }
               @if (sources().length) {
                 <section class="sh-card sources">
                   <span class="title sh-micro">Sources</span>
@@ -226,6 +239,13 @@ const DRAWN = new Set(["foundation", "magnetosphere", "atmosphere", "tectonics",
     .missing { padding: 40px; }
     .figure { position: relative; }
     .hr { width: min(100%, 760px); padding: 0 16px; }
+    .moon-tides { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
+    .moon-tides .drawing { position: relative; min-width: 0; min-height: 0; }
+    .moon-tides sh-tides-figure { height: 100%; grid-template-rows: minmax(0, 1fr); }
+    @media (max-width: 1023px) {
+      .params > .figure.stacked { display: block; height: auto; min-height: auto; }
+      .moon-tides { position: static; grid-template-rows: min(80vw, 45vh) auto; }
+    }
   `,
 })
 export class SigmaPage {
@@ -353,6 +373,17 @@ export class SigmaPage {
   }
 
   constructor() {
+    const [tides, calendar] = [inject(TideView), inject(CalendarView)];
+    effect(() => {
+      const [o, key] = [this.object(), this.lens()?.key];
+      const planet = o?.kind === "moon" ? String(o.entity["parent_planet"]) : (o?.entity.id ?? null);
+      for (const [view, open] of [[tides, key === "tides"], [calendar, key === "calendar"]] as const) {
+        view.open.set(open);
+        if (open) view.planet.set(planet);
+      }
+      tides.onMoon.set(o?.kind === "moon" ? o.entity.id : null);
+    });
+    inject(DestroyRef).onDestroy(() => [tides, calendar].forEach((view) => view.open.set(false)));
     effect(() => {
       const star = this.world.activeStar();
       if (!this.body() && star) this.router.navigate(["/sigma", star.id, "foundation"], { replaceUrl: true });

@@ -3,7 +3,7 @@ tags:
 title: Planet.days_per_year (computed)
 cover:
 draft: false
-updated: 2027-01-02T00:30:00
+updated: 2027-01-02T13:00:00
 ai-written: true
 ---
 How often the star goes round the sky in a year: the year counted in days
@@ -26,7 +26,7 @@ backwards has one day more than rotations, not one less.
 
 At 1 or less, a day lasts as long as the year or longer. The Climate lens and
 the Climate layer then say so: both compute the climate as if every place had
-day and night.
+day and night. The Calendar lens then has no calendar.
 
 Below 0.01 the planet counts as always showing its star the same face. Both then
 compute a day side and a night side, and a change of its orbit or star in the

@@ -34,18 +34,70 @@ export interface Climate {
   locked: boolean;
 }
 
+export interface Tides {
+  start: number;
+  span: number;
+  moment: number;
+  local_day: number | null;
+  first_midnight: number | null;
+  month: number | null;
+  moon: string | null;
+  moons: { id: string; name: string }[];
+  times: number[];
+  total: number[];
+  bodies: { id: string; name: string; range: number; period: number | null; levels: number[] }[];
+  extremes: { time: number; level: number; high: boolean }[];
+  spring: number | null;
+  neap: number | null;
+}
+
+export interface CalendarYear {
+  year: number;
+  kind: string;
+  kinds: string[];
+  year_start: string;
+  length: number;
+  months: { start: number; length: number; leap: boolean }[];
+  leap: string | null;
+  seasons: { key: string; day: number }[];
+  new_moons: { day: number; eclipse: boolean }[];
+  full_moons: { day: number; eclipse: boolean }[];
+  sky: { new_moons: number; full_moons: number; solar_eclipses: number; lunar_eclipses: number };
+  rule: { leaps: number; years: number; mean_year: number; target: number; off_by_one_day_in: number | null };
+  offset: number;
+  days_per_year: number;
+  days_per_month: number | null;
+  moon: string | null;
+  moons: { id: string; name: string }[];
+}
+
+export function lastGood<T>(planet: Signal<string | null>, body: Signal<T | null>) {
+  return linkedSignal<{ planet: string | null; body: T | null }, T | null>({
+    source: () => ({ planet: planet(), body: body() }),
+    computation: (now, before) => now.body ?? (before?.source.planet === now.planet ? before.value : null),
+  });
+}
+
+export type LensOptions = Record<string, string | number | null>;
+
 interface Asked {
   envelope: Envelope;
   id: string;
+  options: LensOptions;
 }
 
 export function lensData<T>(lens: string, entityId: Signal<string | null>) {
+  return lensAnswer<T>(lens, entityId).body;
+}
+
+export function lensAnswer<T>(lens: string, entityId: Signal<string | null>, options: () => LensOptions = () => ({})) {
   const world = inject(WorldState);
   const asked = signal<Asked | undefined>(undefined);
   const data = resource({
     params: asked,
     loader: async ({ params }) => {
-      const { body } = await request<T>(`/v1/world:lens?entity_id=${encodeURIComponent(params.id)}&lens=${lens}`, {
+      const given = Object.entries(params.options).flatMap(([name, value]) => (value === null ? [] : [[name, String(value)]]));
+      const { body } = await request<T>(`/v1/world:lens?${new URLSearchParams([["entity_id", params.id], ["lens", lens], ...given])}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(params.envelope),
@@ -55,7 +107,7 @@ export function lensData<T>(lens: string, entityId: Signal<string | null>) {
   });
   const wanted = computed((): Asked | undefined => {
     const [snapshot, id] = [world.snapshot(), entityId()];
-    return snapshot && id ? { envelope: toDraft(snapshot), id } : undefined;
+    return snapshot && id ? { envelope: toDraft(snapshot), id, options: options() } : undefined;
   });
   effect(() => {
     if (!data.isLoading()) asked.set(wanted());
@@ -64,5 +116,8 @@ export function lensData<T>(lens: string, entityId: Signal<string | null>) {
     source: () => (data.hasValue() ? data.value() : undefined),
     computation: (next, previous) => next ?? (data.error() ? undefined : previous?.value),
   });
-  return computed(() => (last()?.id === entityId() ? last()!.body : null));
+  return {
+    body: computed(() => (last()?.id === entityId() ? last()!.body : null)),
+    problem: computed(() => (data.error() as Error | undefined)?.message ?? null),
+  };
 }

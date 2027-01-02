@@ -11,6 +11,8 @@ from naturedynamics.geophysics import energy_balance
 from naturedynamics.thermodynamics import laws
 
 import shamash as sh
+from shamash.services.lenses.tide_chart import tides
+from shamash.services.lenses.year_calendar import calendar
 
 MOIST_PASSES = 4
 
@@ -141,4 +143,10 @@ def climate(body_id: str) -> dict:
     }
 
 
-LENSES = {"seasons": ("Planet", seasons), "plant-colour": ("Biosphere", plant_colour), "climate": ("Planet", climate)}
+LENSES = {
+    "seasons": ("Planet", seasons),
+    "plant-colour": ("Biosphere", plant_colour),
+    "climate": ("Planet", climate),
+    "tides": ("Planet", tides),
+    "calendar": ("Planet", calendar),
+}

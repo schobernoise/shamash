@@ -28,8 +28,10 @@ const fmt = (v: number | null, d = 3) => (v === null ? "—" : formatNumber(v, d
       <text class="note" [attr.x]="PX" [attr.y]="PY + PR + 40" text-anchor="middle">{{ v.planet }}</text>
       <text class="note" [attr.x]="PX + ORBIT" [attr.y]="PY + 44" text-anchor="middle">{{ v.moon }}</text>
       <path class="dim" [attr.d]="'M' + (PX + PR + v.bulge) + ' ' + PY + 'L' + (PX + PR + 40) + ' ' + (PY - 120)" />
-      <text class="note" [attr.x]="PX + PR + 44" [attr.y]="PY - 124"><tspan class="name">tidal range</tspan> {{ fmt(v.range) }} m</text>
-      @if (v.period !== null) { <text class="note" [attr.x]="PX + PR + 44" [attr.y]="PY - 98">high tide every {{ fmt(v.period) }} h</text> }
+      <text class="note" [attr.x]="PX + PR + 44" [attr.y]="PY - 98">
+        <tspan class="name" [attr.dy]="v.period === null ? 0 : '-1.3em'">tidal range</tspan> {{ fmt(v.range) }} m
+        @if (v.period !== null) { <tspan [attr.x]="PX + PR + 44" dy="1.3em">high tide every {{ fmt(v.period) }} h</tspan> }
+      </text>
       <text class="note" x="60" y="520">{{ fmt(v.months, 4) }} months a year</text>
       @for (bar of v.bars; track bar.label; let i = $index) {
         <rect x="60" [attr.y]="550 + i * 26" [attr.width]="bar.width" height="10" [attr.fill]="i ? 'var(--star)' : 'var(--m-hydrosphere)'" />

@@ -176,6 +176,11 @@ export class TimeState {
     return star ? this.momentOf(star.id) : FORMATION;
   });
 
+  readonly sinceEpoch = computed(() => {
+    const [moment, epoch] = [this.moment(), this.epoch()];
+    return (moment.years - epoch.years) * YEAR + moment.seconds - epoch.seconds;
+  });
+
   setMoment(starId: string, moment: Instant): void {
     if (compare(moment, this.momentOf(starId)) === 0) return;
     this.change(starId, { moment });

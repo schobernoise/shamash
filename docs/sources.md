@@ -3,7 +3,7 @@ tags:
 title: Sources
 cover:
 draft: false
-updated: 2027-01-02T00:30:00
+updated: 2027-01-02T12:30:00
 ai-written: true
 ---
 
@@ -32,6 +32,9 @@ ai-written: true
 
 ### Planet
 
+- [Worldbuilding Pasta (2024), *Hurried thoughts: multiple moon tides*](https://worldbuildingpasta.blogspot.com/2024/05/hurried-thoughts-multiple-moon-tides.html): Tides lens
+- [Reingold & Dershowitz (2018), *Calendrical Calculations*](https://doi.org/10.1017/9781107415058): Calendar lens, the leap rule
+- Meeus (1998), *Astronomical Algorithms*, 2nd ed., chapter 54 (page unverified): Calendar lens, eclipses
 - [Pujol & North (2003), *Analytical investigation of the atmospheric radiation limits in semigray atmospheres in radiative equilibrium*](https://doi.org/10.3402/tellusa.v55i4.12101): greenhouse_effect
 - [arXiv:2301.03466 (2023), *Redox state and interior structure control on the long-term habitability of stagnant-lid planets*](https://arxiv.org/abs/2301.03466): greenhouse_effect
 
